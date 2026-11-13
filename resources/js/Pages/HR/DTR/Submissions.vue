@@ -33,6 +33,17 @@ const STATES = {
   returned:  { label: 'Returned',     color: 'orange' },
   locked:    { label: 'Locked',       color: 'purple' },
 }
+const PRINTED = {
+  not_filed:           { label: 'Not filed',          color: 'slate' },
+  with_unit_head:      { label: 'Unit Head',          color: 'blue' },
+  with_division_chief: { label: 'Division Chief',     color: 'blue' },
+  with_ocd:            { label: 'OCD',                color: 'blue' },
+  at_hr:               { label: 'At HR',              color: 'indigo' },
+  completed:           { label: 'Completed',          color: 'green' },
+  returned:            { label: 'Returned',           color: 'orange' },
+  rejected:            { label: 'Rejected',           color: 'red' },
+  in_transit:          { label: 'In transit',         color: 'blue' },
+}
 const GROUPS = { plantilla: 'Plantilla', non_plantilla: 'Non-plantilla (COS)' }
 
 const search = ref('')
@@ -53,6 +64,7 @@ watch([search, stateFilter, groupFilter], () => { page.value = 1 })
 const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / PER_PAGE)))
 const displayed = computed(() => filtered.value.slice((page.value - 1) * PER_PAGE, page.value * PER_PAGE))
 
+const fmtDateTime = (d) => d ? new Date(d.replace(' ', 'T')).toLocaleString('en-PH', { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—'
 const fmt = (d) => d ? new Date(d + 'T00:00:00').toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' }) : '—'
 const todayStr = (() => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}` })()
 
@@ -123,6 +135,31 @@ function submitAdjust() {
   router.patch(route('hr.dtr-submissions.adjust', adjustModal.row.submission_id), { date_from: adjustModal.from, date_to: adjustModal.to }, {
     preserveScroll: true, onSuccess: () => { adjustModal.open = false }, onFinish: () => { busy.value = false },
   })
+}
+
+// Receipt modal (HR notes when the physical printed DTR arrived)
+const receiptModal = reactive({ open: false, row: null, at: '', complete: true, note: '', error: '' })
+function nowLocal() {
+  const n = new Date()
+  return `${todayStr}T${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`
+}
+function openReceipt(r) {
+  Object.assign(receiptModal, {
+    open: true, row: r, error: '',
+    at: r.printed_received_at ? r.printed_received_at.replace(' ', 'T').slice(0, 16) : nowLocal(),
+    complete: r.printed_attachments_complete ?? true, note: r.printed_receipt_note ?? '',
+  })
+}
+function submitReceipt() {
+  if (!receiptModal.at) { receiptModal.error = 'Enter the date and time received.'; return }
+  post(route('hr.dtr-submissions.printed-receipt', receiptModal.row.printed_submission_id), {
+    received_at: receiptModal.at.replace('T', ' '), attachments_complete: receiptModal.complete, note: receiptModal.note || null,
+  }, { onSuccess: () => { receiptModal.open = false } })
+}
+async function clearReceipt(r) {
+  if (!(await confirmAction({ title: 'Clear the recorded receipt?', text: `${r.name}: the date and time received will be removed.`, confirmText: 'Clear receipt' }))) return
+  busy.value = true
+  router.delete(route('hr.dtr-submissions.printed-receipt.clear', r.printed_submission_id), { preserveScroll: true, onFinish: () => { busy.value = false } })
 }
 
 // ── Bulk lock / unlock ───────────────────────────────────────────────────────
@@ -230,7 +267,7 @@ const thCls = 'px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppe
         </AppSelect>
       </div>
 
-      <AppTable :is-empty="!filtered.length" :skeleton-cols="7">
+      <AppTable :is-empty="!filtered.length" :skeleton-cols="9">
         <template #head>
           <tr>
             <th :class="thCls">Employee</th>
@@ -239,6 +276,8 @@ const thCls = 'px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppe
             <th :class="thCls">Due</th>
             <th :class="thCls">Status</th>
             <th :class="thCls">Late / overdue</th>
+            <th :class="thCls">Printed DTR</th>
+            <th :class="thCls">Received by HR</th>
             <th v-if="canManage" :class="thCls + ' text-right'">Actions</th>
           </tr>
         </template>
@@ -263,8 +302,28 @@ const thCls = 'px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppe
             <span v-else-if="r.late_days > 0" class="text-amber-600">submitted {{ r.late_days }} d late</span>
             <span v-else class="text-slate-300">—</span>
           </td>
+          <td class="px-4 py-3">
+            <template v-if="r.printed_stage">
+              <AppBadge :color="PRINTED[r.printed_stage]?.color ?? 'slate'">{{ PRINTED[r.printed_stage]?.label ?? r.printed_stage }}</AppBadge>
+              <div v-if="r.printed_holder" class="mt-0.5 text-xs text-slate-500">{{ r.printed_holder }}</div>
+              <div v-if="r.printed_stalled_days > 0" class="text-xs font-medium text-red-600">{{ r.printed_stalled_days }} d waiting</div>
+              <a v-if="r.printed_document_id" :href="route('document-tracking.show', r.printed_document_id)" class="text-[11px] text-indigo-600 hover:text-indigo-800">{{ r.printed_tracking_no }}</a>
+            </template>
+            <span v-else class="text-slate-300">—</span>
+          </td>
+          <td class="px-4 py-3 text-sm">
+            <template v-if="r.printed_received_at">
+              <div class="text-slate-700">{{ fmtDateTime(r.printed_received_at) }}</div>
+              <div class="text-xs" :class="r.printed_attachments_complete ? 'text-success-600' : 'text-amber-600'">
+                {{ r.printed_attachments_complete ? 'Attachments complete' : 'Attachments incomplete' }}
+              </div>
+            </template>
+            <span v-else class="text-slate-300">—</span>
+          </td>
           <td v-if="canManage" class="px-4 py-3">
             <div class="flex flex-wrap justify-end gap-1.5">
+              <AppButton v-if="r.printed_document_id" size="sm" variant="secondary" @click="openReceipt(r)">{{ r.printed_received_at ? 'Edit receipt' : 'Record receipt' }}</AppButton>
+              <AppButton v-if="r.printed_received_at" size="sm" variant="ghost" :disabled="busy" @click="clearReceipt(r)">Clear</AppButton>
               <AppButton v-if="r.pending_review" size="sm" :disabled="busy" @click="approve(r)">Approve</AppButton>
               <AppButton v-if="r.pending_review" size="sm" variant="secondary" @click="openAdjust(r)">Adjust</AppButton>
               <AppButton v-if="r.pending_review" size="sm" variant="secondary" @click="openReturn(r)">Return</AppButton>
@@ -319,6 +378,23 @@ const thCls = 'px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppe
       <template #footer>
         <AppButton variant="secondary" @click="adjustModal.open = false">Cancel</AppButton>
         <AppButton :disabled="busy" @click="submitAdjust">Save range</AppButton>
+      </template>
+    </AppModal>
+
+    <!-- Record receipt of the printed DTR -->
+    <AppModal :show="receiptModal.open" :title="`Printed DTR received: ${receiptModal.row?.name ?? ''}`" size="md" @close="receiptModal.open = false">
+      <label class="block text-xs text-slate-600">Date and time received
+        <input v-model="receiptModal.at" type="datetime-local" :max="nowLocal()" :class="inputCls" />
+      </label>
+      <label class="mt-3 flex items-center gap-2 text-sm text-slate-700">
+        <input v-model="receiptModal.complete" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+        The printed DTR came with all its attachments
+      </label>
+      <label class="mt-3 block text-xs text-slate-600">Note (optional)<input v-model="receiptModal.note" maxlength="255" :class="inputCls" /></label>
+      <p v-if="receiptModal.error" class="mt-2 text-xs text-red-600">{{ receiptModal.error }}</p>
+      <template #footer>
+        <AppButton variant="secondary" @click="receiptModal.open = false">Cancel</AppButton>
+        <AppButton :disabled="busy" @click="submitReceipt">Save receipt</AppButton>
       </template>
     </AppModal>
 

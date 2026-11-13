@@ -153,4 +153,28 @@ class DtrSubmissionSubmitTest extends TestCase
         $this->actingAs($other)->get(route('hr.my-dtr.index', ['month' => '2026-12']))
             ->assertOk()->assertInertia(fn ($p) => $p->where('submission', null));
     }
+
+    public function test_my_dtr_exposes_printed_dtr_state_and_when_it_can_be_filed(): void
+    {
+        Carbon::setTestNow('2026-12-02 09:00:00');
+        $u = $this->employee('COS Non Teaching');
+        $open = fn () => $this->actingAs($u)->get(route('hr.my-dtr.index', ['month' => '2026-12']));
+
+        $open()->assertInertia(fn ($p) => $p->where('submission.printed', null));
+
+        $sub = DtrSubmission::create(['user_id' => $u->id, 'group' => 'non_plantilla', 'date_from' => '2026-11-01', 'date_to' => '2026-11-30', 'status' => 'submitted']);
+        $open()->assertInertia(fn ($p) => $p
+            ->where('submission.printed.stage', 'not_filed')
+            ->where('submission.printed.can_file', true)
+            ->where('submission.printed.submission_id', $sub->id));
+
+        $type = \App\Models\DocumentType::create(['name' => 'T', 'code' => 'TT', 'lead_time_hours' => 24, 'routing_type' => 'manual', 'applicable_to' => 'internal']);
+        $doc = \App\Models\Document::create(['tracking_no' => 'DOC-9', 'document_type_id' => $type->id, 'subject' => 's', 'priority' => 'Normal', 'urgency' => 'Normal',
+            'origin_type' => 'internal', 'created_by' => $u->id, 'overall_status' => 'In-Transit']);
+        $sub->update(['document_id' => $doc->id]);
+        $open()->assertInertia(fn ($p) => $p->where('submission.printed.can_file', false)->where('submission.printed.tracking_no', 'DOC-9'));
+
+        $doc->update(['overall_status' => 'Rejected']);
+        $open()->assertInertia(fn ($p) => $p->where('submission.printed.stage', 'rejected')->where('submission.printed.can_file', true));
+    }
 }

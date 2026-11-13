@@ -293,7 +293,20 @@ class DtrRecordController extends Controller
             default            => null,
         };
 
+        $printed = $row['printed_stage'] === null ? null : [
+            'submission_id' => $row['printed_submission_id'],
+            'stage'         => $row['printed_stage'],
+            'holder'        => $row['printed_holder'],
+            'tracking_no'   => $row['printed_tracking_no'],
+            'document_url'  => $row['printed_document_id'] ? route('document-tracking.show', $row['printed_document_id']) : null,
+            'period_from'   => $row['last_from'],
+            'period_to'     => $row['last_to'],
+            'received_at'   => $row['printed_received_at'],
+            'can_file'      => in_array($row['printed_stage'], ['not_filed', 'rejected'], true),
+        ];
+
         return $row + [
+            'printed'    => $printed,
             'can_submit' => $reason === null,
             'reason'     => $reason,
             'default_to' => $isPlantilla ? $row['period_to'] : min($today->toDateString(), $from->copy()->addDays(14)->toDateString()),

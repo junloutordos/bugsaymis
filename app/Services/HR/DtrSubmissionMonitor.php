@@ -175,6 +175,7 @@ class DtrSubmissionMonitor
             'printed_holder' => null, 'printed_stalled_days' => 0,
             'printed_received_at' => $last?->printed_received_at?->toDateTimeString(),
             'printed_attachments_complete' => $last?->printed_attachments_complete,
+            'printed_receipt_note' => $last?->printed_receipt_note,
         ];
         if (! $last) {
             return $none;

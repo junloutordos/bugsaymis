@@ -130,6 +130,34 @@
            class="mt-2 text-xs" :class="submissionTone.text">{{ submission.reason }}</p>
       </div>
 
+      <!-- Printed DTR (Document Tracking) -->
+      <div v-if="submission?.printed" class="rounded-xl border border-slate-200 bg-white p-4" data-help="dtr-printed">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="min-w-0">
+            <p class="text-sm font-semibold text-slate-800">Printed DTR: {{ fmtLong(submission.printed.period_from) }} – {{ fmtLong(submission.printed.period_to) }}</p>
+            <p class="mt-0.5 text-xs text-slate-500">{{ printedStageLabel }}</p>
+            <p v-if="submission.printed.received_at" class="mt-0.5 text-xs text-success-600">HR received your printed DTR on {{ fmtLong(submission.printed.received_at.slice(0, 10)) }}.</p>
+          </div>
+          <a v-if="submission.printed.document_url" :href="submission.printed.document_url"
+             class="shrink-0 text-xs font-medium text-indigo-600 hover:text-indigo-800">
+            {{ submission.printed.tracking_no }}: open in Document Tracking
+          </a>
+        </div>
+
+        <div v-if="submission.printed.can_file" class="mt-4 grid gap-3 sm:grid-cols-2">
+          <label class="text-xs font-medium text-slate-600">Signed DTR (PDF, JPG or PNG, up to 8 MB)
+            <input type="file" accept="application/pdf,image/png,image/jpeg" class="mt-1 block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:text-sm file:font-medium file:text-indigo-700" @change="pickScan" />
+          </label>
+          <label class="text-xs font-medium text-slate-600">Supporting files, optional (up to 5)
+            <input type="file" multiple accept="application/pdf,image/png,image/jpeg" class="mt-1 block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm file:font-medium file:text-slate-700" @change="pickExtras" />
+          </label>
+          <p v-if="fileError" class="text-xs text-danger-600 sm:col-span-2" role="alert">{{ fileError }}</p>
+          <div class="sm:col-span-2">
+            <AppButton :disabled="!scanFile || filing" :loading="filing" @click="filePrinted">File printed DTR</AppButton>
+          </div>
+        </div>
+      </div>
+
       <!-- Summary Stats -->
       <div class="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-2" data-help="dtr-summary">
         <div class="bg-emerald-50 rounded-xl border border-emerald-100 p-3 text-center">
@@ -1029,6 +1057,74 @@ async function confirmSubmitPeriod() {
     preserveScroll: true,
     onFinish: () => { submitting.value = false },
   })
+}
+
+// ── Printed DTR filing (files travel as base64 JSON; multipart is blocked by Cloudflare) ──
+const MAX_FILE_BYTES = 8 * 1024 * 1024
+const OK_TYPES = ['application/pdf', 'image/png', 'image/jpeg']
+const scanFile = ref(null)
+const extraFiles = ref([])
+const filing = ref(false)
+const fileError = ref('')
+
+const PRINTED_STAGES = {
+  not_filed:           'Not filed yet. Print and sign your DTR, then upload the signed copy here.',
+  with_unit_head:      'With your Academic Unit Head for endorsement.',
+  with_division_chief: 'With your Division Chief for approval.',
+  with_ocd:            'With the Campus Director (OCD) for approval.',
+  at_hr:               'With HR for payroll processing.',
+  completed:           'Approved by everyone in the chain.',
+  returned:            'Returned to you. Open it in Document Tracking to revise and resubmit.',
+  rejected:            'Rejected. You can file a corrected printed DTR below.',
+  in_transit:          'On its way through the approval chain.',
+}
+const printedStageLabel = computed(() => {
+  const p = props.submission?.printed
+  if (!p) return ''
+  const base = PRINTED_STAGES[p.stage] ?? ''
+  return p.holder && ['with_unit_head', 'with_division_chief', 'with_ocd', 'at_hr'].includes(p.stage) ? `${base} (${p.holder})` : base
+})
+
+function checkFile(f) {
+  if (!OK_TYPES.includes(f.type)) return `${f.name}: only PDF, JPG or PNG files are accepted.`
+  if (f.size > MAX_FILE_BYTES) return `${f.name}: each file must be 8 MB or smaller.`
+  return ''
+}
+function pickScan(e) {
+  const f = e.target.files?.[0] ?? null
+  fileError.value = f ? checkFile(f) : ''
+  scanFile.value = fileError.value ? null : f
+  if (fileError.value) e.target.value = ''
+}
+function pickExtras(e) {
+  const files = Array.from(e.target.files ?? [])
+  const bad = files.map(checkFile).find(Boolean) || (files.length > 5 ? 'You can attach at most 5 supporting files.' : '')
+  fileError.value = bad
+  extraFiles.value = bad ? [] : files
+  if (bad) e.target.value = ''
+}
+const readDataUri = (file) => new Promise((resolve, reject) => {
+  const r = new FileReader()
+  r.onload = () => resolve({ name: file.name, data_uri: r.result })
+  r.onerror = () => reject(new Error(`Could not read ${file.name}.`))
+  r.readAsDataURL(file)
+})
+async function filePrinted() {
+  if (!scanFile.value || filing.value) return
+  filing.value = true
+  fileError.value = ''
+  try {
+    const scan = await readDataUri(scanFile.value)
+    const extras = await Promise.all(extraFiles.value.map(readDataUri))
+    router.post(route('hr.my-dtr.file-printed'), { submission_id: props.submission.printed.submission_id, scan, extras }, {
+      preserveScroll: true,
+      onSuccess: () => { scanFile.value = null; extraFiles.value = [] },
+      onFinish: () => { filing.value = false },
+    })
+  } catch (err) {
+    fileError.value = err.message
+    filing.value = false
+  }
 }
 
 // ── Penned entry modal ────────────────────────────────────────────────────────
