@@ -424,6 +424,18 @@ class HandleInertiaRequests extends Middleware
                     return 0;
                 }
             },
+            'errorReportQueueCount' => function () use ($request) {
+                try {
+                    $user = $request->user();
+                    if (! $user || ! ($user->isSuperAdmin() || $user->hasPermission('error-reports.manage'))) {
+                        return 0;
+                    }
+
+                    return Cache::remember('badge.err_queue.u'.$user->id, 60, fn () => \App\Models\ErrorReport::where('status', 'open')->whereNull('duplicate_of_id')->count());
+                } catch (\Throwable $e) {
+                    return 0;
+                }
+            },
             'softwareRequestMineCount' => function () use ($request) {
                 try {
                     $user = $request->user();
