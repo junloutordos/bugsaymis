@@ -99,6 +99,10 @@ class GoogleAuthController extends Controller
             ], 403);
         }
 
+        if ($locked = StudentGoogleLinkGuard::lockedOut($email)) {
+            return response()->json(['message' => $locked], 429);
+        }
+
         $pisayID = trim($validated['pisaysystemID']);
 
         $student = DB::table('students')
@@ -107,6 +111,8 @@ class GoogleAuthController extends Controller
             ->first();
 
         if (! $student) {
+            StudentGoogleLinkGuard::recordFailure($email);
+
             return response()->json([
                 'message' => 'No active student record found for that ID. Make sure you are currently enrolled and the ID is correct.',
             ], 422);
@@ -115,6 +121,8 @@ class GoogleAuthController extends Controller
         $mismatch = StudentGoogleLinkGuard::checkMismatch($student, $email);
 
         if ($mismatch) {
+            StudentGoogleLinkGuard::recordFailure($email);
+
             return response()->json(['message' => $mismatch], 422);
         }
 
@@ -125,6 +133,8 @@ class GoogleAuthController extends Controller
             ->exists();
 
         if ($takenByOther) {
+            StudentGoogleLinkGuard::recordFailure($email);
+
             return response()->json([
                 'message' => 'This PISAY ID is already linked to another Google account. Contact the Guidance Office if this is an error.',
             ], 422);
@@ -136,6 +146,7 @@ class GoogleAuthController extends Controller
         );
 
         StudentGoogleLinkGuard::backfillEmailIfBlank($student, $email);
+        StudentGoogleLinkGuard::clearFailures($email);
 
         return $this->issueStudentSession($student, $email, $payload['name'] ?? $email, $validated['device_name']);
     }

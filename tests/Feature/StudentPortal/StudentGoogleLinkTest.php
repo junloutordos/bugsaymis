@@ -40,7 +40,7 @@ class StudentGoogleLinkTest extends TestCase
 
     public function test_link_backfills_blank_student_email_on_success(): void
     {
-        $studentId = $this->student('13-2023-066', null);
+        $studentId = $this->student('13-2023-066', null, 'Montero', 'Luis');
 
         $this->withSession(['student_portal_google_email' => 'lmontero2029@crc.pshs.edu.ph'])
             ->post(route('student-portal.link.submit'), ['pisaysystemID' => '13-2023-066'])
@@ -52,11 +52,66 @@ class StudentGoogleLinkTest extends TestCase
         ]);
     }
 
-    private function student(string $pisaysystemID, ?string $studentEmail): int
+    public function test_blank_email_record_cannot_be_claimed_by_an_unrelated_google_account(): void
+    {
+        $this->student('13-2026-116', null, 'Urquiza', 'Katyusha Alsace Lorraine');
+
+        $this->withSession(['student_portal_google_email' => 'acastilla2032@crc.pshs.edu.ph'])
+            ->post(route('student-portal.link.submit'), ['pisaysystemID' => '13-2026-116'])
+            ->assertSessionHasErrors('pisaysystemID');
+
+        $this->assertDatabaseMissing('student_google_links', ['google_email' => 'acastilla2032@crc.pshs.edu.ph']);
+        $this->assertDatabaseHas('students', ['pisaysystemID' => '13-2026-116', 'student_email' => null]);
+    }
+
+    public function test_blank_email_record_accepts_matching_school_email_with_multiword_and_accented_names(): void
+    {
+        $this->student('13-2026-200', null, 'Dela Cruz', 'Juan');
+        $this->student('13-2026-201', null, 'Cañedo', 'Jose');
+
+        $this->withSession(['student_portal_google_email' => 'jdelacruz2032@crc.pshs.edu.ph'])
+            ->post(route('student-portal.link.submit'), ['pisaysystemID' => '13-2026-200'])
+            ->assertRedirect(route('student-portal.dashboard'));
+
+        $this->withSession(['student_portal_google_email' => 'jcanedo2032@crc.pshs.edu.ph'])
+            ->post(route('student-portal.link.submit'), ['pisaysystemID' => '13-2026-201'])
+            ->assertRedirect(route('student-portal.dashboard'));
+    }
+
+    public function test_google_account_is_locked_out_after_five_wrong_pisay_ids(): void
+    {
+        $this->student('13-2026-300', 'someone2032@crc.pshs.edu.ph', 'Someone', 'Sam');
+        $session = ['student_portal_google_email' => 'guesser2032@crc.pshs.edu.ph'];
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->withSession($session)->post(route('student-portal.link.submit'), ['pisaysystemID' => '13-2026-3'.$i.'9'])
+                ->assertSessionHasErrors('pisaysystemID');
+        }
+
+        // Even the guesser's own correct ID is refused while locked out.
+        $this->student('13-2026-301', 'guesser2032@crc.pshs.edu.ph', 'Guesser', 'Gina');
+        $this->withSession($session)->post(route('student-portal.link.submit'), ['pisaysystemID' => '13-2026-301'])
+            ->assertSessionHasErrors('pisaysystemID');
+        $this->assertDatabaseMissing('student_google_links', ['google_email' => 'guesser2032@crc.pshs.edu.ph']);
+    }
+
+    public function test_session_ends_when_its_google_link_no_longer_points_at_the_session_student(): void
+    {
+        $this->student('13-2026-116', null, 'Urquiza', 'Katyusha');
+        DB::table('student_google_links')->insert(['google_email' => 'acastilla2032@crc.pshs.edu.ph', 'pisaysystemID' => '13-2026-031', 'linked_at' => now()]);
+
+        $this->withSession(['student_pisaysystemID' => '13-2026-116', 'student_google_email' => 'acastilla2032@crc.pshs.edu.ph'])
+            ->get(route('student-portal.dashboard'))
+            ->assertRedirect(route('student-portal.login'));
+
+        $this->assertNull(session('student_pisaysystemID'));
+    }
+
+    private function student(string $pisaysystemID, ?string $studentEmail, string $lastname = 'Dela Cruz', string $firstname = 'Juan'): int
     {
         return DB::table('students')->insertGetId([
-            'lastname'      => 'Dela Cruz',
-            'firstname'     => 'Juan',
+            'lastname'      => $lastname,
+            'firstname'     => $firstname,
             'batch'         => '2029',
             'pisaysystemID' => $pisaysystemID,
             'student_email' => $studentEmail,
