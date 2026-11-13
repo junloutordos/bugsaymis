@@ -2,11 +2,13 @@
 
 namespace App\Services\HR;
 
+use App\Models\HR\DtrRecord;
 use App\Models\HR\DtrSubmission;
 use App\Models\HR\DtrSubmissionSetting;
 use App\Models\HR\Holiday;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -130,6 +132,82 @@ class DtrSubmissionService
         if ($f->diffInDays($t) + 1 > self::MAX_RANGE_DAYS) {
             $this->fail('date_to', 'A period cannot be longer than ' . self::MAX_RANGE_DAYS . ' days.');
         }
+    }
+
+    /**
+     * Employee submits a period. Plantilla always submits the next calendar month; non-plantilla pass their declared range.
+     * Stamps the per-record penned_submitted_* columns (payroll-locked and advance rows excluded) so the existing
+     * review/Hazard logic keeps working.
+     *
+     * @throws ValidationException
+     */
+    public function submit(User $u, ?string $from, ?string $to, ?Carbon $now = null): DtrSubmission
+    {
+        $now = ($now ?? now())->copy();
+        $period = $this->nextPeriod($u);
+        if (! $period) {
+            $this->fail('date_from', 'Your employment category does not submit a DTR period.');
+        }
+        if ($period['group'] === 'plantilla') {
+            $from = $period['from']->toDateString();
+            $to = $period['to']->toDateString();
+        } elseif (! $from || ! $to) {
+            $this->fail('date_from', 'Enter the start and end dates of your cut-off period.');
+        }
+        $from = Carbon::parse($from)->toDateString();
+        $to = Carbon::parse($to)->toDateString();
+
+        $this->validateRange($u, $from, $to, $now);
+
+        $locked = DtrSubmission::where('user_id', $u->id)->whereNotNull('locked_at')
+            ->where('date_from', '<=', $to)->where('date_to', '>=', $from)->exists();
+        if ($locked) {
+            $this->fail('date_from', 'This period is locked. Ask HR to unlock it.');
+        }
+
+        $due = $this->dueDate($u);
+        $late = $now->copy()->startOfDay()->gt($due) ? (int) $due->diffInDays($now->copy()->startOfDay()) : 0;
+
+        return DB::transaction(function () use ($u, $period, $from, $to, $late, $now) {
+            $sub = DtrSubmission::where('user_id', $u->id)->whereDate('date_from', $from)
+                ->whereIn('status', ['open', 'returned'])->first()
+                ?? new DtrSubmission(['user_id' => $u->id, 'date_from' => $from]);
+
+            $sub->fill([
+                'group' => $period['group'], 'date_to' => $to, 'status' => 'submitted', 'submitted_at' => $now,
+                'reviewed_at' => null, 'reviewed_by' => null, 'late_days' => $late, 'totals' => $this->totals($u->id, $from, $to),
+            ])->save();
+
+            DtrRecord::where('user_id', $u->id)->whereBetween('work_date', [$from, $to])
+                ->where('is_locked', false)->where('is_advance', false)->whereNull('penned_submitted_at')
+                ->update(['penned_submitted_at' => $now, 'penned_submitted_by' => $u->id]);
+
+            return $sub;
+        });
+    }
+
+    /** True when the employee may no longer edit penned entries for this work date (locked, submitted or approved). */
+    public function isPennedLocked(int $userId, string $workDate): bool
+    {
+        return DtrSubmission::where('user_id', $userId)
+            ->where('date_from', '<=', $workDate)->where('date_to', '>=', $workDate)
+            ->where(fn ($q) => $q->whereNotNull('locked_at')->orWhereIn('status', ['submitted', 'approved']))
+            ->exists();
+    }
+
+    /** @return array{present:int,absent:int,on_leave:int,late_minutes:float,undertime_minutes:float,hours:float} */
+    private function totals(int $userId, string $from, string $to): array
+    {
+        $r = DtrRecord::where('user_id', $userId)->whereBetween('work_date', [$from, $to])->get();
+
+        return [
+            'present'           => $r->where('attendance_status', 'present')->count(),
+            'absent'            => $r->where('attendance_status', 'absent')->count(),
+            'on_leave'          => $r->where('attendance_status', 'on_leave')->count(),
+            'late_minutes'      => round((float) $r->sum('late_minutes'), 2),
+            'undertime_minutes' => round((float) $r->sum('undertime_minutes'), 2),
+            'hours'             => round((float) $r->sum('hours_worked'), 2),
+        ];
     }
 
     private function fail(string $key, string $message): never

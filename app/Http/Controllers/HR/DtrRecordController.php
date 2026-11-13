@@ -334,6 +334,10 @@ class DtrRecordController extends Controller
             return back()->with('error', 'Penned entries have already been submitted for this record. Contact HR to unlock.');
         }
 
+        if (app(\App\Services\HR\DtrSubmissionService::class)->isPennedLocked($record->user_id, Carbon::parse($record->work_date)->toDateString())) {
+            return back()->with('error', 'This period is locked. Ask HR to unlock it.');
+        }
+
         // Block penned entries for dates more than one day ahead (only advance records within
         // the COS cut-off window of today+1 are permitted; generate() sets is_advance for those)
         if (Carbon::parse($record->work_date)->gt(now()->addDay()->endOfDay())) {
@@ -425,27 +429,23 @@ class DtrRecordController extends Controller
      * Marks every record in the month as penned_submitted, blocking further
      * employee edits. HR / Administrator can reset via unlockPenned().
      */
-    public function submitPenned(Request $request)
+    public function submitPenned(Request $request, \App\Services\HR\DtrSubmissionService $submissions)
     {
         $this->authorize('dtr.view_own');
 
-        $user  = Auth::user();
-        $month = $request->input('month', now()->format('Y-m'));
-        [$y, $m] = explode('-', $month);
+        $data = $request->validate([
+            'date_from' => 'nullable|date_format:Y-m-d',
+            'date_to'   => 'nullable|date_format:Y-m-d',
+        ]);
 
-        // Advance records are excluded — they remain editable until the actual date arrives
-        $updated = DtrRecord::where('user_id', $user->id)
-            ->whereYear('work_date', $y)
-            ->whereMonth('work_date', $m)
-            ->where('is_locked', false)
-            ->where('is_advance', false)
-            ->whereNull('penned_submitted_at')
-            ->update([
-                'penned_submitted_at' => now(),
-                'penned_submitted_by' => $user->id,
-            ]);
+        try {
+            $sub = $submissions->submit(Auth::user(), $data['date_from'] ?? null, $data['date_to'] ?? null);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return back()->with('error', collect($e->errors())->flatten()->first());
+        }
 
-        return back()->with('success', "Penned entries submitted and locked for {$month}. HR has been notified.");
+        return back()->with('success', 'Penned entries submitted for '
+            . $sub->date_from->format('M j, Y') . ' – ' . $sub->date_to->format('M j, Y') . '. HR has been notified.');
     }
 
     /**
