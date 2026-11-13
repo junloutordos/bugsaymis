@@ -15,7 +15,7 @@
 <table role="presentation" class="btn-table" cellpadding="0" cellspacing="0" border="0" style="display:inline-block;margin:0 8px 8px 0;vertical-align:middle;">
     <tr>
         <td class="{{ $primary ? 'btn-cell' : 'btn-cell-secondary' }}" align="center" bgcolor="{{ $primary ? '#0068D6' : '#FFFFFF' }}" style="border-radius:8px;">
-            <a href="{{ $href }}" class="btn btn-{{ $primary ? 'primary' : ($variant === 'danger' ? 'danger' : 'secondary') }}" target="_blank" rel="noopener" style="color:{{ $textColor }}!important;">{{ $slot }}</a>
+            <a href="{!! e($href, false) !!}" class="btn btn-{{ $primary ? 'primary' : ($variant === 'danger' ? 'danger' : 'secondary') }}" target="_blank" rel="noopener" style="color:{{ $textColor }}!important;">{{ $slot }}</a>
         </td>
     </tr>
 </table>
