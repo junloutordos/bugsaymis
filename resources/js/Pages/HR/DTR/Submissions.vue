@@ -90,6 +90,13 @@ function openUnlock(r) {
   reasonModal.reason = ''
   reasonModal.error = ''
 }
+function openReturn(r) {
+  reasonModal.open = true
+  reasonModal.submissionId = r.submission_id
+  reasonModal.title = `Return ${r.name}'s DTR for correction`
+  reasonModal.reason = ''
+  reasonModal.error = ''
+}
 function submitReason() {
   if (reasonModal.reason.trim().length < 5) { reasonModal.error = 'Give a reason (at least 5 characters).'; return }
   post(route('hr.dtr-submissions.unlock', reasonModal.submissionId), { reason: reasonModal.reason }, { onSuccess: () => { reasonModal.open = false } })
@@ -260,7 +267,7 @@ const thCls = 'px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppe
             <div class="flex flex-wrap justify-end gap-1.5">
               <AppButton v-if="r.pending_review" size="sm" :disabled="busy" @click="approve(r)">Approve</AppButton>
               <AppButton v-if="r.pending_review" size="sm" variant="secondary" @click="openAdjust(r)">Adjust</AppButton>
-              <AppButton v-if="r.pending_review" size="sm" variant="secondary" @click="openUnlock({ ...r, locked: false })">Return</AppButton>
+              <AppButton v-if="r.pending_review" size="sm" variant="secondary" @click="openReturn(r)">Return</AppButton>
               <AppButton v-if="r.locked" size="sm" variant="secondary" @click="openUnlock(r)">Unlock</AppButton>
               <AppButton v-else-if="!['submitted', 'approved'].includes(r.state)" size="sm" variant="secondary" @click="openLock(r)">Lock</AppButton>
               <AppButton v-if="['due', 'overdue'].includes(r.state)" size="sm" variant="secondary" :disabled="busy" @click="remind(r)">Remind</AppButton>

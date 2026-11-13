@@ -97,13 +97,27 @@ class DtrSubmissionReminderService
         }
         if (in_array($u->emp_category, DtrSubmissionService::TEACHING, true)) {
             $head = $this->workflow->academicUnitHeadFor($u);
-            if ($head && $head->status !== 'inactive' && $head->id !== $u->id && ! in_array($head->id, array_map(fn ($x) => $x->id, $to), true)) {
+            if ($head && $head->status !== 'inactive' && $this->headsAUnit($head) && $head->id !== $u->id && ! in_array($head->id, array_map(fn ($x) => $x->id, $to), true)) {
                 $to[] = $head;
             }
         }
 
         return $to;
     }
+
+    /** Only heads of a current-school-year unit can open the monitoring page, so only they are escalated to. */
+    private function headsAUnit(User $head): bool
+    {
+        $syId = $this->syId ??= (\App\Models\FacultyLoading\SchoolYear::where('is_current', true)->value('id') ?: 0);
+
+        return $this->unitHeads[$head->id] ??= $syId
+            && \App\Models\FacultyLoading\AcademicUnit::active()->where('school_year_id', $syId)->where('head_user_id', $head->id)->exists();
+    }
+
+    private ?int $syId = null;
+
+    /** @var array<int,bool> */
+    private array $unitHeads = [];
 
     private function send(array &$out, bool $dry, User $to, User $employee, string $stage, Carbon $periodEnd, string $title, string $message, string $url): void
     {

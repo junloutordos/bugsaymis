@@ -261,7 +261,7 @@ class DtrRecordController extends Controller
         $today = now()->startOfDay();
         $from = Carbon::parse($row['period_from']);
         $isPlantilla = $row['group'] === 'plantilla';
-        $ended = $isPlantilla ? $today->gte(Carbon::parse($row['period_to'])) : $from->lte($today);
+        $ended = $isPlantilla ? $today->gt(Carbon::parse($row['period_to'])) : $from->lte($today);
 
         $reason = match (true) {
             $row['locked']     => 'This period is locked. Ask HR to unlock it.',

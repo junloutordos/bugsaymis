@@ -7,6 +7,7 @@ use App\Models\HR\DtrSubmission;
 use App\Models\HR\DtrSubmissionSetting;
 use App\Models\HR\Holiday;
 use App\Models\User;
+use App\Services\NotificationService;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -28,6 +29,43 @@ class DtrSubmissionService
 
     /** Holiday rows preloaded for bulk callers (the monitor); null = query on every call. */
     private ?Collection $holidayCache = null;
+
+    /** @var array<int,?string>|null employee id => original_appointment_date, preloaded for bulk callers */
+    private ?array $hireCache = null;
+
+    /** @param iterable<int> $userIds */
+    public function preloadHires(iterable $userIds): void
+    {
+        $ids = collect($userIds)->all();
+        $this->hireCache = array_fill_keys($ids, null);
+        foreach (DB::table('employee_profiles')->whereIn('user_id', $ids)->whereNull('deleted_at')->pluck('original_appointment_date', 'user_id') as $uid => $d) {
+            $this->hireCache[$uid] = $d;
+        }
+    }
+
+    public function flushHires(): void
+    {
+        $this->hireCache = null;
+    }
+
+    /** The day before an employee's first required day: `required_from`, or their appointment when that is later. */
+    private function baseline(User $u, string $group): Carbon
+    {
+        $start = Carbon::parse($this->settings($group)->required_from)->startOfDay();
+        $hire = $this->hireCache !== null
+            ? ($this->hireCache[$u->id] ?? null)
+            : DB::table('employee_profiles')->where('user_id', $u->id)->whereNull('deleted_at')->value('original_appointment_date');
+
+        if ($hire) {
+            $h = Carbon::parse($hire)->startOfDay();
+            $h = $group === 'plantilla' ? $h->startOfMonth() : $h;
+            if ($h->gt($start)) {
+                $start = $h;
+            }
+        }
+
+        return $start->subDay();
+    }
 
     public function preloadHolidays(): void
     {
@@ -63,7 +101,7 @@ class DtrSubmissionService
 
         return $last
             ? Carbon::parse($last)->startOfDay()
-            : Carbon::parse($this->settings($group)->required_from)->startOfDay()->subDay();
+            : $this->baseline($u, $group);
     }
 
     /** @return array{from:Carbon,to:?Carbon,group:string}|null */
@@ -73,6 +111,14 @@ class DtrSubmissionService
         if (! $group) {
             return null;
         }
+        // A period HR returned must be redone before anything later, even though later periods are already covered.
+        $returned = $rows
+            ? $rows->where('status', 'returned')->sortBy('date_from')->first()
+            : DtrSubmission::where('user_id', $u->id)->where('status', 'returned')->orderBy('date_from')->first();
+        if ($returned) {
+            return ['from' => $returned->date_from->copy()->startOfDay(), 'to' => $returned->date_to->copy()->startOfDay(), 'group' => $group];
+        }
+
         $from = $this->coveredThrough($u, $rows)->addDay();
 
         return [
@@ -141,6 +187,9 @@ class DtrSubmissionService
         }
         if ($t->lt($f)) {
             $this->fail('date_to', 'The end date cannot be before the start date.');
+        }
+        if ($period['group'] === 'plantilla' && $t->gte($today)) {
+            $this->fail('date_to', 'You can submit after the month ends.');
         }
         if ($t->gt($today)) {
             $this->fail('date_to', 'You can only submit a period that has already ended.');
@@ -248,9 +297,10 @@ class DtrSubmissionService
     {
         $group = $this->groupFor($employee) ?? $this->fail('user_id', 'This employee does not submit a DTR period.');
 
-        $sub = DtrSubmission::firstOrNew(['user_id' => $employee->id, 'date_from' => $from, 'date_to' => $to]);
-        if (! $sub->exists) {
-            $sub->group = $group;
+        $sub = DtrSubmission::where('user_id', $employee->id)->whereDate('date_from', $from)->whereDate('date_to', $to)->first()
+            ?? DtrSubmission::where('user_id', $employee->id)->whereDate('date_from', $from)->whereIn('status', ['open', 'returned'])->first();
+        if (! $sub) {
+            $sub = new DtrSubmission(['user_id' => $employee->id, 'date_from' => $from, 'date_to' => $to, 'group' => $group]);
         }
         $sub->fill([
             'locked_at' => now(), 'locked_by' => $source === 'manual' ? $by?->id : null, 'lock_source' => $source,
@@ -281,6 +331,13 @@ class DtrSubmissionService
                 $this->clearStamps($s);
             }
         });
+
+        $label = $s->date_from->format('M j') . ' – ' . $s->date_to->format('M j, Y');
+        $returned = in_array($s->fresh()->status, ['returned'], true);
+        NotificationService::notifyUser(
+            $s->user, 'DTR Submission', $label, $returned ? 'DTR returned for correction' : 'DTR period unlocked',
+            route('hr.my-dtr.index'), trim($reason),
+        );
     }
 
     /** @return int number of employees affected (or that would be, on a dry run) */

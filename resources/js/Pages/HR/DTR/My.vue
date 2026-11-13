@@ -557,7 +557,7 @@
 </template>
 
 <script setup>
-import { ref, computed, reactive } from 'vue'
+import { ref, computed, reactive, watch } from 'vue'
 import { Head, router, useForm } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppCard from '@/Components/AppCard.vue'
@@ -958,6 +958,7 @@ function leaveTitle(r) {
 
 const submitTo = ref(props.submission?.default_to ?? '')
 const submitting = ref(false)
+watch(() => props.submission, (s) => { submitTo.value = s?.default_to ?? '' })
 
 const fmtLong = (d) => d ? new Date(d + 'T00:00:00').toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' }) : ''
 

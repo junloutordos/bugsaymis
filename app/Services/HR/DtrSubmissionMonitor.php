@@ -7,6 +7,7 @@ use App\Models\FacultyLoading\AcademicUnit;
 use App\Models\FacultyLoading\SchoolYear;
 use App\Models\HR\DtrSubmission;
 use App\Models\User;
+use App\Services\PerformanceManagement\IPCRWorkflowService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -17,7 +18,7 @@ use Illuminate\Support\Collection;
  */
 class DtrSubmissionMonitor
 {
-    public function __construct(private DtrSubmissionService $svc) {}
+    public function __construct(private DtrSubmissionService $svc, private IPCRWorkflowService $workflow) {}
 
     public function isHr(User $viewer): bool
     {
@@ -45,12 +46,21 @@ class DtrSubmissionMonitor
             return null;
         }
 
-        return $q->where(function ($w) use ($divisionIds, $unitIds) {
+        // Teachers with no explicit unit are resolved to a head by office / teaching load; the head must see them too,
+        // because escalations are sent to whoever that resolver names.
+        $resolvedIds = $unitIds->isEmpty() ? collect() : User::employees()->where('status', 'active')
+            ->whereIn('emp_category', DtrSubmissionService::TEACHING)->whereNull('academic_unit_id')->get()
+            ->filter(fn (User $t) => $this->workflow->academicUnitHeadFor($t)?->id === $viewer->id)->pluck('id');
+
+        return $q->where(function ($w) use ($divisionIds, $unitIds, $resolvedIds) {
             if ($divisionIds->isNotEmpty()) {
                 $w->orWhereIn('division_id', $divisionIds);
             }
             if ($unitIds->isNotEmpty()) {
                 $w->orWhere(fn ($t) => $t->whereIn('academic_unit_id', $unitIds)->whereIn('emp_category', DtrSubmissionService::TEACHING));
+            }
+            if ($resolvedIds->isNotEmpty()) {
+                $w->orWhereIn('id', $resolvedIds);
             }
         });
     }
@@ -74,6 +84,7 @@ class DtrSubmissionMonitor
         $today = ($asOf ?? now())->copy()->startOfDay();
         $subs = DtrSubmission::whereIn('user_id', $employees->pluck('id'))->get()->groupBy('user_id');
         $this->svc->preloadHolidays();
+        $this->svc->preloadHires($employees->pluck('id'));
 
         $rows = $employees->map(function (User $u) use ($subs, $today, $group) {
             $g = $this->svc->groupFor($u);
@@ -129,6 +140,7 @@ class DtrSubmissionMonitor
         })->filter()->values();
 
         $this->svc->flushHolidays();
+        $this->svc->flushHires();
 
         return $rows;
     }

@@ -48,7 +48,7 @@ class DtrSubmissionSubmitTest extends TestCase
 
     public function test_plantilla_submits_month_with_no_penned_entries(): void
     {
-        Carbon::setTestNow('2026-11-30 17:00:00');
+        Carbon::setTestNow('2026-12-01 09:00:00');
         $u = $this->employee('Plantilla Non-Teaching');
         $a = $this->record($u, '2026-11-02');
         $b = $this->record($u, '2026-11-03');
