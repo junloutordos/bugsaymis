@@ -130,7 +130,7 @@ function reject() {
               <div v-else class="flex shrink-0 gap-3 text-sm">
                 <label class="flex items-center gap-1.5"><input v-model="u.status" type="radio" value="excused" /> Excused</label>
                 <label class="flex items-center gap-1.5"><input v-model="u.status" type="radio" value="unexcused" /> Unexcused</label>
-                <label class="flex items-center gap-1.5"><input v-model="u.status" type="radio" value="rejected" /> Not approved</label>
+                <label class="flex items-center gap-1.5"><input v-model="u.status" type="radio" value="rejected" /> Returned</label>
               </div>
             </div>
             <div v-if="!u.resolved && u.status === 'unexcused'" class="mt-2">
@@ -144,11 +144,11 @@ function reject() {
               <input v-if="u.reason === 'others'" v-model="u.other" type="text" maxlength="255" placeholder="Specify the reason" class="app-input mt-2" />
             </div>
             <div v-else-if="!u.resolved && u.status === 'rejected'" class="mt-2">
-              <input v-model="u.note" type="text" maxlength="255" placeholder="Why this date is not approved (shown to the student)" class="app-input" />
+              <input v-model="u.note" type="text" maxlength="255" placeholder="Remarks to the student: what is missing or must be corrected (required)" class="app-input" />
             </div>
           </div>
         </div>
-        <p v-if="openUnits.length && !approvedCount" class="mt-2 text-xs text-amber-600">Every date is marked Not approved. Use Reject to decline the whole request.</p>
+        <p v-if="openUnits.length && !approvedCount" class="mt-2 text-xs text-amber-600">Every date is marked Returned. Use Return to send the whole request back.</p>
       </div>
 
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -166,7 +166,7 @@ function reject() {
         </div>
       </div>
       <div>
-        <label class="app-label">Note to student (required to reject the whole request)</label>
+        <label class="app-label">Remarks to student (required to return the whole request)</label>
         <input v-model="note" type="text" maxlength="255" class="app-input" />
       </div>
 
@@ -177,7 +177,7 @@ function reject() {
 
     <template #footer>
       <AppButton variant="secondary" @click="emit('close')">Cancel</AppButton>
-      <AppButton variant="secondary" :loading="submitting" :disabled="!note.trim()" @click="reject">Reject</AppButton>
+      <AppButton variant="secondary" :loading="submitting" :disabled="!note.trim()" @click="reject">Return</AppButton>
       <AppButton :loading="submitting" :disabled="invalid || missingPin" @click="approve">{{ signNow ? 'Approve, issue & sign' : 'Approve & issue' }}</AppButton>
     </template>
   </AppModal>

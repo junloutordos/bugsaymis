@@ -27,7 +27,7 @@ class AdmissionSlipRequestController extends Controller
             // The single excused_status is the legacy uniform form: needed only when no per-date `decisions` list is sent.
             // An empty list is valid (every date already covered, nothing to decide); `required_without` treated it as missing (ERR-2026-0202).
             'excused_status' => [\Illuminate\Validation\Rule::requiredIf(fn () => ! is_array($request->input('decisions'))), 'nullable', 'in:excused,unexcused'],
-            // Per-date determinations (Excused / Unexcused / Not approved). The service refuses an empty list while any date is still open.
+            // Per-date determinations (Excused / Unexcused / Returned). The service refuses an empty list while any date is still open.
             'decisions' => ['nullable', 'array'],
             'decisions.*.key' => ['required_with:decisions', 'string', 'max:100'],
             'decisions.*.action' => ['required_with:decisions', 'in:approve,reject'],
@@ -77,7 +77,7 @@ class AdmissionSlipRequestController extends Controller
             return $this->flashBusinessError($e);
         }
 
-        return back()->with('success', 'Request rejected.');
+        return back()->with('success', 'Request returned to the student.');
     }
 
     /** Business-rule 422s (already reviewed, items resolved…) surface as a flash message, not Inertia's raw error page. */

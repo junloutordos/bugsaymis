@@ -100,9 +100,11 @@ const fmtDate = (d) => d
 const statusMeta = (s) => ({
     pending:   { label: 'Pending',   cls: 'bg-amber-100 text-amber-700' },
     approved:  { label: 'Approved',  cls: 'bg-emerald-100 text-emerald-700' },
-    rejected:  { label: 'Rejected',  cls: 'bg-rose-100 text-rose-700' },
+    rejected:  { label: 'Returned',  cls: 'bg-amber-100 text-amber-700' },
     cancelled: { label: 'Cancelled', cls: 'bg-slate-100 text-slate-600' },
 }[s] || { label: s, cls: 'bg-slate-100 text-slate-500' })
+
+const outcomeLabel = (o) => (o === 'rejected' ? 'returned' : o.replace('_', ' '))
 
 const excusedMeta = (s) => s === 'excused'
     ? { label: 'Excused', cls: 'bg-emerald-100 text-emerald-700' }
@@ -161,10 +163,15 @@ const excusedMeta = (s) => s === 'excused'
                         </div>
                         <ul class="text-xs text-slate-500 space-y-0.5">
                             <li v-for="(it, n) in r.items" :key="n">
-                                {{ it.label }} · {{ fmtDate(it.date) }}<template v-if="it.outcome"> — <span class="capitalize">{{ it.outcome.replace('_', ' ') }}</span></template><template v-if="it.note"> ({{ it.note }})</template>
+                                {{ it.label }} · {{ fmtDate(it.date) }}<template v-if="it.outcome"> — <span class="capitalize">{{ outcomeLabel(it.outcome) }}</span></template><template v-if="it.note"> <span class="text-amber-700">({{ it.note }})</span></template>
                             </li>
                         </ul>
-                        <p v-if="r.decision_note" class="text-xs text-slate-500 bg-slate-50 rounded-lg px-3 py-2">{{ r.decision_note }}</p>
+                        <p v-if="r.decision_note" class="text-xs rounded-lg px-3 py-2" :class="r.status === 'rejected' ? 'text-amber-800 bg-amber-50' : 'text-slate-500 bg-slate-50'">
+                            <span v-if="r.status === 'rejected'" class="font-semibold">Remarks: </span>{{ r.decision_note }}
+                        </p>
+                        <p v-if="r.status === 'rejected' || r.items.some((it) => it.outcome === 'rejected')" class="text-xs text-slate-500">
+                            Correct or submit what is missing, then file a new request for the returned dates.
+                        </p>
                         <div class="flex items-center justify-between gap-3 text-xs text-slate-400">
                             <span>Filed {{ fmtDate(r.created_at) }}</span>
                             <span class="flex items-center gap-3">
