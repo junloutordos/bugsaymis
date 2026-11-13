@@ -426,7 +426,7 @@ class DocumentTrackingController extends Controller
             'counts'          => $counts,
             'switchMine'      => $switchMine,
             'stageCounts'     => $stageCounts,
-            'documentTypes'   => fn() => DocumentType::where('is_active', true)->orderBy('name')
+            'documentTypes'   => fn() => DocumentType::where('is_active', true)->whereNotIn('code', \App\Services\HR\DtrDocumentTypes::CODES)->orderBy('name')
                                     ->with(['routingSteps.office', 'routingSteps.assignedUser'])
                                     ->get(['id', 'name', 'code', 'routing_type', 'applicable_to', 'lead_time_hours', 'requires_calendar']),
             'users'           => fn() => User::employees()->where('status', '<>', 'inactive')->orderBy('name')->get(['id', 'name', 'email', 'office_id']),
@@ -969,7 +969,7 @@ class DocumentTrackingController extends Controller
             'document'              => $this->formatDoc($document),
             'users'                 => User::employees()->where('status', '<>', 'inactive')->orderBy('name')->get(['id', 'name', 'email', 'office_id']),
             'offices'               => \App\Models\Office::orderBy('name')->get(['id', 'name']),
-            'documentTypes'         => DocumentType::where('is_active', true)->orderBy('name')->get(['id', 'name', 'code', 'applicable_to', 'requires_calendar']),
+            'documentTypes'         => DocumentType::where('is_active', true)->whereNotIn('code', \App\Services\HR\DtrDocumentTypes::CODES)->orderBy('name')->get(['id', 'name', 'code', 'applicable_to', 'requires_calendar']),
             'isAdmin'               => $isAdmin,
             'currentUserId'         => $user->id,
             'routingChain'          => $routingChain,

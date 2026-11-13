@@ -5,6 +5,7 @@ namespace App\Services\HR;
 use App\Models\Division;
 use App\Models\Document;
 use App\Models\DocumentRouting;
+use App\Models\DocumentTypeRoutingStep;
 use App\Models\FacultyLoading\AcademicUnit;
 use App\Models\FacultyLoading\SchoolYear;
 use App\Models\HR\DtrSubmission;
@@ -87,9 +88,9 @@ class DtrSubmissionMonitor
         $subs = DtrSubmission::whereIn('user_id', $employees->pluck('id'))->get()->groupBy('user_id');
         $this->svc->preloadHolidays();
         $this->svc->preloadHires($employees->pluck('id'));
-        [$documents, $pendingRoutings, $ocdIds] = $this->printedContext($subs);
+        [$documents, $pendingRoutings, $ocdIds, $steps] = $this->printedContext($subs);
 
-        $rows = $employees->map(function (User $u) use ($subs, $today, $group, $documents, $pendingRoutings, $ocdIds) {
+        $rows = $employees->map(function (User $u) use ($subs, $today, $group, $documents, $pendingRoutings, $ocdIds, $steps) {
             $g = $this->svc->groupFor($u);
             if (! $g || ($group && $g !== $group)) {
                 return null;
@@ -104,6 +105,10 @@ class DtrSubmissionMonitor
             $returned = $mine->first(fn ($r) => $r->status === 'returned' && $r->date_from->isSameDay($period['from']));
             $pending = $mine->where('status', 'submitted')->sortByDesc('date_to')->first();
             $last = $mine->whereIn('status', ['submitted', 'approved'])->sortByDesc('date_to')->first();
+            // The printed DTR to show is the oldest period whose printed DTR is not completed yet, so a later
+            // submission never hides an older one that is still stalled or was never filed.
+            $printable = $mine->whereIn('status', ['submitted', 'approved'])->sortBy('date_to');
+            $printedSub = $printable->first(fn ($r) => ! ($r->document_id && $documents->get($r->document_id)?->overall_status === 'Completed')) ?? $printable->last();
             $current = $mine->first(fn ($r) => $r->date_from->isSameDay($period['from']));
 
             $daysOverdue = $today->gt($due) ? (int) $due->diffInDays($today) : 0;
@@ -139,7 +144,7 @@ class DtrSubmissionMonitor
                 'last_status'     => $last?->status,
                 'late_days'       => (int) ($last?->late_days ?? 0),
                 'unlocked_at'     => $current?->unlocked_at?->toDateTimeString(),
-            ] + $this->printedFields($last, $documents, $pendingRoutings, $ocdIds, $today);
+            ] + $this->printedFields($printedSub, $documents, $pendingRoutings, $ocdIds, $steps, $today);
         })->filter()->values();
 
         $this->svc->flushHolidays();
@@ -151,24 +156,29 @@ class DtrSubmissionMonitor
     /**
      * One query each for the documents, their pending routings and the OCD holders on this page (never per employee).
      *
-     * @return array{0: Collection<int, Document>, 1: Collection<int, Collection<int, DocumentRouting>>, 2: Collection<int, int>}
+     * @return array{0: Collection<int, Document>, 1: Collection<int, Collection<int, DocumentRouting>>, 2: Collection<int, int>, 3: Collection<string, DocumentTypeRoutingStep>}
      */
     private function printedContext(Collection $subsByUser): array
     {
         $ids = $subsByUser->flatten(1)->whereIn('status', ['submitted', 'approved'])->pluck('document_id')->filter()->unique()->values();
         if ($ids->isEmpty()) {
-            return [collect(), collect(), collect()];
+            return [collect(), collect(), collect(), collect()];
         }
 
+        $documents = Document::whereIn('id', $ids)->get(['id', 'tracking_no', 'overall_status', 'document_type_id'])->keyBy('id');
+
         return [
-            Document::whereIn('id', $ids)->get(['id', 'tracking_no', 'overall_status'])->keyBy('id'),
-            DocumentRouting::whereIn('document_id', $ids)->where('status', 'Pending')->with('receiver:id,name')->orderBy('due_at')->get()->groupBy('document_id'),
+            $documents,
+            // A step the holder has "Received" but not yet decided is still theirs to act on.
+            DocumentRouting::whereIn('document_id', $ids)->whereIn('status', ['Pending', 'Received'])->with('receiver:id,name')->orderBy('due_at')->get()->groupBy('document_id'),
             User::havingRole('OCD')->pluck('users.id'),
+            DocumentTypeRoutingStep::whereIn('document_type_id', $documents->pluck('document_type_id')->unique())->get()
+                ->keyBy(fn ($st) => $st->document_type_id . '-' . $st->step_order),
         ];
     }
 
     /** @return array<string, mixed> */
-    private function printedFields(?DtrSubmission $last, Collection $documents, Collection $pending, Collection $ocdIds, Carbon $today): array
+    private function printedFields(?DtrSubmission $last, Collection $documents, Collection $pending, Collection $ocdIds, Collection $steps, Carbon $today): array
     {
         $none = [
             'printed_submission_id' => $last?->id, 'printed_document_id' => null, 'printed_tracking_no' => null, 'printed_stage' => null,
@@ -187,13 +197,23 @@ class DtrSubmissionMonitor
 
         $routings = $pending->get($doc->id, collect());
         $first = $routings->first();
+        // Keyed on the routing step's receiver mode, which does not change when an admin renames a label.
+        $step = $first ? $steps->get($doc->document_type_id . '-' . $first->sequence) : null;
+        $kind = match (true) {
+            $step?->receiver_mode === 'filer_academic_unit_head'                                  => 'unit_head',
+            $step?->receiver_mode === 'role' && $step->role_name === 'HR'                         => 'hr',
+            in_array($step?->receiver_mode, ['filer_division_chief_or_ocd', 'filer_division_chief'], true) => 'chief',
+            $step === null && $first?->step_label === 'Endorse'                                   => 'unit_head',
+            $step === null && $first?->step_label === 'Receive for payroll processing'            => 'hr',
+            default                                                                               => 'chief',
+        };
         $stage = match (true) {
             $doc->overall_status === 'Completed'                                  => 'completed',
             in_array($doc->overall_status, ['Rejected', 'Cancelled'], true)       => 'rejected',
             $doc->overall_status === 'Returned'                                   => 'returned',
             ! $first                                                              => 'in_transit',
-            $first->step_label === 'Endorse'                                      => 'with_unit_head',
-            $first->step_label === 'Receive for payroll processing'               => 'at_hr',
+            $kind === 'unit_head'                                                 => 'with_unit_head',
+            $kind === 'hr'                                                        => 'at_hr',
             $ocdIds->contains($first->receiver_id)                                => 'with_ocd',
             default                                                               => 'with_division_chief',
         };
