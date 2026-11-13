@@ -2585,6 +2585,7 @@ Route::middleware(['auth', 'verified'])->prefix('hr')->name('hr.')->group(functi
     // ── DTR period submissions (HR actions) ──────────────────────────────────
     Route::prefix('dtr-submissions')->name('dtr-submissions.')->group(function () {
         $c = \App\Http\Controllers\HR\DtrSubmissionController::class;
+        Route::get('/', [$c, 'index'])->name('index');
         Route::post('/lock', [$c, 'lock'])->name('lock');
         Route::post('/bulk-lock', [$c, 'bulkLock'])->name('bulk-lock');
         Route::post('/bulk-unlock', [$c, 'bulkUnlock'])->name('bulk-unlock');

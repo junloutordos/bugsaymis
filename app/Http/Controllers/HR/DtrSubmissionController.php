@@ -7,13 +7,32 @@ use App\Models\HR\DtrSubmission;
 use App\Models\HR\DtrSubmissionSetting;
 use App\Models\User;
 use App\Services\HR\DtrSubmissionService;
+use App\Services\HR\DtrSubmissionMonitor;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 
 class DtrSubmissionController extends Controller
 {
     public function __construct(private DtrSubmissionService $svc) {}
+
+    public function index(Request $request, DtrSubmissionMonitor $monitor)
+    {
+        $viewer = Auth::user();
+        abort_unless($monitor->canView($viewer), 403);
+
+        $group = in_array($request->query('group'), ['plantilla', 'non_plantilla'], true) ? $request->query('group') : null;
+        $rows = $monitor->rows($viewer, $group);
+
+        return Inertia::render('HR/DTR/Submissions', [
+            'rows'      => $rows,
+            'counts'    => $monitor->counts($rows),
+            'group'     => $group,
+            'canManage' => $viewer->hasPermission('hr.dtr.manage') || $viewer->isSuperAdmin(),
+            'settings'  => DtrSubmissionSetting::all()->keyBy('group'),
+        ]);
+    }
 
     public function approve(DtrSubmission $submission)
     {

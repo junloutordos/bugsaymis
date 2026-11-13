@@ -8,6 +8,7 @@ use App\Models\HR\DtrSubmissionSetting;
 use App\Models\HR\Holiday;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -25,6 +26,19 @@ class DtrSubmissionService
     /** @var array<string, DtrSubmissionSetting> */
     private array $settings = [];
 
+    /** Holiday rows preloaded for bulk callers (the monitor); null = query on every call. */
+    private ?Collection $holidayCache = null;
+
+    public function preloadHolidays(): void
+    {
+        $this->holidayCache = Holiday::where('is_active', true)->get();
+    }
+
+    public function flushHolidays(): void
+    {
+        $this->holidayCache = null;
+    }
+
     public function groupFor(User $u): ?string
     {
         return match (true) {
@@ -40,10 +54,12 @@ class DtrSubmissionService
     }
 
     /** Last day already covered by a submitted/approved period; the day before `required_from` when none. */
-    public function coveredThrough(User $u): Carbon
+    public function coveredThrough(User $u, ?Collection $rows = null): Carbon
     {
         $group = $this->groupFor($u);
-        $last = DtrSubmission::where('user_id', $u->id)->whereIn('status', ['submitted', 'approved'])->max('date_to');
+        $last = $rows
+            ? $rows->whereIn('status', ['submitted', 'approved'])->map(fn ($r) => $r->date_to)->max()
+            : DtrSubmission::where('user_id', $u->id)->whereIn('status', ['submitted', 'approved'])->max('date_to');
 
         return $last
             ? Carbon::parse($last)->startOfDay()
@@ -51,13 +67,13 @@ class DtrSubmissionService
     }
 
     /** @return array{from:Carbon,to:?Carbon,group:string}|null */
-    public function nextPeriod(User $u): ?array
+    public function nextPeriod(User $u, ?Collection $rows = null): ?array
     {
         $group = $this->groupFor($u);
         if (! $group) {
             return null;
         }
-        $from = $this->coveredThrough($u)->addDay();
+        $from = $this->coveredThrough($u, $rows)->addDay();
 
         return [
             'from'  => $from,
@@ -67,31 +83,31 @@ class DtrSubmissionService
     }
 
     /** End of the period the due/lock dates count from (non-plantilla: the expected cycle after the last covered day). */
-    public function referenceEnd(User $u): Carbon
+    public function referenceEnd(User $u, ?Collection $rows = null): Carbon
     {
-        $p = $this->nextPeriod($u);
+        $p = $this->nextPeriod($u, $rows);
 
         return $p['to'] ?? $p['from']->copy()->addDays($this->settings($p['group'])->expected_cycle_days - 1);
     }
 
-    public function dueDate(User $u): Carbon
+    public function dueDate(User $u, ?Collection $rows = null): Carbon
     {
         $group = $this->groupFor($u);
 
-        return $this->referenceEnd($u)->addDays($this->settings($group)->due_days_after_period_end);
+        return $this->referenceEnd($u, $rows)->addDays($this->settings($group)->due_days_after_period_end);
     }
 
-    public function lockDate(User $u): Carbon
+    public function lockDate(User $u, ?Collection $rows = null): Carbon
     {
         $group = $this->groupFor($u);
 
-        return $this->addWorkingDays($this->referenceEnd($u), $this->settings($group)->auto_lock_working_days, $u->emp_category);
+        return $this->addWorkingDays($this->referenceEnd($u, $rows), $this->settings($group)->auto_lock_working_days, $u->emp_category);
     }
 
     /** Skips Saturdays, Sundays and whole-day holidays that apply to the category. */
     public function addWorkingDays(Carbon $from, int $n, ?string $empCategory = null): Carbon
     {
-        $holidays = Holiday::where('is_active', true)->get()
+        $holidays = ($this->holidayCache ?? Holiday::where('is_active', true)->get())
             ->filter(fn (Holiday $h) => $h->excusesWork() && ! $h->isPartial() && $h->appliesToEmployee($empCategory));
 
         $d = $from->copy();
