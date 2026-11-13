@@ -52,6 +52,13 @@ class HazardReportRosterFilterTest extends TestCase
         $this->assertNotContains($user->id, $this->rosterIds());
     }
 
+    public function test_user_with_placeholder_zero_badge_is_excluded(): void
+    {
+        $user = $this->employee(['badge_id' => '0']);
+
+        $this->assertNotContains($user->id, $this->rosterIds());
+    }
+
     public function test_user_on_study_leave_is_excluded(): void
     {
         $user = $this->employee(['on_study_leave' => true]);
