@@ -2579,8 +2579,26 @@ Route::middleware(['auth', 'verified'])->prefix('hr')->name('hr.')->group(functi
         ->name('my-dtr.penned');
     Route::post('/my-dtr/submit-penned', [\App\Http\Controllers\HR\DtrRecordController::class, 'submitPenned'])
         ->name('my-dtr.submit-penned');
+    Route::post('/my-dtr/file-printed', [\App\Http\Controllers\HR\DtrRecordController::class, 'filePrinted'])
+        ->name('my-dtr.file-printed');
     Route::post('/my-dtr/generate-advance', [\App\Http\Controllers\HR\DtrRecordController::class, 'myGenerateAdvance'])
         ->name('my-dtr.generate-advance');
+
+    // ── DTR period submissions (HR actions) ──────────────────────────────────
+    Route::prefix('dtr-submissions')->name('dtr-submissions.')->group(function () {
+        $c = \App\Http\Controllers\HR\DtrSubmissionController::class;
+        Route::get('/', [$c, 'index'])->name('index');
+        Route::post('/remind', [$c, 'remind'])->name('remind');
+        Route::post('/lock', [$c, 'lock'])->name('lock');
+        Route::post('/bulk-lock', [$c, 'bulkLock'])->name('bulk-lock');
+        Route::post('/bulk-unlock', [$c, 'bulkUnlock'])->name('bulk-unlock');
+        Route::put('/settings/{group}', [$c, 'settings'])->name('settings');
+        Route::post('/{submission}/approve', [$c, 'approve'])->whereNumber('submission')->name('approve');
+        Route::post('/{submission}/unlock', [$c, 'unlock'])->whereNumber('submission')->name('unlock');
+        Route::patch('/{submission}/adjust', [$c, 'adjust'])->whereNumber('submission')->name('adjust');
+        Route::post('/{submission}/printed-receipt', [$c, 'recordReceipt'])->whereNumber('submission')->name('printed-receipt');
+        Route::delete('/{submission}/printed-receipt', [$c, 'clearReceipt'])->whereNumber('submission')->name('printed-receipt.clear');
+    });
 
     // ── DTR Records ───────────────────────────────────────────────────────────
     Route::get('/dtr', [\App\Http\Controllers\HR\DtrRecordController::class, 'index'])

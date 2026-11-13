@@ -241,7 +241,76 @@ class DtrRecordController extends Controller
             'hasPenned'      => $hasPenned,
             'allSubmitted'   => $allSubmitted,
             'advanceRecord'  => $advanceRecord,
+            'submission'     => $this->mySubmission($user),
+            'canMonitor'     => app(\App\Services\HR\DtrSubmissionMonitor::class)->canView($user),
+            'lockedRanges'   => \App\Models\HR\DtrSubmission::where('user_id', $user->id)->whereNotNull('locked_at')
+                ->get(['date_from', 'date_to'])
+                ->map(fn ($r) => ['from' => $r->date_from->toDateString(), 'to' => $r->date_to->toDateString()])->values(),
         ]);
+    }
+
+    /** Employee files the signed, printed DTR for a submitted period as a Document Tracking document. */
+    public function filePrinted(Request $request, \App\Services\HR\DtrPrintedSubmissionService $printed)
+    {
+        $this->authorize('dtr.view_own');
+
+        $data = $request->validate([
+            'submission_id'      => 'required|integer|exists:dtr_submissions,id',
+            'scan'               => 'required|array',
+            'scan.name'          => 'required|string|max:255',
+            'scan.data_uri'      => 'required|string|max:12000000',
+            'extras'             => 'nullable|array|max:5',
+            'extras.*.name'      => 'required|string|max:255',
+            'extras.*.data_uri'  => 'required|string|max:12000000',
+        ]);
+
+        try {
+            $doc = $printed->file(Auth::user(), \App\Models\HR\DtrSubmission::findOrFail($data['submission_id']), $data['scan'], $data['extras'] ?? []);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return back()->with('error', collect($e->errors())->flatten()->first());
+        }
+
+        return back()->with('success', "Printed DTR filed as {$doc->tracking_no}.");
+    }
+
+    /** Where the employee stands on the DTR period they must submit next (null when their category does not submit). */
+    private function mySubmission(User $user): ?array
+    {
+        $svc = app(\App\Services\HR\DtrSubmissionService::class);
+        $row = app(\App\Services\HR\DtrSubmissionMonitor::class)->rowsFor(collect([$user]))->first();
+        if (! $row) {
+            return null;
+        }
+
+        $today = now()->startOfDay();
+        $from = Carbon::parse($row['period_from']);
+        $isPlantilla = $row['group'] === 'plantilla';
+        $ended = $isPlantilla ? $today->gt(Carbon::parse($row['period_to'])) : $from->lte($today);
+
+        $reason = match (true) {
+            $row['locked']     => 'This period is locked. Ask HR to unlock it.',
+            ! $ended           => $isPlantilla ? 'You can submit after the month ends.' : 'Your next period has not started yet.',
+            default            => null,
+        };
+
+        $printed = $row['printed_stage'] === null ? null : [
+            'submission_id' => $row['printed_submission_id'],
+            'stage'         => $row['printed_stage'],
+            'holder'        => $row['printed_holder'],
+            'tracking_no'   => $row['printed_tracking_no'],
+            'document_url'  => $row['printed_document_id'] ? route('document-tracking.show', $row['printed_document_id']) : null,
+            'period_from'   => $row['last_from'],
+            'period_to'     => $row['last_to'],
+            'received_at'   => $row['printed_received_at'],
+            'can_file'      => in_array($row['printed_stage'], ['not_filed', 'rejected'], true),
+        ];
+
+        return $row + [
+            'printed'    => $printed,
+            'can_submit' => $reason === null,
+            'reason'     => $reason,
+            'default_to' => $isPlantilla ? $row['period_to'] : min($today->toDateString(), $from->copy()->addDays(14)->toDateString()),
+        ];
     }
 
     public function myDtrChecklist(Request $request)
@@ -332,6 +401,10 @@ class DtrRecordController extends Controller
 
         if ($record->penned_submitted_at) {
             return back()->with('error', 'Penned entries have already been submitted for this record. Contact HR to unlock.');
+        }
+
+        if (app(\App\Services\HR\DtrSubmissionService::class)->isPennedLocked($record->user_id, Carbon::parse($record->work_date)->toDateString())) {
+            return back()->with('error', 'This period is locked. Ask HR to unlock it.');
         }
 
         // Block penned entries for dates more than one day ahead (only advance records within
@@ -425,27 +498,23 @@ class DtrRecordController extends Controller
      * Marks every record in the month as penned_submitted, blocking further
      * employee edits. HR / Administrator can reset via unlockPenned().
      */
-    public function submitPenned(Request $request)
+    public function submitPenned(Request $request, \App\Services\HR\DtrSubmissionService $submissions)
     {
         $this->authorize('dtr.view_own');
 
-        $user  = Auth::user();
-        $month = $request->input('month', now()->format('Y-m'));
-        [$y, $m] = explode('-', $month);
+        $data = $request->validate([
+            'date_from' => 'nullable|date_format:Y-m-d',
+            'date_to'   => 'nullable|date_format:Y-m-d',
+        ]);
 
-        // Advance records are excluded — they remain editable until the actual date arrives
-        $updated = DtrRecord::where('user_id', $user->id)
-            ->whereYear('work_date', $y)
-            ->whereMonth('work_date', $m)
-            ->where('is_locked', false)
-            ->where('is_advance', false)
-            ->whereNull('penned_submitted_at')
-            ->update([
-                'penned_submitted_at' => now(),
-                'penned_submitted_by' => $user->id,
-            ]);
+        try {
+            $sub = $submissions->submit(Auth::user(), $data['date_from'] ?? null, $data['date_to'] ?? null);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return back()->with('error', collect($e->errors())->flatten()->first());
+        }
 
-        return back()->with('success', "Penned entries submitted and locked for {$month}. HR has been notified.");
+        return back()->with('success', 'Penned entries submitted for '
+            . $sub->date_from->format('M j, Y') . ' – ' . $sub->date_to->format('M j, Y') . '. HR has been notified.');
     }
 
     /**
@@ -460,6 +529,14 @@ class DtrRecordController extends Controller
 
         $month = $request->input('month', now()->format('Y-m'));
         [$y, $m] = explode('-', $month);
+
+        $periods = $this->submissionsInMonth($user, $y, $m);
+        if ($periods->isNotEmpty()) {
+            $svc = app(\App\Services\HR\DtrSubmissionService::class);
+            $periods->each(fn ($s) => $svc->unlock($s, Auth::user(), 'Unlocked via the month action'));
+
+            return back()->with('success', "Penned entries unlocked for {$user->name} — {$month}.");
+        }
 
         DtrRecord::where('user_id', $user->id)
             ->whereYear('work_date', $y)
@@ -489,6 +566,14 @@ class DtrRecordController extends Controller
 
         $month = $request->input('month', now()->format('Y-m'));
         [$y, $m] = explode('-', $month);
+
+        $periods = $this->submissionsInMonth($user, $y, $m)->where('status', 'submitted');
+        if ($periods->isNotEmpty()) {
+            $svc = app(\App\Services\HR\DtrSubmissionService::class);
+            $periods->each(fn ($s) => $svc->approve($s, Auth::user()));
+
+            return back()->with('success', "Penned entries approved for {$user->name} — {$month}.");
+        }
 
         DtrRecord::where('user_id', $user->id)
             ->whereYear('work_date', $y)
@@ -1095,6 +1180,16 @@ class DtrRecordController extends Controller
     }
 
     // ── Private helpers ────────────────────────────────────────────────────────
+
+    /** Period submissions that overlap a calendar month (the legacy month-based actions delegate to these). */
+    private function submissionsInMonth(User $user, $y, $m)
+    {
+        $from = Carbon::create((int) $y, (int) $m, 1)->toDateString();
+        $to   = Carbon::create((int) $y, (int) $m, 1)->endOfMonth()->toDateString();
+
+        return \App\Models\HR\DtrSubmission::where('user_id', $user->id)
+            ->where('date_from', '<=', $to)->where('date_to', '>=', $from)->get();
+    }
 
     /**
      * Load WFH attendances for the user/month, keyed by date string.

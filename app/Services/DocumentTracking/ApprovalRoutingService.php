@@ -43,6 +43,43 @@ class ApprovalRoutingService
             return $chief->id === $filer->id ? $this->skipped() : $this->ok(collect([$chief]));
         }
 
+        if ($mode === 'filer_division_chief_or_ocd') {
+            $division = $filer->division;
+            if (! $division) {
+                return $this->problem('The filer has no division, so the Division Chief cannot be determined. Ask HR or MIS to set it.');
+            }
+            $chief = $division->divisionchief;
+            if (! $chief || $chief->status === 'inactive') {
+                return $this->problem("{$division->division_name} has no active Division Chief assigned. Ask HR or MIS to set it.");
+            }
+            if ($chief->id !== $filer->id) {
+                return $this->ok(collect([$chief]));
+            }
+
+            // A Division Chief's own request has no chief above them in the division: the Campus Director (OCD) decides it.
+            $ocd = User::havingRole('OCD')->where('status', '<>', 'inactive')->get()->reject(fn ($u) => $u->id === $filer->id)->values();
+
+            return $ocd->isEmpty() ? $this->problem('Nobody holds the OCD role.') : $this->ok($ocd);
+        }
+
+        if ($mode === 'filer_academic_unit_head') {
+            $head = app(\App\Services\PerformanceManagement\IPCRWorkflowService::class)->academicUnitHeadFor($filer);
+            if ($head && $head->id === $filer->id) {
+                return $this->skipped();
+            }
+            if (! $head) {
+                // A Division Chief (or anyone who heads a unit) has no unit head above them: the step simply does not apply.
+                return \App\Models\Division::where('division_chief_id', $filer->id)->exists()
+                    ? $this->skipped()
+                    : $this->problem('No Academic Unit Head is set for your unit. Ask HR or the Registrar to set it.');
+            }
+            if ($head->status === 'inactive') {
+                return $this->problem('Your Academic Unit Head is inactive. Ask HR or the Registrar to update it.');
+            }
+
+            return $this->ok(collect([$head]));
+        }
+
         if ($mode === 'role' || (! $step->assigned_user_id && $step->role_name)) {
             $holders = User::havingRole($step->role_name)->where('status', '<>', 'inactive')->get();
             $others = $holders->reject(fn ($u) => $u->id === $filer->id)->values();

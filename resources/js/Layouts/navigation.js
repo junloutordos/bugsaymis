@@ -557,6 +557,14 @@ export const menuItems = [
         permissions: ["dtr.view_own"],
       },
       {
+        label: "DTR Submissions",
+        routeName: "hr.dtr-submissions.index",
+        href: route('hr.dtr-submissions.index'),
+        icon: ClipboardDocumentCheckIcon,
+        permissions: ["hr.dtr.view"],
+        orRoles: ["DivisionChief"],
+      },
+      {
         label: "DTR Records",
         routeName: "hr.dtr.index",
         href: route('hr.dtr.index'),

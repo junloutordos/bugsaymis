@@ -104,6 +104,12 @@ class AuthController extends Controller
             'pisaysystemID' => ['required', 'string', 'max:20'],
         ]);
 
+        if ($locked = StudentGoogleLinkGuard::lockedOut($googleEmail)) {
+            $this->audit('auth.link', null, $googleEmail, 'denied', ['reason' => 'locked_out']);
+
+            return back()->withErrors(['pisaysystemID' => $locked]);
+        }
+
         $pisayID = trim($validated['pisaysystemID']);
 
         $student = DB::table('students')
@@ -112,6 +118,7 @@ class AuthController extends Controller
             ->first();
 
         if (! $student) {
+            StudentGoogleLinkGuard::recordFailure($googleEmail);
             $this->audit('auth.link', null, $googleEmail, 'failed', ['reason' => 'no_active_student', 'pisaysystemID' => $pisayID]);
 
             return back()->withErrors([
@@ -122,6 +129,7 @@ class AuthController extends Controller
         $mismatch = StudentGoogleLinkGuard::checkMismatch($student, $googleEmail);
 
         if ($mismatch) {
+            StudentGoogleLinkGuard::recordFailure($googleEmail);
             $this->audit('auth.link', $student, $googleEmail, 'denied', ['reason' => 'email_mismatch']);
 
             return back()->withErrors(['pisaysystemID' => $mismatch]);
@@ -134,6 +142,7 @@ class AuthController extends Controller
             ->exists();
 
         if ($existingLink) {
+            StudentGoogleLinkGuard::recordFailure($googleEmail);
             $this->audit('auth.link', $student, $googleEmail, 'denied', ['reason' => 'already_linked']);
 
             return back()->withErrors([
@@ -147,6 +156,7 @@ class AuthController extends Controller
         );
 
         StudentGoogleLinkGuard::backfillEmailIfBlank($student, $googleEmail);
+        StudentGoogleLinkGuard::clearFailures($googleEmail);
 
         session()->forget(['student_portal_google_email', 'student_portal_google_name']);
 
