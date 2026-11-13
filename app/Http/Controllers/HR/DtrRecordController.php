@@ -241,7 +241,38 @@ class DtrRecordController extends Controller
             'hasPenned'      => $hasPenned,
             'allSubmitted'   => $allSubmitted,
             'advanceRecord'  => $advanceRecord,
+            'submission'     => $this->mySubmission($user),
+            'lockedRanges'   => \App\Models\HR\DtrSubmission::where('user_id', $user->id)->whereNotNull('locked_at')
+                ->get(['date_from', 'date_to'])
+                ->map(fn ($r) => ['from' => $r->date_from->toDateString(), 'to' => $r->date_to->toDateString()])->values(),
         ]);
+    }
+
+    /** Where the employee stands on the DTR period they must submit next (null when their category does not submit). */
+    private function mySubmission(User $user): ?array
+    {
+        $svc = app(\App\Services\HR\DtrSubmissionService::class);
+        $row = app(\App\Services\HR\DtrSubmissionMonitor::class)->rowsFor(collect([$user]))->first();
+        if (! $row) {
+            return null;
+        }
+
+        $today = now()->startOfDay();
+        $from = Carbon::parse($row['period_from']);
+        $isPlantilla = $row['group'] === 'plantilla';
+        $ended = $isPlantilla ? $today->gte(Carbon::parse($row['period_to'])) : $from->lte($today);
+
+        $reason = match (true) {
+            $row['locked']     => 'This period is locked. Ask HR to unlock it.',
+            ! $ended           => $isPlantilla ? 'You can submit after the month ends.' : 'Your next period has not started yet.',
+            default            => null,
+        };
+
+        return $row + [
+            'can_submit' => $reason === null,
+            'reason'     => $reason,
+            'default_to' => $isPlantilla ? $row['period_to'] : min($today->toDateString(), $from->copy()->addDays(14)->toDateString()),
+        ];
     }
 
     public function myDtrChecklist(Request $request)

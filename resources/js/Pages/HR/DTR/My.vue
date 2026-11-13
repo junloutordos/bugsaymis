@@ -96,22 +96,35 @@
         </button>
       </div>
 
-      <!-- Submit Penned Entries Banner -->
-      <div v-if="hasPenned && !allSubmitted"
-           class="bg-amber-50 border border-amber-300 rounded-xl p-4 flex items-center justify-between gap-4">
-        <div>
-          <p class="text-sm font-semibold text-amber-800">You have pending penned entries</p>
-          <p class="text-xs text-amber-600 mt-0.5">Once you submit, your entries will be locked for review. HR/Admin can unlock if corrections are needed.</p>
-        </div>
-        <AppButton variant="warning" class="shrink-0" @click="confirmSubmitPenned">
-          <LockClosedIcon class="h-4 w-4" /> Submit & Lock
-        </AppButton>
-      </div>
+      <!-- DTR period submission -->
+      <div v-if="submission" class="rounded-xl border p-4" :class="submissionTone.box" data-help="dtr-submission">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div class="min-w-0">
+            <p class="text-sm font-semibold" :class="submissionTone.title">{{ submissionHeadline }}</p>
+            <p class="mt-0.5 text-xs" :class="submissionTone.text">{{ submissionDetail }}</p>
+          </div>
 
-      <div v-if="allSubmitted"
-           class="bg-success-50 border border-success-100 rounded-xl p-4 flex items-center gap-3 text-sm text-success-700">
-        <LockClosedIcon class="h-5 w-5 shrink-0 text-success-500" />
-        <span>Penned entries for <strong>{{ currentMonth }}</strong> have been submitted and are locked. Contact HR if corrections are needed.</span>
+          <div v-if="submission.can_submit"
+               class="flex flex-wrap items-end gap-2">
+            <template v-if="submission.group === 'non_plantilla'">
+              <div>
+                <label class="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">From</label>
+                <input type="date" :value="submission.period_from" disabled
+                  class="mt-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-sm text-slate-500" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">To</label>
+                <input v-model="submitTo" type="date" :min="submission.period_from" :max="todayStr"
+                  class="mt-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+            </template>
+            <AppButton variant="warning" class="shrink-0" :disabled="submitting || (submission.group === 'non_plantilla' && !submitTo)" @click="confirmSubmitPeriod">
+              <LockClosedIcon class="h-4 w-4" /> Submit DTR
+            </AppButton>
+          </div>
+        </div>
+        <p v-if="!submission.can_submit && submission.reason && !['submitted', 'approved'].includes(submission.state)"
+           class="mt-2 text-xs" :class="submissionTone.text">{{ submission.reason }}</p>
       </div>
 
       <!-- Summary Stats -->
@@ -573,6 +586,8 @@ const props = defineProps({
   hasPenned:      { type: Boolean, default: false },
   allSubmitted:   { type: Boolean, default: false },
   advanceRecord:  { type: Object, default: null },
+  submission:     { type: Object, default: null },
+  lockedRanges:   { type: Array, default: () => [] },
 })
 
 const currentMonth = ref(props.month)
@@ -698,6 +713,8 @@ function hasMissingSlots(r) {
 function penLockReason(r) {
   if (r.penned_submitted_at) return 'Submitted. Contact HR to unlock.'
   if (r.is_locked) return 'Locked by HR.'
+  const d = toDateStr(r.work_date)
+  if (props.lockedRanges.some(x => d >= x.from && d <= x.to)) return 'This period is locked. Ask HR to unlock it.'
   return ''
 }
 
@@ -935,24 +952,78 @@ function leaveTitle(r) {
 
 // ── Submit Penned Entries ─────────────────────────────────────────────────────
 
-async function confirmSubmitPenned() {
+const submitTo = ref(props.submission?.default_to ?? '')
+const submitting = ref(false)
+
+const fmtLong = (d) => d ? new Date(d + 'T00:00:00').toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' }) : ''
+
+const TONES = {
+  red:   { box: 'bg-danger-50 border-danger-100', title: 'text-danger-700', text: 'text-danger-600' },
+  amber: { box: 'bg-amber-50 border-amber-300', title: 'text-amber-800', text: 'text-amber-700' },
+  green: { box: 'bg-success-50 border-success-100', title: 'text-success-700', text: 'text-success-600' },
+  blue:  { box: 'bg-sky-50 border-sky-200', title: 'text-sky-800', text: 'text-sky-700' },
+  slate: { box: 'bg-white border-slate-200', title: 'text-slate-800', text: 'text-slate-500' },
+}
+
+const submissionTone = computed(() => {
+  const s = props.submission?.state
+  if (s === 'locked' || s === 'overdue') return TONES.red
+  if (s === 'returned' || s === 'due') return TONES.amber
+  if (s === 'approved') return TONES.green
+  if (s === 'submitted') return TONES.blue
+  return TONES.slate
+})
+
+const submissionHeadline = computed(() => {
+  const s = props.submission
+  if (!s) return ''
+  const label = `${fmtLong(s.period_from)} – ${fmtLong(s.period_to)}`
+  switch (s.state) {
+    case 'locked':    return `Locked: ${label}`
+    case 'overdue':   return `DTR overdue by ${s.days_overdue} day(s): ${label}`
+    case 'due':       return `DTR due ${fmtLong(s.due_date)}: ${label}`
+    case 'returned':  return `HR returned your DTR for correction: ${label}`
+    case 'submitted': return `Submitted: ${fmtLong(s.last_from)} – ${fmtLong(s.last_to)}`
+    case 'approved':  return `Approved: ${fmtLong(s.last_from)} – ${fmtLong(s.last_to)}`
+    default:          return `Next DTR: ${label}`
+  }
+})
+
+const submissionDetail = computed(() => {
+  const s = props.submission
+  if (!s) return ''
+  switch (s.state) {
+    case 'locked':    return 'Your penned entries and submission are locked. Ask HR to unlock them.'
+    case 'overdue':
+    case 'due':       return s.group === 'non_plantilla'
+                        ? 'Enter the last day of your cut-off, then submit. Your penned entries lock once you submit.'
+                        : 'Review your penned entries, then submit. Your entries lock once you submit.'
+    case 'returned':  return 'Make your corrections, then submit again.'
+    case 'submitted': return 'Your entries are locked and waiting for HR approval.'
+    case 'approved':  return 'HR has approved your penned entries for this period.'
+    default:          return `Due ${fmtLong(s.due_date)}. You can submit once the period ends.`
+  }
+})
+
+async function confirmSubmitPeriod() {
+  const s = props.submission
+  const to = s.group === 'plantilla' ? s.period_to : submitTo.value
   const result = await Swal.fire({
-    title:             'Submit Penned Entries?',
-    text:              'Your penned entries for this month will be locked. You will not be able to make further changes unless HR unlocks them.',
+    title:             'Submit your DTR?',
+    html:              `Period: <b>${fmtLong(s.period_from)} – ${fmtLong(to)}</b><br><br>I certify that these entries are true and correct. Your penned entries will be locked unless HR unlocks them.`,
     icon:              'warning',
     showCancelButton:  true,
     confirmButtonColor: '#d97706',
-    confirmButtonText: 'Yes, Submit & Lock',
+    confirmButtonText: 'Yes, submit',
     cancelButtonText:  'Cancel',
   })
   if (!result.isConfirmed) return
 
-  try {
-    await axios.post(route('hr.my-dtr.submit-penned'), { month: currentMonth.value })
-    router.reload({ only: ['records', 'hasPenned', 'allSubmitted'] })
-  } catch (err) {
-    showError(err, { fallback: 'Could not submit penned entries.' })
-  }
+  submitting.value = true
+  router.post(route('hr.my-dtr.submit-penned'), { date_from: s.period_from, date_to: to }, {
+    preserveScroll: true,
+    onFinish: () => { submitting.value = false },
+  })
 }
 
 // ── Penned entry modal ────────────────────────────────────────────────────────

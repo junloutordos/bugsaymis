@@ -134,4 +134,23 @@ class DtrSubmissionSubmitTest extends TestCase
             ->assertSessionHas('success');
         $this->assertSame('08:00:00', $rec->fresh()->penned_time_in_am);
     }
+
+    public function test_my_dtr_exposes_submission_state_and_locked_ranges(): void
+    {
+        Carbon::setTestNow('2026-12-12 09:00:00');
+        $u = $this->employee('COS Non Teaching');
+        DtrSubmission::create(['user_id' => $u->id, 'group' => 'non_plantilla', 'date_from' => '2026-11-01', 'date_to' => '2026-11-15',
+            'status' => 'open', 'locked_at' => now(), 'lock_source' => 'manual']);
+
+        $this->actingAs($u)->get(route('hr.my-dtr.index', ['month' => '2026-12']))
+            ->assertOk()
+            ->assertInertia(fn ($p) => $p->component('HR/DTR/My')
+                ->where('submission.state', 'locked')
+                ->where('submission.can_submit', false)
+                ->where('lockedRanges.0.from', '2026-11-01'));
+
+        $other = $this->withPermission(User::factory()->create(['emp_category' => null, 'status' => 'active']), 'dtr.view_own');
+        $this->actingAs($other)->get(route('hr.my-dtr.index', ['month' => '2026-12']))
+            ->assertOk()->assertInertia(fn ($p) => $p->where('submission', null));
+    }
 }
