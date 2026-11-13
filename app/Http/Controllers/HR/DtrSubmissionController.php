@@ -116,6 +116,29 @@ class DtrSubmissionController extends Controller
         return back()->with('success', "Reminded {$sent} employee(s).");
     }
 
+    public function recordReceipt(Request $request, DtrSubmission $submission, \App\Services\HR\DtrPrintedSubmissionService $printed)
+    {
+        $this->authorize('hr.dtr.manage');
+        $data = $request->validate([
+            'received_at'          => 'required|date',
+            'attachments_complete' => 'required|boolean',
+            'note'                 => 'nullable|string|max:255',
+        ]);
+
+        return $this->attempt(
+            fn () => $printed->recordReceipt($submission, Auth::user(), \Carbon\Carbon::parse($data['received_at']), (bool) $data['attachments_complete'], $data['note'] ?? null),
+            'Receipt recorded.',
+        );
+    }
+
+    public function clearReceipt(DtrSubmission $submission, \App\Services\HR\DtrPrintedSubmissionService $printed)
+    {
+        $this->authorize('hr.dtr.manage');
+        $printed->clearReceipt($submission);
+
+        return back()->with('success', 'Receipt cleared.');
+    }
+
     public function settings(Request $request, string $group)
     {
         $this->authorize('hr.dtr.manage');

@@ -2596,6 +2596,8 @@ Route::middleware(['auth', 'verified'])->prefix('hr')->name('hr.')->group(functi
         Route::post('/{submission}/approve', [$c, 'approve'])->whereNumber('submission')->name('approve');
         Route::post('/{submission}/unlock', [$c, 'unlock'])->whereNumber('submission')->name('unlock');
         Route::patch('/{submission}/adjust', [$c, 'adjust'])->whereNumber('submission')->name('adjust');
+        Route::post('/{submission}/printed-receipt', [$c, 'recordReceipt'])->whereNumber('submission')->name('printed-receipt');
+        Route::delete('/{submission}/printed-receipt', [$c, 'clearReceipt'])->whereNumber('submission')->name('printed-receipt.clear');
     });
 
     // ── DTR Records ───────────────────────────────────────────────────────────

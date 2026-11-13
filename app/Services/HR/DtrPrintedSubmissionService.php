@@ -116,6 +116,27 @@ class DtrPrintedSubmissionService
         return $document->fresh();
     }
 
+    /** HR notes when the physical printed DTR (with its attachments) arrived. Independent of the Document Tracking chain. */
+    public function recordReceipt(DtrSubmission $s, User $hr, \Carbon\Carbon $receivedAt, bool $attachmentsComplete, ?string $note): void
+    {
+        if (! $s->document_id) {
+            $this->fail('document', 'The employee has not filed the printed DTR for this period yet.');
+        }
+        if ($receivedAt->gt(now())) {
+            $this->fail('received_at', 'The date and time received cannot be in the future.');
+        }
+
+        $s->update([
+            'printed_received_at' => $receivedAt, 'printed_received_by' => $hr->id,
+            'printed_attachments_complete' => $attachmentsComplete, 'printed_receipt_note' => $note ? trim($note) : null,
+        ]);
+    }
+
+    public function clearReceipt(DtrSubmission $s): void
+    {
+        $s->update(['printed_received_at' => null, 'printed_received_by' => null, 'printed_attachments_complete' => null, 'printed_receipt_note' => null]);
+    }
+
     private function attach(Document $doc, User $by, string $kind, string $name, string $bytes, string $mime, ?string $folder): void
     {
         $result = $this->drive->uploadRaw($bytes, $doc->tracking_no . '_' . $name, $mime, $folder, public: false);
