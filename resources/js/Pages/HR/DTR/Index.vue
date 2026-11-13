@@ -14,9 +14,9 @@
             Penned Entries
             <AppBadge v-if="pennedSubmissions.length" color="amber" class="ml-1">{{ pennedSubmissions.length }}</AppBadge>
           </AppButton>
-          <AppButton as="a" :href="route('hr.dtr.hazard-report')" variant="secondary">
+          <AppButton as="a" :href="route('hazard.overview')" variant="secondary">
             <FireIcon class="h-4 w-4" />
-            Generate Hazard Report
+            Hazard Pay
           </AppButton>
           <AppButton variant="secondary" @click="batchPrintModal = true">
             <PrinterIcon class="h-4 w-4" />

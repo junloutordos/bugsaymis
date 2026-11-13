@@ -407,7 +407,7 @@ class DtrPennedReviewAndHazardReportTest extends TestCase
     public function test_daily_breakdown_endpoint_returns_the_days_basis(): void
     {
         $permission = Permission::firstOrCreate(
-            ['name' => 'hr.dtr.view'],
+            ['name' => 'hazard.view'],
             ['module' => 'DTR', 'description' => 'View DTR'],
         );
         $role = Role::create(['name' => 'HRDtrViewer_' . uniqid()]);
@@ -421,7 +421,7 @@ class DtrPennedReviewAndHazardReportTest extends TestCase
         $this->gatepass($user, '2026-07-01', '09:28', '13:36');
 
         $this->actingAs($viewer->fresh())
-            ->getJson(route('hr.dtr.hazard-report.daily', ['user' => $user->id, 'date_from' => '2026-07-01', 'date_to' => '2026-07-31']))
+            ->getJson(route('hazard.report.daily', ['user' => $user->id, 'date_from' => '2026-07-01', 'date_to' => '2026-07-31']))
             ->assertOk()
             ->assertJsonPath('0.official_time', '7:30 AM – 4:30 PM')
             ->assertJsonPath('0.gatepasses.0', '9:28 AM – 1:36 PM')
@@ -429,7 +429,7 @@ class DtrPennedReviewAndHazardReportTest extends TestCase
             ->assertJsonPath('0.credit', 0.5);
 
         $this->actingAs(User::factory()->create())
-            ->getJson(route('hr.dtr.hazard-report.daily', $user->id))
+            ->getJson(route('hazard.report.daily', $user->id))
             ->assertForbidden();
     }
 
@@ -438,7 +438,7 @@ class DtrPennedReviewAndHazardReportTest extends TestCase
     public function test_hazard_report_excel_downloads_for_dtr_viewers(): void
     {
         $permission = Permission::firstOrCreate(
-            ['name' => 'hr.dtr.view'],
+            ['name' => 'hazard.view'],
             ['module' => 'DTR', 'description' => 'View DTR'],
         );
         $role = Role::create(['name' => 'HRDtrViewer_' . uniqid()]);
@@ -447,7 +447,7 @@ class DtrPennedReviewAndHazardReportTest extends TestCase
         $viewer->roles()->attach($role->id);
 
         $response = $this->actingAs($viewer->fresh())
-            ->get(route('hr.dtr.hazard-report.excel', ['date_from' => '2026-07-01', 'date_to' => '2026-07-31']));
+            ->get(route('hazard.report.excel', ['date_from' => '2026-07-01', 'date_to' => '2026-07-31']));
 
         $response->assertOk();
         $this->assertStringContainsString(
@@ -459,7 +459,7 @@ class DtrPennedReviewAndHazardReportTest extends TestCase
     public function test_hazard_report_excel_forbidden_without_dtr_view(): void
     {
         $this->actingAs(User::factory()->create())
-            ->get(route('hr.dtr.hazard-report.excel'))
+            ->get(route('hazard.report.excel'))
             ->assertForbidden();
     }
 }

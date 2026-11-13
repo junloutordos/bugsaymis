@@ -387,6 +387,19 @@ class HandleInertiaRequests extends Middleware
 
                 return Cache::remember('badge.fn_head.u'.$user->id, 300, fn () => app(\App\Services\EmployeeFunctionAccess::class)->isHead($user));
             },
+            // Seat on the linked Hazard Allowance Committee — shows Hazard Pay in the sidebar.
+            'isHazardMember' => function () use ($request) {
+                $user = $request->user();
+                if (! $user instanceof \App\Models\User) {
+                    return false;
+                }
+
+                try {
+                    return app(\App\Services\HR\HazardAccess::class)->sidebarFlag($user);
+                } catch (\Throwable) {
+                    return false;
+                }
+            },
             'isPMRater' => function () use ($request) {
                 $user = $request->user();
                 if (! $user) {
