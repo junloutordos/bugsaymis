@@ -56,6 +56,9 @@
                   title="Checklist date to" />
               </div>
             </div>
+            <AppButton v-if="canMonitor" as="a" :href="route('hr.dtr-submissions.index')" variant="secondary">
+              Team DTR status
+            </AppButton>
             <AppButton class="ml-1" data-help="dtr-print" @click="printChecklist">
               <PrinterIcon class="h-4 w-4" />Print Checklist
             </AppButton>
@@ -587,6 +590,7 @@ const props = defineProps({
   allSubmitted:   { type: Boolean, default: false },
   advanceRecord:  { type: Object, default: null },
   submission:     { type: Object, default: null },
+  canMonitor:     { type: Boolean, default: false },
   lockedRanges:   { type: Array, default: () => [] },
 })
 

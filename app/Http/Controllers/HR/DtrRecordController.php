@@ -242,6 +242,7 @@ class DtrRecordController extends Controller
             'allSubmitted'   => $allSubmitted,
             'advanceRecord'  => $advanceRecord,
             'submission'     => $this->mySubmission($user),
+            'canMonitor'     => app(\App\Services\HR\DtrSubmissionMonitor::class)->canView($user),
             'lockedRanges'   => \App\Models\HR\DtrSubmission::where('user_id', $user->id)->whereNotNull('locked_at')
                 ->get(['date_from', 'date_to'])
                 ->map(fn ($r) => ['from' => $r->date_from->toDateString(), 'to' => $r->date_to->toDateString()])->values(),
