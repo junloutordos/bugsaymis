@@ -3,6 +3,8 @@
 namespace App\Services\HR;
 
 use App\Models\Division;
+use App\Models\Document;
+use App\Models\DocumentRouting;
 use App\Models\FacultyLoading\AcademicUnit;
 use App\Models\FacultyLoading\SchoolYear;
 use App\Models\HR\DtrSubmission;
@@ -85,8 +87,9 @@ class DtrSubmissionMonitor
         $subs = DtrSubmission::whereIn('user_id', $employees->pluck('id'))->get()->groupBy('user_id');
         $this->svc->preloadHolidays();
         $this->svc->preloadHires($employees->pluck('id'));
+        [$documents, $pendingRoutings, $ocdIds] = $this->printedContext($subs);
 
-        $rows = $employees->map(function (User $u) use ($subs, $today, $group) {
+        $rows = $employees->map(function (User $u) use ($subs, $today, $group, $documents, $pendingRoutings, $ocdIds) {
             $g = $this->svc->groupFor($u);
             if (! $g || ($group && $g !== $group)) {
                 return null;
@@ -136,13 +139,72 @@ class DtrSubmissionMonitor
                 'last_status'     => $last?->status,
                 'late_days'       => (int) ($last?->late_days ?? 0),
                 'unlocked_at'     => $current?->unlocked_at?->toDateTimeString(),
-            ];
+            ] + $this->printedFields($last, $documents, $pendingRoutings, $ocdIds, $today);
         })->filter()->values();
 
         $this->svc->flushHolidays();
         $this->svc->flushHires();
 
         return $rows;
+    }
+
+    /**
+     * One query each for the documents, their pending routings and the OCD holders on this page (never per employee).
+     *
+     * @return array{0: Collection<int, Document>, 1: Collection<int, Collection<int, DocumentRouting>>, 2: Collection<int, int>}
+     */
+    private function printedContext(Collection $subsByUser): array
+    {
+        $ids = $subsByUser->flatten(1)->whereIn('status', ['submitted', 'approved'])->pluck('document_id')->filter()->unique()->values();
+        if ($ids->isEmpty()) {
+            return [collect(), collect(), collect()];
+        }
+
+        return [
+            Document::whereIn('id', $ids)->get(['id', 'tracking_no', 'overall_status'])->keyBy('id'),
+            DocumentRouting::whereIn('document_id', $ids)->where('status', 'Pending')->with('receiver:id,name')->orderBy('due_at')->get()->groupBy('document_id'),
+            User::havingRole('OCD')->pluck('users.id'),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function printedFields(?DtrSubmission $last, Collection $documents, Collection $pending, Collection $ocdIds, Carbon $today): array
+    {
+        $none = [
+            'printed_submission_id' => $last?->id, 'printed_document_id' => null, 'printed_tracking_no' => null, 'printed_stage' => null,
+            'printed_holder' => null, 'printed_stalled_days' => 0,
+            'printed_received_at' => $last?->printed_received_at?->toDateTimeString(),
+            'printed_attachments_complete' => $last?->printed_attachments_complete,
+        ];
+        if (! $last) {
+            return $none;
+        }
+        $doc = $last->document_id ? $documents->get($last->document_id) : null;
+        if (! $doc) {
+            return ['printed_stage' => 'not_filed'] + $none;
+        }
+
+        $routings = $pending->get($doc->id, collect());
+        $first = $routings->first();
+        $stage = match (true) {
+            $doc->overall_status === 'Completed'                                  => 'completed',
+            in_array($doc->overall_status, ['Rejected', 'Cancelled'], true)       => 'rejected',
+            $doc->overall_status === 'Returned'                                   => 'returned',
+            ! $first                                                              => 'in_transit',
+            $first->step_label === 'Endorse'                                      => 'with_unit_head',
+            $first->step_label === 'Receive for payroll processing'               => 'at_hr',
+            $ocdIds->contains($first->receiver_id)                                => 'with_ocd',
+            default                                                               => 'with_division_chief',
+        };
+        $active = ! in_array($stage, ['completed', 'rejected', 'returned', 'in_transit'], true);
+        $name = $first?->receiver?->name;
+
+        return [
+            'printed_document_id' => $doc->id, 'printed_tracking_no' => $doc->tracking_no, 'printed_stage' => $stage,
+            'printed_holder' => $active && $name ? $name . ($routings->count() > 1 ? ' +' . ($routings->count() - 1) : '') : null,
+            'printed_stalled_days' => $active && $first?->due_at && $today->gt($first->due_at->copy()->startOfDay())
+                ? (int) $first->due_at->copy()->startOfDay()->diffInDays($today) : 0,
+        ] + $none;
     }
 
     /** @return array<string,int> */
