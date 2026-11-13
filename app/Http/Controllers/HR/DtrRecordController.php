@@ -249,6 +249,30 @@ class DtrRecordController extends Controller
         ]);
     }
 
+    /** Employee files the signed, printed DTR for a submitted period as a Document Tracking document. */
+    public function filePrinted(Request $request, \App\Services\HR\DtrPrintedSubmissionService $printed)
+    {
+        $this->authorize('dtr.view_own');
+
+        $data = $request->validate([
+            'submission_id'      => 'required|integer|exists:dtr_submissions,id',
+            'scan'               => 'required|array',
+            'scan.name'          => 'required|string|max:255',
+            'scan.data_uri'      => 'required|string|max:12000000',
+            'extras'             => 'nullable|array|max:5',
+            'extras.*.name'      => 'required|string|max:255',
+            'extras.*.data_uri'  => 'required|string|max:12000000',
+        ]);
+
+        try {
+            $doc = $printed->file(Auth::user(), \App\Models\HR\DtrSubmission::findOrFail($data['submission_id']), $data['scan'], $data['extras'] ?? []);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return back()->with('error', collect($e->errors())->flatten()->first());
+        }
+
+        return back()->with('success', "Printed DTR filed as {$doc->tracking_no}.");
+    }
+
     /** Where the employee stands on the DTR period they must submit next (null when their category does not submit). */
     private function mySubmission(User $user): ?array
     {
