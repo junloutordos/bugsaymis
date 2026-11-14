@@ -68,3 +68,11 @@ One release. Inert until used. The migration is additive, so it is blue-green sa
 
 ## Builder's calls (mine, not the user's)
 Rate limit 10/min on start; "recent" list is the last 5 targets kept in the admin's session; the cap is configurable via `config/impersonation.php`.
+
+## Implementation notes (as built, 2026-11-14)
+- Signing choke points are `DigitalSignatureService::verifyPin` + `::assertSigningPin` and the `DigitalSignature` `creating` event — not a refactor of ~10 controllers. A bypass only works inside the rollback scope opened by `EnforceImpersonation`; outside it signing **fails closed**. `SigningChokePointGuardTest` fails if a new path writes a signature or compares a signature PIN elsewhere.
+- Mail is held back for **all** recipients while impersonating, including mail queued by such a session (the queue payload carries `impersonation_suppress`, so the worker holds it too). In-app notifications to other people are still created.
+- Rehearsal swaps the `s3` disk for a decorator that writes under `impersonation-sandbox/` and reads through to the real bucket; if the sandbox cannot be built, the rehearsal stops (fail closed). Writes made before the first signing step in the same request reach the real bucket. Expiring `impersonation-sandbox/` after ~7 days is an AWS bucket lifecycle rule (not applied by this change).
+- Dev only (`IMPERSONATION_ALLOW_REAL_COMMIT=true`): "Sign for real" toggle and "Set PIN" on the banner; the routes 404 when the flag is false (default).
+- Known gaps (live under Option A, audited): signed-state writes that use neither the service nor `assertSigningPin` — `StudentClearanceService::updateItem`, legacy `IPCRWorkflowService::finalize`, `SnapshotService` signature copies.
+- The reason prompt reuses `promptReason` (SweetAlert) instead of a new modal; the launcher flag is the top-level shared prop `canImpersonate`.
