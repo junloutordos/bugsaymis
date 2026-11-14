@@ -125,6 +125,17 @@ class ImpersonationRoutesTest extends TestCase
         $this->assertSame(['Maria Santos'], $names);
     }
 
+    public function test_candidates_offer_recently_viewed_people_when_nothing_is_typed(): void
+    {
+        $this->actingAs($this->admin)
+            ->postJson(route('impersonate.start'), ['user_id' => $this->target->id, 'reason' => 'ERR-0199 repro'])->assertOk();
+        $this->postJson(route('impersonate.leave'))->assertOk();
+
+        $this->getJson(route('impersonate.candidates'))
+            ->assertOk()->assertJsonPath('recent.0.id', $this->target->id);
+        $this->getJson(route('impersonate.candidates', ['q' => 'Maria']))->assertJsonPath('recent', []);
+    }
+
     public function test_role_preview_picks_an_active_user_holding_the_role(): void
     {
         $this->actingAs($this->admin)

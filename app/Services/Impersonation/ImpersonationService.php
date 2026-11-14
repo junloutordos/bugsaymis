@@ -120,7 +120,7 @@ class ImpersonationService
     /** Admin id to stamp on employee-side audit rows (null when not impersonating or no session, e.g. jobs/console). */
     public function currentImpersonatorId(): ?int
     {
-        return $this->impersonatorId(request());
+        return $this->isImpersonatingEmployee(request()) ? $this->impersonatorId(request()) : null;
     }
 
     /** Admin id to stamp on student-side audit rows while viewing the Student Portal as a student. */
@@ -148,6 +148,31 @@ class ImpersonationService
         $expires = $this->expiresAt($request);
 
         return $expires !== null && now()->greaterThanOrEqualTo($expires);
+    }
+
+    /** What the banner needs (shared Inertia prop `impersonating`); null when not viewing as someone else. */
+    public function summary(Request $request): ?array
+    {
+        if (! $this->isActive($request)) {
+            return null;
+        }
+
+        $employee = $this->session($request, self::KEY_KIND) !== 'student';
+        $user = $request->user();
+
+        return [
+            'kind' => $employee ? self::KIND_EMPLOYEE : 'student',
+            'name' => $employee ? $user?->name : (string) $this->session($request, 'student_name'),
+            'roles' => $employee ? ($user?->roles->pluck('name')->values()->all() ?? []) : ['Student'],
+            'reason' => $this->session($request, self::KEY_REASON),
+            'started_at' => $this->startedAt($request)?->toIso8601String(),
+            'expires_at' => $this->expiresAt($request)?->toIso8601String(),
+            'impersonator_name' => User::whereKey($this->impersonatorId($request))->value('name'),
+            'rehearsal_enabled' => $employee,
+            'allow_real_commit' => (bool) config('impersonation.allow_real_commit'),
+            'commit_real' => (bool) $this->session($request, 'impersonation_commit_real'),
+            'rehearsed' => (bool) $this->session($request, 'impersonation_rehearsal'),
+        ];
     }
 
     private function session(Request $request, string $key): mixed

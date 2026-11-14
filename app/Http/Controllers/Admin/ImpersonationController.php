@@ -46,7 +46,18 @@ class ImpersonationController extends Controller
             ->limit(20)
             ->get(['id', 'name', 'position']);
 
-        return response()->json(['data' => $users->map(fn (User $u) => $this->present($u))->values()]);
+        // With nothing typed, also offer the last few people this admin viewed as.
+        $recent = [];
+        if ($q === '' && $role === '') {
+            $ids = (array) $request->session()->get(ImpersonationService::KEY_RECENT, []);
+            $byId = $this->eligibleEmployees()->with('roles:id,name')->whereIn('id', $ids)->get(['id', 'name', 'position'])->keyBy('id');
+            $recent = collect($ids)->map(fn ($id) => $byId->get($id))->filter()->map(fn (User $u) => $this->present($u))->values();
+        }
+
+        return response()->json([
+            'data' => $users->map(fn (User $u) => $this->present($u))->values(),
+            'recent' => $recent,
+        ]);
     }
 
     public function rolePreview(Request $request, string $role): JsonResponse

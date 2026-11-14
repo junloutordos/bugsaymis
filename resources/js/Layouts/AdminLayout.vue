@@ -12,6 +12,7 @@ import SidebarSearch from '@/Components/Layout/SidebarSearch.vue';
 import ProfileEditModal from '@/Components/ProfileEditModal.vue';
 import AdminTopbar from '@/Components/Layout/AdminTopbar.vue';
 import ActingAsBanner from '@/Components/Layout/ActingAsBanner.vue';
+import ImpersonationBanner from '@/Components/Impersonation/ImpersonationBanner.vue';
 import ReportDateRangeModal from '@/Components/Layout/ReportDateRangeModal.vue';
 import SessionExpiredOverlay from '@/Components/Layout/SessionExpiredOverlay.vue';
 import VersionHistoryModal from '@/Components/Layout/VersionHistoryModal.vue';
@@ -361,6 +362,7 @@ const sidebarSearchResultCount = computed(() =>
   </a>
 
   <div class="flex min-h-screen flex-col bg-[#F4F8FC]">
+    <ImpersonationBanner />
     <ActingAsBanner />
     <div class="flex min-h-screen flex-1">
       <!-- Mobile backdrop -->
