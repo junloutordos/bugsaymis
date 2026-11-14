@@ -7,7 +7,7 @@ import { promptReason, notifyError, errorMessage } from '@/Composables/useConfir
  */
 export async function viewAs(target) {
   const reason = await promptReason({
-    title: `View as ${target.name}?`,
+    title: `Proxy as ${target.name}?`,
     text: 'You will see the system exactly as they do, for up to 60 minutes. Everything you do is recorded under your name.',
     label: 'Reason',
     placeholder: 'e.g. Reproducing ERR-0199',

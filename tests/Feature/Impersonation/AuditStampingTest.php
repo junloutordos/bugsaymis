@@ -91,7 +91,7 @@ class AuditStampingTest extends TestCase
         $phrases = [
             'impersonation.started' => 'Started viewing as another user',
             'impersonation.ended' => 'Stopped viewing as another user',
-            'impersonation.expired' => 'A "view as" session reached its time limit',
+            'impersonation.expired' => 'A proxy session reached its time limit',
             'impersonation.blocked' => 'Was stopped from doing something not allowed while viewing as another user',
             'impersonation.rehearsal' => 'Tried a signing action in rehearsal (nothing was saved)',
         ];

@@ -81,7 +81,7 @@ const changeLine = (c) => (c.before !== null && c.before !== undefined ? `${c.fi
       </dl>
 
       <Link :href="route('reports.audit_logs', { category: 'impersonation', who: 'all' })" class="inline-block text-sm font-medium text-indigo-600 hover:text-indigo-700">
-        See all View as activity in Audit Logs
+        See all Proxy activity in Audit Logs
       </Link>
     </div>
   </SlideOver>

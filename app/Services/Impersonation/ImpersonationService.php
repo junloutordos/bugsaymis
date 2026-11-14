@@ -202,7 +202,7 @@ class ImpersonationService
 
         $reason = trim($reason);
         if ($this->isActive($request)) {
-            throw ValidationException::withMessages(['student_id' => 'Exit the current "view as" session before starting another.']);
+            throw ValidationException::withMessages(['student_id' => 'Exit the current proxy session before starting another.']);
         }
         if (mb_strlen($reason) < 5 || mb_strlen($reason) > 255) {
             throw ValidationException::withMessages(['reason' => 'Give a short reason (5–255 characters).']);
@@ -482,7 +482,7 @@ class ImpersonationService
     private function assertCanStart(User $admin, User $target, string $reason, Request $request): void
     {
         if ($this->isActive($request)) {
-            throw ValidationException::withMessages(['user_id' => 'Exit the current "view as" session before starting another.']);
+            throw ValidationException::withMessages(['user_id' => 'Exit the current proxy session before starting another.']);
         }
 
         if (mb_strlen($reason) < 5 || mb_strlen($reason) > 255) {
