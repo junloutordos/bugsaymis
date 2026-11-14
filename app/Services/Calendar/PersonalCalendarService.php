@@ -7,6 +7,7 @@ use App\Jobs\Calendar\PushEventToGoogleJob;
 use App\Models\Calendar\CalendarEvent;
 use App\Models\Calendar\GoogleCalendarConnection;
 use App\Models\User;
+use App\Services\Impersonation\ImpersonationService;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -78,12 +79,17 @@ class PersonalCalendarService
     /** @return Collection<int, CalendarEvent> Events overlapping [$start, $end]. */
     public function inRange(User $user, CarbonInterface $start, CarbonInterface $end): Collection
     {
-        return CalendarEvent::with('reminders')
+        $query = CalendarEvent::with('reminders')
             ->where('user_id', $user->id)
             ->where('starts_at', '<=', $end)
-            ->where('ends_at', '>', $start)
-            ->orderBy('starts_at')
-            ->get();
+            ->where('ends_at', '>', $start);
+
+        // "View as" must never expose the viewed user's Google data: Atlas-origin events only.
+        if (app(ImpersonationService::class)->isActive(request())) {
+            $query->where('source', '!=', 'google');
+        }
+
+        return $query->orderBy('starts_at')->get();
     }
 
     /**

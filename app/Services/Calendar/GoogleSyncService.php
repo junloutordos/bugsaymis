@@ -20,6 +20,7 @@ class GoogleSyncService
         private GoogleConnectionService $connections,
         private GoogleEventMapper $mapper,
         private ImpersonationService $impersonation,
+        private PersonalCalendarService $personal,
     ) {}
 
     public function sync(GoogleCalendarConnection $connection): void
@@ -58,7 +59,12 @@ class GoogleSyncService
             $page = $this->google->list($connection, $params + ($pageToken ? ['pageToken' => $pageToken] : []));
 
             foreach ($page['items'] as $item) {
-                $this->apply($connection, $item);
+                try {
+                    $this->apply($connection, $item);
+                } catch (\Throwable $e) {
+                    // One malformed item must not wedge the sync (the token would never advance).
+                    logger()->warning('Google calendar item skipped', ['user_id' => $connection->user_id, 'google_id' => $item['id'] ?? null, 'error' => $e->getMessage()]);
+                }
                 $seen++;
             }
 
@@ -108,6 +114,13 @@ class GoogleSyncService
             return;
         }
 
+        $oldStart = $existing->starts_at->copy();
         $existing->update($attrs + ['sync_status' => 'synced']);
+
+        // Moved in Google: re-time the reminders so they fire for the new start (and not for the old one).
+        if (! $existing->starts_at->equalTo($oldStart)) {
+            $this->personal->syncReminders($existing, $existing->reminders()->get()
+                ->map(fn ($r) => ['minutes_before' => $r->minutes_before, 'channels' => $r->channels])->all());
+        }
     }
 }

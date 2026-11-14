@@ -70,12 +70,16 @@ class GoogleCalendarGateway
         return $this->call($c, fn (Calendar $s) => $this->toArray($s->events->insert(self::CALENDAR_ID, new Event($event))));
     }
 
-    /** @return array<string,mixed> the patched event; throws GooglePreconditionFailedException on etag mismatch */
+    /**
+     * @return array<string,mixed> the patched event
+     *
+     * $etag is accepted for the caller's bookkeeping but NOT sent: the Google client rejects unknown options
+     * (there is no `headers` option), so conditional If-Match writes are not available through it and edits
+     * are last-write-wins.
+     */
     public function patch(GoogleCalendarConnection $c, string $id, array $event, ?string $etag = null): array
     {
-        $opt = $etag ? ['headers' => ['If-Match' => $etag]] : [];
-
-        return $this->call($c, fn (Calendar $s) => $this->toArray($s->events->patch(self::CALENDAR_ID, $id, new Event($event), $opt)));
+        return $this->call($c, fn (Calendar $s) => $this->toArray($s->events->patch(self::CALENDAR_ID, $id, new Event($event))));
     }
 
     public function delete(GoogleCalendarConnection $c, string $id): void
@@ -111,19 +115,34 @@ class GoogleCalendarGateway
     /** Runs a Calendar call for the connection with a fresh access token, mapping Google errors to our exceptions. */
     private function call(GoogleCalendarConnection $c, callable $fn): mixed
     {
-        $client = $this->authorizedClient($c);
+        $service = $this->service($c);
 
         try {
-            return $fn(new Calendar($client));
+            return $fn($service);
         } catch (GoogleServiceException $e) {
             throw match ($e->getCode()) {
                 401 => new GoogleAuthRevokedException($e->getMessage(), 401, $e),
+                403 => $this->isPermissionDenied($e) ? new GoogleAuthRevokedException($e->getMessage(), 403, $e) : $e,
                 404 => new GoogleNotFoundException($e->getMessage(), 404, $e),
                 410 => new GoogleSyncTokenExpiredException($e->getMessage(), 410, $e),
                 412 => new GooglePreconditionFailedException($e->getMessage(), 412, $e),
                 default => $e,
             };
         }
+    }
+
+    /** Seam for tests: the Calendar service authorised for this connection. */
+    protected function service(GoogleCalendarConnection $c): Calendar
+    {
+        return new Calendar($this->authorizedClient($c));
+    }
+
+    /** A 403 that means "the user/admin withdrew Calendar access" (not a rate limit or quota error). */
+    private function isPermissionDenied(GoogleServiceException $e): bool
+    {
+        $reason = $e->getErrors()[0]['reason'] ?? null;
+
+        return in_array($reason, ['insufficientPermissions', 'forbidden', 'accessNotConfigured'], true);
     }
 
     private function authorizedClient(GoogleCalendarConnection $c): Client

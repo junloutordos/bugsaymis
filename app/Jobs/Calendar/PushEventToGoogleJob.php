@@ -4,6 +4,7 @@ namespace App\Jobs\Calendar;
 
 use App\Models\Calendar\CalendarEvent;
 use App\Services\Calendar\Exceptions\GoogleAuthRevokedException;
+use App\Services\Calendar\Exceptions\GoogleNotFoundException;
 use App\Services\Calendar\Exceptions\GooglePreconditionFailedException;
 use App\Services\Calendar\GoogleCalendarGateway;
 use App\Services\Calendar\GoogleConnectionService;
@@ -31,6 +32,23 @@ class PushEventToGoogleJob implements ShouldQueue
         return [30, 120];
     }
 
+    /** Insert, or patch the linked copy (re-insert if it was deleted in Google meanwhile). */
+    private function send(GoogleCalendarGateway $google, $connection, CalendarEvent $event, array $body): array
+    {
+        if (! $event->google_event_id) {
+            return $google->insert($connection, $body);
+        }
+
+        try {
+            return $google->patch($connection, $event->google_event_id, $body, $event->google_etag);
+        } catch (GooglePreconditionFailedException) {
+            // Changed in Google since we last saw it: reapply our edit once without the etag.
+            return $google->patch($connection, $event->google_event_id, $body, null);
+        } catch (GoogleNotFoundException) {
+            return $google->insert($connection, $body);
+        }
+    }
+
     public function handle(GoogleCalendarGateway $google, GoogleConnectionService $connections): void
     {
         $event = CalendarEvent::find($this->eventId);
@@ -42,14 +60,7 @@ class PushEventToGoogleJob implements ShouldQueue
         $body = (new GoogleEventMapper())->toGoogle($event);
 
         try {
-            try {
-                $result = $event->google_event_id
-                    ? $google->patch($connection, $event->google_event_id, $body, $event->google_etag)
-                    : $google->insert($connection, $body);
-            } catch (GooglePreconditionFailedException) {
-                // Changed in Google since we last saw it: reapply our edit once without the etag.
-                $result = $google->patch($connection, $event->google_event_id, $body, null);
-            }
+            $result = $this->send($google, $connection, $event, $body);
         } catch (GoogleAuthRevokedException $e) {
             $connections->markNeedsReconnect($connection, $e->getMessage());
 

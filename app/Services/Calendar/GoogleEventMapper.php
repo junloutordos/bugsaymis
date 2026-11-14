@@ -57,7 +57,7 @@ class GoogleEventMapper
             'cancelled' => false,
             'title' => trim((string) ($g['summary'] ?? '')) !== '' ? mb_substr(trim($g['summary']), 0, 200) : '(No title)',
             'description' => $g['description'] ?? null,
-            'location' => $g['location'] ?? null,
+            'location' => isset($g['location']) ? mb_substr((string) $g['location'], 0, 255) : null,
             'starts_at' => $parse($g['start']),
             'ends_at' => $parse($g['end']),
             'all_day' => $allDay,

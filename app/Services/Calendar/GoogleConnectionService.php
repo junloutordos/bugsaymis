@@ -30,6 +30,9 @@ class GoogleConnectionService
         }
 
         $tokens = $this->google->exchangeCode($code);
+        if (! str_contains((string) ($tokens['scope'] ?? ''), 'calendar.events')) {
+            throw new \DomainException('Calendar access was not granted. Tick the Calendar permission when Google asks.');
+        }
         if (strtolower($tokens['email']) !== strtolower($user->email)) {
             throw new \DomainException('Connect the Google account that matches your Atlas email ('.$user->email.').');
         }
@@ -54,12 +57,12 @@ class GoogleConnectionService
         return $connection;
     }
 
-    /** On (re)connect, push the user's upcoming Atlas-origin events that never reached Google (bounded). */
+    /** On (re)connect, push the user's upcoming Atlas-origin events not currently in sync (bounded). */
     private function pushBacklog(User $user): void
     {
         CalendarEvent::where('user_id', $user->id)
             ->where('source', 'atlas')
-            ->whereNull('google_event_id')
+            ->whereIn('sync_status', ['local_only', 'pending', 'error'])
             ->where('ends_at', '>=', now())
             ->orderBy('starts_at')
             ->limit(200)
@@ -95,11 +98,8 @@ class GoogleConnectionService
         ])->save();
 
         CalendarEvent::where('user_id', $user->id)->where('source', 'google')->delete();
-        CalendarEvent::where('user_id', $user->id)->whereNotNull('google_event_id')->update([
-            'google_event_id' => null,
-            'google_etag' => null,
-            'sync_status' => 'local_only',
-        ]);
+        // Keep google_event_id: after a reconnect the push patches the existing Google copy instead of duplicating it.
+        CalendarEvent::where('user_id', $user->id)->whereNotNull('google_event_id')->update(['sync_status' => 'local_only']);
     }
 
     public function markNeedsReconnect(GoogleCalendarConnection $connection, string $why): void

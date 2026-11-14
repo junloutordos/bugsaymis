@@ -123,6 +123,39 @@ class GoogleSyncTest extends TestCase
         $this->assertDatabaseCount('calendar_event_reminders', 0);
     }
 
+    public function test_google_side_time_change_moves_reminders(): void
+    {
+        $c = $this->connect(['sync_token' => 'tok1']);
+        $e = CalendarEvent::create(['user_id' => $this->user->id, 'title' => 'Moves', 'starts_at' => '2026-12-02 09:00:00', 'ends_at' => '2026-12-02 10:00:00',
+            'google_event_id' => 'g1', 'source' => 'google', 'google_updated_at' => '2026-11-01 00:00:00']);
+        $e->reminders()->create(['minutes_before' => 10, 'channels' => ['in_app'], 'remind_at' => '2026-12-02 08:50:00', 'sent_at' => '2026-12-02 08:50:00']);
+        $this->mock(GoogleCalendarGateway::class, fn (MockInterface $m) => $m->shouldReceive('list')->andReturn($this->page([
+            $this->g('g1', ['start' => ['dateTime' => '2026-12-05T14:00:00+08:00'], 'end' => ['dateTime' => '2026-12-05T15:00:00+08:00']]),
+        ])));
+
+        $this->sync($c);
+
+        $r = $e->fresh()->reminders->first();
+        $this->assertSame('2026-12-05 13:50:00', $r->remind_at->format('Y-m-d H:i:s'));
+        $this->assertNull($r->sent_at);
+    }
+
+    public function test_one_bad_google_item_does_not_wedge_the_sync(): void
+    {
+        $c = $this->connect();
+        $this->mock(GoogleCalendarGateway::class, fn (MockInterface $m) => $m->shouldReceive('list')->andReturn($this->page([
+            ['id' => 'bad', 'status' => 'confirmed', 'start' => ['dateTime' => 'not-a-date'], 'end' => ['dateTime' => 'not-a-date']],
+            $this->g('good', ['location' => str_repeat('L', 400)]),
+        ])));
+
+        $this->sync($c);
+
+        $good = CalendarEvent::where('google_event_id', 'good')->first();
+        $this->assertNotNull($good);
+        $this->assertSame(255, mb_strlen($good->location));
+        $this->assertSame('tok-next', $c->fresh()->sync_token);
+    }
+
     public function test_older_google_copy_does_not_overwrite_a_newer_local_edit(): void
     {
         $c = $this->connect(['sync_token' => 'tok1']);

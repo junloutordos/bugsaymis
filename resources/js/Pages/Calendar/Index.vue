@@ -52,7 +52,7 @@ function toggleLayer(key) {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(layerState.value)) } catch { /* storage unavailable */ }
 }
 const layers = computed(() =>
-  LAYER_DEFS.filter(l => !l.google || props.googleEnabled).map(l => ({ key: l.key, label: l.label, color: l.color, on: layerState.value[l.key] ?? true }))
+  LAYER_DEFS.filter(l => !l.google || (props.googleEnabled && !props.readOnly)).map(l => ({ key: l.key, label: l.label, color: l.color, on: layerState.value[l.key] ?? true }))
 )
 const hiddenTypes = computed(() => {
   const set = new Set()
@@ -239,7 +239,7 @@ async function syncNow() {
 function disconnectGoogle() {
   confirmThen({
     title: 'Disconnect Google Calendar?',
-    text: 'Events synced from Google will be removed from Atlas. Your own events stay here, but are no longer linked to Google (copies already in Google are not deleted).',
+    text: 'Events synced from Google will be removed from Atlas. Your own events stay here; copies already in Google are not deleted, and reconnecting re-links them.',
     confirmText: 'Disconnect',
     destructive: true,
   }, async () => {

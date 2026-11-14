@@ -100,6 +100,20 @@ class GoogleConnectionTest extends TestCase
         $this->assertStringNotContainsString('access-secret-456', $raw->access_token);
     }
 
+    public function test_callback_rejects_a_grant_without_calendar_access(): void
+    {
+        $tokens = $this->tokens();
+        $tokens['scope'] = 'openid email'; // user unticked the Calendar permission
+        $this->mock(GoogleCalendarGateway::class, fn (MockInterface $m) => $m->shouldReceive('exchangeCode')->andReturn($tokens));
+
+        $this->actingAs($this->user)->withSession(['calendar_google_state' => 's'])
+            ->get(route('calendar.google.callback', ['code' => 'c', 'state' => 's']))
+            ->assertRedirect(route('calendar.index'))
+            ->assertSessionHas('error');
+
+        $this->assertDatabaseCount('google_calendar_connections', 0);
+    }
+
     public function test_oauth_error_shows_flash_not_500(): void
     {
         $this->actingAs($this->user)
@@ -141,7 +155,7 @@ class GoogleConnectionTest extends TestCase
         $this->assertNull($conn->refresh_token);
         $this->assertNull($conn->sync_token);
         $mine->refresh();
-        $this->assertNull($mine->google_event_id);
+        $this->assertSame('g1', $mine->google_event_id); // kept so a reconnect re-links instead of duplicating
         $this->assertSame('local_only', $mine->sync_status);
         $this->assertDatabaseMissing('calendar_events', ['id' => $theirs->id]);
     }

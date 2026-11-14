@@ -128,6 +128,35 @@ class GooglePushTest extends TestCase
         $this->assertSame('synced', $event->fresh()->sync_status);
     }
 
+    public function test_patch_of_an_event_deleted_in_google_reinserts_it(): void
+    {
+        $this->connect();
+        $event = $this->event(['google_event_id' => 'gone', 'google_etag' => '"x"']);
+        $this->mock(GoogleCalendarGateway::class, function (MockInterface $m) {
+            $m->shouldReceive('patch')->once()->andThrow(new \App\Services\Calendar\Exceptions\GoogleNotFoundException('404'));
+            $m->shouldReceive('insert')->once()->andReturn(['id' => 'newid', 'etag' => '"n"', 'updated' => '2026-12-01T02:00:00.000Z']);
+        });
+
+        (new PushEventToGoogleJob($event->id))->handle(app(GoogleCalendarGateway::class), app(GoogleConnectionService::class));
+
+        $this->assertSame('newid', $event->fresh()->google_event_id);
+    }
+
+    public function test_reconnect_relinks_events_kept_from_before_a_disconnect(): void
+    {
+        Queue::fake();
+        $kept = $this->event(['google_event_id' => 'old-gid', 'sync_status' => 'local_only', 'starts_at' => now()->addDay(), 'ends_at' => now()->addDay()->addHour()]);
+        $this->mock(GoogleCalendarGateway::class, fn (MockInterface $m) => $m->shouldReceive('exchangeCode')->andReturn([
+            'refresh_token' => 'r', 'access_token' => 'a', 'expires_in' => 3600, 'scope' => 'https://www.googleapis.com/auth/calendar.events', 'email' => 'jane@crc.pshs.edu.ph',
+        ]));
+
+        $this->actingAs($this->user)->withSession(['calendar_google_state' => 's'])
+            ->get(route('calendar.google.callback', ['code' => 'c', 'state' => 's']))->assertRedirect();
+
+        Queue::assertPushed(PushEventToGoogleJob::class, fn ($j) => $j->eventId === $kept->id);
+        $this->assertSame('old-gid', $kept->fresh()->google_event_id); // kept, so the push patches instead of duplicating
+    }
+
     public function test_all_day_event_maps_to_date_fields(): void
     {
         $event = $this->event(['all_day' => true, 'starts_at' => '2026-12-05 00:00:00', 'ends_at' => '2026-12-06 00:00:00']);
@@ -190,7 +219,7 @@ class GooglePushTest extends TestCase
         }
         $this->event(['title' => 'Past', 'starts_at' => now()->subDays(5), 'ends_at' => now()->subDays(5)->addHour()]);
         $this->mock(GoogleCalendarGateway::class, fn (MockInterface $m) => $m->shouldReceive('exchangeCode')->andReturn([
-            'refresh_token' => 'r', 'access_token' => 'a', 'expires_in' => 3600, 'scope' => 's', 'email' => 'jane@crc.pshs.edu.ph',
+            'refresh_token' => 'r', 'access_token' => 'a', 'expires_in' => 3600, 'scope' => 'https://www.googleapis.com/auth/calendar.events', 'email' => 'jane@crc.pshs.edu.ph',
         ]));
 
         $this->actingAs($this->user)->withSession(['calendar_google_state' => 's'])
