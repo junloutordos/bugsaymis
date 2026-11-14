@@ -20,6 +20,12 @@ class DigitalSignatureService
      */
     public function verifyPin(User $user, string $pin): bool
     {
+        // An Administrator viewing as this user cannot know (or bypass) their PIN: the request becomes a
+        // Rehearsal, rolled back at the end, and the PIN check — and its lockout counter — is skipped.
+        if (app(\App\Services\Impersonation\ImpersonationService::class)->enterRehearsal()) {
+            return true;
+        }
+
         if (empty($user->signature_pin)) {
             return false;
         }

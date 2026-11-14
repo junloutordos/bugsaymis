@@ -32,7 +32,49 @@ class ImpersonationService
 
     private const STUDENT_KEYS = ['student_pisaysystemID', 'student_grade_level', 'student_name', 'student_google_email', 'student_impersonated_by'];
 
+    /** Set when a signing step ran during this request; the request's database work is then rolled back. */
+    private bool $rehearsing = false;
+
     public function __construct(private ActingAsService $actingAs) {}
+
+    /**
+     * Called by the signing choke points (DigitalSignatureService::verifyPin, the DigitalSignature `creating`
+     * event). Returns true when this request is a Rehearsal — an Administrator viewing as an employee.
+     */
+    public function enterRehearsal(): bool
+    {
+        if (! $this->rehearsalApplies()) {
+            return false;
+        }
+
+        return $this->rehearsing = true;
+    }
+
+    public function markRehearsal(): void
+    {
+        $this->enterRehearsal();
+    }
+
+    public function isRehearsing(): bool
+    {
+        return $this->rehearsing;
+    }
+
+    public function resetRehearsal(): void
+    {
+        $this->rehearsing = false;
+    }
+
+    public function rehearsalApplies(?Request $request = null): bool
+    {
+        return $this->isImpersonatingEmployee($request) && ! $this->commitRealEnabled($request);
+    }
+
+    /** Dev-only escape hatch: sign for real while viewing as someone (the dev database is a prod snapshot). */
+    public function commitRealEnabled(?Request $request = null): bool
+    {
+        return (bool) config('impersonation.allow_real_commit') && (bool) $this->session($request ?? request(), 'impersonation_commit_real');
+    }
 
     public function start(User $admin, User $target, string $reason, Request $request): void
     {

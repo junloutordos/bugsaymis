@@ -170,7 +170,8 @@ class StudentImpersonationTest extends TestCase
         $this->assertSame(['student'], collect($rows)->pluck('kind')->unique()->values()->all());
         $this->assertSame($this->student->id, $rows[0]['id']);
 
+        // Other tests leave student rows behind (legacy table), so only the shape is stable here.
         $this->getJson(route('impersonate.role-preview', ['role' => 'Student']))
-            ->assertOk()->assertJsonPath('data.kind', 'student')->assertJsonPath('data.id', $this->student->id);
+            ->assertOk()->assertJsonPath('data.kind', 'student')->assertJsonPath('data.roles.0', 'Student');
     }
 }

@@ -64,6 +64,8 @@ class AppServiceProvider extends ServiceProvider
     {
         // Per-request cache of "who covers whom" — flushed on create/end; a new app instance starts empty.
         $this->app->singleton(\App\Services\Rbac\DelegationService::class);
+        // One instance per request: it carries the "this request was a signing Rehearsal" flag.
+        $this->app->singleton(\App\Services\Impersonation\ImpersonationService::class);
         $this->app->singleton(\App\Services\ClassRecord\CoordinatorScopeService::class);
 
         // DynaToolRegistry takes an array of DynaTool instances — the container can't
@@ -105,6 +107,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        \App\Models\DigitalSignature::observe(\App\Observers\DigitalSignatureObserver::class);
+
         \Illuminate\Support\Facades\Gate::policy(\App\Models\Meetings\Meeting::class, \App\Policies\MeetingPolicy::class);
 
         // ── Password Policy ───────────────────────────────────────────────────

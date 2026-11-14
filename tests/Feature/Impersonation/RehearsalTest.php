@@ -1,0 +1,166 @@
+<?php
+
+namespace Tests\Feature\Impersonation;
+
+use App\Models\AuditLog;
+use App\Models\DigitalSignature;
+use App\Models\Role;
+use App\Models\User;
+use App\Services\AuditLogger;
+use App\Services\DigitalSignatureService;
+use Database\Seeders\ImpersonationPermissionSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Route;
+use Tests\TestCase;
+
+class RehearsalTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $admin;
+    private User $target;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(ImpersonationPermissionSeeder::class);
+
+        $this->admin = User::factory()->create();
+        $this->admin->roles()->attach(Role::firstOrCreate(['name' => 'Administrator'])->id);
+        $this->target = User::factory()->create();
+        $this->target->roles()->attach(Role::firstOrCreate(['name' => 'Staff'])->id);
+
+        Route::middleware(['web', 'auth'])->group(function () {
+            // Mimics an approval: a state change, then PIN check (if any), then signing.
+            Route::post('/_imp/sign', function (Request $request) {
+                DB::table('audit_logs')->insert(['action' => 'state-change-marker', 'created_at' => now(), 'updated_at' => now()]);
+                dispatch(function () {});
+                $svc = app(DigitalSignatureService::class);
+                $user = $request->user();
+                if (! empty($user->signature_pin)) {
+                    abort_unless($svc->verifyPin($user, (string) $request->input('pin')), 422, 'The digital signature PIN is incorrect.');
+                }
+                $svc->sign($user, 'test', 1, 'Test doc', 'content');
+
+                return response()->json(['ok' => true]);
+            })->name('imp.sign');
+
+            Route::post('/_imp/sign-boom', function (Request $request) {
+                DB::table('audit_logs')->insert(['action' => 'state-change-marker', 'created_at' => now(), 'updated_at' => now()]);
+                app(DigitalSignatureService::class)->sign($request->user(), 'test', 1, 'Test doc', 'content');
+                throw new \RuntimeException('PDF stamping failed');
+            })->name('imp.sign-boom');
+
+            Route::post('/_imp/note', function () {
+                AuditLogger::log(['action' => 'edit', 'new_values' => ['note' => 'plain write']]);
+
+                return response()->json(['ok' => true]);
+            })->name('imp.note');
+        });
+
+        config(['queue.default' => 'database']);
+    }
+
+    private function startAs(User $target): void
+    {
+        $this->actingAs($this->admin)
+            ->postJson(route('impersonate.start'), ['user_id' => $target->id, 'reason' => 'ERR-0199 repro'])->assertOk();
+    }
+
+    private function markerCount(): int
+    {
+        return AuditLog::where('action', 'state-change-marker')->count();
+    }
+
+    public function test_signing_with_a_pin_is_rehearsed_and_nothing_is_saved(): void
+    {
+        app(DigitalSignatureService::class)->setPin($this->target, '123456');
+        $this->startAs($this->target);
+
+        $this->postJson('/_imp/sign', ['pin' => 'anything-at-all'])
+            ->assertOk()->assertJsonPath('ok', true)->assertHeader('X-Impersonation-Rehearsal', '1');
+
+        $this->assertSame(0, DigitalSignature::count());
+        $this->assertSame(0, $this->markerCount(), 'state changes roll back too');
+        $this->assertSame(0, DB::table('jobs')->count(), 'queued work rolls back too');
+        $this->assertTrue(AuditLog::where('action', 'impersonation.rehearsal')->where('impersonator_id', $this->admin->id)->exists());
+    }
+
+    public function test_the_pin_field_may_be_left_empty_in_rehearsal(): void
+    {
+        app(DigitalSignatureService::class)->setPin($this->target, '123456');
+        $this->startAs($this->target);
+
+        $this->postJson('/_imp/sign')->assertOk()->assertHeader('X-Impersonation-Rehearsal', '1');
+        $this->assertSame(0, DigitalSignature::count());
+    }
+
+    public function test_the_targets_real_pin_lockout_is_never_touched(): void
+    {
+        app(DigitalSignatureService::class)->setPin($this->target, '123456');
+        $this->startAs($this->target);
+
+        for ($i = 0; $i < 8; $i++) {
+            $this->postJson('/_imp/sign', ['pin' => 'x'])->assertOk();
+        }
+
+        $this->assertSame(0, RateLimiter::attempts('signature-pin:'.$this->target->id));
+    }
+
+    public function test_a_target_with_no_pin_is_still_rehearsed(): void
+    {
+        $this->startAs($this->target);
+
+        $this->postJson('/_imp/sign')->assertOk()->assertHeader('X-Impersonation-Rehearsal', '1');
+
+        $this->assertSame(0, DigitalSignature::count());
+        $this->assertSame(0, $this->markerCount());
+    }
+
+    public function test_an_exception_during_rehearsal_still_rolls_back_and_returns_the_real_error(): void
+    {
+        $this->startAs($this->target);
+
+        $this->postJson('/_imp/sign-boom')->assertStatus(500);
+
+        $this->assertSame(0, DigitalSignature::count());
+        $this->assertSame(0, $this->markerCount());
+    }
+
+    public function test_a_plain_write_while_impersonating_is_committed_and_stamped(): void
+    {
+        $this->startAs($this->target);
+
+        $this->postJson('/_imp/note')->assertOk()->assertHeaderMissing('X-Impersonation-Rehearsal');
+
+        $log = AuditLog::where('action', 'edit')->where('new_values->note', 'plain write')->firstOrFail();
+        $this->assertSame($this->target->id, (int) $log->user_id);
+        $this->assertSame($this->admin->id, (int) $log->impersonator_id);
+    }
+
+    public function test_get_requests_are_not_wrapped(): void
+    {
+        $this->startAs($this->target);
+        $level = DB::transactionLevel();
+
+        Route::middleware(['web', 'auth'])->get('/_imp/level', fn () => response()->json(['level' => DB::transactionLevel()]));
+
+        $this->getJson('/_imp/level')->assertJsonPath('level', $level);
+    }
+
+    public function test_normal_signing_is_unchanged_when_not_impersonating(): void
+    {
+        $svc = app(DigitalSignatureService::class);
+        $svc->setPin($this->admin, '123456');
+
+        $this->actingAs($this->admin)->postJson('/_imp/sign', ['pin' => 'wrong'])->assertStatus(422);
+        $this->assertSame(0, DigitalSignature::count());
+
+        $this->postJson('/_imp/sign', ['pin' => '123456'])->assertOk()->assertHeaderMissing('X-Impersonation-Rehearsal');
+        $this->assertSame(1, DigitalSignature::count());
+        $this->assertSame(1, $this->markerCount() > 0 ? 1 : 0);
+    }
+}

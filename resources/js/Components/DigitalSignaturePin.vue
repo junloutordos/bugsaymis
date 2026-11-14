@@ -1,5 +1,6 @@
 <script setup>
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { usePage } from '@inertiajs/vue3'
 import { FingerPrintIcon, ShieldCheckIcon } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
@@ -13,6 +14,9 @@ const props = defineProps({
 
 const emit = defineEmits(['confirm', 'cancel'])
 
+// An Administrator viewing as another user cannot type that user's PIN: signing runs as a Rehearsal.
+const rehearsal = computed(() => !!usePage().props.impersonating?.rehearsal_enabled)
+
 const pin   = ref('')
 const error = ref('')
 
@@ -22,11 +26,11 @@ watch(() => props.show, (val) => {
 
 function confirm() {
     error.value = ''
-    if (props.hasPin && !/^\d{6}$/.test(pin.value)) {
+    if (props.hasPin && !rehearsal.value && !/^\d{6}$/.test(pin.value)) {
         error.value = 'Enter your 6-digit signature PIN.'
         return
     }
-    emit('confirm', props.hasPin ? pin.value : null)
+    emit('confirm', props.hasPin ? (pin.value || (rehearsal.value ? '000000' : '')) : null)
 }
 
 function cancel() {
@@ -75,6 +79,7 @@ function cancel() {
                            placeholder="••••••"
                            @keyup.enter="confirm"
                            class="app-input tracking-[0.4em]" />
+                    <p v-if="rehearsal" class="mt-1 text-xs text-amber-700">Rehearsal: leave the PIN empty. Nothing will be signed or saved.</p>
                     <p v-if="error || props.serverError" class="mt-1 text-xs text-red-600">{{ error || props.serverError }}</p>
                 </div>
 

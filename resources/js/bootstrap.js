@@ -2,6 +2,7 @@ import axios from 'axios';
 import { isGloballyShown } from './Utils/errors/normalizeError';
 import { useErrorHandler } from './Composables/useErrorHandler';
 import { reportNetworkFailure } from './Composables/useConnectionStatus';
+import { notifyInfo } from './Composables/useConfirm';
 window.axios = axios;
 
 // An XHR aborted by navigation/unload reaches the interceptor as status 0 — not a real outage.
@@ -36,7 +37,13 @@ window.Echo = new Echo({
 
 // Interceptor: capture server error responses for vehicle-requests and show raw body in console
 window.axios.interceptors.response.use(
-	response => response,
+	response => {
+		// An Administrator viewing as someone else signed/approved in Rehearsal: the server rolled it all back.
+		if (response?.headers?.['x-impersonation-rehearsal']) {
+			notifyInfo('The request ran for real, but nothing was saved or signed.', 'Rehearsal only');
+		}
+		return response;
+	},
 	error => {
 		try {
 			const req = error.config?.url || '';

@@ -8,6 +8,7 @@ use App\Services\Impersonation\ImpersonationService;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -70,7 +71,72 @@ class EnforceImpersonation
             abort(403, 'This action is not available while viewing as another user.');
         }
 
+        if ($this->impersonation->isImpersonatingEmployee($request) && ! $request->isMethodSafe()) {
+            return $this->withRehearsal($request, $next, $target, $admin);
+        }
+
         return $next($request);
+    }
+
+    /**
+     * Every write made while viewing as an employee runs inside a transaction. Plain writes are committed
+     * (and audited as the admin); if a signing step ran, the whole request is rolled back instead and the
+     * caller is told it was a Rehearsal.
+     */
+    private function withRehearsal(Request $request, Closure $next, ?User $target, User $admin): Response
+    {
+        $this->impersonation->resetRehearsal();
+
+        // The admin cannot type the target's PIN; let the PIN box stay empty in Rehearsal.
+        if ($target && ! empty($target->signature_pin) && ! $request->filled('pin')) {
+            $request->merge(['pin' => '000000']);
+        }
+
+        DB::beginTransaction();
+        $level = DB::transactionLevel();
+
+        try {
+            $response = $next($request);
+        } catch (\Throwable $e) {
+            $this->settle($level);
+            throw $e;
+        }
+
+        if (! $this->settle($level)) {
+            return $response;
+        }
+
+        $response->headers->set('X-Impersonation-Rehearsal', '1');
+        if ($request->hasSession()) {
+            $request->session()->forget('success');
+            $request->session()->flash('impersonation_rehearsal', true);
+            $request->session()->flash('warning', 'Rehearsal only — nothing was saved or signed.');
+        }
+
+        AuditLogger::log([
+            'user_id' => $target?->id,
+            'impersonator_id' => $admin->id,
+            'action' => 'impersonation.rehearsal',
+            'new_values' => ['route' => $request->route()?->getName(), 'method' => $request->method(), 'status' => $response->getStatusCode()],
+        ]);
+
+        return $response;
+    }
+
+    /** Rolls back when a signing step ran, otherwise commits. Returns true when it rolled back. */
+    private function settle(int $level): bool
+    {
+        if ($this->impersonation->isRehearsing()) {
+            DB::rollBack($level - 1);
+
+            return true;
+        }
+
+        if (DB::transactionLevel() >= $level) {
+            DB::commit();
+        }
+
+        return false;
     }
 
     private function deny(Request $request, string $url, string $message): Response
