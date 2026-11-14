@@ -76,7 +76,7 @@ class ImpersonationRoutesTest extends TestCase
             ->postJson(route('impersonate.start'), ['user_id' => $this->target->id, 'reason' => 'ERR-0199 repro'])
             ->assertOk();
 
-        $this->postJson(route('impersonate.leave'))->assertOk()->assertJsonPath('redirect', route('users.index'));
+        $this->postJson(route('impersonate.leave'))->assertOk()->assertJsonPath('redirect', route('impersonate.index'));
 
         $this->assertAuthenticatedAs($this->admin);
         $this->assertNull(session('impersonator_id'));

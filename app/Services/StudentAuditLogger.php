@@ -37,6 +37,7 @@ class StudentAuditLogger
                 'impersonator_id' => $request->hasSession() && $request->session()->get('student_impersonated_by')
                     ? (int) $request->session()->get('student_impersonated_by')
                     : null,
+                'impersonation_session_id' => $request->hasSession() ? app(\App\Services\Impersonation\ImpersonationService::class)->currentStudentSessionId() : null,
                 'ip_address' => $request->ip(),
                 'user_agent' => $request->userAgent(),
                 'url' => mb_substr($request->path() === '/' ? '/' : '/'.$request->path(), 0, 255),

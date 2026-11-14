@@ -173,7 +173,7 @@ class AuthController extends Controller
         if ($impersonation->isImpersonatingStudent($request)) {
             $impersonation->leave($request);
 
-            return redirect()->route('students.index')->with('success', 'You stopped viewing as the student.');
+            return redirect()->route('impersonate.index')->with('success', 'You stopped viewing as the student.');
         }
 
         if ($request->session()->has('student_pisaysystemID')) {

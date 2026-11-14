@@ -2635,4 +2635,12 @@ export const menuItems = [
       },
     ],
   },
+  {
+    label: "View as",
+    routeName: "impersonate.index",
+    href: route("impersonate.index"),
+    icon: UserCircleIcon,
+    roles: ["Administrator"],
+    permissions: [],
+  },
 ];

@@ -70,9 +70,11 @@ class EnforceImpersonation
         }
 
         if ($routeName && in_array($routeName, (array) config('impersonation.blocked_routes', []), true)) {
+            $this->impersonation->bump('blocked_count');
             AuditLogger::log([
                 'user_id' => $target?->id,
                 'impersonator_id' => $admin->id,
+                'impersonation_session_id' => $this->impersonation->sessionIdForMail(),
                 'action' => 'impersonation.blocked',
                 'new_values' => ['route' => $routeName, 'method' => $request->method()],
             ]);
@@ -116,6 +118,7 @@ class EnforceImpersonation
         if (! $this->settle($level)) {
             // A committed change made in someone else's name: always leave a trace naming the admin.
             if (! $request->isMethodSafe()) {
+                $this->impersonation->bump('actions_count');
                 AuditLogger::log([
                     'user_id' => $target?->id,
                     'impersonator_id' => $admin->id,
@@ -127,6 +130,7 @@ class EnforceImpersonation
             return $response;
         }
 
+        $this->impersonation->bump('rehearsals_count');
         $response->headers->set('X-Impersonation-Rehearsal', '1');
         if ($request->hasSession()) {
             $request->session()->forget('success');

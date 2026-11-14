@@ -295,6 +295,9 @@ Route::middleware(['auth'])->prefix('impersonate')->name('impersonate.')->group(
             ->middleware('throttle:10,1')->name('start');
         Route::post('/student/start', [\App\Http\Controllers\Admin\ImpersonationController::class, 'startStudent'])
             ->middleware('throttle:10,1')->name('student.start');
+        Route::get('/', [\App\Http\Controllers\Admin\ImpersonationController::class, 'index'])->name('index');
+        Route::get('/export', [\App\Http\Controllers\Admin\ImpersonationController::class, 'export'])->name('export');
+        Route::get('/sessions/{session}', [\App\Http\Controllers\Admin\ImpersonationController::class, 'show'])->name('sessions.show')->whereNumber('session');
         Route::get('/candidates', [\App\Http\Controllers\Admin\ImpersonationController::class, 'candidates'])->name('candidates');
         Route::get('/role-preview/{role}', [\App\Http\Controllers\Admin\ImpersonationController::class, 'rolePreview'])->name('role-preview');
     });

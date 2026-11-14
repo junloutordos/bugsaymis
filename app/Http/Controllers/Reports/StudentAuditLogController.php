@@ -17,7 +17,7 @@ class StudentAuditLogController extends Controller
 {
     private const PER_PAGE = [25, 50, 100];
 
-    private const PHRASES = [
+    public const PHRASES = [
         'auth.login' => 'signed in',
         'auth.google_login' => 'signed in with Google',
         'auth.google_link' => 'linked a Google account to a student record',

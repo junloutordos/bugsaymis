@@ -10,7 +10,7 @@ class AuditLog extends Model
     use HasFactory;
 
     protected $fillable = [
-        'user_id', 'impersonator_id', 'action', 'auditable_type', 'auditable_id', 'old_values', 'new_values', 'ip_address', 'user_agent', 'url'
+        'user_id', 'impersonator_id', 'impersonation_session_id', 'action', 'auditable_type', 'auditable_id', 'old_values', 'new_values', 'ip_address', 'user_agent', 'url'
     ];
 
     protected $casts = [
