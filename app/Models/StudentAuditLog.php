@@ -14,7 +14,7 @@ class StudentAuditLog extends Model
     public const UPDATED_AT = null;
 
     protected $fillable = [
-        'actor_type', 'actor_id', 'actor_name', 'actor_email', 'pisaysystem_id',
+        'actor_type', 'actor_id', 'actor_name', 'actor_email', 'pisaysystem_id', 'impersonator_id',
         'channel', 'category', 'action', 'outcome', 'auditable_type', 'auditable_id',
         'old_values', 'new_values', 'http_method', 'status_code',
         'ip_address', 'user_agent', 'url', 'app_version',
