@@ -46,7 +46,14 @@ class EnforceImpersonation
         }
 
         $target = Auth::user();
-        if ($target && $target->status === 'inactive') {
+        if ($this->impersonation->isImpersonatingStudent($request)) {
+            if ($this->impersonation->viewedStudentIsWithdrawn($request)) {
+                $this->impersonation->leave($request, 'target_inactive');
+
+                return $this->deny($request, route('dashboard'), 'That student was withdrawn, so the "view as" session was ended.');
+            }
+            $target = null; // on the web guard the signed-in user is still the admin
+        } elseif ($target && $target->status === 'inactive') {
             $this->impersonation->leave($request, 'target_inactive');
 
             return $this->deny($request, route('dashboard'), 'That account was deactivated, so the "view as" session was ended.');

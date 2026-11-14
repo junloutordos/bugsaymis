@@ -2,12 +2,14 @@
 
 namespace App\Services\Impersonation;
 
+use App\Models\Student;
 use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\HR\ActingAsService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -26,6 +28,9 @@ class ImpersonationService
     public const KEY_STUDENT_IMPERSONATOR = 'student_impersonated_by';
 
     public const KIND_EMPLOYEE = 'employee';
+    public const KIND_STUDENT = 'student';
+
+    private const STUDENT_KEYS = ['student_pisaysystemID', 'student_grade_level', 'student_name', 'student_google_email', 'student_impersonated_by'];
 
     public function __construct(private ActingAsService $actingAs) {}
 
@@ -62,6 +67,48 @@ class ImpersonationService
         ]);
     }
 
+    /**
+     * Opens the Student Portal as a student. The admin stays signed in on the web guard; only the portal's
+     * own session keys are set, so ending the view is just forgetting them.
+     */
+    public function startStudent(User $admin, Student $student, string $reason, Request $request): void
+    {
+        abort_unless($admin->isSuperAdmin(), 403, 'Only an Administrator can view as another user.');
+
+        $reason = trim($reason);
+        if ($this->isActive($request)) {
+            throw ValidationException::withMessages(['student_id' => 'Exit the current "view as" session before starting another.']);
+        }
+        if (mb_strlen($reason) < 5 || mb_strlen($reason) > 255) {
+            throw ValidationException::withMessages(['reason' => 'Give a short reason (5–255 characters).']);
+        }
+        if ($student->status === 'Withdrawn') {
+            throw ValidationException::withMessages(['student_id' => 'This student is withdrawn, so their portal is closed.']);
+        }
+
+        AuditLogger::log([
+            'user_id' => $admin->id,
+            'impersonator_id' => null,
+            'action' => 'impersonation.started',
+            'auditable_type' => Student::class,
+            'auditable_id' => $student->id,
+            'new_values' => ['target_id' => $student->id, 'target_name' => trim("{$student->lastname}, {$student->firstname}"), 'reason' => $reason, 'kind' => self::KIND_STUDENT],
+        ]);
+
+        $request->session()->put([
+            'student_pisaysystemID' => $student->pisaysystemID,
+            'student_grade_level' => \App\Services\StudentPortal\GradeLevel::compute((int) $student->batch),
+            'student_name' => trim("{$student->lastname}, {$student->firstname}"),
+            'student_google_email' => null,
+            'student_impersonated_by' => $admin->id,
+            self::KEY_IMPERSONATOR => $admin->id,
+            self::KEY_STARTED_AT => now()->toIso8601String(),
+            self::KEY_REASON => $reason,
+            self::KEY_KIND => self::KIND_STUDENT,
+        ]);
+        $request->session()->regenerate();
+    }
+
     /** Restores the admin; returns them, or null when nothing was being impersonated. */
     public function leave(Request $request, string $why = 'manual'): ?User
     {
@@ -70,8 +117,17 @@ class ImpersonationService
             return null;
         }
 
-        $target = Auth::user();
+        $student = $this->session($request, self::KEY_KIND) === self::KIND_STUDENT;
         $reason = $request->session()->get(self::KEY_REASON);
+
+        if ($student) {
+            $targetType = Student::class;
+            $targetId = DB::table('students')->where('pisaysystemID', $request->session()->get('student_pisaysystemID'))->value('id');
+            $request->session()->forget(self::STUDENT_KEYS);
+        } else {
+            $targetType = User::class;
+            $targetId = Auth::id();
+        }
 
         $request->session()->forget([self::KEY_IMPERSONATOR, self::KEY_STARTED_AT, self::KEY_REASON, self::KEY_KIND]);
 
@@ -83,19 +139,34 @@ class ImpersonationService
             return null;
         }
 
-        Auth::login($admin);
+        if (Auth::id() !== $admin->id) {
+            Auth::login($admin);
+        }
         $request->session()->regenerate();
 
         AuditLogger::log([
             'user_id' => $admin->id,
             'impersonator_id' => null,
             'action' => $why === 'expired' ? 'impersonation.expired' : 'impersonation.ended',
-            'auditable_type' => User::class,
-            'auditable_id' => $target?->id,
-            'new_values' => ['target_id' => $target?->id, 'reason' => $reason, 'why' => $why],
+            'auditable_type' => $targetType,
+            'auditable_id' => $targetId,
+            'new_values' => ['target_id' => $targetId, 'reason' => $reason, 'why' => $why],
         ]);
 
         return $admin;
+    }
+
+    public function isImpersonatingStudent(?Request $request = null): bool
+    {
+        $request ??= request();
+
+        return $this->isActive($request) && $this->session($request, self::KEY_KIND) === self::KIND_STUDENT;
+    }
+
+    /** True once the student being viewed has been withdrawn (their portal is closed). */
+    public function viewedStudentIsWithdrawn(Request $request): bool
+    {
+        return DB::table('students')->where('pisaysystemID', $this->session($request, 'student_pisaysystemID'))->value('status') === 'Withdrawn';
     }
 
     public function isActive(?Request $request = null): bool

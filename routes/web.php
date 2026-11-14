@@ -288,6 +288,8 @@ Route::middleware(['auth'])->prefix('impersonate')->name('impersonate.')->group(
     Route::middleware('permission:impersonation.start')->group(function () {
         Route::post('/start', [\App\Http\Controllers\Admin\ImpersonationController::class, 'start'])
             ->middleware('throttle:10,1')->name('start');
+        Route::post('/student/start', [\App\Http\Controllers\Admin\ImpersonationController::class, 'startStudent'])
+            ->middleware('throttle:10,1')->name('student.start');
         Route::get('/candidates', [\App\Http\Controllers\Admin\ImpersonationController::class, 'candidates'])->name('candidates');
         Route::get('/role-preview/{role}', [\App\Http\Controllers\Admin\ImpersonationController::class, 'rolePreview'])->name('role-preview');
     });

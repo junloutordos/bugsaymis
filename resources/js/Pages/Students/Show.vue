@@ -1,5 +1,5 @@
 <script setup>
-import { Head, Link, router } from '@inertiajs/vue3'
+import { Head, Link, router, usePage } from '@inertiajs/vue3'
 import { ref, computed } from 'vue'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppButton from '@/Components/AppButton.vue'
@@ -10,7 +10,8 @@ import AppModal from '@/Components/AppModal.vue'
 import AppInput from '@/Components/AppInput.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import StudentPhotoCropModal from '@/Components/Students/StudentPhotoCropModal.vue'
-import { ArrowLeftIcon, IdentificationIcon, PencilSquareIcon, CameraIcon } from '@heroicons/vue/24/outline'
+import { ArrowLeftIcon, IdentificationIcon, PencilSquareIcon, CameraIcon, UserCircleIcon } from '@heroicons/vue/24/outline'
+import { viewAs } from '@/Composables/useImpersonation.js'
 import { storageUrl } from '@/Composables/useStorage.js'
 
 const props = defineProps({
@@ -177,6 +178,7 @@ const tabs = [
   { key: 'enrollment', label: 'Enrollment' },
 ]
 const activeTab = ref('personal')
+const canViewAs = computed(() => !!usePage().props.canImpersonate && props.student?.status !== 'Withdrawn')
 </script>
 
 <template>
@@ -234,6 +236,9 @@ const activeTab = ref('personal')
           </div>
 
           <div class="flex shrink-0 gap-2 sm:flex-col">
+            <AppButton v-if="canViewAs" variant="secondary" @click="viewAs({ id: s.id, name: fullName, kind: 'student' })">
+              <UserCircleIcon class="h-4 w-4" /> View as student
+            </AppButton>
             <AppButton v-if="can_manage_students" variant="secondary" @click="openEdit">
               <PencilSquareIcon class="h-4 w-4" /> Edit
             </AppButton>

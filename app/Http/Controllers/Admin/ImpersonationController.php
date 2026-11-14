@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Student;
 use App\Models\User;
 use App\Services\Impersonation\ImpersonationService;
 use Illuminate\Http\JsonResponse;
@@ -24,11 +25,24 @@ class ImpersonationController extends Controller
         return response()->json(['redirect' => route('dashboard')]);
     }
 
+    public function startStudent(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'student_id' => ['required', 'integer', 'exists:students,id'],
+            'reason' => ['required', 'string', 'max:255'],
+        ]);
+
+        $this->impersonation->startStudent($request->user(), Student::findOrFail($data['student_id']), $data['reason'], $request);
+
+        return response()->json(['redirect' => route('student-portal.dashboard')]);
+    }
+
     public function leave(Request $request): JsonResponse
     {
+        $student = $this->impersonation->isImpersonatingStudent($request);
         $this->impersonation->leave($request);
 
-        return response()->json(['redirect' => route('users.index')]);
+        return response()->json(['redirect' => route($student ? 'students.index' : 'users.index')]);
     }
 
     public function candidates(Request $request): JsonResponse
@@ -46,6 +60,13 @@ class ImpersonationController extends Controller
             ->limit(20)
             ->get(['id', 'name', 'position']);
 
+        $students = mb_strlen($q) >= 2 && $role === ''
+            ? $this->activeStudents()
+                ->where(fn ($w) => $w->where('lastname', 'like', "%{$q}%")->orWhere('firstname', 'like', "%{$q}%")
+                    ->orWhere('pisaysystemID', 'like', "%{$q}%")->orWhereRaw("CONCAT(lastname, ' ', firstname) like ?", ["%{$q}%"]))
+                ->orderBy('lastname')->limit(10)->get()
+            : collect();
+
         // With nothing typed, also offer the last few people this admin viewed as.
         $recent = [];
         if ($q === '' && $role === '') {
@@ -55,13 +76,20 @@ class ImpersonationController extends Controller
         }
 
         return response()->json([
-            'data' => $users->map(fn (User $u) => $this->present($u))->values(),
+            'data' => $users->map(fn (User $u) => $this->present($u))->concat($students->map(fn ($s) => $this->presentStudent($s)))->values(),
             'recent' => $recent,
         ]);
     }
 
     public function rolePreview(Request $request, string $role): JsonResponse
     {
+        if (strcasecmp($role, 'Student') === 0) {
+            $student = $this->activeStudents()->orderBy('lastname')->first();
+            abort_unless($student, 404, 'No active student found.');
+
+            return response()->json(['data' => $this->presentStudent($student)]);
+        }
+
         $user = $this->eligibleEmployees()
             ->with('roles:id,name')
             ->whereHas('roles', fn ($r) => $r->where('name', $role))
@@ -79,6 +107,22 @@ class ImpersonationController extends Controller
         return User::employees()
             ->where(fn ($q) => $q->whereNull('status')->orWhere('status', '<>', 'inactive'))
             ->whereDoesntHave('roles', fn ($r) => $r->where('name', 'Administrator'));
+    }
+
+    private function activeStudents()
+    {
+        return Student::query()->where(fn ($q) => $q->whereNull('status')->orWhere('status', '<>', 'Withdrawn'));
+    }
+
+    private function presentStudent(Student $s): array
+    {
+        return [
+            'id' => $s->id,
+            'name' => trim("{$s->lastname}, {$s->firstname}"),
+            'position' => $s->pisaysystemID,
+            'roles' => ['Student'],
+            'kind' => 'student',
+        ];
     }
 
     private function present(User $u): array

@@ -30,7 +30,8 @@ class StudentPortalMiddleware
         // A session is only as good as the link that created it: if the Google account no longer maps to this
         // PISAY ID (link corrected or removed), end the session instead of keeping the old identity.
         $googleEmail = $request->session()->get('student_google_email');
-        if ($googleEmail && ! DB::table('student_google_links')
+        // An Administrator viewing as the student has no Google link to recheck (see ImpersonationService::startStudent).
+        if ($googleEmail && ! $request->session()->has('student_impersonated_by') && ! DB::table('student_google_links')
             ->where('google_email', $googleEmail)->where('pisaysystemID', $pisaysystemID)->exists()) {
             $request->session()->forget(['student_pisaysystemID', 'student_grade_level', 'student_name', 'student_google_email']);
 

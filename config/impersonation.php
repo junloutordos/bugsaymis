@@ -21,6 +21,7 @@ return [
         'admin.rbac.users.roles.sync',
         'admin.rbac.roles.permissions.sync',
         'impersonate.start',
+        'impersonate.student.start',
     ],
 
     // S3 prefix that Rehearsal writes go to instead of the real keys.
