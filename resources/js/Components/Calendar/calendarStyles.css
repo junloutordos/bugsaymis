@@ -1,0 +1,107 @@
+/* Shared FullCalendar skin for My Calendar and the dashboard widget. Scope everything under .atlas-cal. */
+.atlas-cal .fc {
+  --fc-border-color: #e2e8f0;
+  --fc-today-bg-color: rgb(238 242 255 / 0.55);
+  --fc-now-indicator-color: #dc2626;
+  --fc-event-border-color: transparent;
+  --fc-page-bg-color: #fff;
+  font-family: inherit;
+}
+.atlas-cal .fc-theme-standard td,
+.atlas-cal .fc-theme-standard th,
+.atlas-cal .fc-theme-standard .fc-scrollgrid { border-color: #e2e8f0; }
+
+.atlas-cal .fc-col-header-cell { background: #f8fafc; }
+.atlas-cal .fc-col-header-cell-cushion {
+  padding: .5rem .25rem;
+  font-size: .6875rem;
+  font-weight: 600;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+.atlas-cal .fc-daygrid-day-number {
+  margin: .25rem;
+  padding: 0;
+  width: 1.5rem;
+  height: 1.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  font-size: .75rem;
+  font-weight: 500;
+  color: #475569;
+}
+.atlas-cal .fc-day-today .fc-daygrid-day-number { background: #4f46e5; color: #fff; font-weight: 600; }
+.atlas-cal .fc-day-other .fc-daygrid-day-number { color: #cbd5e1; }
+
+.atlas-cal .fc-event {
+  border: 0;
+  border-radius: .375rem;
+  padding: .05rem .25rem;
+  font-size: .72rem;
+  font-weight: 600;
+  cursor: pointer;
+  background: #4f46e5;
+  color: #fff;
+}
+.atlas-cal .fc-event:hover { filter: brightness(.95); }
+.atlas-cal .fc-event .fc-event-main { color: inherit; }
+.atlas-cal .fc-daygrid-event-dot { display: none; }
+.atlas-cal .fc-daygrid-dot-event { background: transparent; }
+.atlas-cal .fc-daygrid-dot-event .fc-event-title,
+.atlas-cal .fc-daygrid-dot-event .fc-event-time { color: #334155; }
+.atlas-cal .fc-daygrid-more-link { font-size: .7rem; font-weight: 600; color: #4f46e5; }
+.atlas-cal .fc-timegrid-slot { height: 2.75rem; }
+.atlas-cal .fc-timegrid-axis-cushion { font-size: .6875rem; font-weight: 600; color: #94a3b8; text-transform: uppercase; }
+.atlas-cal .fc-timegrid-slot-label-cushion { font-size: .6875rem; color: #94a3b8; }
+.atlas-cal .fc-timegrid-event { box-shadow: 0 0 0 1px #fff; }
+.atlas-cal .fc-highlight { background: rgb(79 70 229 / 0.12); }
+
+/* Agenda (list view) */
+.atlas-cal .fc-list { border-color: #e2e8f0; border-radius: .75rem; overflow: hidden; }
+.atlas-cal .fc-list-day-cushion { background: #f8fafc; font-size: .75rem; font-weight: 600; color: #334155; }
+.atlas-cal .fc-list-event td { font-size: .8125rem; }
+.atlas-cal .fc-list-event:hover td { background: #f8fafc; }
+.atlas-cal .fc-list-empty { background: #fff; color: #64748b; font-size: .875rem; }
+
+/* Atlas-sourced items (read-only) */
+.atlas-cal .dash-calendar-leave,
+.atlas-cal .dash-calendar-travel,
+.atlas-cal .dash-calendar-activity,
+.atlas-cal .dash-calendar-facility,
+.atlas-cal .dash-calendar-vehicle,
+.atlas-cal .dash-calendar-service,
+.atlas-cal .dash-calendar-document,
+.atlas-cal .dash-calendar-itjr,
+.atlas-cal .dash-calendar-lab { background: #0068d6; }
+.atlas-cal .dash-calendar-overdue { background: #dc2626; }
+.atlas-cal .dash-calendar-holiday { background: #d97706; }
+.atlas-cal .dash-calendar-muted {
+  background: #e2e8f0;
+  color: #64748b;
+  text-decoration: line-through;
+  opacity: .8;
+}
+.atlas-cal .dash-calendar-muted .fc-event-title,
+.atlas-cal .dash-calendar-muted .fc-event-main { color: #64748b; }
+
+/* Personal / Google events — user-chosen colour */
+.atlas-cal .cal-color-indigo { background: #4f46e5; }
+.atlas-cal .cal-color-blue { background: #0068d6; }
+.atlas-cal .cal-color-emerald { background: #059669; }
+.atlas-cal .cal-color-amber { background: #d97706; }
+.atlas-cal .cal-color-rose { background: #e11d48; }
+.atlas-cal .cal-color-slate { background: #475569; }
+.atlas-cal .cal-google { box-shadow: inset 3px 0 0 rgb(255 255 255 / .55); }
+
+@media (max-width: 640px) {
+  .atlas-cal .fc-col-header-cell-cushion { font-size: .625rem; }
+  .atlas-cal .fc-timegrid-slot { height: 2.25rem; }
+  /* Month grid on a phone: coloured bars only (tap a day for the details). */
+  .atlas-cal .fc-dayGridMonth-view .fc-daygrid-event { height: .375rem; margin: 1px 2px; padding: 0; border-radius: 9999px; }
+  .atlas-cal .fc-dayGridMonth-view .fc-event-title,
+  .atlas-cal .fc-dayGridMonth-view .fc-event-time { display: none; }
+  .atlas-cal .fc-dayGridMonth-view .fc-daygrid-day-frame { min-height: 3.25rem; }
+}

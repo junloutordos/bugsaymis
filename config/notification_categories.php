@@ -30,6 +30,11 @@ return [
             'description' => 'Scheduled reminders and summary emails.',
             'mandatory' => false,
         ],
+        'calendar' => [
+            'label' => 'Calendar',
+            'description' => 'Reminders for the events you add to My Calendar.',
+            'mandatory' => false,
+        ],
         'announcements' => [
             'label' => 'Announcements',
             'description' => 'Campus-wide announcements and bulletins.',
@@ -60,5 +65,6 @@ return [
         'Clinic Referral Reminder' => 'reminders',
         'Dorm Nightly Monitoring' => 'reminders',
         'IPCR Progress Reminder' => 'reminders',
+        'Calendar Reminder' => 'calendar',
     ],
 ];

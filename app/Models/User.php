@@ -439,6 +439,11 @@ class User extends Authenticatable
 
     // ─── HR / Payroll Relationships ────────────────────────────────────────────
 
+    public function calendarConnection()
+    {
+        return $this->hasOne(\App\Models\Calendar\GoogleCalendarConnection::class);
+    }
+
     public function employeeProfile()
     {
         return $this->hasOne(\App\Models\HR\EmployeeProfile::class);

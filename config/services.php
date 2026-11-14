@@ -49,6 +49,12 @@ return [
         'dyna_client_id' => env('GOOGLE_DYNA_CLIENT_ID', '54745889381-ktoq4bpe7fdo3joecs68tia0atl32ger.apps.googleusercontent.com'),
     ],
 
+    // Per-user Google Calendar sync (My Calendar). Off until the OAuth client/redirect is set up.
+    'google_calendar' => [
+        'enabled'  => env('GOOGLE_CALENDAR_ENABLED', false),
+        'redirect' => env('GOOGLE_CALENDAR_REDIRECT_URI'),
+    ],
+
     'google_drive' => [
         'credentials'  => env('GOOGLE_DRIVE_CREDENTIALS'),
         'folder_id'    => env('GOOGLE_DRIVE_FOLDER_ID'),

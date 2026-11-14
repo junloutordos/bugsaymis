@@ -26,6 +26,7 @@ class PersonalDashboardService
 {
     public function __construct(
         private readonly PersonNameFormatter $names,
+        private readonly \App\Services\Calendar\PersonalCalendarService $personalCalendar,
     ) {}
 
     public function payload(User $user): array
@@ -455,6 +456,9 @@ class PersonalDashboardService
             'IT job request' => fn () => $this->itJobRequestEvents($user, $start, $end),
             'school calendar' => fn () => $this->schoolCalendarEvents($start, $end),
             'computer lab' => fn () => $this->computerLabEvents($user, $start, $end),
+            'my calendar' => fn () => $this->personalCalendar->inRange($user, $start, $end)
+                ->map(fn ($e) => $this->personalCalendar->serialize($e))
+                ->all(),
         ];
 
         $events = collect();
