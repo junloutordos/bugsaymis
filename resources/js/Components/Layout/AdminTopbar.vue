@@ -25,6 +25,7 @@ const iconButton = 'relative inline-flex h-9 w-9 items-center justify-center rou
 
 <template>
   <header
+    :style="{ top: 'var(--imp-banner-h, 0px)' }"
     class="sticky top-0 z-20 h-14 border-b bg-white/90 px-4 backdrop-blur transition-shadow duration-200 md:px-6 lg:px-8"
     :class="scrolled ? 'border-slate-200 shadow-sm' : 'border-slate-200/70'"
   >

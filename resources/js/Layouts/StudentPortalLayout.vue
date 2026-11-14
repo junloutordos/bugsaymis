@@ -76,7 +76,7 @@ function logout() {
     <div class="min-h-screen bg-slate-50 flex flex-col">
         <ImpersonationBanner />
         <!-- Top bar -->
-        <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+        <header :style="{ top: 'var(--imp-banner-h, 0px)' }" class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
             <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
                 <Link :href="route('student-portal.dashboard')" class="flex items-center gap-3 shrink-0" aria-label="Student Portal home">
                     <img src="/images/atlas-mark.png?v=2" alt="Atlas" class="h-9 w-9" />
