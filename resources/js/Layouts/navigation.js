@@ -90,6 +90,12 @@ export const menuItems = [
     icon: HomeIcon,
   },
   {
+    label: "Calendar",
+    routeName: "calendar.index",
+    href: route("calendar.index"),
+    icon: CalendarDaysIcon,
+  },
+  {
     label: "SOS Emergency",
     icon: ExclamationTriangleIcon,
     permissions: ["sos.respond", "sos.manage"],
