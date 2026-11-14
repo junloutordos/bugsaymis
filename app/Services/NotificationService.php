@@ -46,7 +46,8 @@ class NotificationService
                 silent:      ! $alert,
             ));
 
-            if (! $alert) {
+            // Nothing real-time or push goes to real people from a "view as" session.
+            if (! $alert || app(\App\Services\Impersonation\ImpersonationService::class)->isActive(request())) {
                 return;
             }
 
@@ -70,7 +71,7 @@ class NotificationService
             logger()->error('Failed to send in-app notification', ['user_id' => $user->id, 'error' => $e->getMessage()]);
         }
 
-        if (! $alert) {
+        if (! $alert || app(\App\Services\Impersonation\ImpersonationService::class)->isActive(request())) {
             return;
         }
 

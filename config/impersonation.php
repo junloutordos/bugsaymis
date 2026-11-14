@@ -22,6 +22,24 @@ return [
         'admin.rbac.roles.permissions.sync',
         'impersonate.start',
         'impersonate.student.start',
+        // Irreversible or real-world actions a student's portal can trigger.
+        'student-portal.sos.trigger',
+        'student-portal.teacher-evaluations.accept',
+        'student-portal.teacher-evaluations.draft',
+        'student-portal.teacher-evaluations.submit',
+        'student-portal.praise-surveys.submit',
+        'student-portal.learn.quiz-attempts.start',
+        'student-portal.learn.quiz-attempts.answer',
+        'student-portal.learn.quiz-attempts.submit',
+        'student-portal.learn.assignments.submit',
+        'student-portal.rh-leave-passes.store',
+        'student-portal.admission-slips.store',
+        'student-portal.admission-slips.destroy',
+        // Messages would reach real colleagues under the person's name.
+        'chat.conversations.start',
+        'chat.conversations.send',
+        'chat.conversations.messages.delete',
+        'chat.conversations.archive',
     ],
 
     // S3 prefix that Rehearsal writes go to instead of the real keys.

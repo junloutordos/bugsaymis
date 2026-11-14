@@ -31,6 +31,15 @@ class EnforceImpersonation
             return $next($request);
         }
 
+        // The viewed employee is no longer the signed-in user (logged out, or someone else signed in on this
+        // browser): end the session without ever signing the admin in.
+        if ($this->impersonation->isImpersonatingEmployee($request)
+            && (! Auth::check() || Auth::id() !== (int) $request->session()->get(ImpersonationService::KEY_TARGET, Auth::id()))) {
+            $this->impersonation->leave($request, 'orphaned');
+
+            return $next($request);
+        }
+
         $admin = User::with('roles')->find($this->impersonation->impersonatorId($request));
         if (! $admin || $admin->status === 'inactive' || ! $admin->isSuperAdmin()) {
             Auth::guard('web')->logout();
@@ -71,7 +80,8 @@ class EnforceImpersonation
             abort(403, 'This action is not available while viewing as another user.');
         }
 
-        if ($this->impersonation->isImpersonatingEmployee($request) && ! $request->isMethodSafe()) {
+        // Every request, GET included: some GET routes change state (e.g. emailed approve links).
+        if ($this->impersonation->isImpersonatingEmployee($request)) {
             return $this->withRehearsal($request, $next, $target, $admin);
         }
 
@@ -104,6 +114,16 @@ class EnforceImpersonation
         }
 
         if (! $this->settle($level)) {
+            // A committed change made in someone else's name: always leave a trace naming the admin.
+            if (! $request->isMethodSafe()) {
+                AuditLogger::log([
+                    'user_id' => $target?->id,
+                    'impersonator_id' => $admin->id,
+                    'action' => 'impersonation.action',
+                    'new_values' => ['route' => $request->route()?->getName(), 'method' => $request->method(), 'status' => $response->getStatusCode()],
+                ]);
+            }
+
             return $response;
         }
 

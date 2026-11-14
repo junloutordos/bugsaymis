@@ -108,12 +108,16 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         \App\Models\DigitalSignature::observe(\App\Observers\DigitalSignatureObserver::class);
+        \App\Models\ApprovalSnapshot::observe(\App\Observers\ApprovalSnapshotObserver::class);
+        // Any logout (including ones that never invalidate the session) ends a "view as" session with it.
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Logout::class,
+            fn () => app(\App\Services\Impersonation\ImpersonationService::class)->forgetKeys());
 
         // Mail is held back while an Administrator views as someone — and so is mail queued by such a session
         // and run later by the worker (the payload carries the flag; the worker has no session of its own).
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Mail\Events\MessageSending::class, \App\Listeners\SuppressMailWhileImpersonating::class);
         \Illuminate\Support\Facades\Queue::createPayloadUsing(
-            fn () => app(\App\Services\Impersonation\ImpersonationService::class)->isActive() ? ['impersonation_suppress' => true] : []
+            fn () => app(\App\Services\Impersonation\ImpersonationService::class)->shouldSuppressMail() ? ['impersonation_suppress' => true] : []
         );
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Queue\Events\JobProcessing::class,
             fn ($e) => app(\App\Services\Impersonation\ImpersonationService::class)->suppressMailForJob((bool) ($e->job->payload()['impersonation_suppress'] ?? false)));

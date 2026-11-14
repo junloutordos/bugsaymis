@@ -33,6 +33,7 @@ class AuditLogPresenter
 
     /** Plain phrases for action codes that do not read well when auto-humanised. */
     public const PHRASES = [
+        'impersonation.action' => 'Made a change while viewing as another user',
         'impersonation.started' => 'Started viewing as another user',
         'impersonation.ended' => 'Stopped viewing as another user',
         'impersonation.expired' => 'A "view as" session reached its time limit',

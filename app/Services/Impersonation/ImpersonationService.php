@@ -26,6 +26,7 @@ class ImpersonationService
     public const KEY_REASON = 'impersonation_reason';
     public const KEY_KIND = 'impersonation_kind';
     public const KEY_RECENT = 'impersonation_recent';
+    public const KEY_TARGET = 'impersonation_target_id';
     public const KEY_STUDENT_IMPERSONATOR = 'student_impersonated_by';
 
     public const KIND_EMPLOYEE = 'employee';
@@ -111,9 +112,12 @@ class ImpersonationService
             return false;
         }
 
+        // Flag first: callers such as SignsDocuments::performSign swallow exceptions, and a sandbox that fails to
+        // build must still end in a rollback rather than a committed signature.
+        $this->rehearsing = true;
         $this->installSandbox();
 
-        return $this->rehearsing = true;
+        return true;
     }
 
     public function markRehearsal(): void
@@ -140,7 +144,9 @@ class ImpersonationService
     /** Dev-only escape hatch: sign for real while viewing as someone (the dev database is a prod snapshot). */
     public function commitRealEnabled(?Request $request = null): bool
     {
-        return (bool) config('impersonation.allow_real_commit') && (bool) $this->session($request ?? request(), 'impersonation_commit_real');
+        // Never in production, whatever the config says.
+        return (bool) config('impersonation.allow_real_commit') && ! app()->isProduction()
+            && (bool) $this->session($request ?? request(), 'impersonation_commit_real');
     }
 
     public function start(User $admin, User $target, string $reason, Request $request): void
@@ -172,6 +178,7 @@ class ImpersonationService
             self::KEY_STARTED_AT => now()->toIso8601String(),
             self::KEY_REASON => $reason,
             self::KEY_KIND => self::KIND_EMPLOYEE,
+            self::KEY_TARGET => $target->id,
             self::KEY_RECENT => $recent,
         ]);
     }
@@ -228,6 +235,7 @@ class ImpersonationService
 
         $student = $this->session($request, self::KEY_KIND) === self::KIND_STUDENT;
         $reason = $request->session()->get(self::KEY_REASON);
+        $expectedTarget = $this->session($request, self::KEY_TARGET);
 
         if ($student) {
             $targetType = Student::class;
@@ -238,7 +246,22 @@ class ImpersonationService
             $targetId = Auth::id();
         }
 
-        $request->session()->forget([self::KEY_IMPERSONATOR, self::KEY_STARTED_AT, self::KEY_REASON, self::KEY_KIND]);
+        $request->session()->forget([self::KEY_IMPERSONATOR, self::KEY_STARTED_AT, self::KEY_REASON, self::KEY_KIND, self::KEY_TARGET]);
+
+        // The browser no longer holds the person being viewed (they were logged out, or someone else signed in):
+        // end the session but never sign anyone in as the admin without their credentials.
+        if (! $student && $expectedTarget && Auth::id() !== (int) $expectedTarget) {
+            AuditLogger::log([
+                'user_id' => $adminId,
+                'impersonator_id' => null,
+                'action' => 'impersonation.ended',
+                'auditable_type' => User::class,
+                'auditable_id' => (int) $expectedTarget,
+                'new_values' => ['target_id' => (int) $expectedTarget, 'reason' => $reason, 'why' => 'orphaned'],
+            ]);
+
+            return null;
+        }
 
         $admin = User::find($adminId);
         if (! $admin) {
@@ -263,6 +286,18 @@ class ImpersonationService
         ]);
 
         return $admin;
+    }
+
+    /** Drops every impersonation key; used when the web guard logs out (see AppServiceProvider). */
+    public function forgetKeys(): void
+    {
+        $request = request();
+        if ($request->hasSession()) {
+            $request->session()->forget([
+                self::KEY_IMPERSONATOR, self::KEY_STARTED_AT, self::KEY_REASON, self::KEY_KIND, self::KEY_TARGET,
+                'impersonation_commit_real', ...self::STUDENT_KEYS,
+            ]);
+        }
     }
 
     public function isImpersonatingStudent(?Request $request = null): bool

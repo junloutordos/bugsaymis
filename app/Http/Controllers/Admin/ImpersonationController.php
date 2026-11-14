@@ -76,7 +76,7 @@ class ImpersonationController extends Controller
 
     private function assertDevRealCommit(Request $request): void
     {
-        abort_unless(config('impersonation.allow_real_commit'), 404);
+        abort_unless(config('impersonation.allow_real_commit') && ! app()->isProduction(), 404);
         abort_unless($this->impersonation->isImpersonatingEmployee($request), 403, 'Start a "view as" session first.');
     }
 

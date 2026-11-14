@@ -155,14 +155,14 @@ class RehearsalTest extends TestCase
         $this->assertSame($this->admin->id, (int) $log->impersonator_id);
     }
 
-    public function test_get_requests_are_not_wrapped(): void
+    public function test_get_requests_are_wrapped_too_because_some_get_routes_change_state(): void
     {
         $this->startAs($this->target);
         $level = DB::transactionLevel();
 
         Route::middleware(['web', 'auth'])->get('/_imp/level', fn () => response()->json(['level' => DB::transactionLevel()]));
 
-        $this->getJson('/_imp/level')->assertJsonPath('level', $level);
+        $this->getJson('/_imp/level')->assertJsonPath('level', $level + 1);
     }
 
     public function test_assert_signing_pin_flows_are_rehearsed_even_when_the_signer_has_no_pin(): void
@@ -174,36 +174,35 @@ class RehearsalTest extends TestCase
         $this->assertSame(0, $this->markerCount());
     }
 
-    public function test_assert_signing_pin_outside_the_rollback_scope_fails_closed(): void
-    {
-        $this->startAs($this->target);
-
-        $this->getJson('/_imp/assert-pin')->assertStatus(422)->assertJsonValidationErrors('pin');
-    }
-
     public function test_signing_outside_the_rollback_scope_fails_closed(): void
     {
-        Route::middleware(['web', 'auth'])->get('/_imp/sign-get', function (Request $request) {
-            $svc = app(DigitalSignatureService::class);
-            $user = $request->user();
-            if (! empty($user->signature_pin)) {
-                abort_unless($svc->verifyPin($user, '000000'), 422, 'The digital signature PIN is incorrect.');
-            }
-            $svc->sign($user, 'test', 1, 'Test doc', 'content');
+        // Called directly, with no rollback scope open (as if a path escaped EnforceImpersonation).
+        $request = Request::create('/');
+        $request->setLaravelSession($this->app['session.store']);
+        $request->setUserResolver(fn () => \Illuminate\Support\Facades\Auth::user());
+        $this->app->instance('request', $request);
+        \Illuminate\Support\Facades\Auth::login($this->admin);
+        app(\App\Services\Impersonation\ImpersonationService::class)->start($this->admin, $this->target, 'ERR-0199 repro', $request);
+        $svc = app(DigitalSignatureService::class);
 
-            return response()->json(['ok' => true]);
-        });
+        // PIN check: no bypass without the scope.
+        $svc->setPin($this->target, '123456');
+        $this->assertFalse($svc->verifyPin($this->target, '000000'));
 
-        // Target with a PIN: the PIN check refuses (no bypass without the rollback scope).
-        app(DigitalSignatureService::class)->setPin($this->target, '123456');
-        $this->startAs($this->target);
-        $this->getJson('/_imp/sign-get')->assertStatus(422);
-        $this->assertSame(0, DigitalSignature::count());
+        // assertSigningPin refuses.
+        try {
+            $svc->assertSigningPin($this->target, '000000');
+            $this->fail('expected a ValidationException');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            $this->assertArrayHasKey('pin', $e->errors());
+        }
 
-        // Target without a PIN: the creating hook refuses to write the record.
-        User::whereKey($this->target->id)->update(['signature_pin' => null]);
-        $this->app['auth']->forgetGuards();
-        $this->getJson('/_imp/sign-get')->assertStatus(500);
+        // The record itself is refused.
+        try {
+            $svc->sign($this->target, 'test', 1, 'Test doc', 'content');
+            $this->fail('expected the creating hook to refuse');
+        } catch (\RuntimeException) {
+        }
         $this->assertSame(0, DigitalSignature::count());
     }
 

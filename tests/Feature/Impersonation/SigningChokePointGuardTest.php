@@ -68,6 +68,8 @@ class SigningChokePointGuardTest extends TestCase
         $src = file_get_contents(base_path('app/Services/DigitalSignatureService.php'));
 
         $this->assertGreaterThanOrEqual(2, substr_count($src, 'enterRehearsal()'), 'verifyPin and assertSigningPin must both call the rehearsal gate.');
-        $this->assertStringContainsString('enterRehearsal', file_get_contents(base_path('app/Observers/DigitalSignatureObserver.php')));
+        $this->assertStringContainsString('enterRehearsal', file_get_contents(base_path('app/Observers/RehearsalGateObserver.php')));
+        $this->assertStringContainsString('RehearsalGateObserver', file_get_contents(base_path('app/Observers/DigitalSignatureObserver.php')));
+        $this->assertStringContainsString('RehearsalGateObserver', file_get_contents(base_path('app/Observers/ApprovalSnapshotObserver.php')));
     }
 }
