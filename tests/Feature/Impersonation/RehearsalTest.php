@@ -151,6 +151,32 @@ class RehearsalTest extends TestCase
         $this->getJson('/_imp/level')->assertJsonPath('level', $level);
     }
 
+    public function test_signing_outside_the_rollback_scope_fails_closed(): void
+    {
+        Route::middleware(['web', 'auth'])->get('/_imp/sign-get', function (Request $request) {
+            $svc = app(DigitalSignatureService::class);
+            $user = $request->user();
+            if (! empty($user->signature_pin)) {
+                abort_unless($svc->verifyPin($user, '000000'), 422, 'The digital signature PIN is incorrect.');
+            }
+            $svc->sign($user, 'test', 1, 'Test doc', 'content');
+
+            return response()->json(['ok' => true]);
+        });
+
+        // Target with a PIN: the PIN check refuses (no bypass without the rollback scope).
+        app(DigitalSignatureService::class)->setPin($this->target, '123456');
+        $this->startAs($this->target);
+        $this->getJson('/_imp/sign-get')->assertStatus(422);
+        $this->assertSame(0, DigitalSignature::count());
+
+        // Target without a PIN: the creating hook refuses to write the record.
+        User::whereKey($this->target->id)->update(['signature_pin' => null]);
+        $this->app['auth']->forgetGuards();
+        $this->getJson('/_imp/sign-get')->assertStatus(500);
+        $this->assertSame(0, DigitalSignature::count());
+    }
+
     public function test_normal_signing_is_unchanged_when_not_impersonating(): void
     {
         $svc = app(DigitalSignatureService::class);

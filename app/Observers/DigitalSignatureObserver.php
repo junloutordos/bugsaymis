@@ -14,6 +14,11 @@ class DigitalSignatureObserver
 {
     public function creating(DigitalSignature $signature): void
     {
-        app(ImpersonationService::class)->enterRehearsal();
+        $impersonation = app(ImpersonationService::class);
+
+        if ($impersonation->rehearsalApplies() && ! $impersonation->enterRehearsal()) {
+            // No rollback scope (e.g. a signing step on a GET request): refuse rather than sign for real.
+            throw new \RuntimeException('Signing is not available while viewing as another user outside a rehearsal.');
+        }
     }
 }

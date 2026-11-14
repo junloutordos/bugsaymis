@@ -94,6 +94,7 @@ class EnforceImpersonation
 
         DB::beginTransaction();
         $level = DB::transactionLevel();
+        $this->impersonation->beginRehearsalScope();
 
         try {
             $response = $next($request);
@@ -126,6 +127,8 @@ class EnforceImpersonation
     /** Rolls back when a signing step ran, otherwise commits. Returns true when it rolled back. */
     private function settle(int $level): bool
     {
+        $this->impersonation->endRehearsalScope();
+
         if ($this->impersonation->isRehearsing()) {
             DB::rollBack($level - 1);
 

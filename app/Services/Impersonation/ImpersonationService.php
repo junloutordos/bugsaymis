@@ -37,13 +37,28 @@ class ImpersonationService
 
     public function __construct(private ActingAsService $actingAs) {}
 
+    /** True only while the request runs inside EnforceImpersonation's rollback transaction. */
+    private bool $scopeActive = false;
+
+    public function beginRehearsalScope(): void
+    {
+        $this->scopeActive = true;
+    }
+
+    public function endRehearsalScope(): void
+    {
+        $this->scopeActive = false;
+    }
+
     /**
      * Called by the signing choke points (DigitalSignatureService::verifyPin, the DigitalSignature `creating`
-     * event). Returns true when this request is a Rehearsal — an Administrator viewing as an employee.
+     * event) once rehearsalApplies() is true. Returns true — and flags the request for rollback — only if the
+     * rollback scope is actually active; otherwise it returns false so the caller fails closed instead of
+     * letting a real signature through un-rolled-back (e.g. a signing step reached on a GET request).
      */
     public function enterRehearsal(): bool
     {
-        if (! $this->rehearsalApplies()) {
+        if (! $this->rehearsalApplies() || ! $this->scopeActive) {
             return false;
         }
 
@@ -63,6 +78,7 @@ class ImpersonationService
     public function resetRehearsal(): void
     {
         $this->rehearsing = false;
+        $this->scopeActive = false;
     }
 
     public function rehearsalApplies(?Request $request = null): bool

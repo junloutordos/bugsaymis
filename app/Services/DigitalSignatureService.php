@@ -22,8 +22,10 @@ class DigitalSignatureService
     {
         // An Administrator viewing as this user cannot know (or bypass) their PIN: the request becomes a
         // Rehearsal, rolled back at the end, and the PIN check — and its lockout counter — is skipped.
-        if (app(\App\Services\Impersonation\ImpersonationService::class)->enterRehearsal()) {
-            return true;
+        // Outside the rollback scope it fails closed (returns false) rather than let a signature through.
+        $impersonation = app(\App\Services\Impersonation\ImpersonationService::class);
+        if ($impersonation->rehearsalApplies()) {
+            return $impersonation->enterRehearsal();
         }
 
         if (empty($user->signature_pin)) {
