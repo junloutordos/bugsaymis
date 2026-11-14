@@ -1,0 +1,165 @@
+<?php
+
+namespace App\Services\Impersonation;
+
+use App\Models\User;
+use App\Services\AuditLogger;
+use App\Services\HR\ActingAsService;
+use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * "View as another user" for the Administrator. The admin's id lives in the
+ * session; the target is logged in through the normal web guard so every
+ * permission check, shared prop and policy sees the target — exactly what
+ * the real user sees.
+ */
+class ImpersonationService
+{
+    public const KEY_IMPERSONATOR = 'impersonator_id';
+    public const KEY_STARTED_AT = 'impersonation_started_at';
+    public const KEY_REASON = 'impersonation_reason';
+    public const KEY_KIND = 'impersonation_kind';
+    public const KEY_RECENT = 'impersonation_recent';
+
+    public const KIND_EMPLOYEE = 'employee';
+
+    public function __construct(private ActingAsService $actingAs) {}
+
+    public function start(User $admin, User $target, string $reason, Request $request): void
+    {
+        abort_unless($admin->isSuperAdmin(), 403, 'Only an Administrator can view as another user.');
+
+        $reason = trim($reason);
+        $this->assertCanStart($admin, $target, $reason, $request);
+
+        // A delegated "acting as" window and impersonation never stack.
+        $this->actingAs->exit($request, 'impersonation');
+
+        AuditLogger::log([
+            'user_id' => $admin->id,
+            'impersonator_id' => null,
+            'action' => 'impersonation.started',
+            'auditable_type' => User::class,
+            'auditable_id' => $target->id,
+            'new_values' => ['target_id' => $target->id, 'target_name' => $target->name, 'reason' => $reason, 'kind' => self::KIND_EMPLOYEE],
+        ]);
+
+        $recent = collect($request->session()->get(self::KEY_RECENT, []))
+            ->prepend($target->id)->unique()->take(5)->values()->all();
+
+        Auth::login($target);
+        $request->session()->regenerate();
+        $request->session()->put([
+            self::KEY_IMPERSONATOR => $admin->id,
+            self::KEY_STARTED_AT => now()->toIso8601String(),
+            self::KEY_REASON => $reason,
+            self::KEY_KIND => self::KIND_EMPLOYEE,
+            self::KEY_RECENT => $recent,
+        ]);
+    }
+
+    /** Restores the admin; returns them, or null when nothing was being impersonated. */
+    public function leave(Request $request, string $why = 'manual'): ?User
+    {
+        $adminId = $this->impersonatorId($request);
+        if (! $adminId) {
+            return null;
+        }
+
+        $target = Auth::user();
+        $reason = $request->session()->get(self::KEY_REASON);
+
+        $request->session()->forget([self::KEY_IMPERSONATOR, self::KEY_STARTED_AT, self::KEY_REASON, self::KEY_KIND]);
+
+        $admin = User::find($adminId);
+        if (! $admin) {
+            Auth::logout();
+            $request->session()->invalidate();
+
+            return null;
+        }
+
+        Auth::login($admin);
+        $request->session()->regenerate();
+
+        AuditLogger::log([
+            'user_id' => $admin->id,
+            'impersonator_id' => null,
+            'action' => $why === 'expired' ? 'impersonation.expired' : 'impersonation.ended',
+            'auditable_type' => User::class,
+            'auditable_id' => $target?->id,
+            'new_values' => ['target_id' => $target?->id, 'reason' => $reason, 'why' => $why],
+        ]);
+
+        return $admin;
+    }
+
+    public function isActive(?Request $request = null): bool
+    {
+        return $this->impersonatorId($request) !== null;
+    }
+
+    public function isImpersonatingEmployee(?Request $request = null): bool
+    {
+        $request ??= request();
+
+        return $this->isActive($request) && $this->session($request, self::KEY_KIND) === self::KIND_EMPLOYEE;
+    }
+
+    public function impersonatorId(?Request $request = null): ?int
+    {
+        $id = $this->session($request ?? request(), self::KEY_IMPERSONATOR);
+
+        return $id ? (int) $id : null;
+    }
+
+    public function startedAt(?Request $request = null): ?Carbon
+    {
+        $at = $this->session($request ?? request(), self::KEY_STARTED_AT);
+
+        return $at ? Carbon::parse($at) : null;
+    }
+
+    public function expiresAt(?Request $request = null): ?Carbon
+    {
+        return $this->startedAt($request)?->copy()->addMinutes((int) config('impersonation.max_minutes', 60));
+    }
+
+    public function hasExpired(?Request $request = null): bool
+    {
+        $expires = $this->expiresAt($request);
+
+        return $expires !== null && now()->greaterThanOrEqualTo($expires);
+    }
+
+    private function session(Request $request, string $key): mixed
+    {
+        return $request->hasSession() ? $request->session()->get($key) : null;
+    }
+
+    private function assertCanStart(User $admin, User $target, string $reason, Request $request): void
+    {
+        if ($this->isActive($request)) {
+            throw ValidationException::withMessages(['user_id' => 'Exit the current "view as" session before starting another.']);
+        }
+
+        if (mb_strlen($reason) < 5 || mb_strlen($reason) > 255) {
+            throw ValidationException::withMessages(['reason' => 'Give a short reason (5–255 characters).']);
+        }
+
+        $problem = match (true) {
+            $target->id === $admin->id => 'You cannot view as yourself.',
+            $target->isSuperAdmin() => 'Administrators cannot be impersonated.',
+            $target->status === 'inactive' => 'This account is inactive.',
+            ! User::employees()->whereKey($target->id)->exists() => 'Only employee accounts can be viewed here (students have their own option).',
+            default => null,
+        };
+
+        if ($problem) {
+            throw ValidationException::withMessages(['user_id' => $problem]);
+        }
+    }
+}
