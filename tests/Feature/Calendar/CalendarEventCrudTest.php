@@ -40,7 +40,7 @@ class CalendarEventCrudTest extends TestCase
 
         $this->actingAs($user)->postJson(route('calendar.events.store'), $this->payload())
             ->assertCreated()
-            ->assertJsonPath('event.title', 'Budget meeting');
+            ->assertJsonPath('event.title', 'Budget meeting')->assertJsonPath('event.extendedProps.reminders.0.minutes_before', 10);
 
         $event = CalendarEvent::where('user_id', $user->id)->firstOrFail();
         $this->assertSame('atlas', $event->source);

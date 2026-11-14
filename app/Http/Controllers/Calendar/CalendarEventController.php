@@ -5,10 +5,12 @@ namespace App\Http\Controllers\Calendar;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Calendar\CalendarEventRequest;
 use App\Models\Calendar\CalendarEvent;
+use App\Services\Calendar\CalendarFeedService;
 use App\Services\Calendar\PersonalCalendarService;
 use App\Services\Impersonation\ImpersonationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -32,13 +34,27 @@ class CalendarEventController extends Controller
         ]);
     }
 
+    public function index(Request $request, CalendarFeedService $feed): JsonResponse
+    {
+        $data = $request->validate([
+            'start' => ['required', 'date'],
+            'end' => ['required', 'date', 'after:start'],
+        ]);
+
+        $start = Carbon::parse($data['start'])->startOfDay();
+        // Cap the range so a crafted request can't scan everything (same cap as the dashboard endpoint).
+        $end = Carbon::parse($data['end'])->min($start->copy()->addDays(62))->endOfDay();
+
+        return response()->json($feed->events($request->user(), $start, $end));
+    }
+
     public function store(CalendarEventRequest $request): JsonResponse
     {
         $this->guardWrites($request);
 
         $event = $this->calendar->create($request->user(), $request->validated());
 
-        return response()->json(['event' => $event], 201);
+        return response()->json(['event' => $this->calendar->serialize($event)], 201);
     }
 
     public function update(CalendarEventRequest $request, int $event): JsonResponse
@@ -47,7 +63,7 @@ class CalendarEventController extends Controller
 
         $model = $this->owned($request, $event);
 
-        return response()->json(['event' => $this->calendar->update($model, $request->validated())]);
+        return response()->json(['event' => $this->calendar->serialize($this->calendar->update($model, $request->validated()))]);
     }
 
     public function destroy(Request $request, int $event): JsonResponse

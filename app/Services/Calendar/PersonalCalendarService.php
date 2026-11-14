@@ -49,7 +49,7 @@ class PersonalCalendarService
         return CalendarEvent::with('reminders')
             ->where('user_id', $user->id)
             ->where('starts_at', '<=', $end)
-            ->where('ends_at', '>=', $start)
+            ->where('ends_at', '>', $start)
             ->orderBy('starts_at')
             ->get();
     }
@@ -79,6 +79,39 @@ class PersonalCalendarService
         }
 
         $event->unsetRelation('reminders');
+    }
+
+    /** FullCalendar event object for a personal / Google-origin event. */
+    public function serialize(CalendarEvent $event): array
+    {
+        $event->loadMissing('reminders');
+        $type = $event->source === 'google' ? 'google' : 'personal';
+        $editable = true;
+
+        return [
+            'id' => 'cal-'.$event->id,
+            'title' => $event->title,
+            'start' => $event->all_day ? $event->starts_at->toDateString() : $event->starts_at->toIso8601String(),
+            'end' => $event->all_day ? $event->ends_at->toDateString() : $event->ends_at->toIso8601String(),
+            'allDay' => $event->all_day,
+            'type' => $type,
+            'url' => null,
+            'muted' => false,
+            'editable' => $editable,
+            'className' => ['cal-'.$type, 'cal-color-'.$event->color],
+            'extendedProps' => [
+                'event_id' => $event->id,
+                'description' => $event->description,
+                'location' => $event->location,
+                'color' => $event->color,
+                'editable' => $editable,
+                'sync_status' => $event->sync_status,
+                'reminders' => $event->reminders->map(fn ($r) => [
+                    'minutes_before' => $r->minutes_before,
+                    'channels' => $r->channels,
+                ])->values()->all(),
+            ],
+        ];
     }
 
     private function fields(array $data): array
