@@ -9,6 +9,7 @@ return Application::configure(basePath: dirname(__DIR__))
         web: [
             __DIR__.'/../routes/web.php',
             __DIR__.'/../routes/ams.php',
+            __DIR__.'/../routes/calendar.php',
             __DIR__.'/../routes/adms.php',
         ],
         api: __DIR__.'/../routes/api.php',
@@ -44,6 +45,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'hazard.access' => \App\Http\Middleware\EnsureHazardAccess::class,
             'no-self-approval' => \App\Http\Middleware\NoSelfApproval::class,
             'pshs.email'    => \App\Http\Middleware\EnsurePshsEmail::class,
+            'employee'      => \App\Http\Middleware\EnsureEmployeeAccount::class,
             'student.portal'=> \App\Http\Middleware\StudentPortalMiddleware::class,
             'student.campus'=> \App\Http\Middleware\EnsureStudentOnCampus::class,
             'swr.agent'     => \App\Http\Middleware\SoftwareRequestAgentToken::class,
