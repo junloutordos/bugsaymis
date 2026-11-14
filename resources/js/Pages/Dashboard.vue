@@ -1,13 +1,12 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { Head, Link, usePage } from '@inertiajs/vue3'
+import { Head, Link, router, usePage } from '@inertiajs/vue3'
 import axios from 'axios'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppButton from '@/Components/AppButton.vue'
 import { storageUrl } from '@/Composables/useStorage.js'
 import { useCountUp } from '@/Composables/useCountUp.js'
-import FullCalendar from '@fullcalendar/vue3'
-import dayGridPlugin from '@fullcalendar/daygrid'
+import MiniMonth from '@/Components/Calendar/MiniMonth.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import FacultyCidPanel from '@/Pages/Dashboard/FacultyCidPanel.vue'
 import {
@@ -143,40 +142,12 @@ const nextEvents = computed(() =>
     .slice(0, 5)
 )
 
-// Events load per visible range. The page's initial payload already covers the
-// default window, so only navigating outside it hits the server.
-async function fetchCalendarEvents(info, success, failure) {
-  const range = props.calendarRange
-  if (range && info.start >= new Date(`${range.start}T00:00:00`) && info.end <= new Date(`${range.end}T23:59:59`)) {
-    success(props.calendarEvents || [])
-    return
-  }
-  try {
-    const { data } = await axios.get(route('dashboard.calendar-events'), {
-      params: { start: info.startStr, end: info.endStr },
-    })
-    success(data)
-  } catch (error) {
-    failure(error)
-  }
+// The full calendar lives at /calendar; this card is a compact month + agenda over the same events.
+const miniMonth = ref(new Date())
+function openCalendarDay(d) {
+  const ymd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  router.visit(route('calendar.index', { date: ymd }))
 }
-
-const calendarOptions = computed(() => ({
-  plugins: [dayGridPlugin],
-  initialView: 'dayGridMonth',
-  height: 'auto',
-  fixedWeekCount: false,
-  headerToolbar: { left: 'prev,next', center: 'title', right: '' },
-  dayMaxEventRows: 3,
-  eventDisplay: 'block',
-  events: fetchCalendarEvents,
-  eventClick(info) {
-    if (info.event.url) {
-      info.jsEvent.preventDefault()
-      window.location.href = info.event.url
-    }
-  },
-}))
 
 const summaryCards = computed(() => [
   {
@@ -463,15 +434,12 @@ function statusClass(status) {
         <aside class="space-y-5">
           <div data-help="dashboard-calendar" class="rounded-xl bg-white p-4 ring-1 ring-slate-200/70">
             <div class="mb-3 flex items-center justify-between">
-              <div class="flex min-w-0 items-center gap-2.5">
-                <div class="min-w-0">
-                  <h2 class="font-heading text-base font-semibold text-indigo-900">My Calendar</h2>
-                </div>
-              </div>
+              <h2 class="font-heading text-base font-semibold text-indigo-900">My Calendar</h2>
+              <Link :href="route('calendar.index')" class="inline-flex items-center gap-1 text-sm font-medium text-indigo-600 hover:text-indigo-700">
+                Open full calendar <ChevronRightIcon class="h-4 w-4" />
+              </Link>
             </div>
-            <div class="dashboard-calendar rounded-lg border border-slate-100 text-xs">
-              <FullCalendar :options="calendarOptions" />
-            </div>
+            <MiniMonth :date="miniMonth" :events="calendarEvents" @select="openCalendarDay" @month="miniMonth = $event" />
 
             <div class="mt-4 space-y-2">
               <p class="text-sm font-semibold text-indigo-900">Next up</p>
@@ -612,73 +580,4 @@ function statusClass(status) {
 
 <style scoped>
 /* Staggered entrance (.dash-section) is global — see resources/css/app.css */
-
-.dashboard-calendar :deep(.fc) {
-  --fc-border-color: #e2e8f0;
-  --fc-today-bg-color: #eef2ff;
-  font-family: inherit;
-}
-
-.dashboard-calendar :deep(.fc-toolbar-title) {
-  font-size: .9rem;
-  font-weight: 700;
-  color: #0f172a;
-}
-
-.dashboard-calendar :deep(.fc-button) {
-  border: 1px solid #e2e8f0;
-  background: #fff;
-  color: #475569;
-  border-radius: .5rem;
-  padding: .25rem .45rem;
-  box-shadow: none;
-}
-
-.dashboard-calendar :deep(.fc-button:hover),
-.dashboard-calendar :deep(.fc-button:focus) {
-  background: #f8fafc;
-  color: #0f172a;
-}
-
-.dashboard-calendar :deep(.fc-daygrid-day-number) {
-  color: #64748b;
-  font-size: .72rem;
-  padding: .25rem;
-}
-
-.dashboard-calendar :deep(.fc-col-header-cell-cushion) {
-  color: #475569;
-  font-size: .7rem;
-  font-weight: 700;
-  text-transform: uppercase;
-}
-
-.dashboard-calendar :deep(.fc-event) {
-  border: 0;
-  border-radius: .35rem;
-  padding: .05rem .2rem;
-  font-size: .68rem;
-  font-weight: 600;
-}
-
-.dashboard-calendar :deep(.dash-calendar-leave),
-.dashboard-calendar :deep(.dash-calendar-travel),
-.dashboard-calendar :deep(.dash-calendar-activity),
-.dashboard-calendar :deep(.dash-calendar-facility),
-.dashboard-calendar :deep(.dash-calendar-vehicle),
-.dashboard-calendar :deep(.dash-calendar-service),
-.dashboard-calendar :deep(.dash-calendar-document),
-.dashboard-calendar :deep(.dash-calendar-itjr),
-.dashboard-calendar :deep(.dash-calendar-lab) { background: #0068D6; }
-.dashboard-calendar :deep(.dash-calendar-overdue) { background: #DC2626; }
-.dashboard-calendar :deep(.dash-calendar-holiday) { background: #D97706; }
-/* Cancelled / declined / rejected — keep visible but clearly inactive. Must stay last. */
-.dashboard-calendar :deep(.dash-calendar-muted) {
-  background: #E2E8F0;
-  color: #64748b;
-  text-decoration: line-through;
-  opacity: .8;
-}
-.dashboard-calendar :deep(.dash-calendar-muted .fc-event-title),
-.dashboard-calendar :deep(.dash-calendar-muted .fc-event-main) { color: #64748b; }
 </style>

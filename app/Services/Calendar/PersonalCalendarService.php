@@ -7,6 +7,7 @@ use App\Jobs\Calendar\PushEventToGoogleJob;
 use App\Models\Calendar\CalendarEvent;
 use App\Models\Calendar\GoogleCalendarConnection;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -75,7 +76,7 @@ class PersonalCalendarService
     }
 
     /** @return Collection<int, CalendarEvent> Events overlapping [$start, $end]. */
-    public function inRange(User $user, Carbon $start, Carbon $end): Collection
+    public function inRange(User $user, CarbonInterface $start, CarbonInterface $end): Collection
     {
         return CalendarEvent::with('reminders')
             ->where('user_id', $user->id)
