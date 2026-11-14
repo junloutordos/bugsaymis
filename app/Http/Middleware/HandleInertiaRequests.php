@@ -59,6 +59,9 @@ class HandleInertiaRequests extends Middleware
         $userRoles = $authUser ? $authUser->roles : collect();
 
         return array_merge(parent::share($request), [
+            // Lets the Administrator's top bar show the "View as" launcher (never while already viewing as someone).
+            'canImpersonate' => fn () => (bool) $authUser?->hasPermission('impersonation.start')
+                && ! app(\App\Services\Impersonation\ImpersonationService::class)->isActive($request),
             // Rows per page the controller just used (null when the page isn't server-paginated)
             'perPage' => fn () => \App\Support\PerPage::last(),
             'auth' => [
@@ -95,6 +98,7 @@ class HandleInertiaRequests extends Middleware
                     ]
                     : null,
             ],
+            'impersonating' => fn () => app(\App\Services\Impersonation\ImpersonationService::class)->summary($request),
             // In-page "i" guide: which Help Center article explains this page (null = none).
             'help' => fn () => app(\App\Services\HelpCenterService::class)
                 ->contextFor($request->route()?->getName(), $authUser),

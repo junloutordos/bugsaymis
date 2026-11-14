@@ -168,6 +168,14 @@ class AuthController extends Controller
 
     public function logout(Request $request)
     {
+        // An Administrator viewing as a student has nowhere to "sign out" to except back to their own account.
+        $impersonation = app(\App\Services\Impersonation\ImpersonationService::class);
+        if ($impersonation->isImpersonatingStudent($request)) {
+            $impersonation->leave($request);
+
+            return redirect()->route('students.index')->with('success', 'You stopped viewing as the student.');
+        }
+
         if ($request->session()->has('student_pisaysystemID')) {
             StudentAuditLogger::log(['category' => 'auth', 'action' => 'auth.logout'], $request);
         }

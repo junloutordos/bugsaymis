@@ -1,0 +1,50 @@
+<?php
+
+return [
+    // Hard cap on one "view as" session.
+    'max_minutes' => (int) env('IMPERSONATION_MAX_MINUTES', 60),
+
+    // Routes (by name) that must never run while viewing as another user.
+    'blocked_routes' => [
+        'password.update',
+        'profile.update',
+        'profile.signature.pin',
+        'profile.signature.save',
+        'student-portal.link.submit',
+        'users.store',
+        'users.update',
+        'users.destroy',
+        'users.upload_signature',
+        'roles.store',
+        'roles.update',
+        'roles.destroy',
+        'admin.rbac.users.roles.sync',
+        'admin.rbac.roles.permissions.sync',
+        'impersonate.start',
+        'impersonate.student.start',
+        // Irreversible or real-world actions a student's portal can trigger.
+        'student-portal.sos.trigger',
+        'student-portal.teacher-evaluations.accept',
+        'student-portal.teacher-evaluations.draft',
+        'student-portal.teacher-evaluations.submit',
+        'student-portal.praise-surveys.submit',
+        'student-portal.learn.quiz-attempts.start',
+        'student-portal.learn.quiz-attempts.answer',
+        'student-portal.learn.quiz-attempts.submit',
+        'student-portal.learn.assignments.submit',
+        'student-portal.rh-leave-passes.store',
+        'student-portal.admission-slips.store',
+        'student-portal.admission-slips.destroy',
+        // Messages would reach real colleagues under the person's name.
+        'chat.conversations.start',
+        'chat.conversations.send',
+        'chat.conversations.messages.delete',
+        'chat.conversations.archive',
+    ],
+
+    // S3 prefix that Rehearsal writes go to instead of the real keys.
+    'sandbox_prefix' => 'impersonation-sandbox/',
+
+    // Dev only: lets the admin commit signatures for real / reset the target's PIN.
+    'allow_real_commit' => (bool) env('IMPERSONATION_ALLOW_REAL_COMMIT', false),
+];

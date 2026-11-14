@@ -280,6 +280,26 @@ Route::middleware(['auth'])->group(function () {
     Route::delete('/api/push-subscriptions', [\App\Http\Controllers\PushSubscriptionController::class, 'destroy'])->name('push.unsubscribe');
 });
 
+// ── View as another user (Administrator, audited) ─────────────────────────────
+Route::middleware(['auth'])->prefix('impersonate')->name('impersonate.')->group(function () {
+    // Deliberately NOT permission-gated: the impersonated user must always be able to leave.
+    Route::post('/leave', [\App\Http\Controllers\Admin\ImpersonationController::class, 'leave'])->name('leave');
+
+    // Dev-only (config impersonation.allow_real_commit; 404 otherwise). Used while viewing as someone, so — like
+    // leave — not permission-gated: the controller checks the session is a live "view as" and the admin's standing.
+    Route::post('/commit-mode', [\App\Http\Controllers\Admin\ImpersonationController::class, 'commitMode'])->name('commit-mode');
+    Route::post('/dev-reset-pin', [\App\Http\Controllers\Admin\ImpersonationController::class, 'devResetPin'])->name('dev-reset-pin');
+
+    Route::middleware('permission:impersonation.start')->group(function () {
+        Route::post('/start', [\App\Http\Controllers\Admin\ImpersonationController::class, 'start'])
+            ->middleware('throttle:10,1')->name('start');
+        Route::post('/student/start', [\App\Http\Controllers\Admin\ImpersonationController::class, 'startStudent'])
+            ->middleware('throttle:10,1')->name('student.start');
+        Route::get('/candidates', [\App\Http\Controllers\Admin\ImpersonationController::class, 'candidates'])->name('candidates');
+        Route::get('/role-preview/{role}', [\App\Http\Controllers\Admin\ImpersonationController::class, 'rolePreview'])->name('role-preview');
+    });
+});
+
 // ── In-app notifications ──────────────────────────────────────────────────────
 Route::middleware(['auth'])->prefix('api/notifications')->group(function () {
     Route::get('/',           [\App\Http\Controllers\NotificationController::class, 'index'])->name('notifications.index');

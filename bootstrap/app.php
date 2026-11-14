@@ -34,6 +34,7 @@ return Application::configure(basePath: dirname(__DIR__))
             \Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets::class,
             \App\Http\Middleware\AtlasRequestStatsMiddleware::class,
             \App\Http\Middleware\EnsureActingAsWindowValid::class,
+            \App\Http\Middleware\EnforceImpersonation::class,
         ]);
 
         // Register custom middleware

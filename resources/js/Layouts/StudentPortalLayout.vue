@@ -9,6 +9,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import SosFloatingButton from '@/Components/Sos/SosFloatingButton.vue'
 import HelpInfoButton from '@/Components/Help/HelpInfoButton.vue'
+import ImpersonationBanner from '@/Components/Impersonation/ImpersonationBanner.vue'
 
 defineProps({
     title: String,
@@ -73,6 +74,7 @@ function logout() {
 
 <template>
     <div class="min-h-screen bg-slate-50 flex flex-col">
+        <ImpersonationBanner />
         <!-- Top bar -->
         <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
             <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">

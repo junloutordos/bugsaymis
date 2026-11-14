@@ -64,6 +64,8 @@ class AppServiceProvider extends ServiceProvider
     {
         // Per-request cache of "who covers whom" — flushed on create/end; a new app instance starts empty.
         $this->app->singleton(\App\Services\Rbac\DelegationService::class);
+        // One instance per request: it carries the "this request was a signing Rehearsal" flag.
+        $this->app->singleton(\App\Services\Impersonation\ImpersonationService::class);
         $this->app->singleton(\App\Services\ClassRecord\CoordinatorScopeService::class);
 
         // DynaToolRegistry takes an array of DynaTool instances — the container can't
@@ -105,6 +107,24 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        \App\Models\DigitalSignature::observe(\App\Observers\DigitalSignatureObserver::class);
+        \App\Models\ApprovalSnapshot::observe(\App\Observers\ApprovalSnapshotObserver::class);
+        // Any logout (including ones that never invalidate the session) ends a "view as" session with it.
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Logout::class,
+            fn () => app(\App\Services\Impersonation\ImpersonationService::class)->forgetKeys());
+
+        // Mail is held back while an Administrator views as someone — and so is mail queued by such a session
+        // and run later by the worker (the payload carries the flag; the worker has no session of its own).
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Mail\Events\MessageSending::class, \App\Listeners\SuppressMailWhileImpersonating::class);
+        \Illuminate\Support\Facades\Queue::createPayloadUsing(
+            fn () => app(\App\Services\Impersonation\ImpersonationService::class)->shouldSuppressMail() ? ['impersonation_suppress' => true] : []
+        );
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Queue\Events\JobProcessing::class,
+            fn ($e) => app(\App\Services\Impersonation\ImpersonationService::class)->suppressMailForJob((bool) ($e->job->payload()['impersonation_suppress'] ?? false)));
+        \Illuminate\Support\Facades\Event::listen(
+            [\Illuminate\Queue\Events\JobProcessed::class, \Illuminate\Queue\Events\JobFailed::class, \Illuminate\Queue\Events\JobExceptionOccurred::class],
+            fn () => app(\App\Services\Impersonation\ImpersonationService::class)->suppressMailForJob(false));
+
         \Illuminate\Support\Facades\Gate::policy(\App\Models\Meetings\Meeting::class, \App\Policies\MeetingPolicy::class);
 
         // ── Password Policy ───────────────────────────────────────────────────

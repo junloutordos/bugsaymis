@@ -14,7 +14,7 @@ class StudentAuditLog extends Model
     public const UPDATED_AT = null;
 
     protected $fillable = [
-        'actor_type', 'actor_id', 'actor_name', 'actor_email', 'pisaysystem_id',
+        'actor_type', 'actor_id', 'actor_name', 'actor_email', 'pisaysystem_id', 'impersonator_id',
         'channel', 'category', 'action', 'outcome', 'auditable_type', 'auditable_id',
         'old_values', 'new_values', 'http_method', 'status_code',
         'ip_address', 'user_agent', 'url', 'app_version',
@@ -24,6 +24,12 @@ class StudentAuditLog extends Model
         'old_values' => 'array',
         'new_values' => 'array',
     ];
+
+    /** The Administrator who was viewing the portal as this student (null for the student's own actions). */
+    public function impersonator()
+    {
+        return $this->belongsTo(User::class, 'impersonator_id');
+    }
 
     protected static function booted(): void
     {

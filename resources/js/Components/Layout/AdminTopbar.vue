@@ -4,6 +4,7 @@ import NotificationBell from '@/Components/NotificationBell.vue'
 import HelpMenu from '@/Components/Layout/HelpMenu.vue'
 import HelpInfoButton from '@/Components/Help/HelpInfoButton.vue'
 import UserMenu from '@/Components/Layout/UserMenu.vue'
+import ImpersonationLauncher from '@/Components/Impersonation/ImpersonationLauncher.vue'
 import { Bars3Icon, ChatBubbleLeftRightIcon, ChevronRightIcon } from '@heroicons/vue/24/outline'
 
 defineProps({
@@ -52,6 +53,7 @@ const iconButton = 'relative inline-flex h-9 w-9 items-center justify-center rou
       </div>
 
       <div class="flex min-w-0 items-center gap-0.5 sm:gap-1">
+        <ImpersonationLauncher v-if="$page.props.canImpersonate" />
         <HelpInfoButton variant="topbar" />
         <HelpMenu @report-error="emit('report-error')" />
 

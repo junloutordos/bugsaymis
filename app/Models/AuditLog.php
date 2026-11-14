@@ -10,7 +10,7 @@ class AuditLog extends Model
     use HasFactory;
 
     protected $fillable = [
-        'user_id', 'action', 'auditable_type', 'auditable_id', 'old_values', 'new_values', 'ip_address', 'user_agent', 'url'
+        'user_id', 'impersonator_id', 'action', 'auditable_type', 'auditable_id', 'old_values', 'new_values', 'ip_address', 'user_agent', 'url'
     ];
 
     protected $casts = [
@@ -21,5 +21,11 @@ class AuditLog extends Model
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** The Administrator who was viewing as `user` when this happened (null for ordinary rows). */
+    public function impersonator()
+    {
+        return $this->belongsTo(User::class, 'impersonator_id');
     }
 }

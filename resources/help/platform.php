@@ -388,4 +388,49 @@ return [
         ],
         'updated' => '2026-10-24',
     ],
+    [
+        'slug'     => 'view-as',
+        'title'    => 'View as another user',
+        'group'    => 'platform',
+        'icon'     => 'UserIcon',
+        'summary'  => 'Open Atlas exactly as an employee or student sees it, to reproduce an error or check what a role can do, without changing anyone’s role or making a test account.',
+        'keywords' => ['impersonate', 'impersonation', 'view as', 'emulate', 'simulate', 'test role', 'reproduce error', 'rehearsal', 'support session', 'administrator'],
+        'access'   => ['permissions' => ['impersonation.start']],
+        'audience' => ['Administrators'],
+        'overview' => [
+            'View as lets an Administrator see the system through an employee’s or a student’s account. Every page, menu and permission works exactly as it does for that person, so an error they report can be reproduced and a role can be checked without creating a test account or changing a real one.',
+            'Every session needs a reason, lasts at most 60 minutes, and is recorded in the Audit Logs: each action is listed under the person you were viewing as, with your name beside it. Administrators cannot be viewed, and neither can inactive employees or withdrawn students.',
+        ],
+        'tasks' => [
+            [
+                'id'    => 'start-view-as',
+                'title' => 'Start and end a session',
+                'who'   => 'Administrators',
+                'steps' => [
+                    'Use View as in the top bar to search for an employee or a student, or pick a role to preview a sample person who holds it. You can also use the View as button on an employee row in Users, or on a student profile.',
+                    'Enter the reason, for example the error reference you are reproducing, and confirm.',
+                    'A bar across the top shows who you are viewing as and the time left. Choose Exit at any time to return to your own account.',
+                ],
+                'tip' => 'The session ends by itself after 60 minutes, or sooner if the person is deactivated or you lose your Administrator access.',
+            ],
+            [
+                'id'    => 'signing-rehearsal',
+                'title' => 'Approve and sign while viewing as someone',
+                'who'   => 'Administrators',
+                'steps' => [
+                    'Ordinary changes you make are saved for real and recorded under their name with yours beside it.',
+                    'Anything that signs a document or asks for a signature PIN is a rehearsal. Leave the PIN empty: the request runs through the real code, so you see the real result or the real error, and then everything is rolled back.',
+                    'A notice says nothing was saved or signed. No signature is created in the person’s name and their PIN lockout is never touched.',
+                ],
+                'tip' => 'A rehearsal cannot reproduce PIN-specific faults such as a wrong PIN or a lockout. Those are covered by automated tests.',
+            ],
+        ],
+        'problems' => [
+            ['q' => 'Why did no email arrive after I approved something?', 'a' => 'No email is sent while you view as someone, so a test session cannot message real people. The held-back emails are listed in the Audit Logs.'],
+            ['q' => 'Why is a button blocked?', 'a' => 'Changing passwords, emails, roles and signature PINs is not available while viewing as someone else.'],
+        ],
+        'related' => ['users-and-roles'],
+        'routes'  => ['impersonate.*'],
+        'updated' => '2026-11-14',
+    ],
 ];

@@ -11,7 +11,9 @@ import {
   XMarkIcon,
   IdentificationIcon,
   Cog6ToothIcon,
+  UserCircleIcon,
 } from "@heroicons/vue/24/outline"
+import { viewAs } from "@/Composables/useImpersonation.js"
 import { useUsers } from "@/Composables/useUsers.js"
 import { storageUrl } from "@/Composables/useStorage.js"
 import { ref, watch, computed, nextTick } from "vue"
@@ -129,6 +131,8 @@ const page     = usePage()
 const formStep = ref('profile')
 watch(showModal, (open) => { if (open) formStep.value = 'profile' })
 const userRole = page.props.auth?.user?.role?.name ?? null
+const canViewAs = computed(() => !!page.props.canImpersonate)
+const canViewAsUser = (u) => canViewAs.value && u.status !== 'inactive' && !u.roles?.some(r => r.name === 'Administrator')
 
 const rolesMap     = computed(() => Object.fromEntries(rolesList.value.map(r => [String(r.id), r.name])))
 const getRoleNames = (user) => {
@@ -436,6 +440,9 @@ function formatSg(user) {
               <div class="flex gap-1 shrink-0">
                 <AppIconButton intent="view" @click="viewUser(user)" />
                 <AppIconButton intent="edit" v-if="!isInactivePage" @click="openModal('edit', user)" />
+                <AppIconButton v-if="canViewAsUser(user) && !isInactivePage" label="View as this user" @click="viewAs({ id: user.id, name: user.name, kind: 'employee' })">
+                  <UserCircleIcon class="w-4 h-4" />
+                </AppIconButton>
                 <AppIconButton v-if="isEmployeesPage && !isInactivePage" label="Assign Salary Grade" variant="success" @click="openSgModal(user)">
                   <BanknotesIcon class="w-4 h-4" />
                 </AppIconButton>
@@ -520,6 +527,9 @@ function formatSg(user) {
                     <template v-if="!isInactivePage">
                       <AppIconButton intent="view" @click="viewUser(user)" />
                       <AppIconButton intent="edit" @click="openModal('edit', user)" />
+                      <AppIconButton v-if="canViewAsUser(user)" label="View as this user" @click="viewAs({ id: user.id, name: user.name, kind: 'employee' })">
+                        <UserCircleIcon class="w-4 h-4" />
+                      </AppIconButton>
                       <!-- Salary grade (employees page only) -->
                       <AppIconButton v-if="isEmployeesPage" label="Assign / Update Salary Grade" variant="success" @click="openSgModal(user)">
                         <BanknotesIcon class="w-4 h-4" />
