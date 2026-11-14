@@ -440,7 +440,7 @@ function formatSg(user) {
               <div class="flex gap-1 shrink-0">
                 <AppIconButton intent="view" @click="viewUser(user)" />
                 <AppIconButton intent="edit" v-if="!isInactivePage" @click="openModal('edit', user)" />
-                <AppIconButton v-if="canViewAsUser(user) && !isInactivePage" label="View as this user" @click="viewAs({ id: user.id, name: user.name, kind: 'employee' })">
+                <AppIconButton v-if="canViewAsUser(user) && !isInactivePage" label="Proxy as this user" @click="viewAs({ id: user.id, name: user.name, kind: 'employee' })">
                   <UserCircleIcon class="w-4 h-4" />
                 </AppIconButton>
                 <AppIconButton v-if="isEmployeesPage && !isInactivePage" label="Assign Salary Grade" variant="success" @click="openSgModal(user)">
@@ -527,7 +527,7 @@ function formatSg(user) {
                     <template v-if="!isInactivePage">
                       <AppIconButton intent="view" @click="viewUser(user)" />
                       <AppIconButton intent="edit" @click="openModal('edit', user)" />
-                      <AppIconButton v-if="canViewAsUser(user)" label="View as this user" @click="viewAs({ id: user.id, name: user.name, kind: 'employee' })">
+                      <AppIconButton v-if="canViewAsUser(user)" label="Proxy as this user" @click="viewAs({ id: user.id, name: user.name, kind: 'employee' })">
                         <UserCircleIcon class="w-4 h-4" />
                       </AppIconButton>
                       <!-- Salary grade (employees page only) -->

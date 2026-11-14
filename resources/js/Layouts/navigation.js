@@ -2636,7 +2636,7 @@ export const menuItems = [
     ],
   },
   {
-    label: "View as",
+    label: "Proxy",
     routeName: "impersonate.index",
     href: route("impersonate.index"),
     icon: UserCircleIcon,

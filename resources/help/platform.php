@@ -390,15 +390,15 @@ return [
     ],
     [
         'slug'     => 'view-as',
-        'title'    => 'View as another user',
+        'title'    => 'Proxy',
         'group'    => 'platform',
         'icon'     => 'UserIcon',
         'summary'  => 'Open Atlas exactly as an employee or student sees it, to reproduce an error or check what a role can do, without changing anyone’s role or making a test account.',
-        'keywords' => ['impersonate', 'impersonation', 'view as', 'emulate', 'simulate', 'test role', 'reproduce error', 'rehearsal', 'support session', 'administrator'],
+        'keywords' => ['proxy', 'impersonate', 'impersonation', 'view as', 'emulate', 'simulate', 'test role', 'reproduce error', 'rehearsal', 'support session', 'administrator'],
         'access'   => ['permissions' => ['impersonation.start']],
         'audience' => ['Administrators'],
         'overview' => [
-            'View as lets an Administrator see the system through an employee’s or a student’s account. Every page, menu and permission works exactly as it does for that person, so an error they report can be reproduced and a role can be checked without creating a test account or changing a real one.',
+            'Proxy lets an Administrator see the system through an employee’s or a student’s account. Every page, menu and permission works exactly as it does for that person, so an error they report can be reproduced and a role can be checked without creating a test account or changing a real one.',
             'Every session needs a reason, lasts at most 60 minutes, and is recorded in the Audit Logs: each action is listed under the person you were viewing as, with your name beside it. Administrators cannot be viewed, and neither can inactive employees or withdrawn students.',
         ],
         'tasks' => [
@@ -407,9 +407,9 @@ return [
                 'title' => 'Start and end a session',
                 'who'   => 'Administrators',
                 'steps' => [
-                    'Open Tools, then View as. Search for an employee or a student, or pick a role to preview a sample person who holds it. You can also use the View as button on an employee row in Users, or on a student profile.',
+                    'Open Tools, then Proxy. Search for an employee or a student, or pick a role to preview a sample person who holds it. You can also use the View as button on an employee row in Users, or on a student profile (Proxy as this user, Proxy as student).',
                     'Enter the reason, for example the error reference you are reproducing, and confirm.',
-                    'A bar across the top shows who you are viewing as and the time left. Choose Exit at any time. You return to your own account on the View as page, where the session is already recorded.',
+                    'A bar across the top shows who you are viewing as and the time left. Choose Exit at any time. You return to your own account on the Proxy page, where the session is already recorded.',
                 ],
                 'tip' => 'The session ends by itself after 60 minutes, or sooner if the person is deactivated or you lose your Administrator access.',
             ],
@@ -418,7 +418,7 @@ return [
                 'title' => 'See what was done in a session',
                 'who'   => 'Administrators',
                 'steps' => [
-                    'Open Tools, then View as. Every session is listed newest first with who was viewed, who started it, the reason, how long it lasted and how it ended.',
+                    'Open Tools, then Proxy. Every session is listed newest first with who was viewed, who started it, the reason, how long it lasted and how it ended.',
                     'Use the filters to narrow by employee or student, administrator, how it ended or date. Choose CSV to download what you filtered.',
                     'Select a session to see everything that happened in it, in order: changes, rehearsals, blocked attempts and emails held back. A session whose browser was closed is shown as timed out once its 60 minutes pass.',
                 ],

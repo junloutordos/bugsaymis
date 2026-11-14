@@ -52,7 +52,7 @@ class EnforceImpersonation
         if ($this->impersonation->hasExpired($request)) {
             $this->impersonation->leave($request, 'expired');
 
-            return $this->deny($request, route('dashboard'), 'The "view as" session reached its time limit and was ended.');
+            return $this->deny($request, route('dashboard'), 'The proxy session reached its time limit and was ended.');
         }
 
         $target = Auth::user();
@@ -60,13 +60,13 @@ class EnforceImpersonation
             if ($this->impersonation->viewedStudentIsWithdrawn($request)) {
                 $this->impersonation->leave($request, 'target_inactive');
 
-                return $this->deny($request, route('dashboard'), 'That student was withdrawn, so the "view as" session was ended.');
+                return $this->deny($request, route('dashboard'), 'That student was withdrawn, so the proxy session was ended.');
             }
             $target = null; // on the web guard the signed-in user is still the admin
         } elseif ($target && $target->status === 'inactive') {
             $this->impersonation->leave($request, 'target_inactive');
 
-            return $this->deny($request, route('dashboard'), 'That account was deactivated, so the "view as" session was ended.');
+            return $this->deny($request, route('dashboard'), 'That account was deactivated, so the proxy session was ended.');
         }
 
         if ($routeName && in_array($routeName, (array) config('impersonation.blocked_routes', []), true)) {

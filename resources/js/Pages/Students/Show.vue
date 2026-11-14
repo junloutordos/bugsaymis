@@ -237,7 +237,7 @@ const canViewAs = computed(() => !!usePage().props.canImpersonate && props.stude
 
           <div class="flex shrink-0 gap-2 sm:flex-col">
             <AppButton v-if="canViewAs" variant="secondary" @click="viewAs({ id: s.id, name: fullName, kind: 'student' })">
-              <UserCircleIcon class="h-4 w-4" /> View as student
+              <UserCircleIcon class="h-4 w-4" /> Proxy as student
             </AppButton>
             <AppButton v-if="can_manage_students" variant="secondary" @click="openEdit">
               <PencilSquareIcon class="h-4 w-4" /> Edit

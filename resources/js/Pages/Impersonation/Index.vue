@@ -88,9 +88,9 @@ const rules = [
 </script>
 
 <template>
-  <Head title="View as" />
-  <AdminLayout title="View as">
-    <AppPageHeader title="View as" subtitle="Open Atlas as another person to reproduce a problem. Every session is recorded here.">
+  <Head title="Proxy" />
+  <AdminLayout title="Proxy">
+    <AppPageHeader title="Proxy" subtitle="Open Atlas as another person to reproduce a problem. Every session is recorded here.">
       <template #actions>
         <a :href="exportUrl" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
           <ArrowDownTrayIcon class="h-4 w-4" aria-hidden="true" /> CSV

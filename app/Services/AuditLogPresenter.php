@@ -21,7 +21,7 @@ class AuditLogPresenter
 
     /** Action type => regex over the stored action code. Shared by the SQL filter and the labeller. */
     public const CATEGORIES = [
-        'impersonation' => ['label' => 'View as', 'color' => 'orange', 'pattern' => '^impersonation[.]'],
+        'impersonation' => ['label' => 'Proxy', 'color' => 'orange', 'pattern' => '^impersonation[.]'],
         'added'    => ['label' => 'Added',            'color' => 'green',  'pattern' => '(^|[._])(add|added|create|created|prepared|submitted|recipients_added)$|_added$|_created$'],
         'changed'  => ['label' => 'Changed',          'color' => 'blue',   'pattern' => '(^|[._])(edit|edited|update|updated|keep|unchanged|amended|reopened|set_current|status_changed|permissions_changed|roles_changed|role_changed|under_review|forward)$|_changed$|_updated$|_amended$'],
         'deleted'  => ['label' => 'Deleted / removed', 'color' => 'red',    'pattern' => '(^|[._])(delete|deleted|remove|removed|revoked|drop|archive|archived|ended|closed|hide)$|_deleted$|_removed$|_revoked$|_archived$|_ended$|_closed$'],
@@ -36,7 +36,7 @@ class AuditLogPresenter
         'impersonation.action' => 'Made a change while viewing as another user',
         'impersonation.started' => 'Started viewing as another user',
         'impersonation.ended' => 'Stopped viewing as another user',
-        'impersonation.expired' => 'A "view as" session reached its time limit',
+        'impersonation.expired' => 'A proxy session reached its time limit',
         'impersonation.blocked' => 'Was stopped from doing something not allowed while viewing as another user',
         'impersonation.rehearsal' => 'Tried a signing action in rehearsal (nothing was saved)',
         'impersonation.commit_mode' => 'Switched real-signing mode on the dev copy while viewing as another user',
