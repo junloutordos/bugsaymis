@@ -14,6 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class RehearsalTest extends TestCase
@@ -62,6 +63,10 @@ class RehearsalTest extends TestCase
         });
 
         config(['queue.default' => 'database']);
+
+        // Rehearsal builds a sandbox beside the real `s3` disk; tests have no AWS config, so give it a local one.
+        config(['filesystems.disks.s3' => ['driver' => 'local', 'root' => storage_path('framework/testing/disks/s3')]]);
+        Storage::fake('s3');
     }
 
     private function startAs(User $target): void
