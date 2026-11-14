@@ -391,7 +391,7 @@ const sidebarSearchResultCount = computed(() =>
         :class="[
           'z-40 flex flex-shrink-0 flex-col bg-white transition-[width,transform] duration-300 motion-reduce:transition-none',
           'shadow-xl ring-1 ring-slate-200/70 md:border-r md:border-slate-200 md:shadow-none md:ring-0',
-          'fixed inset-y-0 left-0 md:sticky md:inset-auto md:top-0 md:h-screen',
+          'fixed bottom-0 left-0 top-[var(--imp-banner-h,0px)] md:sticky md:bottom-auto md:left-auto md:top-[var(--imp-banner-h,0px)] md:h-[calc(100vh-var(--imp-banner-h,0px))]',
           mobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0',
           railCollapsed ? 'w-72 md:w-[68px]' : 'w-72 md:w-60',
         ]"
