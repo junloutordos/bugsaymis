@@ -94,7 +94,7 @@ class AuditLogController extends Controller
     /** @param array<string,mixed> $f */
     private function query(array $f): Builder
     {
-        $query = AuditLog::with('user')->orderBy('created_at', $f['sort'] === 'oldest' ? 'asc' : 'desc')->orderBy('id', $f['sort'] === 'oldest' ? 'asc' : 'desc');
+        $query = AuditLog::with(['user', 'impersonator'])->orderBy('created_at', $f['sort'] === 'oldest' ? 'asc' : 'desc')->orderBy('id', $f['sort'] === 'oldest' ? 'asc' : 'desc');
 
         if ($f['who'] === 'people') {
             $query->whereNotNull('user_id');

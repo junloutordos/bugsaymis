@@ -23,6 +23,7 @@ class ImpersonationService
     public const KEY_REASON = 'impersonation_reason';
     public const KEY_KIND = 'impersonation_kind';
     public const KEY_RECENT = 'impersonation_recent';
+    public const KEY_STUDENT_IMPERSONATOR = 'student_impersonated_by';
 
     public const KIND_EMPLOYEE = 'employee';
 
@@ -112,6 +113,20 @@ class ImpersonationService
     public function impersonatorId(?Request $request = null): ?int
     {
         $id = $this->session($request ?? request(), self::KEY_IMPERSONATOR);
+
+        return $id ? (int) $id : null;
+    }
+
+    /** Admin id to stamp on employee-side audit rows (null when not impersonating or no session, e.g. jobs/console). */
+    public function currentImpersonatorId(): ?int
+    {
+        return $this->impersonatorId(request());
+    }
+
+    /** Admin id to stamp on student-side audit rows while viewing the Student Portal as a student. */
+    public function currentStudentImpersonatorId(): ?int
+    {
+        $id = $this->session(request(), self::KEY_STUDENT_IMPERSONATOR);
 
         return $id ? (int) $id : null;
     }

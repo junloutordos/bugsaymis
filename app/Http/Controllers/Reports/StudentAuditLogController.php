@@ -146,7 +146,7 @@ class StudentAuditLogController extends Controller
     private function query(array $f): Builder
     {
         $dir = $f['sort'] === 'oldest' ? 'asc' : 'desc';
-        $query = StudentAuditLog::query()->orderBy('created_at', $dir)->orderBy('id', $dir);
+        $query = StudentAuditLog::query()->with('impersonator:id,name')->orderBy('created_at', $dir)->orderBy('id', $dir);
 
         foreach (['actor_type', 'channel', 'category', 'outcome'] as $col) {
             if ($f[$col]) {
@@ -184,6 +184,7 @@ class StudentAuditLogController extends Controller
             'when' => $when->format('M j, Y · g:i:s A'),
             'actor' => $actor,
             'actor_type' => $l->actor_type,
+            'impersonator' => $l->impersonator?->name,
             'channel' => $l->channel === 'atlasgo' ? 'AtlasGo' : 'Student Portal',
             'what' => self::PHRASES[$l->action] ?? str_replace(['.', '_', '-'], ' ', $l->action),
             'category' => $l->category,

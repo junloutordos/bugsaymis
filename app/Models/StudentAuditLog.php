@@ -25,6 +25,12 @@ class StudentAuditLog extends Model
         'new_values' => 'array',
     ];
 
+    /** The Administrator who was viewing the portal as this student (null for the student's own actions). */
+    public function impersonator()
+    {
+        return $this->belongsTo(User::class, 'impersonator_id');
+    }
+
     protected static function booted(): void
     {
         static::updating(fn () => throw new LogicException('Student audit logs are append-only.'));

@@ -196,6 +196,7 @@ const changeLine = (c) => (c.before !== null && c.before !== undefined ? `${c.fi
               <span class="min-w-0 flex-1">
                 <span class="block text-sm text-slate-800">
                   <span class="font-semibold text-slate-900">{{ e.actor }}</span>
+                  <span v-if="e.impersonator" class="text-xs font-medium text-orange-700">(by {{ e.impersonator }})</span>
                   {{ e.what.charAt(0).toLowerCase() + e.what.slice(1) }}
                 </span>
                 <span v-if="firstChange(e)" class="mt-0.5 block truncate text-xs text-slate-500">

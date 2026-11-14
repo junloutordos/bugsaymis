@@ -13,6 +13,7 @@ class AuditLogger
         $payload = array_merge([
             // Students and parents (Sanctum) share id space with users; only employees may be attributed.
             'user_id' => Auth::user() instanceof \App\Models\User ? Auth::id() : null,
+            'impersonator_id' => app(\App\Services\Impersonation\ImpersonationService::class)->currentImpersonatorId(),
             'ip_address' => Request::ip(),
             'user_agent' => Request::header('User-Agent'),
             'url' => self::requestUrl(),

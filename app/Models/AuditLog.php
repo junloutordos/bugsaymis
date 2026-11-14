@@ -22,4 +22,10 @@ class AuditLog extends Model
     {
         return $this->belongsTo(User::class);
     }
+
+    /** The Administrator who was viewing as `user` when this happened (null for ordinary rows). */
+    public function impersonator()
+    {
+        return $this->belongsTo(User::class, 'impersonator_id');
+    }
 }

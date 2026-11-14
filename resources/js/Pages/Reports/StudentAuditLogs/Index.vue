@@ -141,6 +141,7 @@ const detailRows = (e) => Object.entries(e.details || {}).map(([k, v]) => ({
                 <span class="block text-sm text-slate-800">
                   <span class="font-semibold text-slate-900">{{ e.actor }}</span>
                   <span v-if="e.actor_type === 'parent'" class="text-slate-500"> (parent)</span>
+                  <span v-if="e.impersonator" class="text-xs font-medium text-orange-700"> (by {{ e.impersonator }})</span>
                   {{ e.what }}
                 </span>
                 <span v-if="e.subject && e.actor_type === 'parent'" class="mt-0.5 block truncate text-xs text-slate-500">About {{ e.subject }}</span>

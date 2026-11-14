@@ -34,6 +34,9 @@ class StudentAuditLogger
                 'category' => 'write',
                 'outcome' => 'success',
                 'http_method' => $request->method(),
+                'impersonator_id' => $request->hasSession() && $request->session()->get('student_impersonated_by')
+                    ? (int) $request->session()->get('student_impersonated_by')
+                    : null,
                 'ip_address' => $request->ip(),
                 'user_agent' => $request->userAgent(),
                 'url' => mb_substr($request->path() === '/' ? '/' : '/'.$request->path(), 0, 255),

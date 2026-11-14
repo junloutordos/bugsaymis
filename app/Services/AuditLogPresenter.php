@@ -21,6 +21,7 @@ class AuditLogPresenter
 
     /** Action type => regex over the stored action code. Shared by the SQL filter and the labeller. */
     public const CATEGORIES = [
+        'impersonation' => ['label' => 'View as', 'color' => 'orange', 'pattern' => '^impersonation[.]'],
         'added'    => ['label' => 'Added',            'color' => 'green',  'pattern' => '(^|[._])(add|added|create|created|prepared|submitted|recipients_added)$|_added$|_created$'],
         'changed'  => ['label' => 'Changed',          'color' => 'blue',   'pattern' => '(^|[._])(edit|edited|update|updated|keep|unchanged|amended|reopened|set_current|status_changed|permissions_changed|roles_changed|role_changed|under_review|forward)$|_changed$|_updated$|_amended$'],
         'deleted'  => ['label' => 'Deleted / removed', 'color' => 'red',    'pattern' => '(^|[._])(delete|deleted|remove|removed|revoked|drop|archive|archived|ended|closed|hide)$|_deleted$|_removed$|_revoked$|_archived$|_ended$|_closed$'],
@@ -32,6 +33,12 @@ class AuditLogPresenter
 
     /** Plain phrases for action codes that do not read well when auto-humanised. */
     public const PHRASES = [
+        'impersonation.started' => 'Started viewing as another user',
+        'impersonation.ended' => 'Stopped viewing as another user',
+        'impersonation.expired' => 'A "view as" session reached its time limit',
+        'impersonation.blocked' => 'Was stopped from doing something not allowed while viewing as another user',
+        'impersonation.rehearsal' => 'Tried a signing action in rehearsal (nothing was saved)',
+        'impersonation.mail_suppressed' => 'An email was held back because the Administrator was viewing as another user',
         'payroll_variance_run' => 'Compared a payroll with the Accountant\'s Excel',
         'payroll_history_imported' => 'Imported payroll history from Accounting\'s Excel',
         'payroll_signatory_updated' => 'Changed a payroll signatory slot',
@@ -185,6 +192,7 @@ class AuditLogPresenter
             'when_iso'   => $when->toIso8601String(),
             'day'        => $when->isToday() ? 'Today' : ($when->isYesterday() ? 'Yesterday' : $when->format('F j, Y')),
             'actor'      => $actor ?? 'The system',
+            'impersonator' => $log->impersonator?->name,
             'is_system'  => $log->user_id === null,
             'what'       => $what,
             'sentence'   => ($actor ?? 'The system').' '.lcfirst($what),
