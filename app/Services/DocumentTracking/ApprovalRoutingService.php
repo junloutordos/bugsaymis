@@ -73,13 +73,17 @@ class ApprovalRoutingService
                 return $this->skipped();
             }
             if (! $head) {
-                // A Division Chief (or anyone who heads a unit) has no unit head above them: the step simply does not apply.
-                return \App\Models\Division::where('division_chief_id', $filer->id)->exists()
+                // A Division Chief, or anyone who heads a current academic unit, has no unit head above them: the step does not apply.
+                $syId = \App\Models\FacultyLoading\SchoolYear::where('is_current', true)->value('id');
+                $heads = \App\Models\Division::where('division_chief_id', $filer->id)->exists()
+                    || ($syId && \App\Models\FacultyLoading\AcademicUnit::active()->where('school_year_id', $syId)->where('head_user_id', $filer->id)->exists());
+
+                return $heads
                     ? $this->skipped()
-                    : $this->problem('No Academic Unit Head is set for your unit. Ask HR or the Registrar to set it.');
+                    : $this->problem('No Academic Unit Head is set for your unit. Ask the person who manages Academic Units in Faculty Loading setup to assign one.');
             }
             if ($head->status === 'inactive') {
-                return $this->problem('Your Academic Unit Head is inactive. Ask HR or the Registrar to update it.');
+                return $this->problem('Your Academic Unit Head is inactive. Ask the person who manages Academic Units in Faculty Loading setup to update it.');
             }
 
             return $this->ok(collect([$head]));

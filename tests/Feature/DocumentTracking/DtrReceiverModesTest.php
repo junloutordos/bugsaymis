@@ -124,4 +124,15 @@ class DtrReceiverModesTest extends TestCase
         }
         $this->assertSame(2, $type->routingSteps()->count());
     }
+
+    public function test_a_teacher_who_heads_a_unit_but_has_no_unit_on_their_own_record_skips_the_step(): void
+    {
+        $head = $this->user();
+        $this->unitWithHead($head); // academic_unit_id on the head's own record is NOT set
+
+        $r = $this->resolve('filer_academic_unit_head', $head);
+
+        $this->assertTrue($r['skipped']);
+        $this->assertNull($r['problem']);
+    }
 }
