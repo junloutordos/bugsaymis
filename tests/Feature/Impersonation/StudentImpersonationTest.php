@@ -107,7 +107,7 @@ class StudentImpersonationTest extends TestCase
     {
         $this->startStudent()->assertOk();
 
-        $this->postJson(route('impersonate.leave'))->assertOk()->assertJsonPath('redirect', route('students.index'));
+        $this->postJson(route('impersonate.leave'))->assertOk()->assertJsonPath('redirect', route('impersonate.index'));
 
         $this->assertNull(session('student_pisaysystemID'));
         $this->assertNull(session('impersonator_id'));
@@ -119,7 +119,7 @@ class StudentImpersonationTest extends TestCase
     {
         $this->startStudent()->assertOk();
 
-        $this->post(route('student-portal.logout'))->assertRedirect(route('students.index'));
+        $this->post(route('student-portal.logout'))->assertRedirect(route('impersonate.index'));
 
         $this->assertNull(session('impersonator_id'));
         $this->assertAuthenticatedAs($this->admin);

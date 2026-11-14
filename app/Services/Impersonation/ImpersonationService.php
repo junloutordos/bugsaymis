@@ -2,6 +2,7 @@
 
 namespace App\Services\Impersonation;
 
+use App\Models\ImpersonationSession;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\AuditLogger;
@@ -27,6 +28,9 @@ class ImpersonationService
     public const KEY_KIND = 'impersonation_kind';
     public const KEY_RECENT = 'impersonation_recent';
     public const KEY_TARGET = 'impersonation_target_id';
+    public const KEY_SESSION = 'impersonation_session_id';
+
+    private const END_REASONS = ['manual' => 'exited', 'expired' => 'expired', 'orphaned' => 'signed_out', 'signed_out' => 'signed_out', 'target_inactive' => 'account_closed'];
     public const KEY_STUDENT_IMPERSONATOR = 'student_impersonated_by';
 
     public const KIND_EMPLOYEE = 'employee';
@@ -48,9 +52,10 @@ class ImpersonationService
     /** True while a queue worker runs a job that was queued during an impersonation session. */
     private bool $jobSuppressesMail = false;
 
-    public function suppressMailForJob(bool $on): void
+    public function suppressMailForJob(bool $on, ?int $sessionId = null): void
     {
         $this->jobSuppressesMail = $on;
+        $this->jobSessionId = $on ? $sessionId : null;
     }
 
     /** No email may go out while viewing as someone — including mail queued earlier by such a session. */
@@ -159,9 +164,12 @@ class ImpersonationService
         // A delegated "acting as" window and impersonation never stack.
         $this->actingAs->exit($request, 'impersonation');
 
+        $session = $this->openSession($admin, self::KIND_EMPLOYEE, $target->id, $target->name, $target->roles->pluck('name')->values()->all(), $reason, $request);
+
         AuditLogger::log([
             'user_id' => $admin->id,
             'impersonator_id' => null,
+            'impersonation_session_id' => $session->id,
             'action' => 'impersonation.started',
             'auditable_type' => User::class,
             'auditable_id' => $target->id,
@@ -179,6 +187,7 @@ class ImpersonationService
             self::KEY_REASON => $reason,
             self::KEY_KIND => self::KIND_EMPLOYEE,
             self::KEY_TARGET => $target->id,
+            self::KEY_SESSION => $session->id,
             self::KEY_RECENT => $recent,
         ]);
     }
@@ -202,9 +211,13 @@ class ImpersonationService
             throw ValidationException::withMessages(['student_id' => 'This student is withdrawn, so their portal is closed.']);
         }
 
+        $studentName = trim("{$student->lastname}, {$student->firstname}");
+        $session = $this->openSession($admin, self::KIND_STUDENT, $student->id, $studentName, ['Student'], $reason, $request);
+
         AuditLogger::log([
             'user_id' => $admin->id,
             'impersonator_id' => null,
+            'impersonation_session_id' => $session->id,
             'action' => 'impersonation.started',
             'auditable_type' => Student::class,
             'auditable_id' => $student->id,
@@ -221,6 +234,7 @@ class ImpersonationService
             self::KEY_STARTED_AT => now()->toIso8601String(),
             self::KEY_REASON => $reason,
             self::KEY_KIND => self::KIND_STUDENT,
+            self::KEY_SESSION => $session->id,
         ]);
         $request->session()->regenerate();
     }
@@ -236,6 +250,8 @@ class ImpersonationService
         $student = $this->session($request, self::KEY_KIND) === self::KIND_STUDENT;
         $reason = $request->session()->get(self::KEY_REASON);
         $expectedTarget = $this->session($request, self::KEY_TARGET);
+        $sessionId = $this->session($request, self::KEY_SESSION);
+        $this->closeSession($request, $why);
 
         if ($student) {
             $targetType = Student::class;
@@ -254,6 +270,7 @@ class ImpersonationService
             AuditLogger::log([
                 'user_id' => $adminId,
                 'impersonator_id' => null,
+                'impersonation_session_id' => $sessionId,
                 'action' => 'impersonation.ended',
                 'auditable_type' => User::class,
                 'auditable_id' => (int) $expectedTarget,
@@ -279,6 +296,7 @@ class ImpersonationService
         AuditLogger::log([
             'user_id' => $admin->id,
             'impersonator_id' => null,
+            'impersonation_session_id' => $sessionId,
             'action' => $why === 'expired' ? 'impersonation.expired' : 'impersonation.ended',
             'auditable_type' => $targetType,
             'auditable_id' => $targetId,
@@ -293,8 +311,9 @@ class ImpersonationService
     {
         $request = request();
         if ($request->hasSession()) {
+            $this->closeSession($request, 'signed_out');
             $request->session()->forget([
-                self::KEY_IMPERSONATOR, self::KEY_STARTED_AT, self::KEY_REASON, self::KEY_KIND, self::KEY_TARGET,
+                self::KEY_IMPERSONATOR, self::KEY_STARTED_AT, self::KEY_REASON, self::KEY_KIND, self::KEY_TARGET, self::KEY_SESSION,
                 'impersonation_commit_real', ...self::STUDENT_KEYS,
             ]);
         }
@@ -330,6 +349,71 @@ class ImpersonationService
         $id = $this->session($request ?? request(), self::KEY_IMPERSONATOR);
 
         return $id ? (int) $id : null;
+    }
+
+    private function openSession(User $admin, string $kind, int $targetId, string $targetName, array $roles, string $reason, Request $request): ImpersonationSession
+    {
+        return ImpersonationSession::create([
+            'admin_id' => $admin->id,
+            'kind' => $kind,
+            'target_id' => $targetId,
+            'target_name' => $targetName,
+            'target_roles' => $roles,
+            'reason' => $reason,
+            'started_at' => now(),
+            'expires_at' => now()->addMinutes((int) config('impersonation.max_minutes', 60)),
+            'ip_address' => $request->ip(),
+            'user_agent' => mb_substr((string) $request->userAgent(), 0, 1000),
+        ]);
+    }
+
+    /** Marks the open session as ended (once) and forgets its id. */
+    private function closeSession(Request $request, string $why): void
+    {
+        $id = $this->session($request, self::KEY_SESSION);
+        if (! $id) {
+            return;
+        }
+
+        ImpersonationSession::whereKey($id)->whereNull('ended_at')
+            ->update(['ended_at' => now(), 'end_reason' => self::END_REASONS[$why] ?? 'exited']);
+        $request->session()->forget(self::KEY_SESSION);
+    }
+
+    /** The session an audit row written now belongs to (employee view only; the admin's own rows are never tagged). */
+    public function currentSessionId(): ?int
+    {
+        return $this->isImpersonatingEmployee(request()) ? $this->rawSessionId() : null;
+    }
+
+    /** Student-portal rows while an Administrator views the portal as a student. */
+    public function currentStudentSessionId(): ?int
+    {
+        return $this->isImpersonatingStudent(request()) ? $this->rawSessionId() : null;
+    }
+
+    private function rawSessionId(): ?int
+    {
+        $id = $this->session(request(), self::KEY_SESSION);
+
+        return $id ? (int) $id : null;
+    }
+
+    /** Carried in a queued job's payload so mail held back later still lands on the right session. */
+    private ?int $jobSessionId = null;
+
+    public function sessionIdForMail(): ?int
+    {
+        return $this->jobSessionId ?? $this->rawSessionId();
+    }
+
+    /** Adds one to a counter of the current session (or of a given one). */
+    public function bump(string $column, ?int $sessionId = null): void
+    {
+        $id = $sessionId ?? $this->rawSessionId();
+        if ($id && in_array($column, ['actions_count', 'rehearsals_count', 'blocked_count', 'mail_held_count'], true)) {
+            ImpersonationSession::whereKey($id)->increment($column);
+        }
     }
 
     /** Admin id to stamp on employee-side audit rows (null when not impersonating or no session, e.g. jobs/console). */

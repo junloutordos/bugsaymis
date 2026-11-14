@@ -14,13 +14,18 @@ class SuppressMailWhileImpersonating
 {
     public function handle(MessageSending $event): ?bool
     {
-        if (! app(ImpersonationService::class)->shouldSuppressMail()) {
+        $impersonation = app(ImpersonationService::class);
+        if (! $impersonation->shouldSuppressMail()) {
             return null;
         }
+
+        $sessionId = $impersonation->sessionIdForMail();
+        $impersonation->bump('mail_held_count', $sessionId);
 
         try {
             AuditLogger::log([
                 'action' => 'impersonation.mail_suppressed',
+                'impersonation_session_id' => $sessionId,
                 'new_values' => [
                     'subject' => $event->message->getSubject(),
                     'to' => array_map(fn ($a) => $a->getAddress(), $event->message->getTo()),

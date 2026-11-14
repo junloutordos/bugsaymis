@@ -407,11 +407,21 @@ return [
                 'title' => 'Start and end a session',
                 'who'   => 'Administrators',
                 'steps' => [
-                    'Use View as in the top bar to search for an employee or a student, or pick a role to preview a sample person who holds it. You can also use the View as button on an employee row in Users, or on a student profile.',
+                    'Open Tools, then View as. Search for an employee or a student, or pick a role to preview a sample person who holds it. You can also use the View as button on an employee row in Users, or on a student profile.',
                     'Enter the reason, for example the error reference you are reproducing, and confirm.',
-                    'A bar across the top shows who you are viewing as and the time left. Choose Exit at any time to return to your own account.',
+                    'A bar across the top shows who you are viewing as and the time left. Choose Exit at any time. You return to your own account on the View as page, where the session is already recorded.',
                 ],
                 'tip' => 'The session ends by itself after 60 minutes, or sooner if the person is deactivated or you lose your Administrator access.',
+            ],
+            [
+                'id'    => 'review-sessions',
+                'title' => 'See what was done in a session',
+                'who'   => 'Administrators',
+                'steps' => [
+                    'Open Tools, then View as. Every session is listed newest first with who was viewed, who started it, the reason, how long it lasted and how it ended.',
+                    'Use the filters to narrow by employee or student, administrator, how it ended or date. Choose CSV to download what you filtered.',
+                    'Select a session to see everything that happened in it, in order: changes, rehearsals, blocked attempts and emails held back. A session whose browser was closed is shown as timed out once its 60 minutes pass.',
+                ],
             ],
             [
                 'id'    => 'signing-rehearsal',
@@ -431,6 +441,9 @@ return [
         ],
         'related' => ['users-and-roles'],
         'routes'  => ['impersonate.*'],
+        'page_tasks' => [
+            'impersonate.index' => 'start-view-as',
+        ],
         'updated' => '2026-11-14',
     ],
 ];
