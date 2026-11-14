@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Calendar\CalendarEventController;
+use App\Http\Controllers\Calendar\GoogleConnectionController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -16,4 +17,8 @@ Route::middleware(['web', 'auth', 'pshs.email', 'verified', 'employee'])
         Route::post('/events', [CalendarEventController::class, 'store'])->name('events.store');
         Route::patch('/events/{event}', [CalendarEventController::class, 'update'])->whereNumber('event')->name('events.update');
         Route::delete('/events/{event}', [CalendarEventController::class, 'destroy'])->whereNumber('event')->name('events.destroy');
+
+        Route::get('/google/connect', [GoogleConnectionController::class, 'connect'])->name('google.connect');
+        Route::get('/google/callback', [GoogleConnectionController::class, 'callback'])->name('google.callback');
+        Route::delete('/google', [GoogleConnectionController::class, 'disconnect'])->name('google.disconnect');
     });

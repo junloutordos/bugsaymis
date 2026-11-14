@@ -1,0 +1,91 @@
+<?php
+
+namespace App\Services\Calendar;
+
+use App\Models\Calendar\CalendarEvent;
+use App\Models\Calendar\GoogleCalendarConnection;
+use App\Models\User;
+use Illuminate\Support\Str;
+
+class GoogleConnectionService
+{
+    public function __construct(private GoogleCalendarGateway $google) {}
+
+    /** Start the consent flow: remember a CSRF state in the session and return Google's consent URL. */
+    public function begin(User $user): string
+    {
+        $state = Str::random(40);
+        session(['calendar_google_state' => $state]);
+
+        return $this->google->authUrl($state, $user->email);
+    }
+
+    /** Finish the flow. The Google account must be the user's own @crc.pshs.edu.ph address. */
+    public function complete(User $user, string $state, string $code): GoogleCalendarConnection
+    {
+        $expected = session()->pull('calendar_google_state');
+        if (! $expected || ! hash_equals($expected, $state)) {
+            throw new \DomainException('The Google sign-in session expired. Please try again.');
+        }
+
+        $tokens = $this->google->exchangeCode($code);
+        if (strtolower($tokens['email']) !== strtolower($user->email)) {
+            throw new \DomainException('Connect the Google account that matches your Atlas email ('.$user->email.').');
+        }
+
+        return GoogleCalendarConnection::updateOrCreate(
+            ['user_id' => $user->id],
+            [
+                'google_email' => $tokens['email'],
+                'refresh_token' => $tokens['refresh_token'],
+                'access_token' => $tokens['access_token'],
+                'expires_at' => now()->addSeconds($tokens['expires_in']),
+                'scopes' => $tokens['scope'],
+                'sync_token' => null,
+                'last_synced_at' => null,
+                'status' => 'connected',
+                'last_error' => null,
+            ]
+        );
+    }
+
+    /**
+     * Revoke at Google (best effort), forget the tokens, unlink Atlas-origin events and delete the events
+     * that only exist because of the sync. Queued push/delete jobs no-op once the status is not "connected".
+     */
+    public function disconnect(User $user): void
+    {
+        $connection = GoogleCalendarConnection::where('user_id', $user->id)->first();
+        if (! $connection) {
+            return;
+        }
+
+        if ($connection->refresh_token) {
+            try {
+                $this->google->revoke($connection->refresh_token);
+            } catch (\Throwable $e) {
+                logger()->info('Google calendar revoke failed (ignored)', ['user_id' => $user->id, 'error' => $e->getMessage()]);
+            }
+        }
+
+        $connection->forceFill([
+            'status' => 'disconnected',
+            'refresh_token' => null,
+            'access_token' => null,
+            'expires_at' => null,
+            'sync_token' => null,
+        ])->save();
+
+        CalendarEvent::where('user_id', $user->id)->where('source', 'google')->delete();
+        CalendarEvent::where('user_id', $user->id)->whereNotNull('google_event_id')->update([
+            'google_event_id' => null,
+            'google_etag' => null,
+            'sync_status' => 'local_only',
+        ]);
+    }
+
+    public function markNeedsReconnect(GoogleCalendarConnection $connection, string $why): void
+    {
+        $connection->forceFill(['status' => 'needs_reconnect', 'last_error' => mb_substr($why, 0, 500)])->save();
+    }
+}
