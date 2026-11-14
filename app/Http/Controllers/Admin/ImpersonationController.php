@@ -1,0 +1,83 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\User;
+use App\Services\Impersonation\ImpersonationService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+class ImpersonationController extends Controller
+{
+    public function __construct(private ImpersonationService $impersonation) {}
+
+    public function start(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'user_id' => ['required', 'integer', 'exists:users,id'],
+            'reason' => ['required', 'string', 'max:255'],
+        ]);
+
+        $this->impersonation->start($request->user(), User::findOrFail($data['user_id']), $data['reason'], $request);
+
+        return response()->json(['redirect' => route('dashboard')]);
+    }
+
+    public function leave(Request $request): JsonResponse
+    {
+        $this->impersonation->leave($request);
+
+        return response()->json(['redirect' => route('users.index')]);
+    }
+
+    public function candidates(Request $request): JsonResponse
+    {
+        $q = trim((string) $request->query('q', ''));
+        $role = trim((string) $request->query('role', ''));
+
+        $users = $this->eligibleEmployees()
+            ->with('roles:id,name')
+            ->when($q !== '', fn ($query) => $query->where(function ($w) use ($q) {
+                $w->where('name', 'like', "%{$q}%")->orWhere('email', 'like', "%{$q}%");
+            }))
+            ->when($role !== '', fn ($query) => $query->whereHas('roles', fn ($r) => $r->where('name', $role)))
+            ->orderBy('name')
+            ->limit(20)
+            ->get(['id', 'name', 'position']);
+
+        return response()->json(['data' => $users->map(fn (User $u) => $this->present($u))->values()]);
+    }
+
+    public function rolePreview(Request $request, string $role): JsonResponse
+    {
+        $user = $this->eligibleEmployees()
+            ->with('roles:id,name')
+            ->whereHas('roles', fn ($r) => $r->where('name', $role))
+            ->orderBy('name')
+            ->first(['id', 'name', 'position']);
+
+        abort_unless($user, 404, 'No active employee holds that role.');
+
+        return response()->json(['data' => $this->present($user)]);
+    }
+
+    /** Active, non-Administrator employee accounts — the only valid targets. */
+    private function eligibleEmployees()
+    {
+        return User::employees()
+            ->where(fn ($q) => $q->whereNull('status')->orWhere('status', '<>', 'inactive'))
+            ->whereDoesntHave('roles', fn ($r) => $r->where('name', 'Administrator'));
+    }
+
+    private function present(User $u): array
+    {
+        return [
+            'id' => $u->id,
+            'name' => $u->name,
+            'position' => $u->position,
+            'roles' => $u->roles->pluck('name')->values(),
+            'kind' => 'employee',
+        ];
+    }
+}
