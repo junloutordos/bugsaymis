@@ -132,3 +132,6 @@ Schedule::command('homeroom:notify-advisers-whereabouts')->weekdays()->dailyAt('
 Schedule::command('calendar:escalate-change-requests')->dailyAt('08:00')->withoutOverlapping();
 
 Schedule::command('error-reports:prune-occurrences')->dailyAt('03:30')->withoutOverlapping();
+
+// My Calendar — deliver due event reminders (in-app / push / email).
+Schedule::command('calendar:send-reminders')->everyMinute()->withoutOverlapping();
