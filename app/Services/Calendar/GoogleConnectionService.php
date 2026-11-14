@@ -2,6 +2,7 @@
 
 namespace App\Services\Calendar;
 
+use App\Jobs\Calendar\PushEventToGoogleJob;
 use App\Models\Calendar\CalendarEvent;
 use App\Models\Calendar\GoogleCalendarConnection;
 use App\Models\User;
@@ -33,7 +34,7 @@ class GoogleConnectionService
             throw new \DomainException('Connect the Google account that matches your Atlas email ('.$user->email.').');
         }
 
-        return GoogleCalendarConnection::updateOrCreate(
+        $connection = GoogleCalendarConnection::updateOrCreate(
             ['user_id' => $user->id],
             [
                 'google_email' => $tokens['email'],
@@ -47,6 +48,23 @@ class GoogleConnectionService
                 'last_error' => null,
             ]
         );
+
+        $this->pushBacklog($user);
+
+        return $connection;
+    }
+
+    /** On (re)connect, push the user's upcoming Atlas-origin events that never reached Google (bounded). */
+    private function pushBacklog(User $user): void
+    {
+        CalendarEvent::where('user_id', $user->id)
+            ->where('source', 'atlas')
+            ->whereNull('google_event_id')
+            ->where('ends_at', '>=', now())
+            ->orderBy('starts_at')
+            ->limit(200)
+            ->pluck('id')
+            ->each(fn (int $id) => PushEventToGoogleJob::dispatch($id));
     }
 
     /**

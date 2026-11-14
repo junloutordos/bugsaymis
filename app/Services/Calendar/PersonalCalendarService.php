@@ -2,7 +2,10 @@
 
 namespace App\Services\Calendar;
 
+use App\Jobs\Calendar\DeleteGoogleEventJob;
+use App\Jobs\Calendar\PushEventToGoogleJob;
 use App\Models\Calendar\CalendarEvent;
+use App\Models\Calendar\GoogleCalendarConnection;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -16,7 +19,7 @@ class PersonalCalendarService
 
     public function create(User $user, array $data): CalendarEvent
     {
-        return DB::transaction(function () use ($user, $data) {
+        $event = DB::transaction(function () use ($user, $data) {
             $event = CalendarEvent::create($this->fields($data) + [
                 'user_id' => $user->id,
                 'source' => 'atlas',
@@ -26,21 +29,49 @@ class PersonalCalendarService
 
             return $event->load('reminders');
         });
+
+        return $this->queuePush($event);
     }
 
     public function update(CalendarEvent $event, array $data): CalendarEvent
     {
-        return DB::transaction(function () use ($event, $data) {
+        $event = DB::transaction(function () use ($event, $data) {
             $event->update($this->fields($data));
             $this->syncReminders($event, $data['reminders'] ?? []);
 
             return $event->load('reminders');
         });
+
+        return $this->queuePush($event);
     }
 
     public function delete(CalendarEvent $event): void
     {
+        $userId = $event->user_id;
+        $googleId = $event->google_event_id;
+
         $event->delete(); // reminders cascade
+
+        if ($googleId && $this->googleLinked($userId)) {
+            DeleteGoogleEventJob::dispatch($userId, $googleId);
+        }
+    }
+
+    /** Queue the Google push when the owner has a live connection (the job re-checks at run time). */
+    private function queuePush(CalendarEvent $event): CalendarEvent
+    {
+        if ($this->googleLinked($event->user_id)) {
+            $event->forceFill(['sync_status' => 'pending'])->saveQuietly();
+            PushEventToGoogleJob::dispatch($event->id);
+        }
+
+        return $event;
+    }
+
+    private function googleLinked(int $userId): bool
+    {
+        return config('services.google_calendar.enabled')
+            && GoogleCalendarConnection::where('user_id', $userId)->where('status', 'connected')->exists();
     }
 
     /** @return Collection<int, CalendarEvent> Events overlapping [$start, $end]. */
