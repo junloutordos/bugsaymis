@@ -38,6 +38,21 @@ class ImpersonationRoutesTest extends TestCase
         $this->assertSame($this->admin->id, (int) session('impersonator_id'));
     }
 
+    public function test_route_refuses_administrator_inactive_self_and_student_targets(): void
+    {
+        $otherAdmin = User::factory()->create();
+        $otherAdmin->roles()->attach(Role::where('name', 'Administrator')->first()->id);
+        $inactive = User::factory()->create(['status' => 'inactive']);
+        $student = User::factory()->create(['account_type' => 'student']);
+
+        foreach ([$otherAdmin, $inactive, $this->admin, $student] as $bad) {
+            $this->actingAs($this->admin)
+                ->postJson(route('impersonate.start'), ['user_id' => $bad->id, 'reason' => 'valid reason'])
+                ->assertStatus(422)->assertJsonValidationErrors('user_id');
+            $this->assertAuthenticatedAs($this->admin);
+        }
+    }
+
     public function test_non_administrator_is_forbidden(): void
     {
         $other = User::factory()->create();
