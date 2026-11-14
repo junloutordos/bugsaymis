@@ -58,6 +58,20 @@ class DigitalSignatureService
      */
     public function assertSigningPin(User $user, ?string $pin, bool $required = false): void
     {
+        // Every flow that announces a signing step lands here — including signers with no PIN, which never
+        // reach verifyPin(). While an Administrator views as someone, this is a Rehearsal (rolled back); outside
+        // the rollback scope it fails closed.
+        $impersonation = app(\App\Services\Impersonation\ImpersonationService::class);
+        if ($impersonation->rehearsalApplies()) {
+            if ($impersonation->enterRehearsal()) {
+                return;
+            }
+
+            throw ValidationException::withMessages([
+                'pin' => 'Signing is not available while viewing as another user outside a rehearsal.',
+            ]);
+        }
+
         if (empty($user->signature_pin)) {
             // PIN signing is opt-in — except when signing on someone else's behalf (a delegate, see
             // Access Control → Delegations): then the signer must have their OWN PIN, so the signature

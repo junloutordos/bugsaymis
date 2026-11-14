@@ -55,6 +55,15 @@ class RehearsalTest extends TestCase
                 throw new \RuntimeException('PDF stamping failed');
             })->name('imp.sign-boom');
 
+            // A flow that uses assertSigningPin() (IPCR finalize, ALP, ...) and stamps a signature image with no
+            // DigitalSignature record: a signer with no PIN never reaches verifyPin(), so the gate must catch it.
+            Route::match(['GET', 'POST'], '/_imp/assert-pin', function (Request $request) {
+                DB::table('audit_logs')->insert(['action' => 'state-change-marker', 'created_at' => now(), 'updated_at' => now()]);
+                app(DigitalSignatureService::class)->assertSigningPin($request->user(), $request->input('pin'));
+
+                return response()->json(['ok' => true]);
+            })->name('imp.assert-pin');
+
             Route::post('/_imp/note', function () {
                 AuditLogger::log(['action' => 'edit', 'new_values' => ['note' => 'plain write']]);
 
@@ -154,6 +163,22 @@ class RehearsalTest extends TestCase
         Route::middleware(['web', 'auth'])->get('/_imp/level', fn () => response()->json(['level' => DB::transactionLevel()]));
 
         $this->getJson('/_imp/level')->assertJsonPath('level', $level);
+    }
+
+    public function test_assert_signing_pin_flows_are_rehearsed_even_when_the_signer_has_no_pin(): void
+    {
+        $this->startAs($this->target);
+
+        $this->postJson('/_imp/assert-pin')->assertOk()->assertHeader('X-Impersonation-Rehearsal', '1');
+
+        $this->assertSame(0, $this->markerCount());
+    }
+
+    public function test_assert_signing_pin_outside_the_rollback_scope_fails_closed(): void
+    {
+        $this->startAs($this->target);
+
+        $this->getJson('/_imp/assert-pin')->assertStatus(422)->assertJsonValidationErrors('pin');
     }
 
     public function test_signing_outside_the_rollback_scope_fails_closed(): void
