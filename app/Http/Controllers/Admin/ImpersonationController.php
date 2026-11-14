@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\AuditLogger;
+use App\Services\DigitalSignatureService;
 use App\Services\Impersonation\ImpersonationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -43,6 +45,39 @@ class ImpersonationController extends Controller
         $this->impersonation->leave($request);
 
         return response()->json(['redirect' => route($student ? 'students.index' : 'users.index')]);
+    }
+
+    /** Dev only: sign for real while viewing as an employee (the dev database is a prod snapshot). */
+    public function commitMode(Request $request): JsonResponse
+    {
+        $this->assertDevRealCommit($request);
+        $enabled = $request->boolean('enabled');
+
+        $request->session()->put('impersonation_commit_real', $enabled);
+        AuditLogger::log([
+            'action' => 'impersonation.commit_mode',
+            'new_values' => ['enabled' => $enabled],
+        ]);
+
+        return response()->json(['enabled' => $enabled]);
+    }
+
+    /** Dev only: set the viewed employee's signature PIN on the dev copy so a real signature can be tested. */
+    public function devResetPin(Request $request, DigitalSignatureService $signatures): JsonResponse
+    {
+        $this->assertDevRealCommit($request);
+        $data = $request->validate(['pin' => ['required', 'digits:6']]);
+
+        $signatures->setPin($request->user(), $data['pin']);
+        AuditLogger::log(['action' => 'impersonation.pin_reset', 'auditable_type' => User::class, 'auditable_id' => $request->user()->id]);
+
+        return response()->json(['ok' => true]);
+    }
+
+    private function assertDevRealCommit(Request $request): void
+    {
+        abort_unless(config('impersonation.allow_real_commit'), 404);
+        abort_unless($this->impersonation->isImpersonatingEmployee($request), 403, 'Start a "view as" session first.');
     }
 
     public function candidates(Request $request): JsonResponse

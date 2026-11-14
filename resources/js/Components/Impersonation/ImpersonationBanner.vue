@@ -2,7 +2,9 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { usePage, router } from '@inertiajs/vue3'
 import { EyeIcon } from '@heroicons/vue/24/outline'
+import axios from 'axios'
 import { leaveViewAs } from '@/Composables/useImpersonation'
+import { promptReason, notifyError, notifySuccess, errorMessage } from '@/Composables/useConfirm'
 
 const page = usePage()
 const info = computed(() => page.props.impersonating)
@@ -16,6 +18,26 @@ const remaining = computed(() => {
   const s = Math.floor(ms / 1000)
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')} left`
 })
+
+// Dev copy only (server sends allow_real_commit=false in production): sign for real, and set the viewed user's PIN.
+async function setCommitMode(enabled) {
+  try {
+    await axios.post(route('impersonate.commit-mode'), { enabled })
+    router.reload({ only: ['impersonating'] })
+  } catch (e) {
+    notifyError(errorMessage(e))
+  }
+}
+async function resetPin() {
+  const pin = await promptReason({ title: 'Set a PIN for this user (dev copy only)', label: 'New 6-digit PIN', placeholder: '123456', confirmText: 'Set PIN', minLength: 6 })
+  if (!pin) return
+  try {
+    await axios.post(route('impersonate.dev-reset-pin'), { pin })
+    notifySuccess('PIN set on the dev copy')
+  } catch (e) {
+    notifyError(errorMessage(e))
+  }
+}
 
 const PREFIX = '[VIEW AS] '
 function markTitle() {
@@ -48,7 +70,15 @@ watch(info, markTitle)
       </span>
     </div>
     <div class="flex shrink-0 items-center gap-3">
-      <span v-if="info.rehearsal_enabled" class="hidden text-xs md:inline">Signing and PIN approvals are a rehearsal — nothing is saved.</span>
+      <span v-if="info.rehearsal_enabled && !info.commit_real" class="hidden text-xs md:inline">Signing and PIN approvals are a rehearsal — nothing is saved.</span>
+      <span v-if="info.commit_real" class="text-xs font-semibold">Signing for real (dev copy)</span>
+      <template v-if="info.allow_real_commit && info.rehearsal_enabled">
+        <label class="flex items-center gap-1.5 text-xs">
+          <input type="checkbox" class="rounded border-slate-400" :checked="info.commit_real" @change="setCommitMode($event.target.checked)" />
+          Sign for real
+        </label>
+        <button type="button" class="text-xs underline" @click="resetPin">Set PIN</button>
+      </template>
       <span v-if="info.rehearsed" class="rounded bg-slate-900 px-2 py-0.5 text-xs font-medium text-white">Rehearsal only — nothing was saved or signed</span>
       <span class="text-xs tabular-nums">{{ remaining }}</span>
       <button

@@ -285,6 +285,11 @@ Route::middleware(['auth'])->prefix('impersonate')->name('impersonate.')->group(
     // Deliberately NOT permission-gated: the impersonated user must always be able to leave.
     Route::post('/leave', [\App\Http\Controllers\Admin\ImpersonationController::class, 'leave'])->name('leave');
 
+    // Dev-only (config impersonation.allow_real_commit; 404 otherwise). Used while viewing as someone, so — like
+    // leave — not permission-gated: the controller checks the session is a live "view as" and the admin's standing.
+    Route::post('/commit-mode', [\App\Http\Controllers\Admin\ImpersonationController::class, 'commitMode'])->name('commit-mode');
+    Route::post('/dev-reset-pin', [\App\Http\Controllers\Admin\ImpersonationController::class, 'devResetPin'])->name('dev-reset-pin');
+
     Route::middleware('permission:impersonation.start')->group(function () {
         Route::post('/start', [\App\Http\Controllers\Admin\ImpersonationController::class, 'start'])
             ->middleware('throttle:10,1')->name('start');

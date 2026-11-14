@@ -38,6 +38,8 @@ class AuditLogPresenter
         'impersonation.expired' => 'A "view as" session reached its time limit',
         'impersonation.blocked' => 'Was stopped from doing something not allowed while viewing as another user',
         'impersonation.rehearsal' => 'Tried a signing action in rehearsal (nothing was saved)',
+        'impersonation.commit_mode' => 'Switched real-signing mode on the dev copy while viewing as another user',
+        'impersonation.pin_reset' => 'Set a signature PIN on the dev copy while viewing as another user',
         'impersonation.mail_suppressed' => 'An email was held back because the Administrator was viewing as another user',
         'payroll_variance_run' => 'Compared a payroll with the Accountant\'s Excel',
         'payroll_history_imported' => 'Imported payroll history from Accounting\'s Excel',

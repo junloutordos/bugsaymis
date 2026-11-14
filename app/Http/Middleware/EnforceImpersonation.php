@@ -88,7 +88,7 @@ class EnforceImpersonation
         $this->impersonation->resetRehearsal();
 
         // The admin cannot type the target's PIN; let the PIN box stay empty in Rehearsal.
-        if ($target && ! empty($target->signature_pin) && ! $request->filled('pin')) {
+        if ($this->impersonation->rehearsalApplies($request) && $target && ! empty($target->signature_pin) && ! $request->filled('pin')) {
             $request->merge(['pin' => '000000']);
         }
 
