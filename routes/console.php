@@ -135,3 +135,4 @@ Schedule::command('error-reports:prune-occurrences')->dailyAt('03:30')->withoutO
 
 // My Calendar — deliver due event reminders (in-app / push / email).
 Schedule::command('calendar:send-reminders')->everyMinute()->withoutOverlapping();
+Schedule::command('calendar:google-sync')->everyFifteenMinutes()->withoutOverlapping();

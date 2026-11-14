@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Calendar;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Calendar\CalendarEventRequest;
+use App\Jobs\Calendar\SyncGoogleCalendarJob;
 use App\Models\Calendar\CalendarEvent;
 use App\Services\Calendar\CalendarFeedService;
 use App\Services\Calendar\PersonalCalendarService;
@@ -25,6 +26,16 @@ class CalendarEventController extends Controller
     {
         $connection = $request->user()->calendarConnection;
         $enabled = (bool) config('services.google_calendar.enabled');
+
+        if ($enabled && $connection?->isConnected() && ! $this->impersonation->isActive($request)) {
+            // last_opened_at drives the scheduled sync; write it at most hourly, not on every page view.
+            if (! $connection->last_opened_at || $connection->last_opened_at->lt(now()->subHour())) {
+                $connection->forceFill(['last_opened_at' => now()])->save();
+            }
+            if (! $connection->last_synced_at || $connection->last_synced_at->lt(now()->subMinutes(2))) {
+                SyncGoogleCalendarJob::dispatch($connection->user_id);
+            }
+        }
 
         return Inertia::render('Calendar/Index', [
             'googleEnabled' => $enabled,
@@ -62,6 +73,7 @@ class CalendarEventController extends Controller
         $this->guardWrites($request);
 
         $model = $this->owned($request, $event);
+        abort_if($model->isRecurringInstance(), 403, 'Recurring Google events can only be edited in Google Calendar.');
 
         return response()->json(['event' => $this->calendar->serialize($this->calendar->update($model, $request->validated()))]);
     }
@@ -70,7 +82,10 @@ class CalendarEventController extends Controller
     {
         $this->guardWrites($request);
 
-        $this->calendar->delete($this->owned($request, $event));
+        $model = $this->owned($request, $event);
+        abort_if($model->isRecurringInstance(), 403, 'Recurring Google events can only be edited in Google Calendar.');
+
+        $this->calendar->delete($model);
 
         return response()->json(null, 204);
     }

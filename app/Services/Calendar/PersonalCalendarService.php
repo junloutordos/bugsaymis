@@ -117,7 +117,7 @@ class PersonalCalendarService
     {
         $event->loadMissing('reminders');
         $type = $event->source === 'google' ? 'google' : 'personal';
-        $editable = true;
+        $editable = ! $event->isRecurringInstance();
 
         return [
             'id' => 'cal-'.$event->id,

@@ -28,6 +28,12 @@ class CalendarEvent extends Model
         return $this->belongsTo(User::class);
     }
 
+    /** Instances of a recurring Google event (ids look like `<base>_<timestamp>`) are read-only in Phase 1. */
+    public function isRecurringInstance(): bool
+    {
+        return $this->source === 'google' && str_contains((string) $this->google_event_id, '_');
+    }
+
     public function reminders(): HasMany
     {
         return $this->hasMany(CalendarEventReminder::class);

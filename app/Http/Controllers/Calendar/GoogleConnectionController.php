@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Calendar;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\Calendar\SyncGoogleCalendarJob;
 use App\Services\Calendar\GoogleConnectionService;
 use App\Services\Impersonation\ImpersonationService;
 use Illuminate\Http\JsonResponse;
@@ -50,6 +51,14 @@ class GoogleConnectionController extends Controller
         $this->connections->disconnect($request->user());
 
         return response()->json(['status' => 'disconnected']);
+    }
+
+    public function sync(Request $request): JsonResponse
+    {
+        $this->guard($request);
+        SyncGoogleCalendarJob::dispatch($request->user()->id);
+
+        return response()->json(['status' => 'queued'], 202);
     }
 
     private function failed(string $message): RedirectResponse

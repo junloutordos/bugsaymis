@@ -20,5 +20,6 @@ Route::middleware(['web', 'auth', 'pshs.email', 'verified', 'employee'])
 
         Route::get('/google/connect', [GoogleConnectionController::class, 'connect'])->name('google.connect');
         Route::get('/google/callback', [GoogleConnectionController::class, 'callback'])->name('google.callback');
+        Route::post('/google/sync', [GoogleConnectionController::class, 'sync'])->name('google.sync');
         Route::delete('/google', [GoogleConnectionController::class, 'disconnect'])->name('google.disconnect');
     });
