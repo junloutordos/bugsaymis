@@ -372,6 +372,10 @@ class ChatController extends Controller
 
         $this->touchLastRead($conversation, $userId);
 
+        if (app(\App\Services\Impersonation\ImpersonationService::class)->isActive()) {
+            return response()->json(['read' => true]);
+        }
+
         if ($conversation->type === 'direct') {
             $updated = Message::where('conversation_id', $conversation->id)
                 ->where('sender_id', '!=', $userId)
@@ -491,6 +495,11 @@ class ChatController extends Controller
 
     private function touchLastRead(Conversation $conversation, int $userId): void
     {
+        // An Administrator viewing as this user must not mark their messages as read.
+        if (app(\App\Services\Impersonation\ImpersonationService::class)->isActive()) {
+            return;
+        }
+
         $conversation->participants()->updateExistingPivot($userId, [
             'last_read_at' => now(),
         ]);

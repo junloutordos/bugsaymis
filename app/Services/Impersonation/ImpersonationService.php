@@ -10,6 +10,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -40,6 +41,23 @@ class ImpersonationService
     /** True only while the request runs inside EnforceImpersonation's rollback transaction. */
     private bool $scopeActive = false;
 
+    /** The real `s3` disk, held while the sandbox disk is swapped in. */
+    private $originalS3Disk = null;
+
+    /** True while a queue worker runs a job that was queued during an impersonation session. */
+    private bool $jobSuppressesMail = false;
+
+    public function suppressMailForJob(bool $on): void
+    {
+        $this->jobSuppressesMail = $on;
+    }
+
+    /** No email may go out while viewing as someone — including mail queued earlier by such a session. */
+    public function shouldSuppressMail(): bool
+    {
+        return $this->jobSuppressesMail || $this->isActive(request());
+    }
+
     public function beginRehearsalScope(): void
     {
         $this->scopeActive = true;
@@ -48,6 +66,37 @@ class ImpersonationService
     public function endRehearsalScope(): void
     {
         $this->scopeActive = false;
+
+        if ($this->originalS3Disk !== null) {
+            Storage::set('s3', $this->originalS3Disk);
+            $this->originalS3Disk = null;
+        }
+    }
+
+    /** Swaps the `s3` disk for one whose writes land under the sandbox prefix (see SandboxS3Adapter). */
+    private function installSandbox(): void
+    {
+        if ($this->originalS3Disk !== null) {
+            return;
+        }
+
+        // Fails closed: if the sandbox cannot be built, the rehearsal stops rather than risk touching the real bucket
+        // (a rehearsal delete or overwrite of a real signature image would be destructive).
+        try {
+            $real = Storage::disk('s3');
+            $config = (array) config('filesystems.disks.s3');
+            $base = rtrim((string) ($config['root'] ?? ''), '/');
+            $prefix = rtrim((string) config('impersonation.sandbox_prefix'), '/');
+            $sandbox = Storage::build(array_merge($config, ['root' => $base === '' ? $prefix : $base.'/'.$prefix]));
+
+            $adapter = new \App\Support\Impersonation\SandboxS3Adapter($real->getAdapter(), $sandbox->getAdapter());
+            $this->originalS3Disk = $real;
+            Storage::set('s3', new \Illuminate\Filesystem\FilesystemAdapter(new \League\Flysystem\Filesystem($adapter, $config), $adapter, $config));
+        } catch (\Throwable $e) {
+            \Log::error('Impersonation sandbox storage could not be installed: '.$e->getMessage());
+
+            throw new \RuntimeException('Rehearsal storage is unavailable, so signing was stopped before anything could be touched.', 0, $e);
+        }
     }
 
     /**
@@ -61,6 +110,8 @@ class ImpersonationService
         if (! $this->rehearsalApplies() || ! $this->scopeActive) {
             return false;
         }
+
+        $this->installSandbox();
 
         return $this->rehearsing = true;
     }
