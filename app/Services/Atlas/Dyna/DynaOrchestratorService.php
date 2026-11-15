@@ -19,6 +19,23 @@ class DynaOrchestratorService
 
     public function reply(User $user, DynaConversation $conversation, string $userMessage, ?array $pageContext = null): string
     {
+        return $this->run($user, $conversation, $userMessage, $pageContext, null)->content;
+    }
+
+    /**
+     * Same loop as reply(), but the model answer is streamed. $emit(string $type, array $data) receives
+     * `token` {text}, `tool_start` {name} and `tool_end` {name} as they happen; the saved assistant message
+     * is returned so the caller can report its id.
+     *
+     * @param  callable(string, array): void  $emit
+     */
+    public function replyStreaming(User $user, DynaConversation $conversation, string $userMessage, ?array $pageContext, callable $emit): DynaMessage
+    {
+        return $this->run($user, $conversation, $userMessage, $pageContext, $emit);
+    }
+
+    private function run(User $user, DynaConversation $conversation, string $userMessage, ?array $pageContext, ?callable $emit): DynaMessage
+    {
         // Build history BEFORE persisting the current message — historyAsBedrockMessages()
         // lazy-loads $conversation->messages from the DB, so creating the row first would
         // make the current message get queried back as "history" and then appended a second
@@ -44,18 +61,24 @@ class DynaOrchestratorService
         $meter->record($user, 0, 0, 1);
 
         for ($turn = 0; $turn < self::MAX_TOOL_TURNS; $turn++) {
-            $result = $client->converse(array_filter([
+            $request = array_filter([
                 'modelId' => config('services.bedrock.inference_profile_id'),
                 'system' => [['text' => $systemPrompt]],
                 'messages' => $messages,
                 // Bedrock rejects an empty tools list, so a user with no usable tools gets no toolConfig at all.
                 'toolConfig' => $toolConfig['tools'] ? $toolConfig : null,
                 'inferenceConfig' => ['maxTokens' => 2048],
-            ], fn ($v) => $v !== null));
+            ], fn ($v) => $v !== null);
 
-            $meter->record($user, (int) ($result['usage']['inputTokens'] ?? 0), (int) ($result['usage']['outputTokens'] ?? 0));
+            if ($emit) {
+                [$assistantContent, $usage] = $this->consumeStream($client->converseStream($request)['stream'], $emit);
+            } else {
+                $result = $client->converse($request);
+                $assistantContent = $result['output']['message']['content'];
+                $usage = $result['usage'] ?? [];
+            }
 
-            $assistantContent = $result['output']['message']['content'];
+            $meter->record($user, (int) ($usage['inputTokens'] ?? 0), (int) ($usage['outputTokens'] ?? 0));
 
             // The AWS SDK decodes Bedrock's JSON with associative arrays, so a zero-arg tool
             // call's toolUse.input comes back as {} -> [] — the same empty-array-vs-object
@@ -77,21 +100,22 @@ class DynaOrchestratorService
                 $finalText = collect($assistantContent)->pluck('text')->filter()->implode('');
                 $finalText = $this->stripThinkingTags($finalText);
 
-                DynaMessage::create([
+                return DynaMessage::create([
                     'dyna_conversation_id' => $conversation->id,
                     'role' => 'assistant',
                     'content' => $finalText,
                     'tool_calls' => $toolCallLog ?: null,
                     'created_at' => now(),
                 ]);
-
-                return $finalText;
             }
 
             $toolResultBlocks = [];
             foreach ($toolUseBlocks as $block) {
                 $toolUse = $block['toolUse'];
                 $output = $tools->execute($toolUse['name'], $toolUse['input'] ?? [], $user);
+                if ($emit) {
+                    $emit('tool_end', ['name' => $toolUse['name']]);
+                }
 
                 $toolCallLog[] = ['name' => $toolUse['name'], 'input' => $toolUse['input'] ?? [], 'result' => $output];
 
@@ -113,15 +137,78 @@ class DynaOrchestratorService
 
         $fallback = "I wasn't able to complete that within the allowed number of tool calls — try narrowing the question.";
 
-        DynaMessage::create([
+        if ($emit) {
+            $emit('token', ['text' => $fallback]);
+        }
+
+        return DynaMessage::create([
             'dyna_conversation_id' => $conversation->id,
             'role' => 'assistant',
             'content' => $fallback,
             'tool_calls' => $toolCallLog ?: null,
             'created_at' => now(),
         ]);
+    }
 
-        return $fallback;
+    /**
+     * Folds a ConverseStream event stream into the same content blocks a non-streamed reply returns, emitting
+     * text tokens (minus <thinking>) and tool_start as they arrive.
+     *
+     * @param  iterable<array>  $events
+     * @param  callable(string, array): void  $emit
+     * @return array{0: array<int, array>, 1: array} [content blocks, usage]
+     */
+    private function consumeStream(iterable $events, callable $emit): array
+    {
+        $blocks = [];
+        $usage = [];
+        $filter = new DynaThinkingFilter();
+
+        foreach ($events as $event) {
+            if (isset($event['contentBlockStart'])) {
+                $i = $event['contentBlockStart']['contentBlockIndex'] ?? 0;
+                $tool = $event['contentBlockStart']['start']['toolUse'] ?? null;
+                if ($tool) {
+                    $blocks[$i] = ['toolUseId' => $tool['toolUseId'], 'name' => $tool['name'], 'json' => ''];
+                    $emit('tool_start', ['name' => $tool['name']]);
+                }
+            } elseif (isset($event['contentBlockDelta'])) {
+                $i = $event['contentBlockDelta']['contentBlockIndex'] ?? 0;
+                $delta = $event['contentBlockDelta']['delta'] ?? [];
+                if (isset($delta['text'])) {
+                    $blocks[$i]['text'] = ($blocks[$i]['text'] ?? '').$delta['text'];
+                    $visible = $filter->feed($delta['text']);
+                    if ($visible !== '') {
+                        $emit('token', ['text' => $visible]);
+                    }
+                } elseif (isset($delta['toolUse']['input'])) {
+                    $blocks[$i]['json'] = ($blocks[$i]['json'] ?? '').$delta['toolUse']['input'];
+                }
+            } elseif (isset($event['metadata']['usage'])) {
+                $usage = $event['metadata']['usage'];
+            }
+        }
+
+        $rest = $filter->flush();
+        if ($rest !== '') {
+            $emit('token', ['text' => $rest]);
+        }
+
+        ksort($blocks);
+        $content = [];
+        foreach ($blocks as $b) {
+            if (isset($b['toolUseId'])) {
+                $content[] = ['toolUse' => [
+                    'toolUseId' => $b['toolUseId'],
+                    'name' => $b['name'],
+                    'input' => $b['json'] === '' ? [] : (json_decode($b['json'], true) ?? []),
+                ]];
+            } elseif (($b['text'] ?? '') !== '') {
+                $content[] = ['text' => $b['text']];
+            }
+        }
+
+        return [$content, $usage];
     }
 
     /**
