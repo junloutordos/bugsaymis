@@ -145,3 +145,23 @@ test('the administrator session limit in the token ends the session on time', as
   assert.equal(closed, 'max_duration')
   gateway.close()
 })
+
+test('the gateway pings idle connections so the load balancer does not drop them', async () => {
+  const { gateway, port } = await boot({ pingMs: 30 })
+  const c = await open(port, token(7))
+  let pings = 0
+  c.ws.on('ping', () => { pings++ })
+  await wait(120)
+  assert.ok(pings >= 2, `expected pings, got ${pings}`)
+  c.ws.close()
+  gateway.close()
+})
+
+test('a connection that stops answering pings is closed', async () => {
+  const { gateway, port } = await boot({ pingMs: 30 })
+  const ws = new WebSocket(`ws://localhost:${port}/ws?token=${token(8)}`, { headers: { Origin: 'https://mis.example' }, autoPong: false })
+  await new Promise((r) => ws.on('open', r))
+  const closed = new Promise((r) => ws.on('close', r))
+  await Promise.race([closed, wait(400).then(() => { throw new Error('connection was not closed') })])
+  gateway.close()
+})

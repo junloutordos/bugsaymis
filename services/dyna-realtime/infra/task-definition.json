@@ -1,26 +1,51 @@
 {
   "family": "crcmis-dyna-realtime",
-  "requiresCompatibilities": ["FARGATE"],
+  "requiresCompatibilities": [
+    "FARGATE"
+  ],
   "networkMode": "awsvpc",
   "cpu": "256",
   "memory": "512",
-  "executionRoleArn": "arn:aws:iam::971422671747:role/crcmis-dyna-realtime-execution",
+  "executionRoleArn": "arn:aws:iam::971422671747:role/crcmisECSExecutionRole",
   "taskRoleArn": "arn:aws:iam::971422671747:role/crcmis-dyna-realtime-task",
   "containerDefinitions": [
     {
       "name": "dyna-realtime",
       "image": "971422671747.dkr.ecr.ap-southeast-1.amazonaws.com/crcmis/dyna-realtime:REPLACE_WITH_TAG",
       "essential": true,
-      "portMappings": [{ "containerPort": 8090, "protocol": "tcp" }],
+      "portMappings": [
+        {
+          "containerPort": 8090,
+          "protocol": "tcp"
+        }
+      ],
       "environment": [
-        { "name": "PORT", "value": "8090" },
-        { "name": "ALLOWED_ORIGINS", "value": "https://mis.crc.pshs.edu.ph" },
-        { "name": "ATLAS_INTERNAL_URL", "value": "https://mis.crc.pshs.edu.ph" },
-        { "name": "BEDROCK_REGION", "value": "ap-northeast-1" },
-        { "name": "MAX_SESSIONS", "value": "20" }
+        {
+          "name": "PORT",
+          "value": "8090"
+        },
+        {
+          "name": "ALLOWED_ORIGINS",
+          "value": "https://mis.crc.pshs.edu.ph"
+        },
+        {
+          "name": "ATLAS_INTERNAL_URL",
+          "value": "https://mis.crc.pshs.edu.ph"
+        },
+        {
+          "name": "BEDROCK_REGION",
+          "value": "ap-northeast-1"
+        },
+        {
+          "name": "MAX_SESSIONS",
+          "value": "20"
+        }
       ],
       "secrets": [
-        { "name": "DYNA_REALTIME_SECRET", "valueFrom": "arn:aws:ssm:ap-southeast-1:971422671747:parameter/crcmis/prod/DYNA_REALTIME_SECRET" }
+        {
+          "name": "DYNA_REALTIME_SECRET",
+          "valueFrom": "arn:aws:ssm:ap-southeast-1:971422671747:parameter/crcmis/prod/DYNA_REALTIME_SECRET"
+        }
       ],
       "logConfiguration": {
         "logDriver": "awslogs",
@@ -31,9 +56,19 @@
         }
       },
       "healthCheck": {
-        "command": ["CMD-SHELL", "wget -qO- http://localhost:8090/health || exit 1"],
-        "interval": 30, "timeout": 5, "retries": 3, "startPeriod": 10
+        "command": [
+          "CMD-SHELL",
+          "wget -qO- http://localhost:8090/health || exit 1"
+        ],
+        "interval": 30,
+        "timeout": 5,
+        "retries": 3,
+        "startPeriod": 10
       }
     }
-  ]
+  ],
+  "runtimePlatform": {
+    "cpuArchitecture": "X86_64",
+    "operatingSystemFamily": "LINUX"
+  }
 }

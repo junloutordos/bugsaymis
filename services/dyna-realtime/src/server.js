@@ -20,7 +20,7 @@ export const VOICE_SYSTEM_PROMPT = [
  * Builds the HTTP + WebSocket server. Everything environmental is injected so it can be tested:
  * secret (token HMAC), baseUrl (Laravel), allowedOrigins, maxSessions, novaFactory(), askAtlas().
  */
-export function createGateway({ secret, baseUrl, allowedOrigins, maxSessions = 20, region, voiceId, novaFactory, askAtlas = defaultAskAtlas, idleMs, renewMs, maxMs, hardCapMs = 60 * 60_000 }) {
+export function createGateway({ secret, baseUrl, allowedOrigins, maxSessions = 20, region, voiceId, novaFactory, askAtlas = defaultAskAtlas, idleMs, renewMs, maxMs, hardCapMs = 60 * 60_000, pingMs = 25_000 }) {
   const sessions = new Map() // userId -> { session, ws }
   const usedTokens = new Map() // session id -> token expiry (s): a token starts one session only
   const makeNova = novaFactory ?? (() => new NovaStream({ region, voiceId, systemPrompt: VOICE_SYSTEM_PROMPT }))
@@ -91,6 +91,18 @@ export function createGateway({ secret, baseUrl, allowedOrigins, maxSessions = 2
         else if (msg.type === 'end') session.close('client_end')
       } catch { /* ignore malformed control messages */ }
     })
+    // The load balancer drops connections that carry no data for 60 s, and a quiet person sends no audio. A ping every
+    // 25 s keeps it open; a connection that misses two in a row is dead and is closed.
+    let alive = true
+    let missed = 0
+    ws.on('pong', () => { alive = true; missed = 0 })
+    const heartbeat = setInterval(() => {
+      if (!alive && ++missed >= 2) return ws.terminate()
+      alive = false
+      try { ws.ping() } catch { /* socket gone */ }
+    }, pingMs)
+    ws.on('close', () => clearInterval(heartbeat))
+
     // An invalid or oversized frame makes ws emit 'error'; unhandled, that would take the whole gateway down.
     ws.on('error', () => session.close('ws_error'))
     ws.on('close', () => session.close('client_closed'))

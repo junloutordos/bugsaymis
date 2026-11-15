@@ -7,22 +7,20 @@ Filipino speech well enough.
    region to the campus; Singapore does not have it) enable model access for Amazon Nova 2 Sonic
    (`amazon.nova-2-sonic-v1:0`). Confirm the exact foundation-model or inference-profile ARN and fix `iam-policy.json` to match.
    Test 10 real staff phrases, including Taglish and Filipino names and places. Go / no-go.
-1. **SSM**: create SecureString `/crcmis/prod/DYNA_REALTIME_SECRET` (a long random value). Set the same value as
-   `DYNA_REALTIME_SECRET` for the Laravel container (an SSM parameter injected like the others), and set
-   `DYNA_REALTIME_URL=wss://mis.crc.pshs.edu.ph/dyna-ws` there too.
-2. **ECR**: create repo `crcmis/dyna-realtime`. Then run the "Dyna realtime image" GitHub workflow by hand (workflow_dispatch).
-3. **IAM**: create roles `crcmis-dyna-realtime-task` (attach `iam-policy.json`) and `crcmis-dyna-realtime-execution`
-   (AmazonECSTaskExecutionRolePolicy plus read on the SSM parameter above).
-4. **CloudWatch**: log group `/ecs/crcmis-dyna-realtime`.
-5. **ECS**: register `task-definition.json` (fill the image tag), create service `crcmis-dyna-realtime` (Fargate, desired 1,
-   private subnets with NAT egress, a security group that allows inbound 8090 from the ALB only).
-6. **ALB** (`crcmis-alb`): target group (HTTP 8090, health check `/health`, stickiness off) and a listener rule on the HTTPS
-   listener: path `/dyna-ws*` forwards to it unchanged (the gateway serves `/dyna-ws`). Raise the ALB idle timeout to
-   3600 s so long WebSocket sessions are not cut.
-7. **Cloudflare** (owned by the OED account): confirm WebSockets are on for the zone, and add a WAF skip rule for
+1. **Run `bash apply.sh`** (a dry run that prints every step with your real IDs), then `bash apply.sh --apply` to create:
+   the ECR repo, log group, task role (Bedrock invoke on Nova 2 Sonic only), the random shared secret in SSM
+   (`/crcmis/prod/DYNA_REALTIME_SECRET`), a security group (8090 from the load balancer only), the target group and the
+   `/dyna-ws*` listener rule, the image, the Fargate service, and a new revision of the `crcmis-prod` task definition
+   carrying `DYNA_REALTIME_SECRET` and `DYNA_REALTIME_URL` (the running service is not updated, so nothing restarts).
+   Steps are idempotent and can be run one at a time with `--only <step>`.
+2. **Deploy the code** the normal way (push to main). The deploy builds from the latest `crcmis-prod` revision, so it
+   picks up the two Dyna settings and runs the new migrations.
+3. Nothing to change on the ALB idle timeout: the gateway sends a WebSocket ping every 25 s, which keeps quiet
+   connections open through the 60 s limit.
+4. **Cloudflare** (owned by the OED account): confirm WebSockets are on for the zone, and add a WAF skip rule for
    `POST /api/internal/dyna/voice/ask` when the header `X-Dyna-Signature` is present, because the gateway calls Atlas through
    Cloudflare. Without this the WAF may block it.
-8. **Smoke test on prod**: open Atlas as an account with voice turned on in Dyna Access, press the mic, say a question.
+5. **Smoke test on prod**: open Atlas as an account with voice turned on in Dyna Access, press the mic, say a question.
    Watch `/ecs/crcmis-dyna-realtime` and the Laravel log. Then test mic-denied, interrupting, and leaving the page.
 
 Rollback: set the master "Voice by default" off and each person's voice to Off in Dyna Access (instant), or scale the ECS service to 0.
