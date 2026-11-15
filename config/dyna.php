@@ -72,6 +72,9 @@ return [
         // Error reports: anyone looks up their own; only the MIS team sees the queue (checked inside) or updates reports.
         // Document Tracking: the same visibility rule as the list (DocumentVisibility).
         'get_documents' => [],
+        // Your own pay and SALN status only. SALN needs the permission to file one.
+        'get_my_payslips' => [],
+        'get_my_saln_status' => ['permissions' => ['saln.create']],
         'get_error_reports' => [],
         'update_error_report' => ['permissions' => ['error-reports.manage']],
 
