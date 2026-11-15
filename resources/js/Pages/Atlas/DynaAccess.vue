@@ -38,6 +38,7 @@ const saveGlobal = () => {
     enabled: global.enabled,
     default_daily_cap: Number(global.default_daily_cap),
     default_voice_enabled: global.default_voice_enabled,
+    voice_max_session_minutes: Number(global.voice_max_session_minutes),
   }, { preserveScroll: true })
 
   if (props.settings.enabled && !global.enabled) {
@@ -171,6 +172,10 @@ const submitLimits = () => {
             <input v-model="global.default_voice_enabled" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
             <span><span class="font-medium">Voice by default</span><span class="block text-xs text-slate-500">Can be set per person</span></span>
           </label>
+          <div class="sm:col-span-3 sm:max-w-[14rem]">
+            <label for="voice-minutes" class="mb-1.5 block text-xs font-medium text-slate-600">Longest voice session (minutes)</label>
+            <input id="voice-minutes" v-model="global.voice_max_session_minutes" type="number" min="1" max="60" :class="inputCls" />
+          </div>
         </div>
       </div>
       <div v-if="globalDirty" class="mt-4 flex justify-end border-t border-slate-100 pt-4">

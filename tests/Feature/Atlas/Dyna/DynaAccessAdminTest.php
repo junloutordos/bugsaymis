@@ -166,4 +166,20 @@ class DynaAccessAdminTest extends TestCase
 
         $this->assertSame('Curriculum and Instruction Division', $employees[$member->id]['division']);
     }
+
+    public function test_the_voice_session_time_limit_is_saved_and_bounded(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)->patch(route('dyna-access.global.update'), ['enabled' => true, 'default_daily_cap' => 30, 'default_voice_enabled' => true, 'voice_max_session_minutes' => 10])->assertRedirect();
+        $this->assertSame(10, DynaSetting::get('voice_max_session_minutes'));
+
+        $this->actingAs($admin)->patch(route('dyna-access.global.update'), ['enabled' => true, 'default_daily_cap' => 30, 'default_voice_enabled' => true, 'voice_max_session_minutes' => 0])
+            ->assertSessionHasErrors('voice_max_session_minutes');
+        $this->actingAs($admin)->patch(route('dyna-access.global.update'), ['enabled' => true, 'default_daily_cap' => 30, 'default_voice_enabled' => true, 'voice_max_session_minutes' => 61])
+            ->assertSessionHasErrors('voice_max_session_minutes');
+
+        $props = $this->actingAs($admin)->get(route('dyna-access.index'))->viewData('page')['props'];
+        $this->assertSame(10, $props['settings']['voice_max_session_minutes']);
+    }
 }

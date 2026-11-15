@@ -3,6 +3,7 @@
 namespace App\Services\Atlas\Dyna;
 
 use App\Models\User;
+use App\Models\Atlas\DynaSetting;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
@@ -35,7 +36,7 @@ class DynaVoiceTokens
         $body = $this->b64(json_encode(['uid' => $user->id, 'sid' => $sid, 'exp' => now()->timestamp + $ttl]));
         $token = $body.'.'.$this->b64(hash_hmac('sha256', $body, $this->secret(), true));
 
-        Cache::put($this->key($sid), ['user_id' => $user->id, 'conversation_id' => null], now()->addMinutes((int) config('dyna.realtime.max_session_minutes', 30) + 2));
+        Cache::put($this->key($sid), ['user_id' => $user->id, 'conversation_id' => null], now()->addMinutes($this->maxMinutes()));
 
         return ['token' => $token, 'url' => (string) config('dyna.realtime.url'), 'expires_in' => $ttl, 'session_id' => $sid];
     }
@@ -84,8 +85,14 @@ class DynaVoiceTokens
     {
         $session = Cache::get($this->key($sid));
         if ($session) {
-            Cache::put($this->key($sid), ['conversation_id' => $conversationId] + $session, now()->addMinutes((int) config('dyna.realtime.max_session_minutes', 30) + 2));
+            Cache::put($this->key($sid), ['conversation_id' => $conversationId] + $session, now()->addMinutes($this->maxMinutes()));
         }
+    }
+
+    /** How long a voice session may last: the administrator's limit (Dyna Access page), plus a little slack for the token handshake. */
+    private function maxMinutes(): int
+    {
+        return (int) DynaSetting::get('voice_max_session_minutes', config('dyna.realtime.max_session_minutes', 30));
     }
 
     private function key(string $sid): string

@@ -188,4 +188,21 @@ class DynaVoiceTest extends TestCase
         $this->ask(['user_id' => $user->id, 'session_id' => $sid, 'question' => ''])->assertStatus(422);
         $this->ask(['user_id' => $user->id, 'session_id' => $sid, 'question' => str_repeat('x', 4001)])->assertStatus(422);
     }
+
+    public function test_a_voice_session_ends_when_the_administrators_time_limit_passes(): void
+    {
+        \App\Models\Atlas\DynaSetting::put('voice_max_session_minutes', 5);
+        $user = $this->member();
+        $sid = $this->verify($this->issue($user)['token'])['sid'];
+        $this->mock(DynaOrchestratorService::class, fn ($m) => $m->shouldReceive('replyStreaming')->andReturnUsing(fn ($u, $c) => DynaMessage::create(['dyna_conversation_id' => $c->id, 'role' => 'assistant', 'content' => 'ok', 'created_at' => now()])));
+
+        $this->ask(['user_id' => $user->id, 'session_id' => $sid, 'question' => 'hi'])->assertOk();
+
+        Carbon::setTestNow(now()->addMinutes(8));
+        try {
+            $this->ask(['user_id' => $user->id, 'session_id' => $sid, 'question' => 'hi'], now()->timestamp)->assertStatus(403);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
 }

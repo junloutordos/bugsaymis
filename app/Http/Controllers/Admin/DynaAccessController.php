@@ -75,6 +75,7 @@ class DynaAccessController extends Controller
                 'enabled' => (bool) DynaSetting::get('enabled', true),
                 'default_daily_cap' => (int) DynaSetting::get('default_daily_cap', 30),
                 'default_voice_enabled' => (bool) DynaSetting::get('default_voice_enabled', false),
+                'voice_max_session_minutes' => (int) DynaSetting::get('voice_max_session_minutes', config('dyna.realtime.max_session_minutes', 30)),
             ],
             'stats' => [
                 'allowed' => $employees->where('access.allowed', true)->count(),
@@ -133,12 +134,14 @@ class DynaAccessController extends Controller
             'enabled' => ['required', 'boolean'],
             'default_daily_cap' => ['required', 'integer', 'min:0', 'max:1000'],
             'default_voice_enabled' => ['required', 'boolean'],
+            'voice_max_session_minutes' => ['sometimes', 'integer', 'min:1', 'max:60'],
         ]);
 
         $old = [
             'enabled' => (bool) DynaSetting::get('enabled', true),
             'default_daily_cap' => (int) DynaSetting::get('default_daily_cap', 30),
             'default_voice_enabled' => (bool) DynaSetting::get('default_voice_enabled', false),
+            'voice_max_session_minutes' => (int) DynaSetting::get('voice_max_session_minutes', config('dyna.realtime.max_session_minutes', 30)),
         ];
         foreach ($data as $key => $value) {
             DynaSetting::put($key, $value);
