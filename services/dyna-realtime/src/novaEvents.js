@@ -66,7 +66,7 @@ export function endEvents({ promptName, contentName }) {
   return [ev('contentEnd', { promptName, contentName }), ev('promptEnd', { promptName }), ev('sessionEnd', {})]
 }
 
-/** @returns {{type:'audio',pcm:Buffer}|{type:'text',role:string,text:string}|{type:'tool',id:string,name:string,input:object}|{type:'interrupted'}|null} */
+/** @returns {{type:'turnEnd'}|{type:'audio',pcm:Buffer}|{type:'text',role:string,text:string}|{type:'tool',id:string,name:string,input:object}|{type:'interrupted'}|null} */
 export function parseOutputEvent(raw) {
   const e = raw?.event
   if (!e) return null
@@ -77,6 +77,12 @@ export function parseOutputEvent(raw) {
     // Nova signals "the user talked over me" as a text output holding {"interrupted": true}.
     if (/"interrupted"\s*:\s*true/.test(e.textOutput.content || '')) return { type: 'interrupted' }
     return { type: 'text', role: String(e.textOutput.role || '').toLowerCase(), text: e.textOutput.content }
+  }
+
+  // The model finished its spoken turn (END_TURN) or was cut off by the user (INTERRUPTED).
+  if (e.contentEnd?.type === 'AUDIO') {
+    if (e.contentEnd.stopReason === 'END_TURN') return { type: 'turnEnd' }
+    if (e.contentEnd.stopReason === 'INTERRUPTED') return { type: 'interrupted' }
   }
 
   if (e.toolUse) {

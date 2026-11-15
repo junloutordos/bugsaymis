@@ -116,6 +116,8 @@ export class NovaStream extends EventEmitter {
           this.emit('tool', { id: event.id, name: event.name, input: event.input })
         } else if (event.type === 'interrupted') {
           this.emit('interrupted')
+        } else if (event.type === 'turnEnd') {
+          this.emit('turnEnd')
         }
       }
     } catch (error) {

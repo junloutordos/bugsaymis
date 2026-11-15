@@ -47,6 +47,12 @@ test('parseOutputEvent understands audio, text, tool use and interruption', () =
   assert.equal(parseOutputEvent({ event: { usageEvent: {} } }), null)
 })
 
+test('parseOutputEvent recognises the end of the assistant turn', () => {
+  assert.deepEqual(parseOutputEvent({ event: { contentEnd: { type: 'AUDIO', stopReason: 'END_TURN' } } }), { type: 'turnEnd' })
+  assert.deepEqual(parseOutputEvent({ event: { contentEnd: { type: 'AUDIO', stopReason: 'INTERRUPTED' } } }), { type: 'interrupted' })
+  assert.equal(parseOutputEvent({ event: { contentEnd: { type: 'TEXT', stopReason: 'PARTIAL_TURN' } } }), null)
+})
+
 test('the ask_atlas tool tells the model to use it for every Atlas question', () => {
   assert.match(ASK_ATLAS_TOOL.toolSpec.description, /every question about Atlas/i)
   assert.equal(JSON.parse(ASK_ATLAS_TOOL.toolSpec.inputSchema.json).required[0], 'question')

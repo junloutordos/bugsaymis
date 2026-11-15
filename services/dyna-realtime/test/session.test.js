@@ -91,6 +91,15 @@ test('Nova reporting an interruption (the user talked over it) also returns to l
   assert.deepEqual(json(sent).pop(), { type: 'state', state: 'listening' })
 })
 
+test('when Dyna finishes speaking the browser goes back to listening', () => {
+  const { nova, sent } = make()
+  nova.emit('audio', Buffer.from([1]))
+  nova.emit('turnEnd')
+  assert.deepEqual(json(sent).map((m) => m.state), ['speaking', 'listening'])
+  nova.emit('audio', Buffer.from([1])) // the next answer announces itself again
+  assert.equal(json(sent).filter((m) => m.state === 'speaking').length, 2)
+})
+
 test('silence closes the session after the idle timeout and a close is reported once', async () => {
   const { closed, nova, session } = make({ idleMs: 20 })
   await new Promise((r) => setTimeout(r, 60))

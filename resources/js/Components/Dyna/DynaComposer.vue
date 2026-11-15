@@ -1,13 +1,15 @@
 <script setup>
 import { nextTick, onMounted, ref, watch } from 'vue'
 import { ArrowUpIcon, StopIcon } from '@heroicons/vue/24/solid'
+import { MicrophoneIcon } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
   sending: { type: Boolean, default: false },
   contextLabel: { type: String, default: '' },
   autofocus: { type: Boolean, default: false },
+  voiceEnabled: { type: Boolean, default: false },
 })
-const emit = defineEmits(['send', 'stop'])
+const emit = defineEmits(['send', 'stop', 'voice'])
 
 const text = ref('')
 const el = ref(null)
@@ -52,7 +54,12 @@ onMounted(() => { if (props.autofocus) focus() })
         @keydown="onKey"
       />
       <button
-        v-if="sending" type="button" aria-label="Stop"
+        v-if="voiceEnabled && !sending && !text.trim()" type="button" aria-label="Talk to Dyna"
+        class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+        @click="emit('voice')"
+      ><MicrophoneIcon class="h-5 w-5" /></button>
+      <button
+        v-else-if="sending" type="button" aria-label="Stop"
         class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-900 text-white hover:bg-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
         @click="emit('stop')"
       ><StopIcon class="h-4 w-4" /></button>

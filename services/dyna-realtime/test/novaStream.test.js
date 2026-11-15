@@ -60,16 +60,17 @@ test('model output is emitted as audio, text, tool and interrupted events', asyn
   const client = fakeClient()
   const nova = new NovaStream({ client, modelId: 'm', systemPrompt: 's' })
   const seen = []
-  for (const name of ['audio', 'text', 'tool', 'interrupted']) nova.on(name, (v) => seen.push([name, v]))
+  for (const name of ['audio', 'text', 'tool', 'interrupted', 'turnEnd']) nova.on(name, (v) => seen.push([name, v]))
   await nova.start()
 
   client.push({ event: { textOutput: { role: 'USER', content: 'how many staff' } } })
   client.push({ event: { audioOutput: { content: Buffer.from([1]).toString('base64') } } })
   client.push({ event: { toolUse: { toolUseId: 't1', toolName: 'ask_atlas', content: '{"question":"how many staff"}' } } })
   client.push({ event: { textOutput: { role: 'ASSISTANT', content: '{ "interrupted" : true }' } } })
+  client.push({ event: { contentEnd: { type: 'AUDIO', stopReason: 'END_TURN' } } })
   await tick()
 
-  assert.deepEqual(seen.map(([n]) => n), ['text', 'audio', 'tool', 'interrupted'])
+  assert.deepEqual(seen.map(([n]) => n), ['text', 'audio', 'tool', 'interrupted', 'turnEnd'])
   assert.deepEqual(seen[2][1], { id: 't1', name: 'ask_atlas', input: { question: 'how many staff' } })
   await nova.close()
 })

@@ -32,6 +32,7 @@ export function createSession({ userId, sessionId, nova, send, onClose, askAtlas
   })
   nova.on('text', ({ role, text }) => json({ type: 'caption', role, text }))
   nova.on('interrupted', () => { speaking = false; state('listening') })
+  nova.on('turnEnd', () => { if (speaking) { speaking = false; state('listening') } })
   nova.on('error', () => {
     json({ type: 'error', message: 'The voice connection dropped. Please try again.' })
     close('nova_error')

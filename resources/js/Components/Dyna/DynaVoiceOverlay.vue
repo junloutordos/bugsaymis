@@ -1,0 +1,52 @@
+<script setup>
+import { computed } from 'vue'
+import { ChatBubbleLeftEllipsisIcon, MicrophoneIcon, StopIcon, XMarkIcon, SpeakerWaveIcon } from '@heroicons/vue/24/outline'
+import { useDynaVoice } from '@/Composables/useDynaVoice'
+import { useDynaChat } from '@/Composables/useDynaChat'
+import DynaOrb from './DynaOrb.vue'
+import DynaActionCard from './DynaActionCard.vue'
+
+const emit = defineEmits(['close'])
+const voice = useDynaVoice()
+const chat = useDynaChat()
+const { state, shown, micLevel, outLevel, muted, captionsOn, liveCaption, label, error } = voice
+
+const pending = computed(() => [...chat.messages.value].reverse().find((m) => m.action && ['pending', 'working'].includes(m.action.state)))
+const confirm = async (m) => { await chat.confirmAction(m, 'tap'); voice.resolveAction() }
+const cancel = async (m) => { await chat.cancelAction(m); voice.resolveAction() }
+const end = () => { voice.stop(); emit('close') }
+const toText = () => { voice.stop(); emit('close') }
+
+const btn = 'inline-flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:opacity-40'
+</script>
+
+<template>
+  <div class="absolute inset-0 z-10 flex flex-col bg-white" role="region" aria-label="Voice conversation with Dyna">
+    <div class="flex flex-1 flex-col items-center justify-center gap-5 overflow-y-auto px-6 py-6">
+      <DynaOrb :state="shown" :mic-level="micLevel" :out-level="outLevel" />
+
+      <p class="text-sm font-medium text-slate-700" role="status" aria-live="polite">{{ label }}</p>
+
+      <p v-if="captionsOn && liveCaption.text" :class="['max-w-sm text-center text-sm', liveCaption.role === 'user' ? 'text-slate-500' : 'text-slate-900']">
+        {{ liveCaption.text }}
+      </p>
+
+      <p v-if="state === 'error'" class="max-w-sm text-center text-sm text-red-600" role="alert">{{ error }}</p>
+
+      <div v-if="pending" class="w-full max-w-sm">
+        <DynaActionCard :action="pending.action" @confirm="confirm(pending)" @cancel="cancel(pending)" />
+        <p class="mt-1.5 text-center text-xs text-slate-500">Tap Confirm on the card. Saying yes is not enough.</p>
+      </div>
+    </div>
+
+    <div class="flex items-center justify-center gap-3 border-t border-slate-100 px-4 py-4">
+      <button type="button" :class="[btn, muted ? 'border-slate-900 bg-slate-900 text-white hover:bg-slate-800' : '']" :aria-pressed="muted" :aria-label="muted ? 'Unmute microphone' : 'Mute microphone'" :disabled="state === 'error'" @click="voice.toggleMute()">
+        <MicrophoneIcon class="h-5 w-5" />
+      </button>
+      <button type="button" :class="btn" aria-label="Stop speaking" :disabled="state !== 'speaking'" @click="voice.interrupt()"><StopIcon class="h-5 w-5" /></button>
+      <button type="button" :class="[btn, captionsOn ? 'text-indigo-600' : '']" :aria-pressed="captionsOn" aria-label="Show captions" @click="captionsOn = !captionsOn"><SpeakerWaveIcon class="h-5 w-5" /></button>
+      <button type="button" :class="btn" aria-label="Switch to text" @click="toText"><ChatBubbleLeftEllipsisIcon class="h-5 w-5" /></button>
+      <button type="button" class="inline-flex h-11 w-11 items-center justify-center rounded-full bg-red-600 text-white hover:bg-red-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2" aria-label="End voice" @click="end"><XMarkIcon class="h-5 w-5" /></button>
+    </div>
+  </div>
+</template>

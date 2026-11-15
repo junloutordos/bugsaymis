@@ -5,6 +5,8 @@ import { SparklesIcon } from '@heroicons/vue/24/outline'
 import { useDynaChat } from '@/Composables/useDynaChat'
 import DynaMessage from './DynaMessage.vue'
 import DynaComposer from './DynaComposer.vue'
+import DynaVoiceOverlay from './DynaVoiceOverlay.vue'
+import { useDynaVoice } from '@/Composables/useDynaVoice'
 
 const props = defineProps({
   compact: { type: Boolean, default: false },
@@ -15,6 +17,9 @@ const props = defineProps({
 const page = usePage()
 const chat = useDynaChat()
 const { messages, sending, error } = chat
+const voice = useDynaVoice()
+const voiceEnabled = computed(() => !!page.props.dyna?.voice_enabled)
+const startVoice = () => { voice.open.value = true; voice.start() }
 
 const scroller = ref(null)
 const composer = ref(null)
@@ -37,7 +42,8 @@ defineExpose({ focus: () => composer.value?.focus() })
 </script>
 
 <template>
-  <div class="flex min-h-0 flex-1 flex-col">
+  <div class="relative flex min-h-0 flex-1 flex-col">
+    <DynaVoiceOverlay v-if="voice.open.value" @close="voice.open.value = false" />
     <div ref="scroller" class="min-h-0 flex-1 overflow-y-auto px-4 py-4" role="log" aria-live="polite" aria-relevant="additions text" @scroll="onScroll">
       <div v-if="!messages.length" class="mx-auto flex h-full max-w-md flex-col items-center justify-center text-center">
         <span class="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-indigo-50 text-indigo-600"><SparklesIcon class="h-6 w-6" aria-hidden="true" /></span>
@@ -62,7 +68,7 @@ defineExpose({ focus: () => composer.value?.focus() })
 
     <div class="px-4 pb-4 pt-2">
       <div class="mx-auto max-w-3xl">
-        <DynaComposer ref="composer" :sending="sending" :context-label="compact ? contextLabel : ''" :autofocus="autofocus" @send="send" @stop="chat.stop()" />
+        <DynaComposer ref="composer" :sending="sending" :context-label="compact ? contextLabel : ''" :autofocus="autofocus" :voice-enabled="voiceEnabled" @send="send" @voice="startVoice" @stop="chat.stop()" />
         <p class="mt-1.5 px-1 text-center text-[11px] text-slate-400">Dyna can make mistakes. Check important details.</p>
       </div>
     </div>
