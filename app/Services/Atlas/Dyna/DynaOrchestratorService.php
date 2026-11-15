@@ -14,6 +14,7 @@ class DynaOrchestratorService
         private readonly DynaToolRegistry $tools,
         private readonly DynaBedrockClientFactory $clientFactory,
         private readonly DynaPromptBuilder $prompts = new DynaPromptBuilder(),
+        private readonly ?DynaUsageMeter $meter = null,
     ) {}
 
     public function reply(User $user, DynaConversation $conversation, string $userMessage, ?array $pageContext = null): string
@@ -22,6 +23,9 @@ class DynaOrchestratorService
         // lazy-loads $conversation->messages from the DB, so creating the row first would
         // make the current message get queried back as "history" and then appended a second
         // time below, sending it to the model twice on every single turn.
+        $meter = $this->meter ?? app(DynaUsageMeter::class);
+        $meter->assertCanAsk($user); // throws DynaCapReachedException before any model call or stored message
+
         $client = $this->clientFactory->make();
         $messages = $this->historyAsBedrockMessages($conversation);
         $messages[] = ['role' => 'user', 'content' => [['text' => $userMessage]]];
@@ -37,6 +41,7 @@ class DynaOrchestratorService
         $tools = $this->tools->forUser($user);
         $toolConfig = $tools->toBedrockToolConfig();
         $toolCallLog = [];
+        $meter->record($user, 0, 0, 1);
 
         for ($turn = 0; $turn < self::MAX_TOOL_TURNS; $turn++) {
             $result = $client->converse(array_filter([
@@ -47,6 +52,8 @@ class DynaOrchestratorService
                 'toolConfig' => $toolConfig['tools'] ? $toolConfig : null,
                 'inferenceConfig' => ['maxTokens' => 2048],
             ], fn ($v) => $v !== null));
+
+            $meter->record($user, (int) ($result['usage']['inputTokens'] ?? 0), (int) ($result['usage']['outputTokens'] ?? 0));
 
             $assistantContent = $result['output']['message']['content'];
 

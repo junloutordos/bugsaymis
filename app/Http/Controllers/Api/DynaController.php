@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Atlas\DynaConversation;
+use App\Services\Atlas\Dyna\DynaCapReachedException;
 use App\Services\Atlas\Dyna\DynaOrchestratorService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -31,7 +32,11 @@ class DynaController extends Controller
             ]);
         }
 
-        $answer = $this->orchestrator->reply($user, $conversation, $validated['message']);
+        try {
+            $answer = $this->orchestrator->reply($user, $conversation, $validated['message']);
+        } catch (DynaCapReachedException $e) {
+            return response()->json(['message' => $e->getMessage()], 429);
+        }
 
         return response()->json(['conversation_id' => $conversation->id, 'answer' => $answer]);
     }
