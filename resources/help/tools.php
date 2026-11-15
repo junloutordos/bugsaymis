@@ -213,4 +213,56 @@ return [
         'page_tasks' => ['calendar.index' => 'add-event'],
         'updated' => '2026-11-15',
     ],
+    [
+        'slug'     => 'dyna-access',
+        'title'    => 'Dyna access',
+        'group'    => 'tools',
+        'icon'     => 'SparklesIcon',
+        'summary'  => 'Choose who can use Dyna, set daily limits, and switch Dyna off for everyone if needed.',
+        'keywords' => ['dyna', 'assistant', 'ai', 'access', 'grant', 'block', 'limit', 'kill switch'],
+        'access'   => ['roles' => ['Administrator']],
+        'route'    => 'dyna-access.index',
+        'audience' => ['Administrators'],
+        'overview' => [
+            'Nobody can use Dyna until you give them access. You can turn it on for a whole role, or for one person at a time, with an optional end date. A block on a person always wins over their role.',
+            'Master settings apply to everyone: the on and off switch, the default number of questions per day, and whether voice is on by default. Each person can have their own limits.',
+        ],
+        'tasks' => [
+            [
+                'id'    => 'grant-access',
+                'title' => 'Give someone access',
+                'steps' => [
+                    'Open Dyna Access and find the person with the search box.',
+                    'Choose Grant. Add an end date and a note if the access is a trial, then confirm.',
+                    'To give access to several people, tick their rows and choose Grant access in the bar that appears.',
+                ],
+                'tip' => 'Use Remove exception to put someone back to whatever their role gives them.',
+            ],
+            [
+                'id'    => 'set-limits',
+                'title' => 'Set a person\'s limits',
+                'steps' => [
+                    'Choose Limits on the person\'s row.',
+                    'Set their questions per day, whether voice is on, and how Dyna confirms actions.',
+                    'Save. Leave a field on its default to follow the master settings.',
+                ],
+                'tip' => 'Approvals, money and signature steps always ask for a tap, whatever you choose here.',
+            ],
+            [
+                'id'    => 'switch-off',
+                'title' => 'Switch Dyna off for everyone',
+                'steps' => [
+                    'In Master settings, untick Dyna is on and choose Save settings.',
+                    'Confirm. Nobody can chat with Dyna until you tick it again.',
+                ],
+            ],
+        ],
+        'problems' => [
+            ['q' => 'Someone cannot see Dyna.', 'a' => 'Check their row. No access means neither their role nor an exception allows it, and Blocked overrides everything. Students and parents never get Dyna.'],
+        ],
+        'related' => [],
+        'routes'  => ['dyna-access.index'],
+        'page_tasks' => ['dyna-access.index' => 'grant-access'],
+        'updated' => '2026-11-15',
+    ],
 ];

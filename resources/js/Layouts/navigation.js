@@ -2649,4 +2649,12 @@ export const menuItems = [
     roles: ["Administrator"],
     permissions: [],
   },
+  {
+    label: "Dyna Access",
+    routeName: "dyna-access.index",
+    href: route("dyna-access.index"),
+    icon: SparklesIcon,
+    roles: ["Administrator"],
+    permissions: [],
+  },
 ];
