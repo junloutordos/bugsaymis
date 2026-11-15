@@ -18,9 +18,18 @@ class DynaOrchestratorServiceTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_reply_executes_a_requested_tool_then_returns_the_models_final_answer(): void
+    /** Tools are role-gated by config/dyna.php; these tests are about the tool loop, so use an Administrator. */
+    private function administrator(): User
     {
         $user = User::factory()->create();
+        $user->roles()->attach(\App\Models\Role::firstOrCreate(['name' => 'Administrator']));
+
+        return $user->fresh();
+    }
+
+    public function test_reply_executes_a_requested_tool_then_returns_the_models_final_answer(): void
+    {
+        $user = $this->administrator();
         $conversation = DynaConversation::create(['user_id' => $user->id]);
 
         $tool = new class implements DynaTool {
@@ -153,7 +162,7 @@ class DynaOrchestratorServiceTest extends TestCase
 
     public function test_reply_normalizes_an_empty_toolUse_input_before_replaying_it_as_history(): void
     {
-        $user = User::factory()->create();
+        $user = $this->administrator();
         $conversation = DynaConversation::create(['user_id' => $user->id]);
 
         $tool = new class implements DynaTool {
@@ -240,7 +249,7 @@ class DynaOrchestratorServiceTest extends TestCase
 
     public function test_reply_surfaces_a_caught_tool_error_to_the_model_as_a_tool_result(): void
     {
-        $user = User::factory()->create();
+        $user = $this->administrator();
         $conversation = DynaConversation::create(['user_id' => $user->id]);
 
         $tool = new class implements DynaTool {

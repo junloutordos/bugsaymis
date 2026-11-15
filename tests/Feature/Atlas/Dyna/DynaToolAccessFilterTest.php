@@ -88,4 +88,24 @@ class DynaToolAccessFilterTest extends TestCase
 
         $this->assertSame([], $this->names((new DynaToolRegistry([$tool]))->forUser($staff)->toBedrockToolConfig()));
     }
+
+    public function test_execute_on_the_unfiltered_registry_still_enforces_access(): void
+    {
+        $staff = $this->userWith(['Staff']);
+
+        $result = app(DynaToolRegistry::class)->execute('get_headcount', [], $staff);
+
+        $this->assertSame(['error' => "This isn't available for your role."], $result);
+    }
+
+    public function test_a_filtered_copy_refuses_a_different_user(): void
+    {
+        $admin = $this->userWith(['Administrator']);
+        $staff = $this->userWith(['Staff']);
+        $adminScoped = app(DynaToolRegistry::class)->forUser($admin);
+
+        $result = $adminScoped->execute('get_headcount', [], $staff);
+
+        $this->assertSame(['error' => "This isn't available for your role."], $result);
+    }
 }

@@ -22,6 +22,7 @@ class DynaToolRegistryTest extends TestCase
             public function execute(User $user, array $input): array { return ['pong' => true]; }
         };
 
+        config(['dyna.tool_access.ping' => []]);
         $registry = new DynaToolRegistry([$tool]);
 
         $this->assertEquals([
@@ -67,6 +68,7 @@ class DynaToolRegistryTest extends TestCase
             public function inputSchema(): array { return ['type' => 'object', 'properties' => []]; }
             public function execute(User $user, array $input): array { throw new \RuntimeException('DB timeout'); }
         };
+        config(['dyna.tool_access.broken_tool' => []]);
         $registry = new DynaToolRegistry([$tool]);
 
         $result = $registry->execute('broken_tool', [], User::factory()->make());

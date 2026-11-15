@@ -82,15 +82,17 @@ class DynaToolRegistry
 
     public function execute(string $name, array $input, User $user): array
     {
-        if ($this->scopedTo !== null && ! isset($this->tools[$name]) && isset($this->all[$name])) {
-            return ['error' => "This isn't available for your role."];
-        }
+        $known = isset($this->tools[$name]) || isset($this->all[$name]);
 
-        if (! isset($this->tools[$name])) {
+        if (! $known) {
             throw new \InvalidArgumentException("Unknown Dyna tool: {$name}");
         }
 
-        if ($this->scopedTo !== null && ! $this->allows($user, $name)) {
+        // Fail closed on every registry, filtered or not: the acting user must be allowed the tool, and a
+        // filtered copy only ever runs for the user it was built for.
+        if (! isset($this->tools[$name])
+            || ! $this->allows($user, $name)
+            || ($this->scopedTo !== null && $this->scopedTo !== $user->id)) {
             return ['error' => "This isn't available for your role."];
         }
 
