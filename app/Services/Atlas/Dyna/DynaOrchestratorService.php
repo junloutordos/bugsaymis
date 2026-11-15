@@ -64,7 +64,7 @@ class DynaOrchestratorService
 
         for ($turn = 0; $turn < self::MAX_TOOL_TURNS; $turn++) {
             $request = array_filter([
-                'modelId' => config('services.bedrock.inference_profile_id'),
+                'modelId' => config('services.bedrock.dyna_model_id') ?: config('services.bedrock.inference_profile_id'),
                 'system' => [['text' => $systemPrompt]],
                 'messages' => $messages,
                 // Bedrock rejects an empty tools list, so a user with no usable tools gets no toolConfig at all.
@@ -80,7 +80,12 @@ class DynaOrchestratorService
                 $usage = $result['usage'] ?? [];
             }
 
-            $meter->record($user, (int) ($usage['inputTokens'] ?? 0), (int) ($usage['outputTokens'] ?? 0));
+            // Some models (OpenAI's) report prompt-cache tokens separately from inputTokens; they are still input.
+            $meter->record(
+                $user,
+                (int) ($usage['inputTokens'] ?? 0) + (int) ($usage['cacheReadInputTokens'] ?? 0) + (int) ($usage['cacheWriteInputTokens'] ?? 0),
+                (int) ($usage['outputTokens'] ?? 0),
+            );
 
             // The AWS SDK decodes Bedrock's JSON with associative arrays, so a zero-arg tool
             // call's toolUse.input comes back as {} -> [] — the same empty-array-vs-object
