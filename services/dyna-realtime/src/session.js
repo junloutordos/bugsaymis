@@ -35,7 +35,10 @@ export function createSession({ userId, sessionId, nova, send, onClose, askAtlas
     send(pcm)
   })
   nova.on('text', ({ role, text }) => { armIdle(); json({ type: 'caption', role, text }) })
-  nova.on('interrupted', () => { speaking = false; state('listening') })
+  // A real interruption (the person talked over Dyna, or pressed stop) is flagged so the browser drops what is still queued to
+  // play. The normal end of Dyna's turn is NOT flagged: audio arrives faster than it plays, so flushing then would cut the tail.
+  const interrupted = () => { speaking = false; json({ type: 'state', state: 'listening', interrupted: true }) }
+  nova.on('interrupted', interrupted)
   nova.on('turnEnd', () => { if (speaking) { speaking = false; state('listening') } })
   nova.on('error', () => {
     json({ type: 'error', message: 'The voice connection dropped. Please try again.' })
@@ -77,9 +80,8 @@ export function createSession({ userId, sessionId, nova, send, onClose, askAtlas
     },
     interrupt() {
       if (closed) return
-      speaking = false
       nova.interrupt()
-      state('listening')
+      interrupted()
     },
     close,
   }

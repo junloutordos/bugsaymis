@@ -30,6 +30,8 @@ let raf = 0
 let userEnded = false
 let attempts = 0
 let lastAudioAt = 0
+let endOfTurn = false      // Dyna has finished sending this answer; go back to listening once it has finished PLAYING
+let halfDuplex = false     // phones: do not send the microphone while Dyna speaks (its own voice would interrupt it)
 let stopWatching = null
 let startedAs = null
 
@@ -56,8 +58,12 @@ export function useDynaVoice() {
   const meters = () => {
     if (player && state.value === 'speaking') {
       outLevel.value = player.level()
-      // Safety net in case the end-of-turn signal never arrives: once the speaker has been silent for a moment, listen again.
-      if (!player.isPlaying() && performance.now() - lastAudioAt > 700) state.value = muted.value ? 'muted' : 'listening'
+      // Back to listening once the speech has actually finished playing. After the end-of-turn signal that is almost at once;
+      // without it, wait a little longer as a safety net.
+      if (!player.isPlaying() && performance.now() - lastAudioAt > (endOfTurn ? 150 : 700)) {
+        endOfTurn = false
+        state.value = muted.value ? 'muted' : 'listening'
+      }
     } else {
       outLevel.value = 0
     }
@@ -91,6 +97,7 @@ export function useDynaVoice() {
   const onMessage = (event) => {
     if (event.data instanceof ArrayBuffer) {
       lastAudioAt = performance.now()
+      endOfTurn = false
       player?.enqueue(event.data)
       return
     }
@@ -98,7 +105,13 @@ export function useDynaVoice() {
     try { msg = JSON.parse(event.data) } catch { return }
 
     if (msg.type === 'state') {
-      if (msg.state === 'listening') player?.flush()
+      if (msg.state === 'listening' && msg.interrupted) {
+        player?.flush() // really interrupted: drop whatever is still queued
+      } else if (msg.state === 'listening') {
+        // Normal end of Dyna's turn. Do NOT flush: audio arrives faster than it plays, so the end of the answer is still queued.
+        endOfTurn = true
+        if (player?.isPlaying()) return // meters() switches to listening when the speech has finished playing
+      }
       // Muting only silences the microphone; Dyna can still be heard speaking.
       state.value = msg.state === 'listening' && muted.value ? 'muted' : msg.state
     } else if (msg.type === 'caption') {
@@ -150,6 +163,9 @@ export function useDynaVoice() {
     if (active.value) return
     error.value = ''
     userEnded = false
+    endOfTurn = false
+    // Phones play through the speaker next to the microphone: without echo cancelling, Dyna hears itself and cuts itself off.
+    halfDuplex = !!window.matchMedia?.('(pointer: coarse)').matches
     attempts = 0
     startedAs = page.props.auth?.user?.id ?? null
     // A microphone left open must never outlive the person: stop if they sign out or the page no longer allows Dyna.
@@ -166,7 +182,10 @@ export function useDynaVoice() {
       node = new AudioWorkletNode(audioCtx, 'dyna-mic', { processorOptions: { targetRate: 16000 } })
       node.port.onmessage = (e) => {
         if (e.data.type === 'level') micLevel.value = muted.value ? 0 : e.data.level
-        else if (e.data.type === 'pcm' && !muted.value && ws?.readyState === WebSocket.OPEN) ws.send(e.data.buffer)
+        else if (e.data.type === 'pcm' && !muted.value && ws?.readyState === WebSocket.OPEN) {
+          if (halfDuplex && (state.value === 'speaking' || player?.isPlaying())) return
+          ws.send(e.data.buffer)
+        }
       }
       audioCtx.createMediaStreamSource(stream).connect(node)
       player = createPlayer()

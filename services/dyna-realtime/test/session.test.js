@@ -82,13 +82,13 @@ test('interrupt stops Nova and returns the browser to listening', () => {
   const { nova, sent, session } = make()
   session.interrupt()
   assert.equal(nova.interrupted, 1)
-  assert.deepEqual(json(sent).pop(), { type: 'state', state: 'listening' })
+  assert.deepEqual(json(sent).pop(), { type: 'state', state: 'listening', interrupted: true })
 })
 
 test('Nova reporting an interruption (the user talked over it) also returns to listening', () => {
   const { nova, sent } = make()
   nova.emit('interrupted')
-  assert.deepEqual(json(sent).pop(), { type: 'state', state: 'listening' })
+  assert.deepEqual(json(sent).pop(), { type: 'state', state: 'listening', interrupted: true })
 })
 
 test('when Dyna finishes speaking the browser goes back to listening', () => {
@@ -96,6 +96,8 @@ test('when Dyna finishes speaking the browser goes back to listening', () => {
   nova.emit('audio', Buffer.from([1]))
   nova.emit('turnEnd')
   assert.deepEqual(json(sent).map((m) => m.state), ['speaking', 'listening'])
+  // A normal end of turn must NOT be flagged as an interruption: the browser would throw away speech still queued to play.
+  assert.equal(json(sent).pop().interrupted, undefined)
   nova.emit('audio', Buffer.from([1])) // the next answer announces itself again
   assert.equal(json(sent).filter((m) => m.state === 'speaking').length, 2)
 })
