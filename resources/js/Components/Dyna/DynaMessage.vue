@@ -42,7 +42,7 @@ const onLinkClick = (e) => {
   }
 }
 const visit = (url) => router.visit(url)
-const iconBtn = 'inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500'
+const iconBtn = 'inline-flex h-9 w-9 items-center justify-center rounded-md text-slate-400 sm:h-7 sm:w-7 hover:bg-slate-100 hover:text-slate-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500'
 </script>
 
 <template>
@@ -56,7 +56,7 @@ const iconBtn = 'inline-flex h-7 w-7 items-center justify-center rounded-md text
     </div>
     <template v-else>
       <div class="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-indigo-600 px-4 py-2.5 text-sm text-white">{{ message.content }}</div>
-      <button v-if="canRegenerate" type="button" :class="[iconBtn, 'mt-1 opacity-0 group-hover:opacity-100 focus:opacity-100']" aria-label="Edit and resend" @click="startEdit"><PencilSquareIcon class="h-4 w-4" /></button>
+      <button v-if="canRegenerate" type="button" :class="[iconBtn, 'mt-1 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100']" aria-label="Edit and resend" @click="startEdit"><PencilSquareIcon class="h-4 w-4" /></button>
     </template>
   </div>
 

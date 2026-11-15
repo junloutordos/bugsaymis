@@ -40,16 +40,28 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 <template>
   <button
     v-if="page.component !== 'Atlas/Dyna'" ref="button" type="button" :aria-expanded="open" aria-label="Ask Dyna (Ctrl or Cmd + J)" title="Ask Dyna (Ctrl/Cmd + J)"
-    :class="['group relative inline-flex h-10 items-center gap-2 rounded-full border bg-white py-1 pl-1 pr-1 shadow-sm transition-all duration-200 sm:pr-3.5',
+    :class="['group relative hidden h-10 items-center gap-2 rounded-full border bg-white py-1 pl-1 pr-3.5 shadow-sm transition-all duration-200 sm:inline-flex',
       'hover:-translate-y-px hover:border-sky-300 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-1',
       'motion-reduce:transition-none motion-reduce:hover:translate-y-0',
       open ? 'border-sky-300 shadow-md' : 'border-slate-200']"
     @click="toggle"
   >
     <DynaIcon variant="chip" class="h-8 w-8" :state="iconState" :level="voice.state.value === 'speaking' ? voice.outLevel.value : voice.micLevel.value" />
-    <span class="hidden font-heading text-sm font-semibold tracking-tight text-slate-800 sm:inline">Dyna</span>
+    <span class="font-heading text-sm font-semibold tracking-tight text-slate-800">Dyna</span>
     <span v-if="chat.briefing.value.unseen && !open" class="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-amber-400 ring-2 ring-white" aria-hidden="true" />
     <span v-if="chat.briefing.value.unseen && !open" class="sr-only">You have a briefing from Dyna</span>
   </button>
+  <!-- Phones: a floating circle within thumb reach (the crowded top bar keeps its other icons). Teleported because the
+       top bar's backdrop blur would otherwise become its containing block. -->
+  <Teleport v-if="page.component !== 'Atlas/Dyna'" to="body">
+    <button
+      v-show="!open" type="button" aria-label="Ask Dyna"
+      class="fixed bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] right-4 z-40 rounded-full shadow-lg shadow-sky-900/20 ring-4 ring-white/90 transition-transform active:scale-95 focus:outline-none focus-visible:ring-sky-500 sm:hidden"
+      @click="toggle"
+    >
+      <DynaIcon variant="chip" class="h-14 w-14" :state="iconState" :level="voice.state.value === 'speaking' ? voice.outLevel.value : voice.micLevel.value" />
+      <span v-if="chat.briefing.value.unseen" class="absolute right-0 top-0 h-3 w-3 rounded-full bg-amber-400 ring-2 ring-white" aria-hidden="true" />
+    </button>
+  </Teleport>
   <DynaPanel v-if="loaded" :show="open" @close="close" />
 </template>

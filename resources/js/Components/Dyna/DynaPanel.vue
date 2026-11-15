@@ -16,7 +16,11 @@ const chatRef = ref(null)
 const closeBtn = ref(null)
 const aside = ref(null)
 
-const iconBtn = 'inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500'
+// On phones the sheet is as tall as what is really visible, so the message box stays above the on-screen keyboard.
+const viewportHeight = ref(null)
+const syncViewport = () => { viewportHeight.value = window.innerWidth < 640 && window.visualViewport ? window.visualViewport.height : null }
+
+const iconBtn = 'inline-flex h-11 w-11 items-center justify-center rounded-lg sm:h-8 sm:w-8 text-slate-500 hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500'
 // Keep Tab inside the open panel so keyboard users do not wander onto the page behind it.
 const trap = (e) => {
   const nodes = [...(aside.value?.querySelectorAll('button, [href], input, textarea, select, [tabindex]:not([tabindex="-1"])') ?? [])].filter((n) => !n.disabled && n.offsetParent !== null)
@@ -31,8 +35,17 @@ const expand = () => { emit('close'); router.visit(route('dyna.web.index')) }
 const fresh = () => { chat.newChat(); showHistory.value = false; nextTick(() => chatRef.value?.focus()) }
 
 watch(() => props.show, (v) => { if (v) { showHistory.value = false; nextTick(() => chatRef.value?.focus()) } })
-onMounted(() => document.addEventListener('keydown', onKey))
-onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
+onMounted(() => {
+  document.addEventListener('keydown', onKey)
+  syncViewport()
+  window.visualViewport?.addEventListener('resize', syncViewport)
+  window.addEventListener('orientationchange', syncViewport)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('keydown', onKey)
+  window.visualViewport?.removeEventListener('resize', syncViewport)
+  window.removeEventListener('orientationchange', syncViewport)
+})
 </script>
 
 <template>
@@ -44,9 +57,9 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
           ref="aside"
           class="relative flex h-full w-full flex-col bg-white shadow-2xl ring-1 ring-slate-200 sm:w-[440px]"
           role="dialog" aria-modal="true" aria-label="Dyna assistant" @keydown.tab="trap"
-          :style="{ top: 'var(--imp-banner-h, 0px)', height: 'calc(100% - var(--imp-banner-h, 0px))' }"
+          :style="{ top: 'var(--imp-banner-h, 0px)', height: viewportHeight ? `calc(${viewportHeight}px - var(--imp-banner-h, 0px))` : 'calc(100% - var(--imp-banner-h, 0px))' }"
         >
-          <header class="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-slate-200/70 px-3">
+          <header class="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-slate-200/70 px-3 pt-[env(safe-area-inset-top,0px)] sm:pt-0" :style="{ height: 'calc(3.5rem + env(safe-area-inset-top, 0px))' }">
             <div class="flex min-w-0 items-center gap-2">
               <button v-if="showHistory" type="button" :class="iconBtn" aria-label="Back to chat" @click="showHistory = false"><ArrowLeftIcon class="h-5 w-5" /></button>
               <DynaIcon v-else variant="chip" class="h-8 w-8" :state="chat.sending.value ? 'thinking' : 'idle'" />

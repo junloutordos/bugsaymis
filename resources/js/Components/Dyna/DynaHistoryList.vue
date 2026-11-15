@@ -57,10 +57,10 @@ const remove = (c) => confirmThen(
           <li v-for="c in g.items" :key="c.id" class="group relative">
             <input v-if="renaming === c.id" ref="renameInput" v-model="draft" maxlength="120" class="w-full rounded-lg border border-indigo-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" aria-label="Chat title" @keydown.enter.prevent="saveRename(c)" @keydown.esc="renaming = null" @blur="saveRename(c)" />
             <template v-else>
-              <button type="button" :class="['w-full truncate rounded-lg px-3 py-2 pr-16 text-left text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500', c.id === conversationId ? 'bg-indigo-50 font-medium text-indigo-800' : 'text-slate-700 hover:bg-slate-100']" @click="pick(c)">{{ c.title || 'New chat' }}</button>
-              <span class="absolute right-1 top-1/2 flex -translate-y-1/2 gap-0.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">
-                <button type="button" class="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 hover:bg-slate-200 hover:text-slate-600" aria-label="Rename chat" @click="startRename(c)"><PencilIcon class="h-4 w-4" /></button>
-                <button type="button" class="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 hover:bg-slate-200 hover:text-red-600" aria-label="Delete chat" @click="remove(c)"><TrashIcon class="h-4 w-4" /></button>
+              <button type="button" :class="['w-full truncate rounded-lg px-3 py-3 pr-20 text-left text-sm sm:py-2 sm:pr-16 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500', c.id === conversationId ? 'bg-indigo-50 font-medium text-indigo-800' : 'text-slate-700 hover:bg-slate-100']" @click="pick(c)">{{ c.title || 'New chat' }}</button>
+              <span class="absolute right-1 top-1/2 flex -translate-y-1/2 gap-0.5 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+                <button type="button" class="flex h-9 w-9 items-center justify-center rounded-md text-slate-400 hover:bg-slate-200 hover:text-slate-600 sm:h-7 sm:w-7" aria-label="Rename chat" @click="startRename(c)"><PencilIcon class="h-4 w-4" /></button>
+                <button type="button" class="flex h-9 w-9 items-center justify-center rounded-md text-slate-400 hover:bg-slate-200 hover:text-red-600 sm:h-7 sm:w-7" aria-label="Delete chat" @click="remove(c)"><TrashIcon class="h-4 w-4" /></button>
               </span>
             </template>
           </li>

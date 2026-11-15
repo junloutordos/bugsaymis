@@ -52,7 +52,7 @@ defineExpose({ focus: () => composer.value?.focus() })
   <div class="relative flex min-h-0 flex-1 flex-col">
     <DynaVoiceOverlay v-if="voice.open.value" @close="voice.open.value = false" />
     <div class="sr-only" role="status" aria-live="polite">{{ announce }}</div>
-    <div ref="scroller" class="min-h-0 flex-1 overflow-y-auto px-4 py-4" role="log" @scroll="onScroll">
+    <div ref="scroller" class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 sm:px-4" role="log" @scroll="onScroll">
       <div v-if="!messages.length" class="mx-auto flex h-full max-w-md flex-col items-center justify-center text-center">
         <DynaIcon variant="chip" class="mb-3 h-12 w-12" />
         <DynaBriefingCard class="mb-6" />
@@ -75,7 +75,7 @@ defineExpose({ focus: () => composer.value?.focus() })
       </div>
     </div>
 
-    <div class="px-4 pb-4 pt-2">
+    <div class="px-3 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-4">
       <div class="mx-auto max-w-3xl">
         <DynaComposer ref="composer" :sending="sending" :context-label="compact ? contextLabel : ''" :autofocus="autofocus" :voice-enabled="voiceEnabled" @send="send" @voice="startVoice" @stop="chat.stop()" />
         <p class="mt-1.5 px-1 text-center text-[11px] text-slate-400">Dyna can make mistakes. Check important details.</p>

@@ -49,23 +49,23 @@ onMounted(() => { if (props.autofocus) focus() })
     </div>
     <div class="flex items-end gap-2">
       <textarea
-        ref="el" v-model="text" rows="1" maxlength="4000" placeholder="Ask Dyna about Atlas…" aria-label="Message Dyna"
-        class="max-h-44 min-h-[2.25rem] w-full resize-none border-0 bg-transparent px-2 py-1.5 text-sm text-slate-900 shadow-none placeholder:text-slate-400 focus:border-0 focus:outline-none focus:ring-0"
+        ref="el" v-model="text" rows="1" maxlength="4000" placeholder="Ask Dyna about Atlas…" aria-label="Message Dyna" enterkeyhint="send" autocapitalize="sentences"
+        class="max-h-44 min-h-[2.25rem] w-full resize-none border-0 bg-transparent px-2 py-1.5 text-base text-slate-900 sm:text-sm shadow-none placeholder:text-slate-400 focus:border-0 focus:outline-none focus:ring-0"
         @keydown="onKey"
       />
       <button
         v-if="voiceEnabled && !sending && !text.trim()" type="button" aria-label="Talk to Dyna"
-        class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full sm:h-8 sm:w-8 text-slate-500 hover:bg-slate-100 hover:text-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
         @click="emit('voice')"
       ><MicrophoneIcon class="h-5 w-5" /></button>
       <button
         v-else-if="sending" type="button" aria-label="Stop"
-        class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-900 text-white hover:bg-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
+        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-900 sm:h-8 sm:w-8 text-white hover:bg-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
         @click="emit('stop')"
       ><StopIcon class="h-4 w-4" /></button>
       <button
         v-else type="submit" :disabled="!text.trim()" aria-label="Send"
-        class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-white hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 disabled:bg-slate-200 disabled:text-slate-400"
+        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full sm:h-8 sm:w-8 bg-indigo-600 text-white hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 disabled:bg-slate-200 disabled:text-slate-400"
       ><ArrowUpIcon class="h-4 w-4" /></button>
     </div>
   </form>
