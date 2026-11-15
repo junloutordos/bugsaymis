@@ -18,6 +18,7 @@ const captionsOn = ref(true)
 const micLevel = ref(0)
 const outLevel = ref(0)
 const liveCaption = ref({ role: '', text: '' })
+const transcript = ref([]) // the current exchange only: [your words, Dyna's reply]; a new question replaces it
 const open = ref(false)
 const awaiting = ref(false) // a confirmation card is waiting for the person's tap
 
@@ -73,6 +74,12 @@ export function useDynaVoice() {
   // Voice turns also land in the chat history, so the conversation reads the same in text.
   const addCaption = (role, text) => {
     liveCaption.value = { role, text }
+    // Nova sends captions in pieces; pieces from the same speaker join one turn. Your next question starts a fresh exchange.
+    const turns = transcript.value
+    const tail = turns[turns.length - 1]
+    if (tail && tail.role === role) tail.text += ' ' + text
+    else if (role === 'user') transcript.value = [{ id: messageKey(), role, text }]
+    else turns.push({ id: messageKey(), role, text })
     const messages = chat.messages
     const last = messages.value[messages.value.length - 1]
     if (role === 'user') {
@@ -162,6 +169,7 @@ export function useDynaVoice() {
   const start = async () => {
     if (active.value) return
     error.value = ''
+    transcript.value = []
     userEnded = false
     endOfTurn = false
     // Phones play through the speaker next to the microphone: without echo cancelling, Dyna hears itself and cuts itself off.
@@ -243,5 +251,5 @@ export function useDynaVoice() {
     confirming: 'Waiting for your confirmation', muted: 'Muted', error: 'Voice stopped', reconnecting: 'Reconnecting…', // the reason is shown once, in red, under the orb
   })[shown.value])
 
-  return { state, shown, awaiting, error, muted, captionsOn, micLevel, outLevel, liveCaption, open, active, label, start, stop, toggleMute, interrupt, resolveAction }
+  return { state, shown, awaiting, error, muted, captionsOn, micLevel, outLevel, liveCaption, transcript, open, active, label, start, stop, toggleMute, interrupt, resolveAction }
 }
