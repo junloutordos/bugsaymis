@@ -13,6 +13,10 @@ const conversations = ref([])
 const sending = ref(false)
 const error = ref('')
 const loadingHistory = ref(false)
+// The daily briefing: `unseen` drives the launcher dot (server-side, once per day); `signals` stay for this page session so
+// opening the panel does not make the card vanish under the reader.
+const briefing = ref({ unseen: false, greeting: '', signals: [] })
+let briefingPromise = null
 let controller = null
 
 const cookie = (name) => {
@@ -215,11 +219,30 @@ export function useDynaChat() {
     }
   }
 
+  // Loaded once per page load; every caller gets the same promise, so "mark seen" can wait for it.
+  const loadBriefing = () => (briefingPromise ||= (async () => {
+    try {
+      const { data } = await axios.get(route('dyna.web.briefing'))
+      briefing.value = { unseen: data.visible, greeting: data.greeting, signals: data.signals || [] }
+    } catch { /* a briefing is a nicety; the assistant works without it */ }
+  })())
+
+  const markBriefingSeen = async () => {
+    if (!briefing.value.unseen) return
+    briefing.value.unseen = false
+    try { await axios.post(route('dyna.web.briefing.seen')) } catch { /* it will simply show once more */ }
+  }
+
+  const turnOffBriefing = async () => {
+    briefing.value = { unseen: false, greeting: '', signals: [] }
+    try { await axios.patch(route('dyna.web.preferences'), { briefing_enabled: false }) } catch { /* ignore */ }
+  }
+
   const open = (url) => router.visit(url)
 
   return {
-    messages, conversationId, conversations, sending, error, loadingHistory, canStop, streaming,
+    messages, conversationId, conversations, sending, error, loadingHistory, canStop, streaming, briefing,
     send, stop, regenerate, editAndResend, newChat, openConversation, renameConversation, deleteConversation,
-    refreshHistory, rate, confirmAction, cancelAction, open,
+    refreshHistory, rate, confirmAction, cancelAction, open, loadBriefing, markBriefingSeen, turnOffBriefing,
   }
 }

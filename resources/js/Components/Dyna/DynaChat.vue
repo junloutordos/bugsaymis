@@ -6,6 +6,7 @@ import { useDynaChat } from '@/Composables/useDynaChat'
 import DynaMessage from './DynaMessage.vue'
 import DynaComposer from './DynaComposer.vue'
 import DynaVoiceOverlay from './DynaVoiceOverlay.vue'
+import DynaBriefingCard from './DynaBriefingCard.vue'
 import { useDynaVoice } from '@/Composables/useDynaVoice'
 
 const props = defineProps({
@@ -37,7 +38,7 @@ const toBottom = () => nextTick(() => { if (stick.value && scroller.value) scrol
 watch(() => [messages.value.length, messages.value[messages.value.length - 1]?.content, messages.value[messages.value.length - 1]?.steps?.length], toBottom, { flush: 'post' })
 
 const send = (t) => { stick.value = true; chat.send(t) }
-onMounted(() => { toBottom(); chat.refreshHistory() })
+onMounted(() => { toBottom(); chat.refreshHistory(); chat.loadBriefing().then(() => chat.markBriefingSeen()) })
 defineExpose({ focus: () => composer.value?.focus() })
 </script>
 
@@ -47,6 +48,7 @@ defineExpose({ focus: () => composer.value?.focus() })
     <div ref="scroller" class="min-h-0 flex-1 overflow-y-auto px-4 py-4" role="log" aria-live="polite" aria-relevant="additions text" @scroll="onScroll">
       <div v-if="!messages.length" class="mx-auto flex h-full max-w-md flex-col items-center justify-center text-center">
         <span class="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-indigo-50 text-indigo-600"><SparklesIcon class="h-6 w-6" aria-hidden="true" /></span>
+        <DynaBriefingCard class="mb-6" />
         <h2 class="font-heading text-lg font-semibold text-slate-900">How can I help?</h2>
         <p class="mt-1 text-sm text-slate-500">Ask me how something works in Atlas, to look something up, or to do a task for you.</p>
         <ul v-if="suggestions.length" class="mt-5 w-full space-y-2">

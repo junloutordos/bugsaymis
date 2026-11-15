@@ -2,13 +2,19 @@
 import { defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue'
 import { usePage } from '@inertiajs/vue3'
 import { SparklesIcon } from '@heroicons/vue/24/outline'
+import { useDynaChat } from '@/Composables/useDynaChat'
 
 const DynaPanel = defineAsyncComponent(() => import('./DynaPanel.vue'))
 const page = usePage()
 const open = ref(false)
 const loaded = ref(false)
+const chat = useDynaChat()
 
-const toggle = () => { loaded.value = true; open.value = !open.value }
+const toggle = () => {
+  loaded.value = true
+  open.value = !open.value
+  if (open.value) chat.markBriefingSeen()
+}
 // Cmd/Ctrl+J opens Dyna from anywhere (preventDefault stops the browser's downloads shortcut).
 const onKey = (e) => {
   if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'j') {
@@ -16,7 +22,10 @@ const onKey = (e) => {
     toggle()
   }
 }
-onMounted(() => document.addEventListener('keydown', onKey))
+onMounted(() => {
+  document.addEventListener('keydown', onKey)
+  chat.loadBriefing()
+})
 onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 </script>
 
@@ -25,6 +34,10 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
     v-if="page.component !== 'Atlas/Dyna'" type="button" :aria-expanded="open" aria-label="Ask Dyna (Ctrl or Cmd + J)" title="Ask Dyna (Ctrl/Cmd + J)"
     class="relative inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
     @click="toggle"
-  ><SparklesIcon class="h-5 w-5" /></button>
+  >
+    <SparklesIcon class="h-5 w-5" />
+    <span v-if="chat.briefing.value.unseen && !open" class="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-indigo-600 ring-2 ring-white" aria-hidden="true" />
+    <span v-if="chat.briefing.value.unseen && !open" class="sr-only">You have a briefing from Dyna</span>
+  </button>
   <DynaPanel v-if="loaded" :show="open" @close="open = false" />
 </template>
