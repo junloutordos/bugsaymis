@@ -43,34 +43,58 @@ class SearchHelpTool implements DynaTool
         }
 
         $articles = [];
-        foreach ($hits as $hit) {
+        $cards = [];
+        foreach ($hits as $i => $hit) {
             $module = $this->help->find($hit['slug']);
             if (! $module) {
                 continue;
             }
             $article = $this->help->article($user, $module);
-            $anchor = $hit['snippet']['anchor'] ?? null;
+            $allTasks = collect($article['tasks']);
 
-            $tasks = collect($article['tasks']);
-            $best = $anchor ? $tasks->firstWhere('id', $anchor) : null;
-            $chosen = collect([$best])->filter()->merge($tasks->reject(fn ($t) => $best && $t['id'] === $best['id']))->take(2);
+            // The best article gets its WHOLE guide (every task, every step) so follow-up questions are answered from the
+            // real steps; the runners-up are summarised.
+            $tasks = $i === 0 ? $allTasks->take(8) : $allTasks->take(2);
 
             $articles[] = [
                 'slug' => $article['slug'],
                 'title' => $article['title'],
                 'summary' => $article['summary'],
-                'overview' => array_slice($article['overview'], 0, 2),
-                'tasks' => $chosen->map(fn ($t) => [
+                'overview' => $i === 0 ? array_values($article['overview']) : array_slice($article['overview'], 0, 1),
+                'tasks' => $tasks->map(fn ($t) => [
                     'title' => $t['title'],
+                    'who' => $t['who'] ?? null,
                     'steps' => array_values($t['steps'] ?? []),
                     'tip' => $t['tip'] ?? null,
                 ])->values()->all(),
                 'flow' => array_values($article['flow']),
+                'common_problems' => $i === 0 ? array_slice($article['problems'] ?? [], 0, 3) : [],
                 'url' => $article['url'],
             ];
+
+            if ($i === 0) {
+                $best = $this->bestTask($allTasks->all(), $hit['snippet']['anchor'] ?? null, $query);
+                if ($best) {
+                    $cards[] = [
+                        'type' => 'guide',
+                        'title' => $best['title'],
+                        'article' => $article['title'],
+                        'summary' => $article['summary'],
+                        'who' => $best['who'] ?? null,
+                        'steps' => array_values($best['steps'] ?? []),
+                        'tip' => $best['tip'] ?? null,
+                        'url' => $article['url'],
+                        'url_label' => 'Open '.$article['title'],
+                        'others' => $allTasks->reject(fn ($t) => $t['title'] === $best['title'])->pluck('title')->take(6)->values()->all(),
+                    ];
+                }
+                if (! empty($article['flow'])) {
+                    $cards[] = ['type' => 'flow', 'title' => $article['title'].': who acts, in order', 'stages' => array_values($article['flow'])];
+                }
+            }
         }
 
-        return ['articles' => $articles];
+        return ['articles' => $articles] + ($cards ? ['ui' => $cards] : []);
     }
 
     /**
@@ -110,6 +134,48 @@ class SearchHelpTool implements DynaTool
         uasort($ranked, fn ($a, $b) => [$b['matched'], $b['score']] <=> [$a['matched'], $a['score']]);
 
         return array_map(fn ($r) => $r['hit'], array_slice($ranked, 0, 3));
+    }
+
+    /**
+     * The guide that answers THIS question: the task whose title and steps share the most meaningful words with it (the help
+     * search's own section anchor is unreliable: it points at the first section that mentions any word), else that anchor, else the first.
+     */
+    private function bestTask(array $tasks, ?string $anchor, string $query): ?array
+    {
+        if (! $tasks) {
+            return null;
+        }
+
+        $terms = array_values(array_filter(
+            preg_split('/[^\\p{L}\\p{N}]+/u', mb_strtolower($query)),
+            fn ($t) => mb_strlen($t) >= 3 && ! in_array($t, self::FILLER, true),
+        ));
+
+        $best = null;
+        $bestScore = 0;
+        foreach ($tasks as $t) {
+            $title = mb_strtolower($t['title']);
+            $body = mb_strtolower(implode(' ', $t['steps'] ?? []));
+            $score = 0;
+            foreach ($terms as $term) {
+                $score += (str_contains($title, $term) ? 3 : 0) + (str_contains($body, $term) ? 1 : 0);
+            }
+            if ($score > $bestScore) {
+                [$best, $bestScore] = [$t, $score];
+            }
+        }
+        if ($best) {
+            return $best;
+        }
+
+        // Nothing in the words decides it: fall back to the section the help search matched, then the first guide.
+        foreach ($tasks as $t) {
+            if ($anchor && ($t['id'] ?? null) === $anchor) {
+                return $t;
+            }
+        }
+
+        return $tasks[0];
     }
 
     /** Words that carry no topic, in English and Filipino. */

@@ -91,4 +91,35 @@ class HelpKnowledgeToolsTest extends TestCase
 
         $this->assertSame(['note' => "That module isn't available for your account, or isn't documented yet."], $result);
     }
+
+    public function test_search_help_returns_every_task_of_the_article_and_a_guide_card_for_the_best_one(): void
+    {
+        $user = $this->userWith(['Staff'], ['hr.leave.file', 'hr.leave.view']);
+
+        $out = app(SearchHelpTool::class)->execute($user, ['query' => 'how do I file a leave application']);
+
+        $article = $out['articles'][0];
+        $this->assertGreaterThan(2, count($article['tasks']), 'the whole guide, not a trimmed slice');
+        $this->assertNotEmpty($article['flow']);
+
+        $cards = collect($out['ui']);
+        $guide = $cards->firstWhere('type', 'guide');
+        $this->assertSame('File a leave application', $guide['title']);
+        $this->assertGreaterThanOrEqual(4, count($guide['steps']));
+        $this->assertStringStartsWith('Open Human Resource', $guide['steps'][0]);
+        $this->assertNotEmpty($guide['url']);
+        $this->assertNotEmpty($guide['others'], 'other guides in the same article are offered');
+
+        $flow = $cards->firstWhere('type', 'flow');
+        $this->assertSame(['You file', 'HR certifies credits', 'Division Chief forwards', 'Campus Director approves'], $flow['stages']);
+    }
+
+    public function test_explain_module_shows_the_approval_flow_as_a_card(): void
+    {
+        $user = $this->userWith(['Staff'], ['hr.leave.file', 'hr.leave.view']);
+
+        $out = app(ExplainModuleTool::class)->execute($user, ['module' => 'leave applications']);
+
+        $this->assertSame('flow', $out['ui'][0]['type']);
+    }
 }

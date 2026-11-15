@@ -45,12 +45,15 @@ class ExplainModuleTool implements DynaTool
 
         $article = $this->help->article($user, $module);
 
+        $flow = $article['flow'] ? [['type' => 'flow', 'title' => $article['title'].': who acts, in order', 'stages' => array_values($article['flow'])]] : [];
+
         return [
             'name' => $article['title'],
             'purpose' => $article['summary'],
             'overview' => array_values($article['overview']),
             'who_can_use' => array_values($article['audience']),
             'where_to_find' => $article['url'],
-        ];
+            'approval_flow' => array_values($article['flow']),
+        ] + ($flow ? ['ui' => $flow] : []);
     }
 }
