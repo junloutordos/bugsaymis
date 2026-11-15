@@ -64,6 +64,11 @@ return [
 
         // Reports: the catalog only lists what the person's role can open (the same middleware as the page).
         'find_report' => [],
+        // Software requests: anyone may look up and file their own; only reviewers may move a request along.
+        'get_software_requests' => [],
+        'file_software_request' => [],
+        'comment_on_software_request' => [],
+        'update_software_request_status' => ['permissions' => ['software-requests.manage']],
 
         // Campus-wide analytics (MANCOM)
         'get_performance_stats' => $mancom,
