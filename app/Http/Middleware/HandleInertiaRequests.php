@@ -62,6 +62,22 @@ class HandleInertiaRequests extends Middleware
             // Lets the Administrator's top bar show the "View as" launcher (never while already viewing as someone).
             'canImpersonate' => fn () => (bool) $authUser?->hasPermission('impersonation.start')
                 && ! app(\App\Services\Impersonation\ImpersonationService::class)->isActive($request),
+            // Whether the Dyna assistant launcher shows for this account. The decision lives in DynaAccess.
+            'dyna' => function () use ($authUser) {
+                $access = app(\App\Services\Atlas\Dyna\DynaAccess::class);
+
+                if (! $authUser instanceof \App\Models\User || ! $access->allows($authUser)) {
+                    return ['allowed' => false];
+                }
+
+                return [
+                    'allowed' => true,
+                    'voice_enabled' => $access->voiceEnabled($authUser),
+                    'confirm_mode' => $access->confirmMode($authUser),
+                    'streaming' => (bool) config('dyna.streaming'),
+                    'suggested' => app(\App\Services\Atlas\Dyna\DynaSuggestions::class)->for($authUser),
+                ];
+            },
             // Rows per page the controller just used (null when the page isn't server-paginated)
             'perPage' => fn () => \App\Support\PerPage::last(),
             'auth' => [

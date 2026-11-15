@@ -265,4 +265,57 @@ return [
         'page_tasks' => ['dyna-access.index' => 'grant-access'],
         'updated' => '2026-11-15',
     ],
+    [
+        'slug'     => 'dyna-assistant',
+        'title'    => 'Dyna assistant',
+        'group'    => 'tools',
+        'icon'     => 'SparklesIcon',
+        'summary'  => 'Ask Dyna how anything in Atlas works, get help finding data, and let it prepare tasks for you.',
+        'keywords' => ['dyna', 'assistant', 'ai', 'chat', 'ask', 'help', 'reminder'],
+        'access'   => [],
+        'route'    => 'dyna.web.index',
+        'audience' => ['Employees who have been given Dyna'],
+        'overview' => [
+            'Dyna is an assistant built into Atlas. Ask it how a module works, where to find something, or what a number means, and it answers from Atlas help and the data your role is allowed to see. It only talks about Atlas.',
+            'You will see the sparkle button at the top of the page only if an administrator has given you Dyna. If you do not see it, ask them.',
+        ],
+        'tasks' => [
+            [
+                'id'    => 'ask-dyna',
+                'title' => 'Ask Dyna a question',
+                'steps' => [
+                    'Select the sparkle button at the top of any page, or press Ctrl+J (Cmd+J on a Mac).',
+                    'Type your question and press Enter. Use Shift+Enter for a new line.',
+                    'Select Stop to cut an answer short, or Regenerate to ask again. Edit your last message to rephrase it.',
+                ],
+                'tip' => 'Dyna can see which page you are on, so you can ask what this page does. Select the x on Viewing to stop sharing it.',
+            ],
+            [
+                'id'    => 'confirm-action',
+                'title' => 'Let Dyna prepare something for you',
+                'steps' => [
+                    'Ask for what you need, such as a reminder or a leave application.',
+                    'Dyna shows a card with exactly what it will do. Nothing is saved until you select Confirm.',
+                    'For a leave application, Dyna opens the normal form already filled in. You review it and sign with your PIN yourself.',
+                ],
+                'tip' => 'Dyna never deletes anything and never sees your PIN.',
+            ],
+            [
+                'id'    => 'manage-chats',
+                'title' => 'Find or delete an earlier chat',
+                'steps' => [
+                    'Open the clock icon in the panel, or the full Dyna page, to see your chats.',
+                    'Select a chat to continue it. Use the pencil to rename it and the bin to delete it.',
+                ],
+            ],
+        ],
+        'problems' => [
+            ['q' => 'Dyna says something is not available for my role.', 'a' => 'Dyna only uses what your role can already open in Atlas. Ask the owner of that module if you need access.'],
+            ['q' => 'I reached my daily limit.', 'a' => 'Each person has a number of questions per day. It resets at midnight. An administrator can change your limit.'],
+        ],
+        'related' => ['my-calendar'],
+        'routes'  => ['dyna.web.index'],
+        'page_tasks' => ['dyna.web.index' => 'ask-dyna'],
+        'updated' => '2026-11-15',
+    ],
 ];

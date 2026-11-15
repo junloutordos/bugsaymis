@@ -1,0 +1,70 @@
+<script setup>
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { usePage } from '@inertiajs/vue3'
+import { SparklesIcon } from '@heroicons/vue/24/outline'
+import { useDynaChat } from '@/Composables/useDynaChat'
+import DynaMessage from './DynaMessage.vue'
+import DynaComposer from './DynaComposer.vue'
+
+const props = defineProps({
+  compact: { type: Boolean, default: false },
+  suggested: { type: Array, default: null },
+  autofocus: { type: Boolean, default: false },
+})
+
+const page = usePage()
+const chat = useDynaChat()
+const { messages, sending, error } = chat
+
+const scroller = ref(null)
+const composer = ref(null)
+const stick = ref(true)
+
+const suggestions = computed(() => (props.suggested ?? page.props.dyna?.suggested ?? []).slice(0, 4))
+const contextLabel = computed(() => document.title.replace(/\s*[-|–].*$/, ''))
+const lastAssistantIndex = computed(() => { for (let i = messages.value.length - 1; i >= 0; i--) if (messages.value[i].role === 'assistant') return i; return -1 })
+
+const onScroll = () => {
+  const el = scroller.value
+  if (el) stick.value = el.scrollHeight - el.scrollTop - el.clientHeight < 80
+}
+const toBottom = () => nextTick(() => { if (stick.value && scroller.value) scroller.value.scrollTop = scroller.value.scrollHeight })
+watch(() => [messages.value.length, messages.value[messages.value.length - 1]?.content, messages.value[messages.value.length - 1]?.steps?.length], toBottom, { flush: 'post' })
+
+const send = (t) => { stick.value = true; chat.send(t) }
+onMounted(() => { toBottom(); chat.refreshHistory() })
+defineExpose({ focus: () => composer.value?.focus() })
+</script>
+
+<template>
+  <div class="flex min-h-0 flex-1 flex-col">
+    <div ref="scroller" class="min-h-0 flex-1 overflow-y-auto px-4 py-4" role="log" aria-live="polite" aria-relevant="additions text" @scroll="onScroll">
+      <div v-if="!messages.length" class="mx-auto flex h-full max-w-md flex-col items-center justify-center text-center">
+        <span class="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-indigo-50 text-indigo-600"><SparklesIcon class="h-6 w-6" aria-hidden="true" /></span>
+        <h2 class="font-heading text-lg font-semibold text-slate-900">How can I help?</h2>
+        <p class="mt-1 text-sm text-slate-500">Ask me how something works in Atlas, to look something up, or to do a task for you.</p>
+        <ul v-if="suggestions.length" class="mt-5 w-full space-y-2">
+          <li v-for="s in suggestions" :key="s">
+            <button type="button" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-left text-sm text-slate-700 hover:border-indigo-200 hover:bg-indigo-50/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500" @click="send(s)">{{ s }}</button>
+          </li>
+        </ul>
+      </div>
+
+      <div v-else class="mx-auto max-w-3xl space-y-5">
+        <DynaMessage
+          v-for="(m, i) in messages" :key="i" :message="m" :is-last="i === messages.length - 1"
+          :can-regenerate="!sending && (m.role === 'user' ? i === messages.length - 2 : i === lastAssistantIndex)"
+          @regenerate="chat.regenerate()" @edit="(t) => chat.editAndResend(i, t)" @rate="(r) => chat.rate(m, r)"
+          @confirm="chat.confirmAction(m, 'tap')" @cancel="chat.cancelAction(m)"
+        />
+      </div>
+    </div>
+
+    <div class="px-4 pb-4 pt-2">
+      <div class="mx-auto max-w-3xl">
+        <DynaComposer ref="composer" :sending="sending" :context-label="compact ? contextLabel : ''" :autofocus="autofocus" @send="send" @stop="chat.stop()" />
+        <p class="mt-1.5 px-1 text-center text-[11px] text-slate-400">Dyna can make mistakes. Check important details.</p>
+      </div>
+    </div>
+  </div>
+</template>

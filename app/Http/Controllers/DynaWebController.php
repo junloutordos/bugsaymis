@@ -30,7 +30,7 @@ class DynaWebController extends Controller
 
         return Inertia::render('Atlas/Dyna', [
             'conversations' => $this->conversationList($user),
-            'suggested' => $this->suggestedPrompts($user),
+            'suggested' => app(\App\Services\Atlas\Dyna\DynaSuggestions::class)->for($user),
             'settings' => [
                 'voice_enabled' => $this->access->voiceEnabled($user),
                 'confirm_mode' => $this->access->confirmMode($user),
@@ -179,26 +179,5 @@ class DynaWebController extends Controller
             ->limit(200)
             ->get(['id', 'title', 'updated_at'])
             ->all();
-    }
-
-    /** Starter questions that fit what this person can actually ask. */
-    private function suggestedPrompts(User $user): array
-    {
-        $general = [
-            'How do I file a leave application?',
-            'Where do I find my payslip?',
-            'What can I do on this page?',
-        ];
-
-        if ($user->hasAnyRole(['Administrator', 'OCD', 'DivisionChief', 'CID Chief'])) {
-            return [
-                'Who is on leave this week?',
-                'Which items need my attention?',
-                'How is teacher attendance this month compared with last month?',
-                ...$general,
-            ];
-        }
-
-        return $general;
     }
 }

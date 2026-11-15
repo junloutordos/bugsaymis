@@ -1,0 +1,68 @@
+<script setup>
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { router } from '@inertiajs/vue3'
+import { ArrowsPointingOutIcon, ClockIcon, PencilSquareIcon, XMarkIcon, ArrowLeftIcon } from '@heroicons/vue/24/outline'
+import { SparklesIcon } from '@heroicons/vue/24/solid'
+import { useDynaChat } from '@/Composables/useDynaChat'
+import DynaChat from './DynaChat.vue'
+import DynaHistoryList from './DynaHistoryList.vue'
+
+const props = defineProps({ show: { type: Boolean, default: false } })
+const emit = defineEmits(['close'])
+
+const chat = useDynaChat()
+const showHistory = ref(false)
+const chatRef = ref(null)
+const closeBtn = ref(null)
+
+const iconBtn = 'inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500'
+const onKey = (e) => { if (e.key === 'Escape' && props.show) emit('close') }
+const expand = () => { emit('close'); router.visit(route('dyna.web.index')) }
+const fresh = () => { chat.newChat(); showHistory.value = false; nextTick(() => chatRef.value?.focus()) }
+
+watch(() => props.show, (v) => { if (v) { showHistory.value = false; nextTick(() => chatRef.value?.focus()) } })
+onMounted(() => document.addEventListener('keydown', onKey))
+onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
+</script>
+
+<template>
+  <Teleport to="body">
+    <Transition name="dyna-slide">
+      <div v-if="show" class="fixed inset-0 z-[60] flex justify-end" role="presentation">
+        <div class="absolute inset-0 bg-slate-900/20 md:hidden" aria-hidden="true" @click="emit('close')" />
+        <aside
+          class="relative flex h-full w-full flex-col bg-white shadow-2xl ring-1 ring-slate-200 sm:w-[440px]"
+          role="dialog" aria-label="Dyna assistant"
+          :style="{ top: 'var(--imp-banner-h, 0px)', height: 'calc(100% - var(--imp-banner-h, 0px))' }"
+        >
+          <header class="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-slate-200/70 px-3">
+            <div class="flex min-w-0 items-center gap-2">
+              <button v-if="showHistory" type="button" :class="iconBtn" aria-label="Back to chat" @click="showHistory = false"><ArrowLeftIcon class="h-5 w-5" /></button>
+              <span v-else class="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600"><SparklesIcon class="h-5 w-5" aria-hidden="true" /></span>
+              <h2 class="font-heading text-sm font-semibold text-slate-900">{{ showHistory ? 'Chat history' : 'Dyna' }}</h2>
+            </div>
+            <div class="flex items-center">
+              <button type="button" :class="iconBtn" aria-label="New chat" @click="fresh"><PencilSquareIcon class="h-5 w-5" /></button>
+              <button type="button" :class="iconBtn" aria-label="Chat history" :aria-pressed="showHistory" @click="showHistory = !showHistory"><ClockIcon class="h-5 w-5" /></button>
+              <button type="button" :class="[iconBtn, 'hidden sm:inline-flex']" aria-label="Open full page" @click="expand"><ArrowsPointingOutIcon class="h-5 w-5" /></button>
+              <button ref="closeBtn" type="button" :class="iconBtn" aria-label="Close Dyna" @click="emit('close')"><XMarkIcon class="h-5 w-5" /></button>
+            </div>
+          </header>
+
+          <DynaHistoryList v-if="showHistory" class="pt-3" @picked="showHistory = false" />
+          <DynaChat v-show="!showHistory" ref="chatRef" compact />
+        </aside>
+      </div>
+    </Transition>
+  </Teleport>
+</template>
+
+<style scoped>
+.dyna-slide-enter-active, .dyna-slide-leave-active { transition: opacity 160ms ease; }
+.dyna-slide-enter-active aside, .dyna-slide-leave-active aside { transition: transform 200ms ease; }
+.dyna-slide-enter-from, .dyna-slide-leave-to { opacity: 0; }
+.dyna-slide-enter-from aside, .dyna-slide-leave-to aside { transform: translateX(24px); }
+@media (prefers-reduced-motion: reduce) {
+  .dyna-slide-enter-active, .dyna-slide-leave-active, .dyna-slide-enter-active aside, .dyna-slide-leave-active aside { transition: none; }
+}
+</style>
