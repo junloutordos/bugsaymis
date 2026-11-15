@@ -52,6 +52,7 @@ Route::get('/gad-data', [\App\Http\Controllers\GadDataController::class, 'index'
 Route::get('/enroll', [\App\Http\Controllers\Registrar\EnrollmentApplicationController::class, 'create'])
     ->name('enrollment-application.create');
 Route::post('/enroll', [\App\Http\Controllers\Registrar\EnrollmentApplicationController::class, 'store'])
+    ->middleware('throttle:10,60') // public PII form: 10 submissions per IP per hour
     ->name('enrollment-application.store');
 Route::get('/enroll/success/{referenceNo}', [\App\Http\Controllers\Registrar\EnrollmentApplicationController::class, 'success'])
     ->name('enrollment-application.success')
