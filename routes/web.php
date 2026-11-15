@@ -309,6 +309,9 @@ Route::middleware(['auth', 'dyna.access'])->prefix('dyna')->name('dyna.web.')->g
     Route::get('/', [$c, 'index'])->name('index');
     Route::post('/chat', [$c, 'chat'])->middleware('throttle:30,1')->name('chat');
     Route::post('/chat/stream', [$c, 'stream'])->middleware('throttle:30,1')->name('stream');
+    Route::get('/briefing', [$c, 'briefing'])->name('briefing');
+    Route::post('/briefing/seen', [$c, 'briefingSeen'])->name('briefing.seen');
+    Route::patch('/preferences', [$c, 'preferences'])->name('preferences');
     Route::get('/conversations', [$c, 'conversations'])->name('conversations');
     Route::get('/conversations/{conversation}', [$c, 'show'])->name('conversations.show')->whereNumber('conversation');
     Route::patch('/conversations/{conversation}', [$c, 'rename'])->name('conversations.rename')->whereNumber('conversation');

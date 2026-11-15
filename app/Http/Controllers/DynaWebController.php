@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\Atlas\DynaConversation;
 use App\Models\Atlas\DynaMessage;
 use App\Models\User;
+use App\Models\Atlas\DynaUserSetting;
 use App\Services\Atlas\Dyna\DynaAccess;
+use App\Services\Atlas\Dyna\DynaBriefing;
 use App\Services\Atlas\Dyna\DynaCapReachedException;
 use App\Services\Atlas\Dyna\DynaOrchestratorService;
 use Illuminate\Http\JsonResponse;
@@ -89,6 +91,31 @@ class DynaWebController extends Controller
             // Tells nginx not to buffer this response, so tokens reach the browser as they are written.
             'X-Accel-Buffering' => 'no',
         ]);
+    }
+
+    public function briefing(Request $request, DynaBriefing $briefing): JsonResponse
+    {
+        $user = $request->user();
+        $visible = $briefing->visibleTo($user);
+        $data = $visible ? $briefing->for($user) : ['greeting' => $briefing->for($user)['greeting'], 'signals' => []];
+
+        return response()->json(['visible' => $visible] + $data);
+    }
+
+    public function briefingSeen(Request $request): JsonResponse
+    {
+        DynaUserSetting::updateOrCreate(['user_id' => $request->user()->id], ['briefing_seen_on' => now('Asia/Manila')->toDateString()]);
+
+        return response()->json(['ok' => true]);
+    }
+
+    /** A person's own preferences only. Caps, voice and confirmation mode stay with the Administrator. */
+    public function preferences(Request $request): JsonResponse
+    {
+        $data = $request->validate(['briefing_enabled' => ['required', 'boolean']]);
+        DynaUserSetting::updateOrCreate(['user_id' => $request->user()->id], ['briefing_enabled' => $data['briefing_enabled']]);
+
+        return response()->json(['briefing_enabled' => (bool) $data['briefing_enabled']]);
     }
 
     public function conversations(Request $request): JsonResponse
