@@ -3,10 +3,10 @@
 Nothing here has been applied. Do it in this order, and stop after the prototype gate (step 0) if Nova does not handle
 Filipino speech well enough.
 
-0. **Prototype gate (before creating anything).** In the Bedrock console (ap-northeast-1 Tokyo, the closest Nova 2 Sonic
-   region to the campus; Singapore does not have it) enable model access for Amazon Nova 2 Sonic
-   (`amazon.nova-2-sonic-v1:0`). Confirm the exact foundation-model or inference-profile ARN and fix `iam-policy.json` to match.
-   Test 10 real staff phrases, including Taglish and Filipino names and places. Go / no-go.
+0. **Prototype gate (before relying on voice).** Checked on 2026-11-15 with the AWS CLI: Amazon Nova 2 Sonic
+   (`amazon.nova-2-sonic-v1:0`) is ACTIVE in ap-northeast-1 (Tokyo, the closest region that has it), on-demand, and your
+   account is already AUTHORIZED for it, so no console step is needed. What is still open is the language test: try 10
+   real staff phrases, including Taglish and Filipino names and places, and decide go / no-go.
 1. **Run `bash apply.sh`** (a dry run that prints every step with your real IDs), then `bash apply.sh --apply` to create:
    the ECR repo, log group, task role (Bedrock invoke on Nova 2 Sonic only), the random shared secret in SSM
    (`/crcmis/prod/DYNA_REALTIME_SECRET`), a security group (8090 from the load balancer only), the target group and the
