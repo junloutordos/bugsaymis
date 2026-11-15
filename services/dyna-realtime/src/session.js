@@ -64,6 +64,12 @@ export function createSession({ userId, sessionId, nova, send, onClose, askAtlas
 
     if (result.pending_action_id) json({ type: 'action', ...result })
     if (result.navigate) json({ type: 'navigate', ...result.navigate })
+    // Cards are drawn by the browser. Nova only needs to know how many were shown, never their contents.
+    if (Array.isArray(result.blocks) && result.blocks.length) {
+      json({ type: 'blocks', blocks: result.blocks })
+      const { blocks, ...rest } = result
+      result = { ...rest, cards_shown: blocks.length }
+    }
     nova.toolResult(id, result)
   })
 

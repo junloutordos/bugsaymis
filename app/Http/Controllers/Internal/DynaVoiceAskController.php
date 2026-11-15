@@ -39,9 +39,12 @@ class DynaVoiceAskController extends Controller
         }
 
         $extra = [];
+        $blocks = [];
         try {
-            $message = $this->orchestrator->replyStreaming($user, $conversation, $data['question'], null, function (string $type, array $payload) use (&$extra) {
-                if ($type === 'action') {
+            $message = $this->orchestrator->replyStreaming($user, $conversation, $data['question'], null, function (string $type, array $payload) use (&$extra, &$blocks) {
+                if ($type === 'block') {
+                    $blocks[] = $payload; // cards (tables, steps, reports) are drawn on the voice screen, not spoken
+                } elseif ($type === 'action') {
                     $extra = array_merge($extra, $payload);
                 } elseif ($type === 'navigate') {
                     $extra['navigate'] = $payload;
@@ -55,7 +58,7 @@ class DynaVoiceAskController extends Controller
             return response()->json(['message' => "I couldn't get that from Atlas right now."], 500);
         }
 
-        return response()->json(['answer' => $message->content] + $extra);
+        return response()->json(['answer' => $message->content] + $extra + ($blocks ? ['blocks' => $blocks] : []));
     }
 
     private function signatureLooksBad(Request $request): bool

@@ -7,11 +7,12 @@ import DynaOrb from './DynaOrb.vue'
 import DynaActionCard from './DynaActionCard.vue'
 import DynaVoiceTranscript from './DynaVoiceTranscript.vue'
 import DynaVoicePicker from './DynaVoicePicker.vue'
+import DynaBlocks from './DynaBlocks.vue'
 
 const emit = defineEmits(['close'])
 const voice = useDynaVoice()
 const chat = useDynaChat()
-const { state, shown, micLevel, outLevel, muted, captionsOn, transcript, label, error } = voice
+const { state, shown, micLevel, outLevel, muted, captionsOn, transcript, cards, label, error } = voice
 const hasReply = computed(() => transcript.value.some((t) => t.role !== 'user' && t.text))
 
 const pending = computed(() => [...chat.messages.value].reverse().find((m) => m.action && ['pending', 'working'].includes(m.action.state)))
@@ -25,12 +26,16 @@ const btn = 'inline-flex h-11 w-11 items-center justify-center rounded-full bord
 
 <template>
   <div class="absolute inset-0 z-10 flex flex-col bg-white" role="region" aria-label="Voice conversation with Dyna">
-    <div class="flex flex-1 flex-col items-center justify-center gap-5 overflow-y-auto px-6 py-6">
-      <DynaOrb :state="shown" :mic-level="micLevel" :out-level="outLevel" :size="captionsOn && hasReply ? 120 : 168" class="transition-all duration-500" />
+    <div :class="['flex flex-1 flex-col items-center gap-5 overflow-y-auto px-6 py-6', cards.length ? 'justify-start' : 'justify-center']">
+      <DynaOrb :state="shown" :mic-level="micLevel" :out-level="outLevel" :size="(captionsOn && hasReply) || cards.length ? 120 : 168" class="transition-all duration-500" />
 
       <p class="text-sm font-medium text-slate-700" role="status" aria-live="polite">{{ label }}</p>
 
       <DynaVoiceTranscript v-if="captionsOn && transcript.length" :turns="transcript" :speaking="state === 'speaking'" />
+
+      <div v-if="cards.length" class="w-full max-w-lg text-left">
+        <DynaBlocks :blocks="cards" @ask="() => {}" />
+      </div>
 
       <p v-if="state === 'error'" class="max-w-sm text-center text-sm text-red-600" role="alert">{{ error }}</p>
 

@@ -42,7 +42,7 @@ class DynaPromptBuilder
         TEXT;
 
         if ($voice) {
-            $prompt .= "\n\nVOICE MODE: your answer will be spoken aloud to the person. Answer in one to three short sentences of plain speech: no markdown, no tables, no bullet lists, no links read out. Give the key point and say that the details are on their screen. Say numbers naturally. If an action needs confirming, tell them to tap Confirm on the card on their screen.";
+            $prompt .= "\n\nVOICE MODE: your answer will be spoken aloud to the person. Answer in one to three short sentences of plain speech: no markdown, no tables, no bullet lists, no links read out. Give the key point. When a tool result says a card was shown (shown_to_user, cards_shown), say the details are on their screen; if no card was shown, never say that, give the key facts aloud instead. Say numbers naturally. If an action needs confirming, tell them to tap Confirm on the card on their screen.";
         }
 
         $block = $this->contextBlock($pageContext);

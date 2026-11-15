@@ -125,6 +125,26 @@ class DynaVoiceTest extends TestCase
             ->assertJson(['answer' => 'Please confirm on screen.', 'pending_action_id' => 'abc', 'navigate' => ['url' => '/x', 'label' => 'X']]);
     }
 
+    public function test_ask_returns_the_cards_drawn_for_the_answer_so_the_voice_screen_can_show_them(): void
+    {
+        $user = $this->member();
+        $sid = $this->verify($this->issue($user)['token'])['sid'];
+        $table = ['type' => 'table', 'title' => 'Pending', 'columns' => ['A'], 'rows' => [['1']]];
+
+        $this->mock(DynaOrchestratorService::class, function ($m) use ($table) {
+            $m->shouldReceive('replyStreaming')->once()->andReturnUsing(function ($u, $conv, $msg, $ctx, $emit) use ($table) {
+                $emit('block', $table);
+                $emit('block', ['type' => 'guide', 'title' => 'Steps', 'steps' => []]);
+
+                return DynaMessage::create(['dyna_conversation_id' => $conv->id, 'role' => 'assistant', 'content' => 'Details are on screen.', 'created_at' => now()]);
+            });
+        });
+
+        $response = $this->ask(['user_id' => $user->id, 'session_id' => $sid, 'question' => 'show me'])->assertOk();
+        $this->assertSame($table, $response->json('blocks.0'));
+        $this->assertCount(2, $response->json('blocks'));
+    }
+
     public function test_ask_reuses_one_conversation_per_voice_session(): void
     {
         $user = $this->member();
