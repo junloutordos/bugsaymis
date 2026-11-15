@@ -46,6 +46,10 @@ return [
         // Self-service: each reads ONLY the signed-in person's own records, so every Dyna user may use them.
         'get_my_leave_credits' => [],
         'get_my_leave_applications' => [],
+        'get_my_dtr_summary' => [],
+        'get_my_approvals' => [],
+        'get_my_requests' => [],
+        'get_my_ipcr_status' => [],
 
         // Campus-wide analytics (MANCOM)
         'get_performance_stats' => $mancom,
