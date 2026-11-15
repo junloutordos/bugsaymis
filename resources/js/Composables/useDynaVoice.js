@@ -1,5 +1,6 @@
 import { ref, computed } from 'vue'
 import axios from 'axios'
+import { router, usePage } from '@inertiajs/vue3'
 import micWorkletUrl from '@/audio/mic-worklet.js?url'
 import { createPlayer } from '@/audio/player'
 import { useDynaChat } from './useDynaChat'
@@ -29,6 +30,17 @@ let raf = 0
 let userEnded = false
 let attempts = 0
 let lastAudioAt = 0
+let stopWatching = null
+let startedAs = null
+
+// Why the gateway ended a session on purpose (it closes with code 1000 and the reason).
+const ENDED = {
+  idle: 'Voice ended because it was quiet. Tap the mic to start again.',
+  max_duration: 'The voice session reached its time limit.',
+  replaced: 'Voice was opened in another tab or window.',
+  client_closed: '',
+  client_end: '',
+}
 
 const friendly = (e) => {
   if (e?.name === 'NotAllowedError' || e?.name === 'SecurityError') return "The microphone is blocked. Allow it from the address bar, then try again."
@@ -38,6 +50,7 @@ const friendly = (e) => {
 
 export function useDynaVoice() {
   const chat = useDynaChat()
+  const page = usePage()
   const active = computed(() => !['idle', 'error'].includes(state.value))
 
   const meters = () => {
@@ -109,11 +122,20 @@ export function useDynaVoice() {
       ws.onopen = resolve
       ws.onerror = () => reject(new Error("Couldn't reach the voice service."))
     })
-    attempts = 0
     ws.onmessage = onMessage
-    ws.onclose = () => {
+    ws.onclose = (e) => {
       if (userEnded) return
-      if (attempts < 2) { attempts++; state.value = 'reconnecting'; setTimeout(() => connect().catch(fail), 800 * attempts) }
+      // The gateway closes on purpose with code 1000 (quiet, time limit, replaced...): that is an ending, not a drop,
+      // so never reconnect (it would silently restart a billable session). Only an abnormal close is retried, twice.
+      if (e.code === 1000) {
+        const message = ENDED[e.reason] ?? 'Voice ended.'
+        if (message) error.value = message
+        teardown()
+        state.value = message ? 'error' : 'idle'
+        open.value = message ? open.value : false
+        return
+      }
+      if (attempts < 2) { attempts++; state.value = 'reconnecting'; setTimeout(() => { if (!userEnded) connect().catch(fail) }, 800 * attempts) }
       else fail(new Error('The voice connection dropped. Please try again.'))
     }
   }
@@ -128,6 +150,13 @@ export function useDynaVoice() {
     if (active.value) return
     error.value = ''
     userEnded = false
+    attempts = 0
+    startedAs = page.props.auth?.user?.id ?? null
+    // A microphone left open must never outlive the person: stop if they sign out or the page no longer allows Dyna.
+    stopWatching = router.on('navigate', (event) => {
+      const props = event.detail.page.props
+      if (!props.dyna?.allowed || (props.auth?.user?.id ?? null) !== startedAs) stop()
+    })
     state.value = 'connecting'
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } })
@@ -150,6 +179,7 @@ export function useDynaVoice() {
   }
 
   const teardown = () => {
+    stopWatching?.(); stopWatching = null
     cancelAnimationFrame(raf)
     try { ws?.close(1000) } catch { /* already closed */ }
     ws = null
@@ -163,6 +193,7 @@ export function useDynaVoice() {
 
   const stop = () => {
     userEnded = true
+    stopWatching?.(); stopWatching = null
     try { ws?.send(JSON.stringify({ type: 'end' })) } catch { /* socket gone */ }
     teardown()
     state.value = 'idle'

@@ -117,6 +117,21 @@ test('audio keeps the session alive', async () => {
   assert.deepEqual(closed, ['done'])
 })
 
+test('Dyna speaking or writing keeps the session alive even when the person is silent', async () => {
+  const { closed, nova, session } = make({ idleMs: 40 })
+  for (let i = 0; i < 5; i++) { nova.emit(i % 2 ? 'text' : 'audio', i % 2 ? { role: 'assistant', text: 'hi' } : Buffer.from([1])); await new Promise((r) => setTimeout(r, 20)) }
+  assert.deepEqual(closed, [])
+  session.close('done')
+})
+
+test('a slow Atlas answer is not cut off by the idle timeout', async () => {
+  const { closed, nova, sent } = make({ idleMs: 30, askAtlas: async () => { await new Promise((r) => setTimeout(r, 80)); return { answer: 'finally' } } })
+  nova.emit('tool', { id: 't', name: 'ask_atlas', input: { question: 'q' } })
+  await new Promise((r) => setTimeout(r, 100)) // well past the 30 ms idle limit, shortly after the answer arrives
+  assert.deepEqual(closed, [])
+  assert.deepEqual(nova.results[0], ['t', { answer: 'finally' }])
+})
+
 test('the connection is renewed before the Nova limit', async () => {
   const { nova, session } = make({ renewMs: 20, idleMs: 10_000 })
   await new Promise((r) => setTimeout(r, 70))

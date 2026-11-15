@@ -32,7 +32,8 @@ export function createGateway({ secret, baseUrl, allowedOrigins, maxSessions = 2
     res.writeHead(404).end()
   })
 
-  const wss = new WebSocketServer({ noServer: true })
+  // Audio frames are about 1 KB; 64 KB is generous and stops oversized frames before they are buffered.
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 })
   const refuse = (socket, code, text) => {
     socket.write(`HTTP/1.1 ${code} ${text}\r\nConnection: close\r\n\r\n`)
     socket.destroy()
@@ -81,6 +82,8 @@ export function createGateway({ secret, baseUrl, allowedOrigins, maxSessions = 2
         else if (msg.type === 'end') session.close('client_end')
       } catch { /* ignore malformed control messages */ }
     })
+    // An invalid or oversized frame makes ws emit 'error'; unhandled, that would take the whole gateway down.
+    ws.on('error', () => session.close('ws_error'))
     ws.on('close', () => session.close('client_closed'))
 
     try {

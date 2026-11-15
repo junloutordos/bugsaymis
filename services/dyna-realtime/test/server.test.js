@@ -111,3 +111,18 @@ test('the public path /dyna-ws works too, so the load balancer can forward it un
   c.ws.close()
   gateway.close()
 })
+
+test('a malformed or oversized frame closes only that session and the gateway keeps running', async () => {
+  const { gateway, port } = await boot()
+  const bad = await open(port, token(1))
+  const good = await open(port, token(2))
+  const closed = new Promise((r) => bad.ws.on('close', r))
+
+  bad.ws.send(Buffer.alloc(200_000)) // far larger than any audio frame
+  await closed
+
+  assert.equal(good.ws.readyState, WebSocket.OPEN)
+  assert.equal((await fetch(`http://localhost:${port}/health`)).status, 200)
+  good.ws.close()
+  gateway.close()
+})

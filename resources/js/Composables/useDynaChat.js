@@ -45,7 +45,7 @@ export function useDynaChat() {
   }
 
   const handleEvent = (assistant, event, data) => {
-    if (event === 'conversation') conversationId.value = data.id
+    if (event === 'conversation') { conversationId.value = data.id; assistant.started = true }
     else if (event === 'token') assistant.content += data.text
     else if (event === 'tool_start') assistant.steps.push(newStep(data.name))
     else if (event === 'tool_end') {
@@ -111,6 +111,11 @@ export function useDynaChat() {
     } catch (e) {
       if (controller.signal.aborted) {
         live.stopped = true
+      } else if (live.started) {
+        // The answer was already underway when the connection dropped: asking again would store the question twice.
+        live.error = true
+        live.content = live.content || 'The connection dropped before Dyna finished. Try asking again.'
+        error.value = live.content
       } else if (e.message === 'stream-unavailable' || e instanceof TypeError) {
         // Streaming did not get through (proxy buffering, old browser): fall back to a one-shot answer.
         try {

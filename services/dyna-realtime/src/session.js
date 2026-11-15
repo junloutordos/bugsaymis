@@ -9,12 +9,14 @@
 export function createSession({ userId, sessionId, nova, send, onClose, askAtlas, idleMs = 30_000, renewMs = 7 * 60_000, maxMs = 30 * 60_000 }) {
   let closed = false
   let speaking = false
+  let pendingTools = 0
   const timers = {}
   const json = (obj) => send(JSON.stringify(obj))
   const state = (s) => json({ type: 'state', state: s })
 
   const armIdle = () => {
     clearTimeout(timers.idle)
+    if (pendingTools > 0 || closed) return
     timers.idle = setTimeout(() => close('idle'), idleMs)
   }
 
@@ -26,11 +28,13 @@ export function createSession({ userId, sessionId, nova, send, onClose, askAtlas
     onClose(why)
   }
 
+  // Idle means nobody is doing anything: the person is silent AND Dyna is neither speaking, writing nor waiting on Atlas.
   nova.on('audio', (pcm) => {
+    armIdle()
     if (!speaking) { speaking = true; state('speaking') }
     send(pcm)
   })
-  nova.on('text', ({ role, text }) => json({ type: 'caption', role, text }))
+  nova.on('text', ({ role, text }) => { armIdle(); json({ type: 'caption', role, text }) })
   nova.on('interrupted', () => { speaking = false; state('listening') })
   nova.on('turnEnd', () => { if (speaking) { speaking = false; state('listening') } })
   nova.on('error', () => {
@@ -42,12 +46,17 @@ export function createSession({ userId, sessionId, nova, send, onClose, askAtlas
     if (name !== 'ask_atlas') return nova.toolResult(id, { error: 'That tool is not available.' })
     speaking = false
     state('thinking')
+    pendingTools++
+    clearTimeout(timers.idle) // a slow answer must not be cut off
 
     let result
     try {
       result = await askAtlas({ userId, sessionId, question: String(input?.question ?? '') })
     } catch {
       result = { error: "I couldn't get that from Atlas." }
+    } finally {
+      pendingTools--
+      if (!closed) armIdle()
     }
 
     if (result.pending_action_id) json({ type: 'action', ...result })
