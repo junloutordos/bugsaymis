@@ -18,6 +18,10 @@ $campusLeaders = ['roles' => ['Administrator', 'OCD']];
 
 return [
     'tool_access' => [
+        // Knowledge tools: open to every Dyna user; the help search itself filters by what the user may open.
+        'search_help' => [],
+        'explain_module' => [],
+
         // Campus-wide analytics (MANCOM)
         'get_performance_stats' => $mancom,
         'get_requests_stats' => $mancom,

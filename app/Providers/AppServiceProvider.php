@@ -43,6 +43,8 @@ use App\Services\Atlas\Dyna\Tools\GetStudentInfoTool;
 use App\Services\Atlas\Dyna\Tools\GetClassScheduleTool;
 use App\Services\Atlas\Dyna\Tools\GetEmployeeFullProfileTool;
 use App\Services\Atlas\Dyna\Tools\GetStudentFullProfileTool;
+use App\Services\Atlas\Dyna\Tools\SearchHelpTool;
+use App\Services\Atlas\Dyna\Tools\ExplainModuleTool;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\Facades\Event;
@@ -98,6 +100,8 @@ class AppServiceProvider extends ServiceProvider
                 $app->make(GetClassScheduleTool::class),
                 $app->make(GetEmployeeFullProfileTool::class),
                 $app->make(GetStudentFullProfileTool::class),
+                $app->make(SearchHelpTool::class),
+                $app->make(ExplainModuleTool::class),
             ]);
         });
     }
