@@ -25,6 +25,9 @@ const n = (v) => Number(v || 0).toLocaleString('en-PH')
 const initials = (name) => String(name || '?').replace(/[^\p{L}\s]/gu, ' ').trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('') || '?'
 const fmtDate = (d) => (d ? new Date(d).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' }) : '')
 
+// Tomorrow in the browser's own calendar (not UTC, which is still "today" before 8 AM in Manila).
+const tomorrow = (() => { const d = new Date(); d.setDate(d.getDate() + 1); return d.toLocaleDateString('en-CA') })()
+
 const inputCls = 'rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full'
 const thCls = 'px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide'
 
@@ -284,7 +287,7 @@ const submitLimits = () => {
         </p>
         <div>
           <label for="g-expiry" class="mb-1.5 block text-xs font-medium text-slate-600">Until (optional)</label>
-          <input id="g-expiry" v-model="grantModal.expires_at" type="date" :min="new Date(Date.now() + 86400000).toISOString().slice(0, 10)" :class="inputCls" />
+          <input id="g-expiry" v-model="grantModal.expires_at" type="date" :min="tomorrow" :class="inputCls" />
         </div>
         <div>
           <label for="g-note" class="mb-1.5 block text-xs font-medium text-slate-600">Note (optional)</label>

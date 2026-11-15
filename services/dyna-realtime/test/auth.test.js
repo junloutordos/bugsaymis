@@ -13,7 +13,13 @@ const now = 1_800_000_000_000
 
 test('accepts a valid token and returns the user and session', () => {
   const out = verifyToken(sign({ uid: 7, sid: 'abc', exp: now / 1000 + 30 }), secret, now)
-  assert.deepEqual(out, { userId: 7, sessionId: 'abc', exp: now / 1000 + 30 })
+  assert.deepEqual(out, { userId: 7, sessionId: 'abc', exp: now / 1000 + 30, maxMinutes: undefined })
+})
+
+test('returns the session time limit the administrator set, when the token carries one', () => {
+  const out = verifyToken(sign({ uid: 7, sid: 'abc', exp: now / 1000 + 30, mx: 12 }), secret, now)
+  assert.equal(out.maxMinutes, 12)
+  assert.equal(verifyToken(sign({ uid: 7, sid: 'abc', exp: now / 1000 + 30 }), secret, now).maxMinutes, undefined)
 })
 
 test('rejects an expired token', () => {

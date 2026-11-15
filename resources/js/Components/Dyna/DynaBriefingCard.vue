@@ -23,4 +23,8 @@ const go = (url) => { emit('go'); router.visit(url) }
     </ul>
     <button type="button" class="mt-3 text-xs text-slate-400 hover:text-slate-600 focus:outline-none focus-visible:underline" @click="chat.turnOffBriefing()">Turn off daily briefing</button>
   </section>
+  <p v-else-if="!briefing.enabled" class="w-full text-center text-xs text-slate-400">
+    Daily briefing is off.
+    <button type="button" class="underline hover:text-slate-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500" @click="chat.turnOnBriefing()">Turn it on</button>
+  </p>
 </template>

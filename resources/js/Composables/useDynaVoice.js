@@ -3,7 +3,7 @@ import axios from 'axios'
 import { router, usePage } from '@inertiajs/vue3'
 import micWorkletUrl from '@/audio/mic-worklet.js?url'
 import { createPlayer } from '@/audio/player'
-import { useDynaChat } from './useDynaChat'
+import { useDynaChat, messageKey } from './useDynaChat'
 
 /*
  * Realtime voice with Dyna. Module-level state (like useDynaChat) so the panel and the full page share one session.
@@ -70,11 +70,11 @@ export function useDynaVoice() {
     const messages = chat.messages
     const last = messages.value[messages.value.length - 1]
     if (role === 'user') {
-      messages.value.push({ role: 'user', content: text })
+      messages.value.push({ key: messageKey(), role: 'user', content: text })
     } else if (last && last.role === 'assistant' && last.voice) {
       last.content += (last.content ? ' ' : '') + text
     } else {
-      messages.value.push({ role: 'assistant', content: text, steps: [], links: [], action: null, streaming: false, error: false, stopped: false, feedback: null, id: null, voice: true })
+      messages.value.push({ key: messageKey(), role: 'assistant', content: text, steps: [], links: [], action: null, streaming: false, error: false, stopped: false, feedback: null, id: null, voice: true })
     }
   }
 
@@ -82,7 +82,7 @@ export function useDynaVoice() {
     const messages = chat.messages
     let last = messages.value[messages.value.length - 1]
     if (!last || last.role !== 'assistant') {
-      messages.value.push({ role: 'assistant', content: '', steps: [], links: [], action: null, streaming: false, error: false, stopped: false, feedback: null, id: null, voice: true })
+      messages.value.push({ key: messageKey(), role: 'assistant', content: '', steps: [], links: [], action: null, streaming: false, error: false, stopped: false, feedback: null, id: null, voice: true })
       last = messages.value[messages.value.length - 1]
     }
     return last

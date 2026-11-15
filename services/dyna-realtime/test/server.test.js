@@ -6,8 +6,8 @@ import WebSocket from 'ws'
 import { createGateway } from '../src/server.js'
 
 const secret = 's3cret'
-const token = (uid, sid = 'sid') => {
-  const body = Buffer.from(JSON.stringify({ uid, sid, exp: Math.floor(Date.now() / 1000) + 30 })).toString('base64url')
+const token = (uid, sid = 'sid' + Math.random(), mx) => {
+  const body = Buffer.from(JSON.stringify({ uid, sid, exp: Math.floor(Date.now() / 1000) + 30, mx })).toString('base64url')
   return `${body}.${createHmac('sha256', secret).update(body).digest('base64url')}`
 }
 
@@ -124,5 +124,24 @@ test('a malformed or oversized frame closes only that session and the gateway ke
   assert.equal(good.ws.readyState, WebSocket.OPEN)
   assert.equal((await fetch(`http://localhost:${port}/health`)).status, 200)
   good.ws.close()
+  gateway.close()
+})
+
+test('a token can start only one session, so a copied token is useless', async () => {
+  const { gateway, port } = await boot()
+  const tok = token(7, 'one-time')
+  const first = await open(port, tok)
+  assert.equal(first.status, 'open')
+  first.ws.close()
+  await wait()
+  assert.equal((await open(port, tok)).status, 401)
+  gateway.close()
+})
+
+test('the administrator session limit in the token ends the session on time', async () => {
+  const { gateway, port } = await boot({ maxMs: 60_000 })
+  const c = await open(port, token(7, 'limited', 0.0005)) // 0.0005 min = 30 ms
+  const closed = await new Promise((r) => c.ws.on('close', (code, reason) => r(reason.toString())))
+  assert.equal(closed, 'max_duration')
   gateway.close()
 })

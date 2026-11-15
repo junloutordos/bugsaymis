@@ -1,5 +1,5 @@
 <script setup>
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { usePage } from '@inertiajs/vue3'
 import DynaIcon from './DynaIcon.vue'
 import { useDynaVoice } from '@/Composables/useDynaVoice'
@@ -8,11 +8,15 @@ import { useDynaChat } from '@/Composables/useDynaChat'
 const DynaPanel = defineAsyncComponent(() => import('./DynaPanel.vue'))
 const page = usePage()
 const open = ref(false)
+const button = ref(null)
 const loaded = ref(false)
 const chat = useDynaChat()
 const voice = useDynaVoice()
 // The icon shows Dyna working: thinking while an answer is being written, speaking/listening during a voice session.
 const iconState = computed(() => (voice.active.value ? (['speaking', 'listening', 'thinking'].includes(voice.state.value) ? voice.state.value : 'idle') : chat.sending.value ? 'thinking' : 'idle'))
+
+// Closing returns focus to the button that opened Dyna.
+const close = () => { open.value = false; nextTick(() => button.value?.focus()) }
 
 const toggle = () => {
   loaded.value = true
@@ -35,7 +39,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 
 <template>
   <button
-    v-if="page.component !== 'Atlas/Dyna'" type="button" :aria-expanded="open" aria-label="Ask Dyna (Ctrl or Cmd + J)" title="Ask Dyna (Ctrl/Cmd + J)"
+    v-if="page.component !== 'Atlas/Dyna'" ref="button" type="button" :aria-expanded="open" aria-label="Ask Dyna (Ctrl or Cmd + J)" title="Ask Dyna (Ctrl/Cmd + J)"
     class="relative inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
     @click="toggle"
   >
@@ -43,5 +47,5 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
     <span v-if="chat.briefing.value.unseen && !open" class="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-indigo-600 ring-2 ring-white" aria-hidden="true" />
     <span v-if="chat.briefing.value.unseen && !open" class="sr-only">You have a briefing from Dyna</span>
   </button>
-  <DynaPanel v-if="loaded" :show="open" @close="open = false" />
+  <DynaPanel v-if="loaded" :show="open" @close="close" />
 </template>

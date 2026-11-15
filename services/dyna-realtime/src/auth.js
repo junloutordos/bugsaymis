@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 
 /**
  * Verifies the short-lived token Laravel issues for one voice session (DynaVoiceTokens::issue).
- * Format: base64url(JSON {uid, sid, exp}) + "." + base64url(HMAC-SHA256(secret, base64url(JSON))), exp in seconds.
+ * Format: base64url(JSON {uid, sid, exp, mx?}) + "." + base64url(HMAC-SHA256(secret, base64url(JSON))), exp in seconds.
  */
 export function verifyToken(token, secret, now = Date.now()) {
   if (typeof token !== 'string' || token.split('.').length !== 2) throw new Error('malformed token')
@@ -18,5 +18,5 @@ export function verifyToken(token, secret, now = Date.now()) {
   if (!Number.isInteger(payload.uid) || typeof payload.sid !== 'string' || !Number.isFinite(payload.exp)) throw new Error('malformed token')
   if (payload.exp * 1000 <= now) throw new Error('token expired')
 
-  return { userId: payload.uid, sessionId: payload.sid, exp: payload.exp }
+  return { userId: payload.uid, sessionId: payload.sid, exp: payload.exp, maxMinutes: Number.isFinite(payload.mx) ? payload.mx : undefined }
 }

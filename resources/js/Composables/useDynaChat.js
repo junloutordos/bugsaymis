@@ -15,7 +15,7 @@ const error = ref('')
 const loadingHistory = ref(false)
 // The daily briefing: `unseen` drives the launcher dot (server-side, once per day); `signals` stay for this page session so
 // opening the panel does not make the card vanish under the reader.
-const briefing = ref({ unseen: false, greeting: '', signals: [] })
+const briefing = ref({ unseen: false, enabled: true, greeting: '', signals: [] })
 let briefingPromise = null
 let controller = null
 
@@ -25,6 +25,10 @@ const cookie = (name) => {
 }
 
 const newStep = (name) => ({ name, done: false })
+
+// A stable id for each message so the list never mixes up edit state when messages are added or removed.
+let keySeq = 0
+export const messageKey = () => ++keySeq
 
 export function useDynaChat() {
   const page = usePage()
@@ -82,8 +86,8 @@ export function useDynaChat() {
     error.value = ''
     sending.value = true
 
-    if (!keepUser) messages.value.push({ role: 'user', content: message })
-    messages.value.push({ role: 'assistant', content: '', steps: [], links: [], action: null, streaming: true, error: false, stopped: false, feedback: null, id: null })
+    if (!keepUser) messages.value.push({ key: messageKey(), role: 'user', content: message })
+    messages.value.push({ key: messageKey(), role: 'assistant', content: '', steps: [], links: [], action: null, streaming: true, error: false, stopped: false, feedback: null, id: null })
     const live = messages.value[messages.value.length - 1] // the reactive proxy, so every mutation re-renders
     const body = { conversation_id: conversationId.value, message, page_context: pageContext() }
     controller = new AbortController()
@@ -94,14 +98,15 @@ export function useDynaChat() {
           method: 'POST',
           signal: controller.signal,
           credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream', 'X-XSRF-TOKEN': cookie('XSRF-TOKEN'), 'X-Requested-With': 'XMLHttpRequest' },
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', 'X-XSRF-TOKEN': cookie('XSRF-TOKEN'), 'X-Requested-With': 'XMLHttpRequest' },
           body: JSON.stringify(body),
         })
         if (response.status === 429 || response.status === 403 || response.status === 422) {
           const data = await response.json().catch(() => ({}))
           throw new Error(data.message || 'Dyna could not take that question.')
         }
-        if (!response.ok || !response.body) throw new Error('stream-unavailable')
+        // A validation failure or a redirect comes back as JSON/HTML, not as a stream: do not read that as an empty answer.
+        if (!response.ok || !response.body || !(response.headers.get('content-type') || '').includes('text/event-stream')) throw new Error('stream-unavailable')
         await readStream(response, live)
       } else {
         const { data } = await axios.post(route('dyna.web.chat'), body, { signal: controller.signal })
@@ -172,7 +177,7 @@ export function useDynaChat() {
       const { data } = await axios.get(route('dyna.web.conversations.show', id))
       conversationId.value = data.id
       messages.value = data.messages.map((m) => ({
-        id: m.id, role: m.role, content: m.content, steps: (m.steps || []).map((name) => ({ name, done: true })),
+        key: messageKey(), id: m.id, role: m.role, content: m.content, steps: (m.steps || []).map((name) => ({ name, done: true })),
         links: [], action: null, streaming: false, error: false, stopped: false, feedback: null,
       }))
     } finally {
@@ -228,7 +233,7 @@ export function useDynaChat() {
   const loadBriefing = () => (briefingPromise ||= (async () => {
     try {
       const { data } = await axios.get(route('dyna.web.briefing'))
-      briefing.value = { unseen: data.visible, greeting: data.greeting, signals: data.signals || [] }
+      briefing.value = { unseen: data.visible, enabled: data.enabled !== false, greeting: data.greeting, signals: data.signals || [] }
     } catch { /* a briefing is a nicety; the assistant works without it */ }
   })())
 
@@ -239,8 +244,16 @@ export function useDynaChat() {
   }
 
   const turnOffBriefing = async () => {
-    briefing.value = { unseen: false, greeting: '', signals: [] }
+    briefing.value = { unseen: false, enabled: false, greeting: '', signals: [] }
     try { await axios.patch(route('dyna.web.preferences'), { briefing_enabled: false }) } catch { /* ignore */ }
+  }
+
+  const turnOnBriefing = async () => {
+    try {
+      await axios.patch(route('dyna.web.preferences'), { briefing_enabled: true })
+      briefingPromise = null
+      await loadBriefing()
+    } catch { /* ignore */ }
   }
 
   const open = (url) => router.visit(url)
@@ -248,6 +261,6 @@ export function useDynaChat() {
   return {
     messages, conversationId, conversations, sending, error, loadingHistory, canStop, streaming, briefing,
     send, stop, regenerate, editAndResend, newChat, openConversation, renameConversation, deleteConversation,
-    refreshHistory, rate, confirmAction, cancelAction, open, loadBriefing, markBriefingSeen, turnOffBriefing,
+    refreshHistory, rate, confirmAction, cancelAction, open, loadBriefing, markBriefingSeen, turnOffBriefing, turnOnBriefing,
   }
 }

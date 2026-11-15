@@ -14,8 +14,18 @@ const chat = useDynaChat()
 const showHistory = ref(false)
 const chatRef = ref(null)
 const closeBtn = ref(null)
+const aside = ref(null)
 
 const iconBtn = 'inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500'
+// Keep Tab inside the open panel so keyboard users do not wander onto the page behind it.
+const trap = (e) => {
+  const nodes = [...(aside.value?.querySelectorAll('button, [href], input, textarea, select, [tabindex]:not([tabindex="-1"])') ?? [])].filter((n) => !n.disabled && n.offsetParent !== null)
+  if (!nodes.length) return
+  const first = nodes[0]
+  const last = nodes[nodes.length - 1]
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+}
 const onKey = (e) => { if (e.key === 'Escape' && props.show) emit('close') }
 const expand = () => { emit('close'); router.visit(route('dyna.web.index')) }
 const fresh = () => { chat.newChat(); showHistory.value = false; nextTick(() => chatRef.value?.focus()) }
@@ -31,8 +41,9 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
       <div v-if="show" class="fixed inset-0 z-[60] flex justify-end" role="presentation">
         <div class="absolute inset-0 bg-slate-900/20 md:hidden" aria-hidden="true" @click="emit('close')" />
         <aside
+          ref="aside"
           class="relative flex h-full w-full flex-col bg-white shadow-2xl ring-1 ring-slate-200 sm:w-[440px]"
-          role="dialog" aria-label="Dyna assistant"
+          role="dialog" aria-modal="true" aria-label="Dyna assistant" @keydown.tab="trap"
           :style="{ top: 'var(--imp-banner-h, 0px)', height: 'calc(100% - var(--imp-banner-h, 0px))' }"
         >
           <header class="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-slate-200/70 px-3">

@@ -20,8 +20,9 @@ export const VOICE_SYSTEM_PROMPT = [
  * Builds the HTTP + WebSocket server. Everything environmental is injected so it can be tested:
  * secret (token HMAC), baseUrl (Laravel), allowedOrigins, maxSessions, novaFactory(), askAtlas().
  */
-export function createGateway({ secret, baseUrl, allowedOrigins, maxSessions = 20, region, voiceId, novaFactory, askAtlas = defaultAskAtlas, idleMs, renewMs, maxMs }) {
+export function createGateway({ secret, baseUrl, allowedOrigins, maxSessions = 20, region, voiceId, novaFactory, askAtlas = defaultAskAtlas, idleMs, renewMs, maxMs, hardCapMs = 60 * 60_000 }) {
   const sessions = new Map() // userId -> { session, ws }
+  const usedTokens = new Map() // session id -> token expiry (s): a token starts one session only
   const makeNova = novaFactory ?? (() => new NovaStream({ region, voiceId, systemPrompt: VOICE_SYSTEM_PROMPT }))
 
   const server = createServer((req, res) => {
@@ -52,12 +53,18 @@ export function createGateway({ secret, baseUrl, allowedOrigins, maxSessions = 2
       return refuse(socket, 401, 'Unauthorized')
     }
 
+    // The token travels in the URL, so it must not be reusable: remember each one until it would have expired anyway.
+    const nowSeconds = Date.now() / 1000
+    for (const [sid, exp] of usedTokens) if (exp <= nowSeconds) usedTokens.delete(sid)
+    if (usedTokens.has(claims.sessionId)) return refuse(socket, 401, 'Unauthorized')
+
     if (!sessions.has(claims.userId) && sessions.size >= maxSessions) return refuse(socket, 503, 'Service Unavailable')
+    usedTokens.set(claims.sessionId, claims.exp)
 
     wss.handleUpgrade(req, socket, head, (ws) => start(ws, claims))
   })
 
-  async function start(ws, { userId, sessionId }) {
+  async function start(ws, { userId, sessionId, maxMinutes }) {
     // One live voice session per person: a new one replaces the old.
     sessions.get(userId)?.session.close('replaced')
 
@@ -70,7 +77,9 @@ export function createGateway({ secret, baseUrl, allowedOrigins, maxSessions = 2
         if (ws.readyState === ws.OPEN) ws.close(1000, why)
       },
       askAtlas: (args) => askAtlas({ baseUrl, secret, ...args }),
-      idleMs, renewMs, maxMs,
+      idleMs, renewMs,
+      // The administrator's limit (carried in the token) wins over the gateway default, but never exceeds the hard cap.
+      maxMs: maxMinutes ? Math.min(maxMinutes * 60_000, hardCapMs) : maxMs,
     })
     sessions.set(userId, { session, ws })
 

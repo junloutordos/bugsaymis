@@ -28,6 +28,12 @@ const stick = ref(true)
 
 const suggestions = computed(() => (props.suggested ?? page.props.dyna?.suggested ?? []).slice(0, 4))
 const contextLabel = computed(() => document.title.replace(/\s*[-|–].*$/, ''))
+// Screen readers hear one short line when an answer starts and the full answer once, not every streamed word.
+const announce = computed(() => {
+  const last = messages.value[messages.value.length - 1]
+  if (!last || last.role !== 'assistant') return ''
+  return last.streaming ? 'Dyna is writing an answer.' : last.content.replace(/[*_`#>|]/g, '') // no markdown symbols read aloud
+})
 const lastAssistantIndex = computed(() => { for (let i = messages.value.length - 1; i >= 0; i--) if (messages.value[i].role === 'assistant') return i; return -1 })
 
 const onScroll = () => {
@@ -45,7 +51,8 @@ defineExpose({ focus: () => composer.value?.focus() })
 <template>
   <div class="relative flex min-h-0 flex-1 flex-col">
     <DynaVoiceOverlay v-if="voice.open.value" @close="voice.open.value = false" />
-    <div ref="scroller" class="min-h-0 flex-1 overflow-y-auto px-4 py-4" role="log" aria-live="polite" aria-relevant="additions text" @scroll="onScroll">
+    <div class="sr-only" role="status" aria-live="polite">{{ announce }}</div>
+    <div ref="scroller" class="min-h-0 flex-1 overflow-y-auto px-4 py-4" role="log" @scroll="onScroll">
       <div v-if="!messages.length" class="mx-auto flex h-full max-w-md flex-col items-center justify-center text-center">
         <DynaIcon variant="chip" class="mb-3 h-12 w-12" />
         <DynaBriefingCard class="mb-6" />
@@ -60,7 +67,7 @@ defineExpose({ focus: () => composer.value?.focus() })
 
       <div v-else class="mx-auto max-w-3xl space-y-5">
         <DynaMessage
-          v-for="(m, i) in messages" :key="i" :message="m" :is-last="i === messages.length - 1"
+          v-for="(m, i) in messages" :key="m.key ?? i" :message="m" :is-last="i === messages.length - 1"
           :can-regenerate="!sending && (m.role === 'user' ? i === messages.length - 2 : i === lastAssistantIndex)"
           @regenerate="chat.regenerate()" @edit="(t) => chat.editAndResend(i, t)" @rate="(r) => chat.rate(m, r)"
           @confirm="chat.confirmAction(m, 'tap')" @cancel="chat.cancelAction(m)"

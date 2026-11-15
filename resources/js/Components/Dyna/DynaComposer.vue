@@ -49,7 +49,7 @@ onMounted(() => { if (props.autofocus) focus() })
     </div>
     <div class="flex items-end gap-2">
       <textarea
-        ref="el" v-model="text" rows="1" placeholder="Ask Dyna about Atlas…" aria-label="Message Dyna"
+        ref="el" v-model="text" rows="1" maxlength="4000" placeholder="Ask Dyna about Atlas…" aria-label="Message Dyna"
         class="max-h-44 min-h-[2.25rem] w-full resize-none border-0 bg-transparent px-2 py-1.5 text-sm text-slate-900 shadow-none placeholder:text-slate-400 focus:border-0 focus:outline-none focus:ring-0"
         @keydown="onKey"
       />
