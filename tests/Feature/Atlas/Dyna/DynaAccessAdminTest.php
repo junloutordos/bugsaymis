@@ -153,4 +153,17 @@ class DynaAccessAdminTest extends TestCase
         $this->assertFalse($employees->has($student->id));
         $this->assertFalse($employees->has($inactive->id));
     }
+
+    public function test_index_shows_the_division_name_of_employees_that_have_one(): void
+    {
+        $admin = $this->admin();
+        $division = \App\Models\Division::create(['division_name' => 'Curriculum and Instruction Division', 'status' => 'active']);
+        $member = $this->staff();
+        $member->update(['division_id' => $division->id]);
+
+        $response = $this->actingAs($admin)->get(route('dyna-access.index'))->assertOk();
+        $employees = collect($response->viewData('page')['props']['employees'])->keyBy('id');
+
+        $this->assertSame('Curriculum and Instruction Division', $employees[$member->id]['division']);
+    }
 }

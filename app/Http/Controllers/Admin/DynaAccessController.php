@@ -25,7 +25,7 @@ class DynaAccessController extends Controller
     {
         $users = User::employees()
             ->where('status', '<>', 'inactive')
-            ->with(['roles.permissions', 'division:id,name'])
+            ->with(['roles.permissions', 'division:id,division_name'])
             ->orderBy('name')
             ->get();
 
@@ -43,7 +43,7 @@ class DynaAccessController extends Controller
                 'id' => $u->id,
                 'name' => $u->name,
                 'email' => $u->email,
-                'division' => $u->division?->name,
+                'division' => $u->division?->division_name,
                 'roles' => $u->roles->pluck('name')->values(),
                 'access' => ['allowed' => $decisions[$u->id]->allowed, 'reason' => $decisions[$u->id]->reason],
                 'override' => $o ? [
