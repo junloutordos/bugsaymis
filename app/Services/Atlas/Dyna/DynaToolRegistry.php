@@ -23,6 +23,17 @@ class DynaToolRegistry
         $this->tools = collect($tools)->keyBy(fn (DynaTool $t) => $t->name())->all();
     }
 
+    public function tool(string $name): ?DynaTool
+    {
+        return $this->tools[$name] ?? $this->all[$name] ?? null;
+    }
+
+    /** @return DynaTool[] the registered tools that change data */
+    public function actionTools(): array
+    {
+        return array_values(array_filter($this->tools ?: $this->all, fn (DynaTool $t) => $t instanceof \App\Services\Atlas\Dyna\Actions\DynaActionTool));
+    }
+
     /** @return string[] */
     public function toolNames(): array
     {

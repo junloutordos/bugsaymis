@@ -33,6 +33,9 @@ class AuditLogPresenter
 
     /** Plain phrases for action codes that do not read well when auto-humanised. */
     public const PHRASES = [
+        'dyna.action.confirmed' => 'Did something through Dyna after confirming it',
+        'dyna.action.failed' => 'Asked Dyna to do something that could not be completed',
+        'dyna.action.cancelled' => 'Cancelled something Dyna had prepared',
         'dyna.access.granted' => 'Gave someone access to Dyna',
         'dyna.access.denied' => 'Blocked someone from using Dyna',
         'dyna.access.cleared' => 'Removed a Dyna access exception',

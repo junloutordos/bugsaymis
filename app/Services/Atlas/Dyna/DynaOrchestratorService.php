@@ -59,6 +59,7 @@ class DynaOrchestratorService
         $toolConfig = $tools->toBedrockToolConfig();
         $toolCallLog = [];
         $meter->record($user, 0, 0, 1);
+        app(Actions\DynaActionService::class)->forConversation($conversation->id);
 
         for ($turn = 0; $turn < self::MAX_TOOL_TURNS; $turn++) {
             $request = array_filter([
@@ -115,6 +116,10 @@ class DynaOrchestratorService
                 $output = $tools->execute($toolUse['name'], $toolUse['input'] ?? [], $user);
                 if ($emit) {
                     $emit('tool_end', ['name' => $toolUse['name']]);
+                    // An action tool prepared something for the user to confirm: hand the card to the client.
+                    if (is_array($output) && isset($output['pending_action_id'])) {
+                        $emit('action', $output);
+                    }
                 }
 
                 $toolCallLog[] = ['name' => $toolUse['name'], 'input' => $toolUse['input'] ?? [], 'result' => $output];

@@ -73,6 +73,8 @@ class AppServiceProvider extends ServiceProvider
         // DynaToolRegistry takes an array of DynaTool instances — the container can't
         // auto-wire an array constructor param by type-hint alone, so it needs an
         // explicit binding listing every registered Dyna tool.
+        // One instance per request: the orchestrator tells it which chat an action belongs to, and the action tools reuse it.
+        $this->app->singleton(\App\Services\Atlas\Dyna\Actions\DynaActionService::class);
         $this->app->singleton(DynaToolRegistry::class, function ($app) {
             return new DynaToolRegistry([
                 $app->make(GetHeadcountTool::class),
