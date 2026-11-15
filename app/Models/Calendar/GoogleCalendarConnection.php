@@ -34,4 +34,10 @@ class GoogleCalendarConnection extends Model
     {
         return $this->status === 'connected';
     }
+
+    /** api_unavailable is retried on the next sync so it heals once the Calendar API is enabled. */
+    public function canSync(): bool
+    {
+        return in_array($this->status, ['connected', 'api_unavailable'], true);
+    }
 }

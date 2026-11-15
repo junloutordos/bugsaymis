@@ -3,6 +3,7 @@
 namespace App\Jobs\Calendar;
 
 use App\Models\Calendar\GoogleCalendarConnection;
+use App\Services\Calendar\Exceptions\GoogleApiUnavailableException;
 use App\Services\Calendar\Exceptions\GoogleAuthRevokedException;
 use App\Services\Calendar\Exceptions\GoogleNotFoundException;
 use App\Services\Calendar\GoogleCalendarGateway;
@@ -42,6 +43,8 @@ class DeleteGoogleEventJob implements ShouldQueue
             // already gone
         } catch (GoogleAuthRevokedException $e) {
             $connections->markNeedsReconnect($connection, $e->getMessage());
+        } catch (GoogleApiUnavailableException $e) {
+            $connections->markApiUnavailable($connection, $e->getMessage());
         }
     }
 }

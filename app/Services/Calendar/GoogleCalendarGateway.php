@@ -3,6 +3,7 @@
 namespace App\Services\Calendar;
 
 use App\Models\Calendar\GoogleCalendarConnection;
+use App\Services\Calendar\Exceptions\GoogleApiUnavailableException;
 use App\Services\Calendar\Exceptions\GoogleAuthRevokedException;
 use App\Services\Calendar\Exceptions\GoogleNotFoundException;
 use App\Services\Calendar\Exceptions\GooglePreconditionFailedException;
@@ -122,7 +123,7 @@ class GoogleCalendarGateway
         } catch (GoogleServiceException $e) {
             throw match ($e->getCode()) {
                 401 => new GoogleAuthRevokedException($e->getMessage(), 401, $e),
-                403 => $this->isPermissionDenied($e) ? new GoogleAuthRevokedException($e->getMessage(), 403, $e) : $e,
+                403 => $this->isApiDisabled($e) ? new GoogleApiUnavailableException($e->getMessage(), 403, $e) : ($this->isPermissionDenied($e) ? new GoogleAuthRevokedException($e->getMessage(), 403, $e) : $e),
                 404 => new GoogleNotFoundException($e->getMessage(), 404, $e),
                 410 => new GoogleSyncTokenExpiredException($e->getMessage(), 410, $e),
                 412 => new GooglePreconditionFailedException($e->getMessage(), 412, $e),
@@ -142,7 +143,13 @@ class GoogleCalendarGateway
     {
         $reason = $e->getErrors()[0]['reason'] ?? null;
 
-        return in_array($reason, ['insufficientPermissions', 'forbidden', 'accessNotConfigured'], true);
+        return in_array($reason, ['insufficientPermissions', 'forbidden'], true);
+    }
+
+    /** A 403 meaning the Calendar API is switched off for our Google Cloud project (an Atlas setup issue). */
+    private function isApiDisabled(GoogleServiceException $e): bool
+    {
+        return ($e->getErrors()[0]['reason'] ?? null) === 'accessNotConfigured';
     }
 
     private function authorizedClient(GoogleCalendarConnection $c): Client

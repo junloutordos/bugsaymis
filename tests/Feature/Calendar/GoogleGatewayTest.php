@@ -4,6 +4,7 @@ namespace Tests\Feature\Calendar;
 
 use App\Models\Calendar\GoogleCalendarConnection;
 use App\Models\User;
+use App\Services\Calendar\Exceptions\GoogleApiUnavailableException;
 use App\Services\Calendar\Exceptions\GoogleAuthRevokedException;
 use App\Services\Calendar\GoogleCalendarGateway;
 use Google\Client;
@@ -63,6 +64,17 @@ class GoogleGatewayTest extends TestCase
         $events->shouldReceive('insert')->andThrow($e);
 
         $this->expectException(GoogleAuthRevokedException::class);
+
+        $this->gatewayWith($events)->insert($this->connection(), ['summary' => 'X']);
+    }
+
+    public function test_calendar_api_not_enabled_403_is_not_a_revoked_grant(): void
+    {
+        $e = new GoogleServiceException('Google Calendar API has not been used in project 1 before or it is disabled.', 403, null, [['reason' => 'accessNotConfigured', 'message' => 'x']]);
+        $events = Mockery::mock(Events::class);
+        $events->shouldReceive('insert')->andThrow($e);
+
+        $this->expectException(GoogleApiUnavailableException::class);
 
         $this->gatewayWith($events)->insert($this->connection(), ['summary' => 'X']);
     }

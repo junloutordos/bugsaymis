@@ -3,6 +3,7 @@
 namespace App\Jobs\Calendar;
 
 use App\Models\Calendar\CalendarEvent;
+use App\Services\Calendar\Exceptions\GoogleApiUnavailableException;
 use App\Services\Calendar\Exceptions\GoogleAuthRevokedException;
 use App\Services\Calendar\Exceptions\GoogleNotFoundException;
 use App\Services\Calendar\Exceptions\GooglePreconditionFailedException;
@@ -63,6 +64,10 @@ class PushEventToGoogleJob implements ShouldQueue
             $result = $this->send($google, $connection, $event, $body);
         } catch (GoogleAuthRevokedException $e) {
             $connections->markNeedsReconnect($connection, $e->getMessage());
+
+            return;
+        } catch (GoogleApiUnavailableException $e) {
+            $connections->markApiUnavailable($connection, $e->getMessage());
 
             return;
         } catch (\Throwable $e) {

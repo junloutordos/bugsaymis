@@ -7,6 +7,7 @@ use App\Models\Calendar\CalendarEvent;
 use App\Models\Calendar\GoogleCalendarConnection;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\Calendar\Exceptions\GoogleApiUnavailableException;
 use App\Services\Calendar\Exceptions\GoogleAuthRevokedException;
 use App\Services\Calendar\Exceptions\GoogleSyncTokenExpiredException;
 use App\Services\Calendar\GoogleCalendarGateway;
@@ -203,6 +204,24 @@ class GoogleSyncTest extends TestCase
         $this->sync($c);
 
         $this->assertSame('needs_reconnect', $c->fresh()->status);
+    }
+
+    public function test_api_not_enabled_flags_api_unavailable_not_needs_reconnect_and_heals_on_next_sync(): void
+    {
+        $c = $this->connect();
+        $this->mock(GoogleCalendarGateway::class, fn (MockInterface $m) => $m->shouldReceive('list')->once()->andThrow(new GoogleApiUnavailableException('Calendar API disabled')));
+
+        $this->sync($c);
+
+        $this->assertSame('api_unavailable', $c->fresh()->status);
+        $this->assertStringContainsString('Calendar API disabled', $c->fresh()->last_error);
+
+        $this->mock(GoogleCalendarGateway::class, fn (MockInterface $m) => $m->shouldReceive('list')->andReturn($this->page([])));
+
+        $this->sync($c->fresh());
+
+        $this->assertSame('connected', $c->fresh()->status);
+        $this->assertNull($c->fresh()->last_error);
     }
 
     public function test_full_sync_stops_at_2500_events(): void

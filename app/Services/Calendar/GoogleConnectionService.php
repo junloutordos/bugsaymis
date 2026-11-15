@@ -106,4 +106,11 @@ class GoogleConnectionService
     {
         $connection->forceFill(['status' => 'needs_reconnect', 'last_error' => mb_substr($why, 0, 500)])->save();
     }
+
+    /** The Calendar API is off for our Google project: not the user's fault, and a later sync retries and heals it. */
+    public function markApiUnavailable(GoogleCalendarConnection $connection, string $why): void
+    {
+        logger()->warning('Google Calendar API unavailable', ['user_id' => $connection->user_id, 'error' => mb_substr($why, 0, 300)]);
+        $connection->forceFill(['status' => 'api_unavailable', 'last_error' => mb_substr($why, 0, 500)])->save();
+    }
 }

@@ -9,7 +9,7 @@ const props = defineProps({
   events: { type: Array, default: () => [] },
   layers: { type: Array, required: true },          // [{ key, label, color, on }]
   googleEnabled: { type: Boolean, default: false },
-  googleStatus: { type: String, default: 'not_connected' }, // not_connected | connected | needs_reconnect | unavailable
+  googleStatus: { type: String, default: 'not_connected' }, // not_connected | connected | needs_reconnect | api_unavailable | unavailable
   googleLastSyncedAt: { type: String, default: null },
   syncing: { type: Boolean, default: false },
   readOnly: { type: Boolean, default: false },
@@ -77,6 +77,19 @@ const lastSynced = computed(() => {
           Google sign-in expired. Reconnect to keep your calendars in sync.
         </p>
         <AppButton v-if="!readOnly" class="mt-3" size="sm" @click="emit('connect')">Reconnect Google</AppButton>
+      </template>
+
+      <template v-else-if="googleStatus === 'api_unavailable'">
+        <p class="flex items-start gap-1.5 text-sm text-amber-700">
+          <ExclamationTriangleIcon class="mt-0.5 h-4 w-4 shrink-0" />
+          Google Calendar sync isn't available right now. Your Google account is still connected; try again shortly.
+        </p>
+        <div v-if="!readOnly" class="mt-3 flex items-center gap-2">
+          <AppButton size="sm" variant="secondary" :loading="syncing" @click="emit('sync')">
+            <ArrowPathIcon class="h-4 w-4" /> Try again
+          </AppButton>
+          <AppButton size="sm" variant="ghost" @click="emit('disconnect')">Disconnect</AppButton>
+        </div>
       </template>
 
       <template v-else>

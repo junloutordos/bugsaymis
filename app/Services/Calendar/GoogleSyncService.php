@@ -4,6 +4,7 @@ namespace App\Services\Calendar;
 
 use App\Models\Calendar\CalendarEvent;
 use App\Models\Calendar\GoogleCalendarConnection;
+use App\Services\Calendar\Exceptions\GoogleApiUnavailableException;
 use App\Services\Calendar\Exceptions\GoogleAuthRevokedException;
 use App\Services\Calendar\Exceptions\GoogleSyncTokenExpiredException;
 use App\Services\Impersonation\ImpersonationService;
@@ -25,7 +26,7 @@ class GoogleSyncService
 
     public function sync(GoogleCalendarConnection $connection): void
     {
-        if (! config('services.google_calendar.enabled') || ! $connection->isConnected() || $this->impersonation->isActive(request())) {
+        if (! config('services.google_calendar.enabled') || ! $connection->canSync() || $this->impersonation->isActive(request())) {
             return;
         }
 
@@ -38,6 +39,8 @@ class GoogleSyncService
             }
         } catch (GoogleAuthRevokedException $e) {
             $this->connections->markNeedsReconnect($connection, $e->getMessage());
+        } catch (GoogleApiUnavailableException $e) {
+            $this->connections->markApiUnavailable($connection, $e->getMessage());
         }
     }
 
@@ -78,7 +81,7 @@ class GoogleSyncService
             }
         } while ($pageToken);
 
-        $connection->forceFill(['sync_token' => $nextSyncToken, 'last_synced_at' => now(), 'last_error' => null])->save();
+        $connection->forceFill(['sync_token' => $nextSyncToken, 'last_synced_at' => now(), 'last_error' => null, 'status' => 'connected'])->save();
     }
 
     private function apply(GoogleCalendarConnection $connection, array $item): void
