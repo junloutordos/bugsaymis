@@ -54,6 +54,7 @@ use App\Services\Atlas\Dyna\Tools\GetMyDtrSummaryTool;
 use App\Services\Atlas\Dyna\Tools\GetMyApprovalsTool;
 use App\Services\Atlas\Dyna\Tools\GetMyRequestsTool;
 use App\Services\Atlas\Dyna\Tools\GetMyIpcrStatusTool;
+use App\Services\Atlas\Dyna\Tools\FindReportTool;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\Facades\Event;
@@ -122,6 +123,7 @@ class AppServiceProvider extends ServiceProvider
                 $app->make(GetMyApprovalsTool::class),
                 $app->make(GetMyRequestsTool::class),
                 $app->make(GetMyIpcrStatusTool::class),
+                $app->make(FindReportTool::class),
             ]);
         });
     }

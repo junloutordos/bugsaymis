@@ -28,21 +28,33 @@ class DynaRouteGuard
             return ['ok' => false, 'error' => "I can't open that page directly because it needs a specific record."];
         }
 
-        if (! $user->isSuperAdmin()) {
-            foreach ($route->gatherMiddleware() as $middleware) {
-                if (! is_string($middleware)) {
-                    continue;
-                }
-                if (str_starts_with($middleware, 'role:') && ! $user->hasAnyRole(explode(',', substr($middleware, 5)))) {
-                    return $cannot;
-                }
-                if (str_starts_with($middleware, 'permission:') && ! $this->hasPermissions($user, substr($middleware, 11))) {
-                    return $cannot;
-                }
-            }
+        if (! $this->permitted($user, $route)) {
+            return $cannot;
         }
 
         return ['ok' => true, 'url' => route($routeName)];
+    }
+
+    /** True when the route's own role/permission middleware would let $user in (Administrators always pass). */
+    public function permitted(User $user, LaravelRoute $route): bool
+    {
+        if ($user->isSuperAdmin()) {
+            return true;
+        }
+
+        foreach ($route->gatherMiddleware() as $middleware) {
+            if (! is_string($middleware)) {
+                continue;
+            }
+            if (str_starts_with($middleware, 'role:') && ! $user->hasAnyRole(explode(',', substr($middleware, 5)))) {
+                return false;
+            }
+            if (str_starts_with($middleware, 'permission:') && ! $this->hasPermissions($user, substr($middleware, 11))) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /** Same semantics as CheckPermission: pipe = any of, comma = all of. */

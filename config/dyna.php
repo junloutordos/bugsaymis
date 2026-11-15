@@ -51,6 +51,9 @@ return [
         'get_my_requests' => [],
         'get_my_ipcr_status' => [],
 
+        // Reports: the catalog only lists what the person's role can open (the same middleware as the page).
+        'find_report' => [],
+
         // Campus-wide analytics (MANCOM)
         'get_performance_stats' => $mancom,
         'get_requests_stats' => $mancom,
