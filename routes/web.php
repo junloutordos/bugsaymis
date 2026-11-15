@@ -609,12 +609,16 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
     
     // Date Parameters (Human Resource)
     Route::get('/hr/date-parameters', [\App\Http\Controllers\HumanResource\DateParametersController::class, 'index'])
+        ->middleware('permission:hr.schedule.manage')
         ->name('hr.date-parameters.index');
     Route::post('/hr/date-parameters', [\App\Http\Controllers\HumanResource\DateParametersController::class, 'store'])
+        ->middleware('permission:hr.schedule.manage')
         ->name('hr.date-parameters.store');
     Route::put('/hr/date-parameters/{id}', [\App\Http\Controllers\HumanResource\DateParametersController::class, 'update'])
+        ->middleware('permission:hr.schedule.manage')
         ->name('hr.date-parameters.update');
     Route::delete('/hr/date-parameters/{id}', [\App\Http\Controllers\HumanResource\DateParametersController::class, 'destroy'])
+        ->middleware('permission:hr.schedule.manage')
         ->name('hr.date-parameters.destroy');
 
     // Gate Pass (Human Resource)
@@ -748,10 +752,14 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
     Route::post('/vehicle-requests/{vehicleRequest}/fad-action', [VehicleRequestController::class, 'fadApproveInApp'])->name('vehicle-requests.fad-action');
 
     // OCD Approval Dashboards
-    Route::get('/vehicle-requests/ocd-approval', [VehicleRequestController::class, 'ocdApproval'])->name('vehicle-requests.ocd-approval');
-    Route::post('/vehicle-requests/{vehicleRequest}/ocd-action', [VehicleRequestController::class, 'approveByOCDInApp'])->name('vehicle-requests.ocd-action');
-    Route::get('/facility-requests/ocd-approval', [\App\Http\Controllers\FacilityRequestController::class, 'ocdApproval'])->name('facility-requests.ocd-approval');
-    Route::post('/facility-requests/{facilityRequest}/ocd-action', [\App\Http\Controllers\FacilityRequestController::class, 'ocdAction'])->name('facility-requests.ocd-action');
+    Route::get('/vehicle-requests/ocd-approval', [VehicleRequestController::class, 'ocdApproval'])->middleware('role:OCD|Administrator')
+        ->name('vehicle-requests.ocd-approval');
+    Route::post('/vehicle-requests/{vehicleRequest}/ocd-action', [VehicleRequestController::class, 'approveByOCDInApp'])->middleware('role:OCD|Administrator')
+        ->name('vehicle-requests.ocd-action');
+    Route::get('/facility-requests/ocd-approval', [\App\Http\Controllers\FacilityRequestController::class, 'ocdApproval'])->middleware('role:Administrator')
+        ->name('facility-requests.ocd-approval');
+    Route::post('/facility-requests/{facilityRequest}/ocd-action', [\App\Http\Controllers\FacilityRequestController::class, 'ocdAction'])->middleware('role:Administrator')
+        ->name('facility-requests.ocd-action');
     Route::get('/hr/gatepass/ocd-approval', [\App\Http\Controllers\HumanResource\GatePassController::class, 'ocdApproval'])->name('gatepass.ocd-approval');
     Route::post('/hr/gatepass/{id}/ocd-action', [\App\Http\Controllers\HumanResource\GatePassController::class, 'approveByOCDInApp'])->name('gatepass.ocd-action');
 
@@ -1160,7 +1168,8 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
     Route::put('/job-requests/{itJobRequest}/update', [ITJobRequestController::class, 'update'])
     ->name('job-requests.update');
 
-    Route::get('/ict-equipments', [ICTEquipmentController::class, 'index'])->name('ict-equipments.index');
+    Route::get('/ict-equipments', [ICTEquipmentController::class, 'index'])->middleware('permission:it.equipment.view|it.equipment.manage')
+        ->name('ict-equipments.index');
     Route::get('/atlas-sentinel/health-dashboard', [ICTEquipmentController::class, 'healthDashboard'])
         ->middleware('permission:it.equipment.view')
         ->name('atlas-sentinel.health-dashboard');
@@ -1201,19 +1210,23 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
     Route::post('/atlas-sentinel/backups/{schedule}/run-now', [\App\Http\Controllers\AtlasSentinelBackupController::class, 'runNow'])
         ->middleware('permission:it.equipment.manage')
         ->name('atlas-sentinel.backups.run-now');
-    Route::post('/ict-equipments', [ICTEquipmentController::class, 'store'])->name('ict-equipments.store');
+    Route::post('/ict-equipments', [ICTEquipmentController::class, 'store'])->middleware('permission:it.equipment.manage')
+        ->name('ict-equipments.store');
     Route::put('/ict-equipments/{ictEquipment}', [ICTEquipmentController::class, 'update'])
-    ->name('ict-equipments.update');
+    ->middleware('permission:it.equipment.manage')
+        ->name('ict-equipments.update');
 
     // Delete ICT Equipment
     Route::delete('/ict-equipments/{ictEquipment}', [ICTEquipmentController::class, 'destroy'])
+        ->middleware('permission:it.equipment.manage')
         ->name('ict-equipments.destroy');
 
     Route::get('/equipment/{ictEquipment}', [ICTEquipmentController::class, 'publicShow'])
         ->name('equipment.public.show');
     Route::get('/equipment/{ictEquipment}/qr', [ICTEquipmentController::class, 'qrCode'])
         ->name('equipment.qr');
-    Route::post('/ict-equipments/report/generate', [ICTEquipmentController::class, 'generateReport'])->name('ict-equipments.report.generate');
+    Route::post('/ict-equipments/report/generate', [ICTEquipmentController::class, 'generateReport'])->middleware('permission:it.equipment.view|it.equipment.manage')
+        ->name('ict-equipments.report.generate');
 
     Route::post('/ict-equipments/enrollment-token', [ICTEquipmentController::class, 'generateEnrollmentToken'])
         ->middleware('permission:it.equipment.manage')
@@ -1285,17 +1298,25 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
         ->name('computer-labs.update-seat');
 
     // PMS History routes
-    Route::post('/ict-pms-history', [ICTPMSHistoryController::class, 'store'])->name('ict-pms-history.store');
+    Route::post('/ict-pms-history', [ICTPMSHistoryController::class, 'store'])->middleware('permission:it.equipment.manage')
+        ->name('ict-pms-history.store');
 
-    Route::get('/ict-pms', [PMSController::class, 'index'])->name('ict-pms.index');
-    Route::post('/ict-pms', [PMSController::class, 'store'])->name('ict-pms.store');
-    Route::get('/ict-pms/{id}', [PMSController::class, 'show'])->name('ict-pms.show');
-    Route::put('/ict-pms/{pms}', [PMSController::class, 'update'])->name('ict-pms.update');
-    Route::delete('/ict-pms/{pms}', [PMSController::class, 'destroy'])->name('ict-pms.destroy');
+    Route::get('/ict-pms', [PMSController::class, 'index'])->middleware('permission:it.equipment.view|it.equipment.manage')
+        ->name('ict-pms.index');
+    Route::post('/ict-pms', [PMSController::class, 'store'])->middleware('permission:it.equipment.manage')
+        ->name('ict-pms.store');
+    Route::get('/ict-pms/{id}', [PMSController::class, 'show'])->middleware('permission:it.equipment.view|it.equipment.manage')
+        ->name('ict-pms.show');
+    Route::put('/ict-pms/{pms}', [PMSController::class, 'update'])->middleware('permission:it.equipment.manage')
+        ->name('ict-pms.update');
+    Route::delete('/ict-pms/{pms}', [PMSController::class, 'destroy'])->middleware('permission:it.equipment.manage')
+        ->name('ict-pms.destroy');
 
     // Assign multiple equipment to PMS
-    Route::post('/ict-pms/{pmsId}/assign-equipments', [PMSController::class, 'assignEquipments'])->name('ict-pms.assign-equipments');
-    Route::get('/ict-pms/{pms}/equipments', [PMSController::class, 'showEquipments'])->name('ict-pms.show-equipments');
+    Route::post('/ict-pms/{pmsId}/assign-equipments', [PMSController::class, 'assignEquipments'])->middleware('permission:it.equipment.manage')
+        ->name('ict-pms.assign-equipments');
+    Route::get('/ict-pms/{pms}/equipments', [PMSController::class, 'showEquipments'])->middleware('permission:it.equipment.view|it.equipment.manage')
+        ->name('ict-pms.show-equipments');
     
     // Vehicles & Facilities management
     Route::middleware('permission:vehicles.manage')->group(function () {
@@ -1312,7 +1333,8 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
         Route::delete('/facilities/{facility}', [FacilityController::class, 'destroy'])->name('facilities.destroy');
     });
 
-    Route::post('/ict-pms-history', [ICTPMSHistoryController::class, 'store'])->name('ict-pms-history.store');
+    Route::post('/ict-pms-history', [ICTPMSHistoryController::class, 'store'])->middleware('permission:it.equipment.manage')
+        ->name('ict-pms-history.store');
 
     /*
     |--------------------------------------------------------------------------
@@ -1806,14 +1828,18 @@ Route::middleware(['auth'])->prefix('hr/face-enrollment')->name('hr.face-enrollm
 // Library statistics printable report
 Route::middleware('auth')->get('/library/statistics/report', [\App\Http\Controllers\LibraryAttendanceController::class, 'report'])->name('library.statistics.report');
     // Students CRUD (Registrar / public admin may use)
-    Route::get('/students', [\App\Http\Controllers\StudentController::class, 'index'])->name('students.index');
-    Route::get('/students/export', [\App\Http\Controllers\StudentController::class, 'export'])->name('students.export');
-    Route::get('/students/export/count', [\App\Http\Controllers\StudentController::class, 'exportCount'])->name('students.export.count');
+    Route::get('/students', [\App\Http\Controllers\StudentController::class, 'index'])->middleware('role:Administrator|Registrar')
+        ->name('students.index');
+    Route::get('/students/export', [\App\Http\Controllers\StudentController::class, 'export'])->middleware('role:Administrator|Registrar')
+        ->name('students.export');
+    Route::get('/students/export/count', [\App\Http\Controllers\StudentController::class, 'exportCount'])->middleware('role:Administrator|Registrar')
+        ->name('students.export.count');
     Route::get('/students/{id}', [\App\Http\Controllers\StudentController::class, 'show'])->whereNumber('id')->name('students.show');
     Route::get('/students/{id}/id-card', [\App\Http\Controllers\StudentController::class, 'idCard'])->name('students.id-card');
     Route::get('/students/create', [\App\Http\Controllers\StudentController::class, 'create'])->name('students.create');
     Route::post('/students', [\App\Http\Controllers\StudentController::class, 'store'])->name('students.store');
-    Route::get('/students/{id}/edit', [\App\Http\Controllers\StudentController::class, 'edit'])->name('students.edit');
+    Route::get('/students/{id}/edit', [\App\Http\Controllers\StudentController::class, 'edit'])->middleware('role:Administrator|Registrar')
+        ->name('students.edit');
     Route::put('/students/{id}', [\App\Http\Controllers\StudentController::class, 'update'])->name('students.update');
     Route::delete('/students/{id}', [\App\Http\Controllers\StudentController::class, 'destroy'])->name('students.destroy');
     Route::get('/students/{id}/photo', [\App\Http\Controllers\StudentController::class, 'proxyPhoto'])->name('students.photo');

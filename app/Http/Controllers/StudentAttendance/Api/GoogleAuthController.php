@@ -183,7 +183,7 @@ class GoogleAuthController extends Controller
         $studentModel = Student::find($student->id);
 
         $studentModel->tokens()->where('name', $deviceName)->delete();
-        $token = $studentModel->createToken($deviceName, ['mobile'])->plainTextToken;
+        $token = $studentModel->createToken($deviceName, ['mobile'], now()->addDays(90))->plainTextToken;
 
         return response()->json([
             'token'      => $token,
