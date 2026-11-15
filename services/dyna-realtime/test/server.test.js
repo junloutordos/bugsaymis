@@ -32,8 +32,8 @@ async function boot(over = {}) {
   await new Promise((r) => gateway.server.listen(0, r))
   return { gateway, novas, port: gateway.server.address().port }
 }
-const open = (port, tok, origin = 'https://mis.example') => new Promise((resolve) => {
-  const ws = new WebSocket(`ws://localhost:${port}/ws?token=${tok}`, { headers: { Origin: origin } })
+const open = (port, tok, origin = 'https://mis.example', path = '/ws') => new Promise((resolve) => {
+  const ws = new WebSocket(`ws://localhost:${port}${path}?token=${tok}`, { headers: { Origin: origin } })
   const frames = []
   ws.on('message', (d, isBinary) => frames.push(isBinary ? d : d.toString()))
   ws.on('open', () => resolve({ ws, frames, status: 'open' }))
@@ -101,5 +101,13 @@ test('the gateway refuses new sessions when it is full', async () => {
   const a = await open(port, token(1))
   assert.equal((await open(port, token(2))).status, 503)
   a.ws.close()
+  gateway.close()
+})
+
+test('the public path /dyna-ws works too, so the load balancer can forward it unchanged', async () => {
+  const { gateway, port } = await boot()
+  const c = await open(port, token(7), 'https://mis.example', '/dyna-ws')
+  assert.equal(c.status, 'open')
+  c.ws.close()
   gateway.close()
 })

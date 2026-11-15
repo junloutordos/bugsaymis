@@ -40,7 +40,8 @@ export function createGateway({ secret, baseUrl, allowedOrigins, maxSessions = 2
 
   server.on('upgrade', (req, socket, head) => {
     const url = new URL(req.url, 'http://gateway')
-    if (url.pathname !== '/ws') return refuse(socket, 404, 'Not Found')
+    // /dyna-ws is the public path the load balancer forwards unchanged; /ws is the same endpoint for local use.
+    if (url.pathname !== '/ws' && url.pathname !== '/dyna-ws') return refuse(socket, 404, 'Not Found')
     if (!allowedOrigins.includes(req.headers.origin)) return refuse(socket, 403, 'Forbidden')
 
     let claims
