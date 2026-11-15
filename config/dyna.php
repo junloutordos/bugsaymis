@@ -70,6 +70,8 @@ return [
         'comment_on_software_request' => [],
         'update_software_request_status' => ['permissions' => ['software-requests.manage']],
         // Error reports: anyone looks up their own; only the MIS team sees the queue (checked inside) or updates reports.
+        // Document Tracking: the same visibility rule as the list (DocumentVisibility).
+        'get_documents' => [],
         'get_error_reports' => [],
         'update_error_report' => ['permissions' => ['error-reports.manage']],
 
