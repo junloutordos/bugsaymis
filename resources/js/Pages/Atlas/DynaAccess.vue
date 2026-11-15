@@ -10,7 +10,7 @@ import AppSelect from '@/Components/AppSelect.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import SearchInput from '@/Components/SearchInput.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
-import { confirmThen } from '@/composables/useConfirm'
+import { confirmThen } from '@/Composables/useConfirm'
 import { UserGroupIcon } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
