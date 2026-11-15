@@ -50,7 +50,9 @@ class HelpKnowledgeToolsTest extends TestCase
 
         $result = app(SearchHelpTool::class)->execute($plain, ['query' => 'dyna access grant block limit']);
 
-        $this->assertSame(['note' => 'No help article covers this yet for your account.'], $result);
+        // Relevant public articles may still come back; the Administrator-only one must not.
+        $slugs = array_column($result['articles'] ?? [], 'slug');
+        $this->assertNotContains('dyna-access', $slugs);
     }
 
     public function test_search_help_shows_the_admin_article_to_an_administrator(): void
