@@ -7,8 +7,8 @@
 # 1. IAM: the app's task role (crcmisECSTaskRole, policy DynaBedrockAccess) allows foundation models in us-east-1 only, but the
 #    "us." inference profile of an OpenAI model can route to us-east-2 and us-west-2 as well, where calls would be denied at random.
 #    This adds exactly those two foundation-model ARNs for the chosen model. Nothing is removed.
-# 2. Task definition: registers a NEW revision of crcmis-prod with BEDROCK_DYNA_MODEL_ID. The running service is not touched; the
-#    next deploy picks the revision up (and it is also when the Dyna code that reads this setting goes live).
+# 2. Task definition: use wire-dyna-prod-env.sh for this part (it starts from the running definition and rolls the service). A side
+#    revision registered here is dropped by the next GitHub deploy, which builds from the definition the service is running.
 # Meeting minutes, error/software-request triage and teacher remarks keep using BEDROCK_INFERENCE_PROFILE_ID (Nova Pro).
 set -euo pipefail
 APPLY=0; MODEL="us.openai.gpt-6-sol"

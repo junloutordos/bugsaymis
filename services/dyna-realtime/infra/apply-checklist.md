@@ -13,7 +13,7 @@ Filipino speech well enough.
    `/dyna-ws*` listener rule, the image, the Fargate service, and a new revision of the `crcmis-prod` task definition
    carrying `DYNA_REALTIME_SECRET` and `DYNA_REALTIME_URL` (the running service is not updated, so nothing restarts).
    Steps are idempotent and can be run one at a time with `--only <step>`.
-2. **Deploy the code** the normal way (push to main). The deploy builds from the latest `crcmis-prod` revision, so it
+2. **Deploy the code** the normal way (push to main), then run `bash wire-dyna-prod-env.sh --apply` to add the Dyna settings to the live service (the deploy builds from the RUNNING definition, so side revisions are dropped). Previously: it
    picks up the two Dyna settings and runs the new migrations.
 3. Nothing to change on the ALB idle timeout: the gateway sends a WebSocket ping every 25 s, which keeps quiet
    connections open through the 60 s limit.

@@ -5,8 +5,8 @@
 #   bash apply.sh --apply --only <step>[,<step>]   steps: ecr logs role secret sg tg rule image service laravel
 #
 # Not covered (done by hand, owned elsewhere): the Cloudflare WAF skip rule and WebSockets setting (OED account).
-# The "laravel" step only registers a NEW REVISION of the crcmis-prod task definition with the two Dyna variables; it does
-# not update the running service, so nothing restarts. The next normal deploy (which builds from the latest revision) picks it up.
+# NOTE: do NOT use the "laravel" step. The GitHub deploy builds from the task definition the service is RUNNING, not the latest
+# revision, so a side revision is dropped. Use wire-dyna-prod-env.sh instead (it registers AND rolls the service).
 set -euo pipefail
 
 APPLY=0; ONLY=""
@@ -85,7 +85,8 @@ if want service; then say "9. ECS service $SERVICE (Fargate, 1 task, private sub
       --network-configuration "awsvpcConfiguration={subnets=[${SUBNETS// /,}],securityGroups=[$SG_ID],assignPublicIp=DISABLED}" \
       --load-balancers "targetGroupArn=$TG_ARN,containerName=dyna-realtime,containerPort=8090" --health-check-grace-period-seconds 30; fi; fi
 
-if want laravel; then say "10. crcmis-prod: register a new task definition revision with DYNA_REALTIME_SECRET and DYNA_REALTIME_URL (service NOT updated)"
+if want laravel; then echo "step 10 is superseded by wire-dyna-prod-env.sh (see the note at the top)"; else :; fi
+if false; then say "10. crcmis-prod: register a new task definition revision with DYNA_REALTIME_SECRET and DYNA_REALTIME_URL (service NOT updated)"
   if [ $APPLY -eq 1 ]; then
     NEW=$(aws ecs describe-task-definition --task-definition crcmis-prod --query taskDefinition --output json | jq --arg url "$PUBLIC_WS_URL" --arg secretArn "arn:aws:ssm:$REGION:$ACCOUNT:parameter$SECRET_PARAM" '
       del(.taskDefinitionArn,.revision,.status,.requiresAttributes,.compatibilities,.registeredAt,.registeredBy)
