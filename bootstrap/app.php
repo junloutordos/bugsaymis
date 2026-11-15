@@ -42,6 +42,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role'          => \App\Http\Middleware\RoleMiddleware::class,
             'permission'    => \App\Http\Middleware\CheckPermission::class,
+            'dyna.access'   => \App\Http\Middleware\EnsureDynaAccess::class,
             'hazard.access' => \App\Http\Middleware\EnsureHazardAccess::class,
             'no-self-approval' => \App\Http\Middleware\NoSelfApproval::class,
             'pshs.email'    => \App\Http\Middleware\EnsurePshsEmail::class,

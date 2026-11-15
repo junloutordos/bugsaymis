@@ -9,4 +9,16 @@ final class DynaAccessDecision
         public readonly bool $allowed,
         public readonly string $reason,
     ) {}
+
+    /** Plain-language refusal shown to the person (empty when allowed). */
+    public function message(): string
+    {
+        if ($this->allowed) {
+            return '';
+        }
+
+        return $this->reason === 'disabled'
+            ? 'Dyna is switched off right now.'
+            : "Dyna isn't enabled for your account. Ask an administrator.";
+    }
 }

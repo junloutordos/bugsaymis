@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\Atlas\Dyna\DynaAccess;
 use App\Services\Atlas\Dyna\DynaGoogleClientFactory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -28,8 +29,9 @@ class DynaAuthController extends Controller
             throw ValidationException::withMessages(['email' => ['The provided credentials are incorrect.']]);
         }
 
-        if (! $user->hasPermission('atlas.dyna.access')) {
-            return response()->json(['message' => 'This account does not have Dyna access.'], 403);
+        $decision = app(DynaAccess::class)->decide($user);
+        if (! $decision->allowed) {
+            return response()->json(['message' => $decision->message()], 403);
         }
 
         $user->tokens()->where('name', $validated['device_name'])->delete();
@@ -64,8 +66,9 @@ class DynaAuthController extends Controller
             return response()->json(['message' => 'No Atlas Account found for this Google account.'], 404);
         }
 
-        if (! $user->hasPermission('atlas.dyna.access')) {
-            return response()->json(['message' => 'This account does not have Dyna access.'], 403);
+        $decision = app(DynaAccess::class)->decide($user);
+        if (! $decision->allowed) {
+            return response()->json(['message' => $decision->message()], 403);
         }
 
         $user->tokens()->where('name', $validated['device_name'])->delete();
