@@ -221,7 +221,7 @@ export function useDynaVoice() {
 
   const label = computed(() => ({
     idle: 'Tap the mic to talk', connecting: 'Connecting…', listening: 'Listening', thinking: 'Thinking', speaking: 'Speaking',
-    confirming: 'Waiting for your confirmation', muted: 'Muted', error: error.value || 'Voice stopped', reconnecting: 'Reconnecting…',
+    confirming: 'Waiting for your confirmation', muted: 'Muted', error: 'Voice stopped', reconnecting: 'Reconnecting…', // the reason is shown once, in red, under the orb
   })[shown.value])
 
   return { state, shown, awaiting, error, muted, captionsOn, micLevel, outLevel, liveCaption, open, active, label, start, stop, toggleMute, interrupt, resolveAction }
