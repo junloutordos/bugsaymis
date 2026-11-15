@@ -28,6 +28,12 @@ return [
         // Knowledge tools: open to every Dyna user; the help search itself filters by what the user may open.
         'search_help' => [],
         'explain_module' => [],
+        'navigate_to_page' => [],
+
+        // Actions. create_reminder only touches the user's own calendar. Leave is prepared, never filed: filing
+        // carries the signer's PIN, so the person finishes it in the normal form.
+        'create_reminder' => [],
+        'prepare_leave_application' => ['permissions' => ['hr.leave.file']],
 
         // Campus-wide analytics (MANCOM)
         'get_performance_stats' => $mancom,

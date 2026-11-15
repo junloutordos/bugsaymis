@@ -228,7 +228,7 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { Head, useForm } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import DigitalSignaturePin from '@/Components/DigitalSignaturePin.vue'
@@ -371,6 +371,27 @@ const selectOtherPurpose = (code) => {
   form.leave_details         = ''
   form.leave_details_specify = ''
 }
+
+// Opened by Dyna as ?dyna_type=VL&dyna_dates=2026-12-01,2026-12-02&dyna_reason=...
+// Prefill only: the person reviews the form, signs with their PIN and submits it themselves.
+onMounted(() => {
+  const q = new URLSearchParams(window.location.search)
+  const code = q.get('dyna_type')
+  if (code && typeByCode.value[code]) {
+    if (otherPurposeOptions.some((o) => o.code === code)) {
+      selectedCode.value = '__other__'
+      otherPurposeCode.value = code
+    } else {
+      selectedCode.value = code
+    }
+    form.leave_type_id = typeByCode.value[code].id
+  }
+  for (const d of (q.get('dyna_dates') || '').split(',')) {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(d) && !selectedDates.value.includes(d)) selectedDates.value.push(d)
+  }
+  const reason = q.get('dyna_reason')
+  if (reason) form.reason = reason.slice(0, 1000)
+})
 
 const activeCode = computed(() => {
   if (selectedCode.value === '__other__') return otherPurposeCode.value

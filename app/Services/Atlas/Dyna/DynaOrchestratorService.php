@@ -120,6 +120,9 @@ class DynaOrchestratorService
                     if (is_array($output) && isset($output['pending_action_id'])) {
                         $emit('action', $output);
                     }
+                    if (is_array($output) && isset($output['navigate'])) {
+                        $emit('navigate', $output['navigate']);
+                    }
                 }
 
                 $toolCallLog[] = ['name' => $toolUse['name'], 'input' => $toolUse['input'] ?? [], 'result' => $output];
