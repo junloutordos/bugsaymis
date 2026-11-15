@@ -11,10 +11,60 @@ class DynaToolRegistry
     /** @var array<string, DynaTool> */
     private array $tools;
 
+    /** Set on forUser() copies: the user the copy was filtered for, and the full tool set it came from. */
+    private ?int $scopedTo = null;
+
+    /** @var array<string, DynaTool> */
+    private array $all = [];
+
     /** @param DynaTool[] $tools */
     public function __construct(array $tools)
     {
         $this->tools = collect($tools)->keyBy(fn (DynaTool $t) => $t->name())->all();
+    }
+
+    /** @return string[] */
+    public function toolNames(): array
+    {
+        return array_keys($this->tools);
+    }
+
+    /** True when $user may use the named tool, per config/dyna.php (missing entry = denied). */
+    public function allows(User $user, string $name): bool
+    {
+        $entry = config('dyna.tool_access.'.$name);
+
+        if (! is_array($entry)) {
+            return false;
+        }
+
+        if ($user->isSuperAdmin()) {
+            return true;
+        }
+
+        $permissions = $entry['permissions'] ?? [];
+        $roles = $entry['roles'] ?? [];
+
+        if (! $permissions && ! $roles) {
+            return true;
+        }
+
+        return ($permissions && $user->hasAnyPermission($permissions))
+            || ($roles && $user->hasAnyRole($roles));
+    }
+
+    /**
+     * A copy holding only the tools $user may use. The model never sees the rest, and execute()
+     * on the copy still re-checks, so a made-up or remembered tool name cannot run.
+     */
+    public function forUser(User $user): self
+    {
+        $copy = new self([]);
+        $copy->tools = collect($this->tools)->filter(fn (DynaTool $t) => $this->allows($user, $t->name()))->all();
+        $copy->scopedTo = $user->id;
+        $copy->all = $this->tools;
+
+        return $copy;
     }
 
     public function toBedrockToolConfig(): array
@@ -32,8 +82,16 @@ class DynaToolRegistry
 
     public function execute(string $name, array $input, User $user): array
     {
+        if ($this->scopedTo !== null && ! isset($this->tools[$name]) && isset($this->all[$name])) {
+            return ['error' => "This isn't available for your role."];
+        }
+
         if (! isset($this->tools[$name])) {
             throw new \InvalidArgumentException("Unknown Dyna tool: {$name}");
+        }
+
+        if ($this->scopedTo !== null && ! $this->allows($user, $name)) {
+            return ['error' => "This isn't available for your role."];
         }
 
         try {

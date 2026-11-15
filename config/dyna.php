@@ -1,0 +1,52 @@
+<?php
+
+/*
+|--------------------------------------------------------------------------
+| Dyna tool access
+|--------------------------------------------------------------------------
+|
+| Which accounts may use each tool. A user qualifies when they are an Administrator, hold ANY listed
+| permission, or hold ANY listed role. An entry with no permissions and no roles is open to every Dyna
+| user (help/navigation tools). A tool missing from this file is DENIED, and a test fails until it is added.
+|
+| The MANCOM tools keep exactly the audience they had before Dyna opened to all employees: the roles that
+| held atlas.dyna.access. Tools that already check a specific permission inside execute() list it here too.
+*/
+
+$mancom = ['roles' => ['Administrator', 'OCD', 'DivisionChief', 'CID Chief']];
+$campusLeaders = ['roles' => ['Administrator', 'OCD']];
+
+return [
+    'tool_access' => [
+        // Campus-wide analytics (MANCOM)
+        'get_performance_stats' => $mancom,
+        'get_requests_stats' => $mancom,
+        'get_satisfaction_stats' => $mancom,
+        'get_academics_stats' => $mancom,
+        'get_recruitment_stats' => $mancom,
+        'get_finance_stats' => $mancom,
+        'get_operations_stats' => $mancom,
+        'get_attention_items' => $mancom,
+        'get_division_scorecard' => $mancom,
+        'get_enrollment_status_breakdown' => $mancom,
+        'get_gate_attendance_trend' => $mancom,
+        'get_library_stats' => $mancom,
+        'get_competitions_stats' => $mancom,
+        'get_homeroom_attendance_summary' => $mancom,
+        'get_class_schedule' => $mancom,
+
+        // Tools that already restrict to Administrator/OCD inside execute()
+        'get_headcount' => $campusLeaders,
+        'get_leave_trends' => $campusLeaders,
+        'get_faculty_load_distribution' => $campusLeaders,
+        'get_class_record_compliance' => $campusLeaders,
+        'get_teacher_attendance_stats' => $campusLeaders,
+
+        // Tools gated by a specific permission inside execute()
+        'get_employee_info' => ['permissions' => ['hr.employees.manage']],
+        'get_employee_full_profile' => ['permissions' => ['hr.employees.manage']],
+        'get_discipline_case_stats' => ['permissions' => ['discipline.view']],
+        'get_student_info' => ['permissions' => ['students.enrollment.view', 'discipline.view']],
+        'get_student_full_profile' => ['permissions' => ['students.enrollment.view']],
+    ],
+];
