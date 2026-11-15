@@ -18,6 +18,7 @@ class DynaAccess
     {
         return $this->evaluate(
             $user,
+            (bool) DynaSetting::get('enabled', true),
             DynaAccessOverride::where('user_id', $user->id)->first(),
             fn () => $user->hasPermission('atlas.dyna.access'),
         );
@@ -33,19 +34,21 @@ class DynaAccess
     public function decideMany($users): array
     {
         $overrides = DynaAccessOverride::whereIn('user_id', $users->pluck('id'))->get()->keyBy('user_id');
+        $enabled = (bool) DynaSetting::get('enabled', true); // once, not once per employee
 
         return $users->mapWithKeys(fn (User $u) => [
             $u->id => $this->evaluate(
                 $u,
+                $enabled,
                 $overrides->get($u->id),
                 fn () => $u->roles->contains(fn ($r) => $r->permissions->contains('name', 'atlas.dyna.access')),
             ),
         ])->all();
     }
 
-    private function evaluate(User $user, ?DynaAccessOverride $override, \Closure $hasRoleGrant): DynaAccessDecision
+    private function evaluate(User $user, bool $enabled, ?DynaAccessOverride $override, \Closure $hasRoleGrant): DynaAccessDecision
     {
-        if (! DynaSetting::get('enabled', true)) {
+        if (! $enabled) {
             return new DynaAccessDecision(false, 'disabled');
         }
 

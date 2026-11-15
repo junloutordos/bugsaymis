@@ -115,16 +115,19 @@ class DynaActionService
     /** @return array{status:string} */
     public function cancel(User $user, string $id): array
     {
-        $pending = DynaPendingAction::where('user_id', $user->id)->findOrFail($id);
+        // Same row lock as confirm(): a cancel that races a confirm must not mark a committed action "cancelled".
+        return DB::transaction(function () use ($user, $id) {
+            $pending = DynaPendingAction::where('user_id', $user->id)->lockForUpdate()->findOrFail($id);
 
-        if ($pending->status !== 'pending') {
-            return ['status' => $pending->status];
-        }
+            if ($pending->status !== 'pending') {
+                return ['status' => $pending->status];
+            }
 
-        $pending->update(['status' => 'cancelled']);
-        $this->audit('dyna.action.cancelled', $pending, null, null);
+            $pending->update(['status' => 'cancelled']);
+            $this->audit('dyna.action.cancelled', $pending, null, null);
 
-        return ['status' => 'cancelled'];
+            return ['status' => 'cancelled'];
+        });
     }
 
     /** Approvals/money/signatures need a tap always; a spoken or automatic confirm needs the user's own setting. */

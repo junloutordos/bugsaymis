@@ -10,6 +10,7 @@ use App\Services\Atlas\Dyna\DynaAccess;
 use App\Services\Atlas\Dyna\DynaBriefing;
 use App\Services\Atlas\Dyna\DynaCapReachedException;
 use App\Services\Atlas\Dyna\DynaOrchestratorService;
+use App\Services\Atlas\Dyna\DynaUsageMeter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +25,7 @@ class DynaWebController extends Controller
     public function __construct(
         private readonly DynaOrchestratorService $orchestrator,
         private readonly DynaAccess $access,
+        private readonly DynaUsageMeter $meter,
     ) {}
 
     public function index(Request $request)
@@ -45,9 +47,11 @@ class DynaWebController extends Controller
     {
         $data = $this->validated($request);
         $user = $request->user();
-        $conversation = $this->conversationFor($user, $data);
 
         try {
+            // Check the limit first, so a refused question never leaves an empty chat in the history.
+            $this->meter->assertCanAsk($user);
+            $conversation = $this->conversationFor($user, $data);
             $answer = $this->orchestrator->reply($user, $conversation, $data['message'], $data['page_context'] ?? null);
         } catch (DynaCapReachedException $e) {
             return response()->json(['message' => $e->getMessage()], 429);
@@ -60,14 +64,13 @@ class DynaWebController extends Controller
     {
         $data = $this->validated($request);
         $user = $request->user();
-        $conversation = $this->conversationFor($user, $data);
 
         // Release the session lock so a long answer never blocks the user's other tabs, and keep going if the browser
         // disconnects (Stop, a closed tab) so the answer is still saved instead of leaving a question with no reply.
         $request->session()->save();
         ignore_user_abort(true);
 
-        return response()->stream(function () use ($user, $conversation, $data) {
+        return response()->stream(function () use ($user, $data) {
             $send = function (string $event, array $payload) {
                 echo "event: {$event}\ndata: ".json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)."\n\n";
                 if (ob_get_level() > 0) {
@@ -76,15 +79,18 @@ class DynaWebController extends Controller
                 flush();
             };
 
-            $send('conversation', ['id' => $conversation->id]);
+            $conversation = null;
 
             try {
+                $this->meter->assertCanAsk($user);
+                $conversation = $this->conversationFor($user, $data);
+                $send('conversation', ['id' => $conversation->id]);
                 $message = $this->orchestrator->replyStreaming($user, $conversation, $data['message'], $data['page_context'] ?? null, $send);
                 $send('done', ['message_id' => $message->id]);
             } catch (DynaCapReachedException $e) {
                 $send('error', ['message' => $e->getMessage()]);
             } catch (\Throwable $e) {
-                Log::error('Dyna stream failed', ['user_id' => $user->id, 'conversation_id' => $conversation->id, 'exception' => $e]);
+                Log::error('Dyna stream failed', ['user_id' => $user->id, 'conversation_id' => $conversation?->id, 'exception' => $e]);
                 $send('error', ['message' => "Dyna couldn't answer right now. Please try again in a moment."]);
             }
         }, 200, [
@@ -98,10 +104,11 @@ class DynaWebController extends Controller
     public function briefing(Request $request, DynaBriefing $briefing): JsonResponse
     {
         $user = $request->user();
-        $visible = $briefing->visibleTo($user);
-        $data = $visible ? $briefing->for($user) : ['greeting' => $briefing->for($user)['greeting'], 'signals' => []];
+        $enabled = $briefing->enabled($user);
+        $data = $enabled ? $briefing->for($user) : ['greeting' => '', 'signals' => []];
+        $visible = $enabled && $briefing->visibleTo($user, $data);
 
-        return response()->json(['visible' => $visible] + $data);
+        return response()->json(['visible' => $visible, 'enabled' => $enabled, 'greeting' => $data['greeting'], 'signals' => $visible ? $data['signals'] : []]);
     }
 
     public function briefingSeen(Request $request): JsonResponse

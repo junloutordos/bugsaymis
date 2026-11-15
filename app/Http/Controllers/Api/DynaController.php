@@ -22,6 +22,12 @@ class DynaController extends Controller
 
         $user = $request->user();
 
+        try {
+            app(\App\Services\Atlas\Dyna\DynaUsageMeter::class)->assertCanAsk($user);
+        } catch (DynaCapReachedException $e) {
+            return response()->json(['message' => $e->getMessage()], 429);
+        }
+
         if (! empty($validated['conversation_id'])) {
             $conversation = DynaConversation::where('user_id', $user->id)
                 ->findOrFail($validated['conversation_id']);

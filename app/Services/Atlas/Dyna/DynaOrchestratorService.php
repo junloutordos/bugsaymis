@@ -45,6 +45,7 @@ class DynaOrchestratorService
 
         $client = $this->clientFactory->make();
         $messages = $this->historyAsBedrockMessages($conversation);
+        $conversation->touch(); // a chat continued today belongs at the top of the history
         $messages[] = ['role' => 'user', 'content' => [['text' => $userMessage]]];
 
         DynaMessage::create([

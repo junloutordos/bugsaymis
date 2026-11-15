@@ -17,7 +17,9 @@ class DynaUsageMeter
         $used = (int) DynaUsage::where('user_id', $user->id)->whereDate('date', today())->value('questions');
 
         if ($used >= $cap) {
-            throw new DynaCapReachedException("You've reached today's Dyna limit ({$cap} questions). It resets at midnight.");
+            throw new DynaCapReachedException($cap === 0
+                ? 'Your Dyna limit is 0 questions a day. Ask an administrator if you need Dyna.'
+                : "You've reached today's Dyna limit ({$cap} questions). It resets at midnight.");
         }
     }
 

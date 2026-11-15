@@ -36,6 +36,7 @@ class AuditLogPresenter
         'dyna.action.confirmed' => 'Did something through Dyna after confirming it',
         'dyna.action.failed' => 'Asked Dyna to do something that could not be completed',
         'dyna.action.cancelled' => 'Cancelled something Dyna had prepared',
+        'dyna.voice.started' => 'Started a voice conversation with Dyna',
         'dyna.access.granted' => 'Gave someone access to Dyna',
         'dyna.access.denied' => 'Blocked someone from using Dyna',
         'dyna.access.cleared' => 'Removed a Dyna access exception',

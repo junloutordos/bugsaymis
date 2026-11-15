@@ -205,7 +205,8 @@ class DynaAccessController extends Controller
             ['user_id' => $target->id],
             [
                 'mode' => $data['mode'],
-                'expires_at' => $data['expires_at'] ?? null,
+                // "Until Nov 20" means through the end of Nov 20 (campus time), not midnight as it begins.
+                'expires_at' => isset($data['expires_at']) ? \Illuminate\Support\Carbon::parse($data['expires_at'], 'Asia/Manila')->endOfDay() : null,
                 'note' => $data['note'] ?? null,
                 'granted_by' => $admin->id,
             ],

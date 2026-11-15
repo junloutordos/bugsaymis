@@ -116,6 +116,6 @@ class DynaUsageMeterTest extends TestCase
         $this->actingAs($user, 'sanctum')
             ->postJson('/api/dyna/chat', ['message' => 'hi'])
             ->assertStatus(429)
-            ->assertJsonFragment(['message' => "You've reached today's Dyna limit (0 questions). It resets at midnight."]);
+            ->assertJsonFragment(['message' => 'Your Dyna limit is 0 questions a day. Ask an administrator if you need Dyna.']);
     }
 }

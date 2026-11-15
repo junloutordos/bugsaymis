@@ -11,7 +11,7 @@ use Illuminate\Support\Str;
 /**
  * Trust between Laravel and the realtime voice gateway.
  *
- * Browser -> gateway: a short-lived token. Format: base64url(JSON {uid, sid, exp}) + "." + base64url(HMAC-SHA256(secret, body)),
+ * Browser -> gateway: a short-lived token. Format: base64url(JSON {uid, sid, exp, mx}) + "." + base64url(HMAC-SHA256(secret, body)),
  * exp in seconds (the gateway's auth.js verifies this exact format).
  * Gateway -> Laravel: each question is signed, X-Dyna-Signature = hex HMAC-SHA256(secret, "{timestamp}.{rawBody}").
  * Each token starts a voice session that Laravel remembers (cache) so a question for an unknown or revoked session is refused.
@@ -33,7 +33,7 @@ class DynaVoiceTokens
         $ttl = (int) config('dyna.realtime.token_ttl', 60);
         $sid = (string) Str::uuid();
 
-        $body = $this->b64(json_encode(['uid' => $user->id, 'sid' => $sid, 'exp' => now()->timestamp + $ttl]));
+        $body = $this->b64(json_encode(['uid' => $user->id, 'sid' => $sid, 'exp' => now()->timestamp + $ttl, 'mx' => $this->maxMinutes()]));
         $token = $body.'.'.$this->b64(hash_hmac('sha256', $body, $this->secret(), true));
 
         Cache::put($this->key($sid), ['user_id' => $user->id, 'conversation_id' => null], now()->addMinutes($this->maxMinutes()));

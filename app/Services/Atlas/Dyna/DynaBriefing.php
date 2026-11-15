@@ -36,8 +36,16 @@ class DynaBriefing
         return ['greeting' => $this->greeting($user), 'signals' => $signals];
     }
 
-    /** True when there is something to say, they have not opted out, and they have not already seen today's briefing. */
-    public function visibleTo(User $user): bool
+    public function enabled(User $user): bool
+    {
+        return DynaUserSetting::where('user_id', $user->id)->value('briefing_enabled') !== false;
+    }
+
+    /**
+     * True when there is something to say, they have not opted out, and they have not already seen today's briefing.
+     * Pass an already-built `for()` result to avoid gathering the signals twice.
+     */
+    public function visibleTo(User $user, ?array $briefing = null): bool
     {
         $setting = DynaUserSetting::where('user_id', $user->id)->first();
 
@@ -49,7 +57,7 @@ class DynaBriefing
             return false;
         }
 
-        return $this->for($user)['signals'] !== [];
+        return ($briefing ?? $this->for($user))['signals'] !== [];
     }
 
     private function approvals(User $user): ?array
