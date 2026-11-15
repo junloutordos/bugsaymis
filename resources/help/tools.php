@@ -57,6 +57,17 @@ return [
                 ],
             ],
             [
+                'id'    => 'talk-to-dyna',
+                'title' => 'Talk to Dyna',
+                'steps' => [
+                    'Select the microphone button next to the message box. It only shows if an administrator turned voice on for you.',
+                    'Allow the microphone when your browser asks, then speak normally. The orb shows when Dyna is listening, thinking or speaking.',
+                    'Talk over Dyna to interrupt it, or select the stop button. Mute turns your microphone off without ending the session.',
+                    'If Dyna prepares something for you to confirm, tap Confirm on the card. Saying yes is not enough.',
+                ],
+                'tip' => 'Voice works best in English. Names and Filipino words can be misheard, so check the captions and the card before you confirm.',
+            ],
+            [
                 'id'    => 'manage-chats',
                 'title' => 'Archive and delete',
                 'steps' => [
@@ -311,6 +322,7 @@ return [
         ],
         'problems' => [
             ['q' => 'Dyna says something is not available for my role.', 'a' => 'Dyna only uses what your role can already open in Atlas. Ask the owner of that module if you need access.'],
+            ['q' => 'The microphone does not work.', 'a' => 'Check that the browser is allowed to use the microphone for Atlas (the icon in the address bar), then try again. If a call or another app is using the microphone, close it first.'],
             ['q' => 'I reached my daily limit.', 'a' => 'Each person has a number of questions per day. It resets at midnight. An administrator can change your limit.'],
         ],
         'related' => ['my-calendar'],

@@ -37,6 +37,7 @@ return [
         'google_oauth'     => ['label' => 'Google Sign-In',    'config_key' => 'services.google.client_id',            'description' => 'Server-side Google OAuth login (@crc.pshs.edu.ph) for staff, students, and AtlasGo'],
         'rekognition'      => ['label' => 'AWS Rekognition',   'config_key' => 'services.rekognition.region',          'description' => 'Facial recognition for Online Time Punch (IAM role — no secret to check)'],
         'transcribe'       => ['label' => 'AWS Transcribe',    'config_key' => 'services.transcribe.region',           'description' => 'Meeting audio transcription (IAM role — no secret to check)'],
+        'nova_sonic'       => ['label' => 'Nova Sonic voice', 'config_key' => 'dyna.realtime.secret',                 'description' => 'Realtime voice for Dyna: a separate gateway service talking to Amazon Nova 2 Sonic (shared secret in SSM)'],
         'bedrock'          => ['label' => 'Amazon Bedrock',    'config_key' => 'services.bedrock.inference_profile_id', 'description' => 'Claude inference for Dyna and meeting minutes generation'],
         'kms'              => ['label' => 'AWS KMS',           'config_key' => 'services.kms.signing_key_arn',         'description' => 'Asymmetric signing key behind PIN digital signatures'],
         'firebase'         => ['label' => 'Firebase FCM',      'config_key' => 'services.firebase.credentials',        'description' => 'Push notifications to the AtlasGo parent/student app'],
@@ -1560,7 +1561,7 @@ return [
             'queue_names'   => [],
             'job_classes'   => [],
             'dependencies'  => ['employees'],
-            'integrations'  => ['bedrock', 'google_oauth'],
+            'integrations'  => ['bedrock', 'google_oauth', 'nova_sonic'],
             'notes'         => 'Served through /api/dyna/* and its appcast. Access is managed at /dyna-access (Administrator only).',
         ],
         [
