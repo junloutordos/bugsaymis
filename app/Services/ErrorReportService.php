@@ -558,4 +558,38 @@ class ErrorReportService
             'reporter'        => $r->reporter ? ['id' => $r->reporter->id, 'name' => $r->reporter->name, 'position' => $r->reporter->position ?? null] : null,
         ];
     }
+
+    /**
+     * The MIS team's update of a report (status, priority, assignee, action taken), with the reporter notified when it moves
+     * or a note is added. Shared by the review page and Dyna so both behave the same.
+     */
+    public function applyManagerUpdate(ErrorReport $report, array $data, int $actorId): void
+    {
+        if (isset($data['status']) && $data['status'] === 'resolved' && $report->status !== 'resolved') {
+            $data['resolved_at'] = now();
+        }
+        if (isset($data['status']) && $data['status'] !== 'resolved') {
+            $data['resolved_at'] = null;
+        }
+
+        $beforeStatus = $report->status;
+        $beforeNote = $report->action_taken;
+        // A priority chosen by a person is never overridden by a later automatic analysis.
+        if (isset($data['priority']) && $data['priority'] !== $report->priority) {
+            $this->recordEvent($report, 'priority_set', $data['priority'], $actorId);
+        }
+
+        $report->update($data);
+
+        // Tell the reporter, in-app and by email, when it moves (in progress / resolved / reopened) or MIS adds a note.
+        $event = $this->reporterEvent($beforeStatus, $beforeNote, $report);
+        if ($event) {
+            $this->recordEvent($report, $event, $event === 'note' ? $report->action_taken : null, $actorId);
+            $this->notifyReporter($report, $event);
+            if ($event === 'resolved') {
+                $report->forceFill(['reporter_notified_at' => now()])->save();
+                $this->notifySubscribers($report);
+            }
+        }
+    }
 }

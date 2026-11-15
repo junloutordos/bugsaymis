@@ -303,32 +303,7 @@ class ErrorReportController extends Controller
             'action_taken' => 'sometimes|nullable|string|max:5000',
         ]);
 
-        if (isset($data['status']) && $data['status'] === 'resolved' && $errorReport->status !== 'resolved') {
-            $data['resolved_at'] = now();
-        }
-        if (isset($data['status']) && $data['status'] !== 'resolved') {
-            $data['resolved_at'] = null;
-        }
-
-        $beforeStatus = $errorReport->status;
-        $beforeNote   = $errorReport->action_taken;
-        // A priority chosen by a person is never overridden by a later automatic analysis.
-        if (isset($data['priority']) && $data['priority'] !== $errorReport->priority) {
-            $this->service->recordEvent($errorReport, 'priority_set', $data['priority'], Auth::id());
-        }
-
-        $errorReport->update($data);
-
-        // Tell the reporter — in-app + email — when it moves (in progress / resolved / reopened) or MIS adds a note.
-        $event = $this->service->reporterEvent($beforeStatus, $beforeNote, $errorReport);
-        if ($event) {
-            $this->service->recordEvent($errorReport, $event, $event === 'note' ? $errorReport->action_taken : null, Auth::id());
-            $this->service->notifyReporter($errorReport, $event);
-            if ($event === 'resolved') {
-                $errorReport->forceFill(['reporter_notified_at' => now()])->save();
-                $this->service->notifySubscribers($errorReport);
-            }
-        }
+        $this->service->applyManagerUpdate($errorReport, $data, Auth::id());
 
         return back()->with('success', 'Report updated.');
     }

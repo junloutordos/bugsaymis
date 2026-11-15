@@ -49,7 +49,9 @@ use App\Services\Atlas\Dyna\Tools\NavigateToPageTool;
 use App\Services\Atlas\Dyna\Tools\CommentOnSoftwareRequestTool;
 use App\Services\Atlas\Dyna\Tools\CreateReminderTool;
 use App\Services\Atlas\Dyna\Tools\FileSoftwareRequestTool;
+use App\Services\Atlas\Dyna\Tools\GetErrorReportsTool;
 use App\Services\Atlas\Dyna\Tools\GetSoftwareRequestsTool;
+use App\Services\Atlas\Dyna\Tools\UpdateErrorReportTool;
 use App\Services\Atlas\Dyna\Tools\UpdateSoftwareRequestStatusTool;
 use App\Services\Atlas\Dyna\Tools\PrepareLeaveApplicationTool;
 use App\Services\Atlas\Dyna\Tools\GetMyLeaveCreditsTool;
@@ -132,6 +134,8 @@ class AppServiceProvider extends ServiceProvider
                 $app->make(FileSoftwareRequestTool::class),
                 $app->make(CommentOnSoftwareRequestTool::class),
                 $app->make(UpdateSoftwareRequestStatusTool::class),
+                $app->make(GetErrorReportsTool::class),
+                $app->make(UpdateErrorReportTool::class),
             ]);
         });
     }

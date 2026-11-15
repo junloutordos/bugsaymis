@@ -69,6 +69,9 @@ return [
         'file_software_request' => [],
         'comment_on_software_request' => [],
         'update_software_request_status' => ['permissions' => ['software-requests.manage']],
+        // Error reports: anyone looks up their own; only the MIS team sees the queue (checked inside) or updates reports.
+        'get_error_reports' => [],
+        'update_error_report' => ['permissions' => ['error-reports.manage']],
 
         // Campus-wide analytics (MANCOM)
         'get_performance_stats' => $mancom,
