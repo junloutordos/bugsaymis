@@ -144,6 +144,7 @@ class DynaWebController extends Controller
                 'role' => $m->role,
                 'content' => $m->content,
                 'steps' => collect($m->tool_calls ?? [])->pluck('name')->values(),
+                'blocks' => $m->blocks ?? [],
                 'created_at' => $m->created_at,
             ]),
         ]);

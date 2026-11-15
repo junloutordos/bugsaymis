@@ -9,10 +9,11 @@ class DynaMessage extends Model
 {
     public $timestamps = false;
 
-    protected $fillable = ['dyna_conversation_id', 'role', 'content', 'tool_calls', 'created_at'];
+    protected $fillable = ['dyna_conversation_id', 'role', 'content', 'tool_calls', 'blocks', 'created_at'];
 
     protected $casts = [
         'tool_calls' => 'array',
+        'blocks' => 'array',
         'created_at' => 'datetime',
     ];
 

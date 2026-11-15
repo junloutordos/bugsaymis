@@ -59,6 +59,7 @@ class DynaOrchestratorService
         $tools = $this->tools->forUser($user);
         $toolConfig = $tools->toBedrockToolConfig();
         $toolCallLog = [];
+        $cards = []; // blocks (guide, table, metrics...) tools asked Atlas to draw for this answer
         $meter->record($user, 0, 0, 1);
         app(Actions\DynaActionService::class)->forConversation($conversation->id);
 
@@ -112,6 +113,7 @@ class DynaOrchestratorService
                     'role' => 'assistant',
                     'content' => $finalText,
                     'tool_calls' => $toolCallLog ?: null,
+                    'blocks' => $cards ?: null,
                     'created_at' => now(),
                 ]);
             }
@@ -120,6 +122,22 @@ class DynaOrchestratorService
             foreach ($toolUseBlocks as $block) {
                 $toolUse = $block['toolUse'];
                 $output = $tools->execute($toolUse['name'], $toolUse['input'] ?? [], $user);
+
+                // A tool can hand Atlas a card to draw (a step-by-step guide, a table...). The person sees the card; the model
+                // is told so and is not fed the card's payload, which keeps answers short and the numbers exact.
+                if (is_array($output) && isset($output['ui']) && is_array($output['ui'])) {
+                    $drawn = array_is_list($output['ui']) ? $output['ui'] : [$output['ui']];
+                    unset($output['ui']);
+                    $types = implode(', ', array_unique(array_column($drawn, 'type')));
+                    $output['shown_to_user'] = "A card was shown to the user ({$types}). Do not repeat its contents: add a one-sentence lead-in, the key takeaway and the next step.";
+                    foreach ($drawn as $card) {
+                        $cards[] = $card;
+                        if ($emit) {
+                            $emit('block', $card);
+                        }
+                    }
+                }
+
                 if ($emit) {
                     $emit('tool_end', ['name' => $toolUse['name']]);
                     // An action tool prepared something for the user to confirm: hand the card to the client.
@@ -159,6 +177,7 @@ class DynaOrchestratorService
             'dyna_conversation_id' => $conversation->id,
             'role' => 'assistant',
             'content' => $fallback,
+            'blocks' => $cards ?: null,
             'tool_calls' => $toolCallLog ?: null,
             'created_at' => now(),
         ]);

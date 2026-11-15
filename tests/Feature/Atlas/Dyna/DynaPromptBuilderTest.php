@@ -41,7 +41,7 @@ class DynaPromptBuilderTest extends TestCase
 
         $this->assertStringContainsString('only about Atlas', $prompt);
         $this->assertStringContainsString('never estimate or invent', $prompt);
-        $this->assertStringContainsString('briefing a colleague', $prompt);
+        $this->assertStringContainsString('RESPONSE STANDARD', $prompt);
         $this->assertStringContainsString('"error" key', $prompt);
         $this->assertStringContainsString('never claim an action was done', $prompt);
     }

@@ -329,7 +329,7 @@ class DynaOrchestratorServiceTest extends TestCase
 
         $systemText = $capturedArgs['system'][0]['text'];
         $this->assertStringContainsString('error', $systemText);
-        $this->assertStringContainsString('briefing a colleague', $systemText);
+        $this->assertStringContainsString('RESPONSE STANDARD', $systemText);
     }
 
     public function test_reply_only_offers_the_model_tools_the_user_may_use(): void
