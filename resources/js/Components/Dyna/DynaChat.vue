@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { usePage } from '@inertiajs/vue3'
-import { SparklesIcon } from '@heroicons/vue/24/outline'
+import DynaIcon from './DynaIcon.vue'
 import { useDynaChat } from '@/Composables/useDynaChat'
 import DynaMessage from './DynaMessage.vue'
 import DynaComposer from './DynaComposer.vue'
@@ -47,7 +47,7 @@ defineExpose({ focus: () => composer.value?.focus() })
     <DynaVoiceOverlay v-if="voice.open.value" @close="voice.open.value = false" />
     <div ref="scroller" class="min-h-0 flex-1 overflow-y-auto px-4 py-4" role="log" aria-live="polite" aria-relevant="additions text" @scroll="onScroll">
       <div v-if="!messages.length" class="mx-auto flex h-full max-w-md flex-col items-center justify-center text-center">
-        <span class="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-indigo-50 text-indigo-600"><SparklesIcon class="h-6 w-6" aria-hidden="true" /></span>
+        <DynaIcon variant="chip" class="mb-3 h-12 w-12" />
         <DynaBriefingCard class="mb-6" />
         <h2 class="font-heading text-lg font-semibold text-slate-900">How can I help?</h2>
         <p class="mt-1 text-sm text-slate-500">Ask me how something works in Atlas, to look something up, or to do a task for you.</p>

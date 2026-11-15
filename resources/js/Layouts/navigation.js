@@ -76,6 +76,7 @@ import {
   BoltIcon,
 } from "@heroicons/vue/24/outline";
 import LighthouseIcon from '@/Components/Icons/LighthouseIcon.vue';
+import DynaIcon from '@/Components/Dyna/DynaIcon.vue';
 
 export const menuItems = [
   {
@@ -2653,7 +2654,7 @@ export const menuItems = [
     label: "Dyna Access",
     routeName: "dyna-access.index",
     href: route("dyna-access.index"),
-    icon: SparklesIcon,
+    icon: DynaIcon,
     roles: ["Administrator"],
     permissions: [],
   },

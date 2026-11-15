@@ -1,7 +1,8 @@
 <script setup>
-import { defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue'
 import { usePage } from '@inertiajs/vue3'
-import { SparklesIcon } from '@heroicons/vue/24/outline'
+import DynaIcon from './DynaIcon.vue'
+import { useDynaVoice } from '@/Composables/useDynaVoice'
 import { useDynaChat } from '@/Composables/useDynaChat'
 
 const DynaPanel = defineAsyncComponent(() => import('./DynaPanel.vue'))
@@ -9,6 +10,9 @@ const page = usePage()
 const open = ref(false)
 const loaded = ref(false)
 const chat = useDynaChat()
+const voice = useDynaVoice()
+// The icon shows Dyna working: thinking while an answer is being written, speaking/listening during a voice session.
+const iconState = computed(() => (voice.active.value ? (['speaking', 'listening', 'thinking'].includes(voice.state.value) ? voice.state.value : 'idle') : chat.sending.value ? 'thinking' : 'idle'))
 
 const toggle = () => {
   loaded.value = true
@@ -35,7 +39,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
     class="relative inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
     @click="toggle"
   >
-    <SparklesIcon class="h-5 w-5" />
+    <DynaIcon class="h-5 w-5" :state="iconState" :level="voice.state.value === 'speaking' ? voice.outLevel.value : voice.micLevel.value" />
     <span v-if="chat.briefing.value.unseen && !open" class="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-indigo-600 ring-2 ring-white" aria-hidden="true" />
     <span v-if="chat.briefing.value.unseen && !open" class="sr-only">You have a briefing from Dyna</span>
   </button>

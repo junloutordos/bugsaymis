@@ -2,7 +2,7 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { router } from '@inertiajs/vue3'
 import { ArrowsPointingOutIcon, ClockIcon, PencilSquareIcon, XMarkIcon, ArrowLeftIcon } from '@heroicons/vue/24/outline'
-import { SparklesIcon } from '@heroicons/vue/24/solid'
+import DynaIcon from './DynaIcon.vue'
 import { useDynaChat } from '@/Composables/useDynaChat'
 import DynaChat from './DynaChat.vue'
 import DynaHistoryList from './DynaHistoryList.vue'
@@ -38,7 +38,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
           <header class="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-slate-200/70 px-3">
             <div class="flex min-w-0 items-center gap-2">
               <button v-if="showHistory" type="button" :class="iconBtn" aria-label="Back to chat" @click="showHistory = false"><ArrowLeftIcon class="h-5 w-5" /></button>
-              <span v-else class="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600"><SparklesIcon class="h-5 w-5" aria-hidden="true" /></span>
+              <DynaIcon v-else variant="chip" class="h-8 w-8" :state="chat.sending.value ? 'thinking' : 'idle'" />
               <h2 class="font-heading text-sm font-semibold text-slate-900">{{ showHistory ? 'Chat history' : 'Dyna' }}</h2>
             </div>
             <div class="flex items-center">
