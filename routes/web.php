@@ -314,6 +314,7 @@ Route::middleware(['auth', 'dyna.access'])->prefix('dyna')->name('dyna.web.')->g
     Route::patch('/conversations/{conversation}', [$c, 'rename'])->name('conversations.rename')->whereNumber('conversation');
     Route::delete('/conversations/{conversation}', [$c, 'destroy'])->name('conversations.destroy')->whereNumber('conversation');
     Route::post('/messages/{message}/feedback', [$c, 'feedback'])->name('feedback')->whereNumber('message');
+    Route::post('/voice/token', [\App\Http\Controllers\DynaVoiceController::class, 'token'])->middleware('throttle:20,1')->name('voice.token');
     Route::post('/actions/{id}/confirm', [\App\Http\Controllers\DynaActionController::class, 'confirm'])->middleware('throttle:30,1')->name('actions.confirm')->whereUuid('id');
     Route::post('/actions/{id}/cancel', [\App\Http\Controllers\DynaActionController::class, 'cancel'])->name('actions.cancel')->whereUuid('id');
 });

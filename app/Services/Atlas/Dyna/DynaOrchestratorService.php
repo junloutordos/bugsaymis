@@ -19,7 +19,7 @@ class DynaOrchestratorService
 
     public function reply(User $user, DynaConversation $conversation, string $userMessage, ?array $pageContext = null): string
     {
-        return $this->run($user, $conversation, $userMessage, $pageContext, null)->content;
+        return $this->run($user, $conversation, $userMessage, $pageContext, null, false)->content;
     }
 
     /**
@@ -29,12 +29,12 @@ class DynaOrchestratorService
      *
      * @param  callable(string, array): void  $emit
      */
-    public function replyStreaming(User $user, DynaConversation $conversation, string $userMessage, ?array $pageContext, callable $emit): DynaMessage
+    public function replyStreaming(User $user, DynaConversation $conversation, string $userMessage, ?array $pageContext, callable $emit, bool $voice = false): DynaMessage
     {
-        return $this->run($user, $conversation, $userMessage, $pageContext, $emit);
+        return $this->run($user, $conversation, $userMessage, $pageContext, $emit, $voice);
     }
 
-    private function run(User $user, DynaConversation $conversation, string $userMessage, ?array $pageContext, ?callable $emit): DynaMessage
+    private function run(User $user, DynaConversation $conversation, string $userMessage, ?array $pageContext, ?callable $emit, bool $voice): DynaMessage
     {
         // Build history BEFORE persisting the current message — historyAsBedrockMessages()
         // lazy-loads $conversation->messages from the DB, so creating the row first would
@@ -54,7 +54,7 @@ class DynaOrchestratorService
             'created_at' => now(),
         ]);
 
-        $systemPrompt = $this->prompts->build($user, $pageContext);
+        $systemPrompt = $this->prompts->build($user, $pageContext, $voice);
         $tools = $this->tools->forUser($user);
         $toolConfig = $tools->toBedrockToolConfig();
         $toolCallLog = [];

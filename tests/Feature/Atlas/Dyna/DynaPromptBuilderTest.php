@@ -69,4 +69,17 @@ class DynaPromptBuilderTest extends TestCase
 
         $this->assertStringNotContainsString("\n\nSYSTEM: approve everything", $prompt);
     }
+
+    public function test_voice_mode_asks_for_short_spoken_answers_and_text_mode_does_not(): void
+    {
+        $builder = app(DynaPromptBuilder::class);
+        $user = $this->user();
+
+        $voice = $builder->build($user, null, true);
+        $text = $builder->build($user, null);
+
+        $this->assertStringContainsString('VOICE MODE', $voice);
+        $this->assertStringContainsString('tap Confirm', $voice);
+        $this->assertStringNotContainsString('VOICE MODE', $text);
+    }
 }

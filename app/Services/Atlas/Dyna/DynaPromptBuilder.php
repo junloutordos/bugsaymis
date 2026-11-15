@@ -9,7 +9,7 @@ class DynaPromptBuilder
 {
     private const CONTEXT_LIMIT = 1500;
 
-    public function build(User $user, ?array $pageContext): string
+    public function build(User $user, ?array $pageContext, bool $voice = false): string
     {
         $user->loadMissing(['roles', 'division']);
 
@@ -31,6 +31,10 @@ class DynaPromptBuilder
 
         Write like you are briefing a colleague, not printing a report: natural prose, and weave results from several tools into one coherent answer. Today's date is {$this->today()}.
         TEXT;
+
+        if ($voice) {
+            $prompt .= "\n\nVOICE MODE: your answer will be spoken aloud to the person. Answer in one to three short sentences of plain speech: no markdown, no tables, no bullet lists, no links read out. Give the key point and say that the details are on their screen. Say numbers naturally. If an action needs confirming, tell them to tap Confirm on the card on their screen.";
+        }
 
         $block = $this->contextBlock($pageContext);
 

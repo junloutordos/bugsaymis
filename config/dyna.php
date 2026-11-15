@@ -24,6 +24,14 @@ return [
     // rates; confirm against the Amazon Bedrock pricing page for the model in BEDROCK_INFERENCE_PROFILE_ID.
     'pricing' => ['input_per_million' => 3.0, 'output_per_million' => 15.0],
 
+    // Realtime voice gateway (services/dyna-realtime). The secret comes from SSM (/crcmis/prod/DYNA_REALTIME_SECRET).
+    'realtime' => [
+        'url' => env('DYNA_REALTIME_URL', 'ws://localhost:8090/ws'),
+        'secret' => env('DYNA_REALTIME_SECRET'),
+        'token_ttl' => 60,
+        'max_session_minutes' => 30,
+    ],
+
     'tool_access' => [
         // Knowledge tools: open to every Dyna user; the help search itself filters by what the user may open.
         'search_help' => [],
