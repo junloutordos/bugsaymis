@@ -907,8 +907,11 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
     Route::delete('/service-requests/{serviceRequest}', [\App\Http\Controllers\ServiceRequestController::class, 'destroy'])->name('service-requests.destroy');
     // Procurement (PR, ORS, DV) — see routes/procurement.php
     // Driver assignment API
-    Route::get('/api/drivers', [\App\Http\Controllers\DriverController::class, 'index'])->name('api.drivers.index');
-    Route::post('/vehicle-requests/{vehicleRequest}/assign-driver', [\App\Http\Controllers\DriverController::class, 'assign'])->name('vehicle-requests.assign-driver');
+    // Driver assignment is GSU Head / Administrator only (same rule as the UI's can.approveGsu, see RequestAccess::payload).
+    Route::middleware('role:GSU Head|Administrator')->group(function () {
+        Route::get('/api/drivers', [\App\Http\Controllers\DriverController::class, 'index'])->name('api.drivers.index');
+        Route::post('/vehicle-requests/{vehicleRequest}/assign-driver', [\App\Http\Controllers\DriverController::class, 'assign'])->name('vehicle-requests.assign-driver');
+    });
     // Division chief approval via signed link
     // Signed approval link: includes the approver id so the link can be used from email
     Route::get('/vehicle-requests/{vehicleRequest}/approve/{chief}', [VehicleRequestController::class, 'approveByDivisionChief'])
