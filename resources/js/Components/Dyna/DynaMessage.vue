@@ -5,13 +5,14 @@ import { ArrowPathIcon, ClipboardDocumentIcon, HandThumbDownIcon, HandThumbUpIco
 import { renderMarkdown } from './markdown'
 import DynaToolSteps from './DynaToolSteps.vue'
 import DynaActionCard from './DynaActionCard.vue'
+import DynaBlocks from './DynaBlocks.vue'
 
 const props = defineProps({
   message: { type: Object, required: true },
   isLast: { type: Boolean, default: false },
   canRegenerate: { type: Boolean, default: false },
 })
-const emit = defineEmits(['regenerate', 'edit', 'rate', 'confirm', 'cancel'])
+const emit = defineEmits(['regenerate', 'edit', 'rate', 'confirm', 'cancel', 'ask'])
 
 const html = computed(() => renderMarkdown(props.message.content))
 const copied = ref(false)
@@ -68,6 +69,8 @@ const iconBtn = 'inline-flex h-9 w-9 items-center justify-center rounded-md text
       <span v-for="i in 3" :key="i" class="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-300 motion-reduce:animate-none" :style="{ animationDelay: `${i * 120}ms` }" />
     </div>
     <p v-if="message.stopped" class="mt-1 text-xs text-slate-400">Stopped</p>
+
+    <DynaBlocks :blocks="message.blocks || []" @ask="(q) => emit('ask', q)" />
 
     <div v-if="message.links?.length" class="mt-2 flex flex-wrap gap-2">
       <button v-for="l in message.links" :key="l.url" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-sm font-medium text-indigo-700 hover:bg-indigo-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500" @click="visit(l.url)">

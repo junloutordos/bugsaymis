@@ -74,7 +74,7 @@ export function useDynaVoice() {
     } else if (last && last.role === 'assistant' && last.voice) {
       last.content += (last.content ? ' ' : '') + text
     } else {
-      messages.value.push({ key: messageKey(), role: 'assistant', content: text, steps: [], links: [], action: null, streaming: false, error: false, stopped: false, feedback: null, id: null, voice: true })
+      messages.value.push({ key: messageKey(), role: 'assistant', content: text, steps: [], links: [], action: null, blocks: [], streaming: false, error: false, stopped: false, feedback: null, id: null, voice: true })
     }
   }
 
@@ -82,7 +82,7 @@ export function useDynaVoice() {
     const messages = chat.messages
     let last = messages.value[messages.value.length - 1]
     if (!last || last.role !== 'assistant') {
-      messages.value.push({ key: messageKey(), role: 'assistant', content: '', steps: [], links: [], action: null, streaming: false, error: false, stopped: false, feedback: null, id: null, voice: true })
+      messages.value.push({ key: messageKey(), role: 'assistant', content: '', steps: [], links: [], action: null, blocks: [], streaming: false, error: false, stopped: false, feedback: null, id: null, voice: true })
       last = messages.value[messages.value.length - 1]
     }
     return last

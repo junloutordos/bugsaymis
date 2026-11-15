@@ -69,7 +69,7 @@ defineExpose({ focus: () => composer.value?.focus() })
         <DynaMessage
           v-for="(m, i) in messages" :key="m.key ?? i" :message="m" :is-last="i === messages.length - 1"
           :can-regenerate="!sending && (m.role === 'user' ? i === messages.length - 2 : i === lastAssistantIndex)"
-          @regenerate="chat.regenerate()" @edit="(t) => chat.editAndResend(i, t)" @rate="(r) => chat.rate(m, r)"
+          @regenerate="chat.regenerate()" @edit="(t) => chat.editAndResend(i, t)" @rate="(r) => chat.rate(m, r)" @ask="send"
           @confirm="chat.confirmAction(m, 'tap')" @cancel="chat.cancelAction(m)"
         />
       </div>

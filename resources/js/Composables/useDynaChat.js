@@ -56,6 +56,7 @@ export function useDynaChat() {
       const step = [...assistant.steps].reverse().find((s) => s.name === data.name && !s.done)
       if (step) step.done = true
     } else if (event === 'action') assistant.action = { ...data, state: 'pending' }
+    else if (event === 'block') assistant.blocks.push(data)
     else if (event === 'navigate') assistant.links.push(data)
     else if (event === 'done') assistant.id = data.message_id
     else if (event === 'error') { assistant.error = true; assistant.content = assistant.content || data.message; error.value = data.message }
@@ -87,7 +88,7 @@ export function useDynaChat() {
     sending.value = true
 
     if (!keepUser) messages.value.push({ key: messageKey(), role: 'user', content: message })
-    messages.value.push({ key: messageKey(), role: 'assistant', content: '', steps: [], links: [], action: null, streaming: true, error: false, stopped: false, feedback: null, id: null })
+    messages.value.push({ key: messageKey(), role: 'assistant', content: '', steps: [], links: [], action: null, blocks: [], streaming: true, error: false, stopped: false, feedback: null, id: null })
     const live = messages.value[messages.value.length - 1] // the reactive proxy, so every mutation re-renders
     const body = { conversation_id: conversationId.value, message, page_context: pageContext() }
     controller = new AbortController()
@@ -178,7 +179,7 @@ export function useDynaChat() {
       conversationId.value = data.id
       messages.value = data.messages.map((m) => ({
         key: messageKey(), id: m.id, role: m.role, content: m.content, steps: (m.steps || []).map((name) => ({ name, done: true })),
-        links: [], action: null, streaming: false, error: false, stopped: false, feedback: null,
+        links: [], action: null, blocks: m.blocks || [], streaming: false, error: false, stopped: false, feedback: null,
       }))
     } finally {
       loadingHistory.value = false
