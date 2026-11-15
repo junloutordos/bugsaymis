@@ -40,11 +40,11 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 <template>
   <button
     v-if="page.component !== 'Atlas/Dyna'" ref="button" type="button" :aria-expanded="open" aria-label="Ask Dyna (Ctrl or Cmd + J)" title="Ask Dyna (Ctrl/Cmd + J)"
-    class="relative inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+    class="relative inline-flex h-9 w-9 items-center justify-center rounded-lg transition-transform hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 motion-reduce:transition-none motion-reduce:hover:scale-100"
     @click="toggle"
   >
-    <DynaIcon class="h-5 w-5" :state="iconState" :level="voice.state.value === 'speaking' ? voice.outLevel.value : voice.micLevel.value" />
-    <span v-if="chat.briefing.value.unseen && !open" class="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-indigo-600 ring-2 ring-white" aria-hidden="true" />
+    <DynaIcon variant="chip" class="h-8 w-8" :state="iconState" :level="voice.state.value === 'speaking' ? voice.outLevel.value : voice.micLevel.value" />
+    <span v-if="chat.briefing.value.unseen && !open" class="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-amber-400 ring-2 ring-white" aria-hidden="true" />
     <span v-if="chat.briefing.value.unseen && !open" class="sr-only">You have a briefing from Dyna</span>
   </button>
   <DynaPanel v-if="loaded" :show="open" @close="close" />
