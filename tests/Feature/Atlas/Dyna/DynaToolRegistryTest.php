@@ -30,7 +30,7 @@ class DynaToolRegistryTest extends TestCase
                 'toolSpec' => [
                     'name' => 'ping',
                     'description' => 'Returns pong.',
-                    'inputSchema' => ['json' => ['type' => 'object', 'properties' => []]],
+                    'inputSchema' => ['json' => ['type' => 'object', 'properties' => (object) []]],
                 ],
             ]],
         ], $registry->toBedrockToolConfig());
@@ -81,5 +81,23 @@ class DynaToolRegistryTest extends TestCase
         Log::shouldHaveReceived('error')->once()->withArgs(
             fn ($message, $context) => $message === 'Dyna tool execution failed' && $context['tool'] === 'broken_tool'
         );
+    }
+
+    public function test_every_tool_schema_encodes_as_valid_json_schema_objects(): void
+    {
+        // A PHP empty array encodes as [] and Bedrock rejects "properties": [] ("array found, object expected"),
+        // which fails the WHOLE request for every question, so no registered tool may ever send one.
+        $admin = User::factory()->create();
+        $admin->roles()->attach(\App\Models\Role::firstOrCreate(['name' => 'Administrator']));
+
+        $config = app(DynaToolRegistry::class)->forUser($admin->fresh())->toBedrockToolConfig();
+        $this->assertNotEmpty($config['tools']);
+
+        foreach ($config['tools'] as $tool) {
+            $json = json_encode($tool['toolSpec']['inputSchema']['json']);
+            $decoded = json_decode($json);
+            $this->assertSame('object', $decoded->type, $tool['toolSpec']['name']);
+            $this->assertIsObject($decoded->properties ?? new \stdClass(), "{$tool['toolSpec']['name']}: properties must be a JSON object");
+        }
     }
 }

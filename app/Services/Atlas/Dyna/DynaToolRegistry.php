@@ -85,10 +85,23 @@ class DynaToolRegistry
                 'toolSpec' => [
                     'name' => $t->name(),
                     'description' => $t->description(),
-                    'inputSchema' => ['json' => $t->inputSchema()],
+                    'inputSchema' => ['json' => $this->asJsonSchemaObject($t->inputSchema())],
                 ],
             ])->all(),
         ];
+    }
+
+    /**
+     * A PHP empty array encodes as [] but a JSON Schema's "properties" must be an object ({}); Bedrock rejects the whole request
+     * otherwise, for every question. Tools with no inputs declare 'properties' => [], so normalise it here once.
+     */
+    private function asJsonSchemaObject(array $schema): array
+    {
+        if (array_key_exists('properties', $schema) && $schema['properties'] === []) {
+            $schema['properties'] = (object) [];
+        }
+
+        return $schema;
     }
 
     public function execute(string $name, array $input, User $user): array
