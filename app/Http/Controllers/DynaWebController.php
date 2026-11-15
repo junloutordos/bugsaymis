@@ -62,8 +62,10 @@ class DynaWebController extends Controller
         $user = $request->user();
         $conversation = $this->conversationFor($user, $data);
 
-        // Release the session lock so a long answer never blocks the user's other tabs.
+        // Release the session lock so a long answer never blocks the user's other tabs, and keep going if the browser
+        // disconnects (Stop, a closed tab) so the answer is still saved instead of leaving a question with no reply.
         $request->session()->save();
+        ignore_user_abort(true);
 
         return response()->stream(function () use ($user, $conversation, $data) {
             $send = function (string $event, array $payload) {

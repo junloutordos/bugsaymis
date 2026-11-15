@@ -237,11 +237,24 @@ class DynaOrchestratorService
             : "Dyna's response got cut off — try asking again, or narrow the question.";
     }
 
+    /**
+     * The saved chat as the model should see it. Bedrock needs roles that strictly alternate, but a turn that died
+     * (Stop, a dropped connection, a throttled call) leaves a user message with no answer; replaying it would make
+     * every later message in that chat fail. So a user message is only replayed when an answer follows it.
+     */
     private function historyAsBedrockMessages(DynaConversation $conversation): array
     {
-        return $conversation->messages->map(fn (DynaMessage $m) => [
-            'role' => $m->role,
-            'content' => [['text' => $m->content]],
-        ])->all();
+        $messages = $conversation->messages->values();
+        $out = [];
+
+        foreach ($messages as $i => $m) {
+            if ($m->role === 'user' && ($messages[$i + 1]->role ?? null) !== 'assistant') {
+                continue;
+            }
+
+            $out[] = ['role' => $m->role, 'content' => [['text' => $m->content]]];
+        }
+
+        return $out;
     }
 }

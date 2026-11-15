@@ -37,6 +37,7 @@ class DynaVoiceTokens
         $token = $body.'.'.$this->b64(hash_hmac('sha256', $body, $this->secret(), true));
 
         Cache::put($this->key($sid), ['user_id' => $user->id, 'conversation_id' => null], now()->addMinutes($this->maxMinutes()));
+        Cache::put($this->userKey($user->id), array_values(array_unique([...(array) Cache::get($this->userKey($user->id), []), $sid])), now()->addMinutes($this->maxMinutes()));
 
         return ['token' => $token, 'url' => (string) config('dyna.realtime.url'), 'expires_in' => $ttl, 'session_id' => $sid];
     }
@@ -75,6 +76,15 @@ class DynaVoiceTokens
         return [$user, $sid];
     }
 
+    /** Ends every live voice session of a person (on logout), so a microphone left open cannot keep talking to their Atlas. */
+    public function endSessionsFor(User $user): void
+    {
+        foreach ((array) Cache::get($this->userKey($user->id), []) as $sid) {
+            Cache::forget($this->key($sid));
+        }
+        Cache::forget($this->userKey($user->id));
+    }
+
     /** One chat per voice session, so the spoken exchange shows up in the person's history. */
     public function conversationId(string $sid): ?int
     {
@@ -93,6 +103,11 @@ class DynaVoiceTokens
     private function maxMinutes(): int
     {
         return (int) DynaSetting::get('voice_max_session_minutes', config('dyna.realtime.max_session_minutes', 30));
+    }
+
+    private function userKey(int $userId): string
+    {
+        return 'dyna:voice:user:'.$userId;
     }
 
     private function key(string $sid): string

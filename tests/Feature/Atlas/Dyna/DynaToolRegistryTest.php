@@ -38,12 +38,11 @@ class DynaToolRegistryTest extends TestCase
         $this->assertEquals(['pong' => true], $registry->execute('ping', [], User::factory()->make()));
     }
 
-    public function test_registry_rejects_an_unknown_tool_name(): void
+    public function test_registry_answers_an_unknown_tool_name_with_an_error_result(): void
     {
         $registry = new DynaToolRegistry([]);
 
-        $this->expectException(\InvalidArgumentException::class);
-        $registry->execute('does_not_exist', [], User::factory()->make());
+        $this->assertSame(['error' => "I don't have a tool called does_not_exist."], $registry->execute('does_not_exist', [], User::factory()->make()));
     }
 
     public function test_registry_includes_the_new_full_profile_and_schedule_tools(): void

@@ -96,7 +96,8 @@ class DynaToolRegistry
         $known = isset($this->tools[$name]) || isset($this->all[$name]);
 
         if (! $known) {
-            throw new \InvalidArgumentException("Unknown Dyna tool: {$name}");
+            // The model can name a tool that does not exist; that must not fail the whole turn.
+            return ['error' => "I don't have a tool called {$name}."];
         }
 
         // Fail closed on every registry, filtered or not: the acting user must be allowed the tool, and a

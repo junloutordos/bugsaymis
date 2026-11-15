@@ -63,10 +63,10 @@ class HandleInertiaRequests extends Middleware
             'canImpersonate' => fn () => (bool) $authUser?->hasPermission('impersonation.start')
                 && ! app(\App\Services\Impersonation\ImpersonationService::class)->isActive($request),
             // Whether the Dyna assistant launcher shows for this account. The decision lives in DynaAccess.
-            'dyna' => function () use ($authUser) {
+            'dyna' => function () use ($authUser, $request) {
                 $access = app(\App\Services\Atlas\Dyna\DynaAccess::class);
 
-                if (! $authUser instanceof \App\Models\User || ! $access->allows($authUser)) {
+                if (! $authUser instanceof \App\Models\User || app(\App\Services\Impersonation\ImpersonationService::class)->isActive($request) || ! $access->allows($authUser)) {
                     return ['allowed' => false];
                 }
 

@@ -125,6 +125,10 @@ class AppServiceProvider extends ServiceProvider
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Logout::class,
             fn () => app(\App\Services\Impersonation\ImpersonationService::class)->forgetKeys());
 
+        // Signing out ends any voice session the person left open (the microphone page is not reloaded on logout).
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Logout::class,
+            fn ($e) => $e->user instanceof \App\Models\User ? app(\App\Services\Atlas\Dyna\DynaVoiceTokens::class)->endSessionsFor($e->user) : null);
+
         // Mail is held back while an Administrator views as someone — and so is mail queued by such a session
         // and run later by the worker (the payload carries the flag; the worker has no session of its own).
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Mail\Events\MessageSending::class, \App\Listeners\SuppressMailWhileImpersonating::class);
