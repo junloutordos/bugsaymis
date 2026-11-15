@@ -90,12 +90,6 @@ export const menuItems = [
     icon: HomeIcon,
   },
   {
-    label: "Calendar",
-    routeName: "calendar.index",
-    href: route("calendar.index"),
-    icon: CalendarDaysIcon,
-  },
-  {
     label: "SOS Emergency",
     icon: ExclamationTriangleIcon,
     permissions: ["sos.respond", "sos.manage"],
@@ -115,13 +109,6 @@ export const menuItems = [
         permissions: ["sos.manage"],
       },
     ],
-  },
-  {
-    label: "ManCom Deck",
-    routeName: "executive.dashboard",
-    href: route("executive.dashboard"),
-    icon: PresentationChartLineIcon,
-    permissions: ["executive.dashboard.view"],
   },
   {
     label: "Approvals",
@@ -2612,6 +2599,19 @@ export const menuItems = [
   {
     type: "section",
     label: "Tools",
+  },
+  {
+    label: "Calendar",
+    routeName: "calendar.index",
+    href: route("calendar.index"),
+    icon: CalendarDaysIcon,
+  },
+  {
+    label: "ManCom Deck",
+    routeName: "executive.dashboard",
+    href: route("executive.dashboard"),
+    icon: PresentationChartLineIcon,
+    permissions: ["executive.dashboard.view"],
   },
   {
     label: "Chat",

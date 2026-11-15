@@ -160,4 +160,57 @@ return [
         'routes'  => ['changelog.index'],
         'updated' => '2026-10-24',
     ],
+    [
+        'slug'     => 'my-calendar',
+        'title'    => 'My Calendar',
+        'group'    => 'tools',
+        'icon'     => 'CalendarDaysIcon',
+        'summary'  => 'One full-screen calendar for your own events, reminders, leave, travel, requests and campus activities, with optional Google Calendar sync.',
+        'keywords' => ['calendar', 'my calendar', 'event', 'reminder', 'google calendar', 'sync', 'schedule', 'agenda'],
+        'access'   => [],
+        'route'    => 'calendar.index',
+        'audience' => ['Employees'],
+        'overview' => [
+            'My Calendar brings your own events together with items from other modules: leave, travel, campus activities, facility and vehicle bookings, service requests and IT job requests. Use the layer toggles to show or hide each kind. Switch between month, week, day and agenda views.',
+            'Events you create here are private to you. Items from other modules are read-only; open them in their own module to change them. When you view Atlas as another user, the calendar is read-only.',
+        ],
+        'tasks' => [
+            [
+                'id'    => 'add-event',
+                'title' => 'Add an event',
+                'steps' => [
+                    'Click a day or drag across a time range, or use the quick-add box, to start a new event.',
+                    'Enter the title, date and time (or mark it all day), and optionally a location, description and colour.',
+                    'Save. Click the event later to edit or delete it.',
+                ],
+            ],
+            [
+                'id'    => 'set-reminder',
+                'title' => 'Set a reminder',
+                'steps' => [
+                    'Open the event and add a reminder. New events start with one 10 minutes before, shown in Atlas.',
+                    'Choose how long before the event it should fire and where you want to receive it.',
+                    'If you change the event time, its reminders move with it.',
+                ],
+            ],
+            [
+                'id'    => 'google-sync',
+                'title' => 'Sync with Google Calendar',
+                'steps' => [
+                    'Choose Connect Google and sign in with the Google account you want to link, then allow access.',
+                    'Your Google events appear under the Google Calendar layer, and your Atlas events are copied to Google. Use Sync now for an immediate refresh.',
+                    'Disconnect removes Google-synced events from Atlas. Your own events stay, and copies already in Google are not deleted.',
+                ],
+                'tip' => 'Google sync only appears when it has been turned on for your campus.',
+            ],
+        ],
+        'problems' => [
+            ['q' => 'An item from another module will not let me edit it.', 'a' => 'Only your own events can be edited here. Open the item in its own module, such as Leave or Travel, to change it.'],
+            ['q' => 'I do not see Google Calendar.', 'a' => 'Google sync is released in stages. If the Connect Google option is missing, it is not available for your account yet.'],
+        ],
+        'related' => ['changelog'],
+        'routes'  => ['calendar.index'],
+        'page_tasks' => ['calendar.index' => 'add-event'],
+        'updated' => '2026-11-15',
+    ],
 ];
