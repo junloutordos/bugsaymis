@@ -85,7 +85,7 @@ class HelpKnowledgeToolsTest extends TestCase
     {
         $plain = $this->userWith(['Staff']);
 
-        $result = app(ExplainModuleTool::class)->execute($plain, ['module' => 'dyna access']);
+        $result = app(ExplainModuleTool::class)->execute($plain, ['module' => 'kill switch']);
 
         $this->assertSame(['note' => "That module isn't available for your account, or isn't documented yet."], $result);
     }
