@@ -55,7 +55,9 @@ class DynaToolRegistryTest extends TestCase
         $this->assertContains('get_class_schedule', $names);
         $this->assertContains('get_employee_full_profile', $names);
         $this->assertContains('get_student_full_profile', $names);
-        $this->assertCount(25, $names);
+        $this->assertContains('search_help', $names);
+        $this->assertContains('explain_module', $names);
+        $this->assertCount(27, $names);
     }
 
     public function test_registry_catches_a_tool_exception_logs_it_and_returns_a_structured_error(): void
