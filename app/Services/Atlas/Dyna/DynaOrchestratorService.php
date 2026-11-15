@@ -8,33 +8,15 @@ use App\Models\User;
 
 class DynaOrchestratorService
 {
-    private const SYSTEM_PROMPT = <<<'TEXT'
-        You are Dyna, an analytics and insights assistant for Atlas, the campus management
-        system for Philippine Science High School - Caraga Region Campus. You answer questions
-        for the Campus Director and Division Chiefs (MANCOM) using the tools available to you.
-
-        Always call a tool to get real data before stating any number — never estimate or
-        invent statistics. If no tool can answer the question, say so plainly, and if it
-        would help, say what information you'd need to answer it (a date range, a name, a
-        school year) instead of just refusing.
-
-        If a tool result contains an "error" key, tell the user plainly that this specific
-        piece of data could not be retrieved right now — do not treat it as if no such data
-        exists, and do not silently leave it out of your answer.
-
-        Write like you're briefing a colleague, not printing a report: use natural prose, and
-        when a question needs more than one tool call, weave the results into one coherent
-        answer instead of listing raw numbers back to back.
-        TEXT;
-
     private const MAX_TOOL_TURNS = 5;
 
     public function __construct(
         private readonly DynaToolRegistry $tools,
         private readonly DynaBedrockClientFactory $clientFactory,
+        private readonly DynaPromptBuilder $prompts = new DynaPromptBuilder(),
     ) {}
 
-    public function reply(User $user, DynaConversation $conversation, string $userMessage): string
+    public function reply(User $user, DynaConversation $conversation, string $userMessage, ?array $pageContext = null): string
     {
         // Build history BEFORE persisting the current message — historyAsBedrockMessages()
         // lazy-loads $conversation->messages from the DB, so creating the row first would
@@ -51,20 +33,20 @@ class DynaOrchestratorService
             'created_at' => now(),
         ]);
 
-        // SYSTEM_PROMPT is a compile-time const, so today's date — needed to resolve
-        // relative-date questions ("today", "this week") into a tool's from_date/to_date —
-        // has to be appended here at request time instead.
-        $systemPrompt = self::SYSTEM_PROMPT."\n\nToday's date is ".now()->toDateString().'.';
+        $systemPrompt = $this->prompts->build($user, $pageContext);
+        $tools = $this->tools->forUser($user);
+        $toolConfig = $tools->toBedrockToolConfig();
         $toolCallLog = [];
 
         for ($turn = 0; $turn < self::MAX_TOOL_TURNS; $turn++) {
-            $result = $client->converse([
+            $result = $client->converse(array_filter([
                 'modelId' => config('services.bedrock.inference_profile_id'),
                 'system' => [['text' => $systemPrompt]],
                 'messages' => $messages,
-                'toolConfig' => $this->tools->toBedrockToolConfig(),
+                // Bedrock rejects an empty tools list, so a user with no usable tools gets no toolConfig at all.
+                'toolConfig' => $toolConfig['tools'] ? $toolConfig : null,
                 'inferenceConfig' => ['maxTokens' => 2048],
-            ]);
+            ], fn ($v) => $v !== null));
 
             $assistantContent = $result['output']['message']['content'];
 
@@ -102,7 +84,7 @@ class DynaOrchestratorService
             $toolResultBlocks = [];
             foreach ($toolUseBlocks as $block) {
                 $toolUse = $block['toolUse'];
-                $output = $this->tools->execute($toolUse['name'], $toolUse['input'] ?? [], $user);
+                $output = $tools->execute($toolUse['name'], $toolUse['input'] ?? [], $user);
 
                 $toolCallLog[] = ['name' => $toolUse['name'], 'input' => $toolUse['input'] ?? [], 'result' => $output];
 

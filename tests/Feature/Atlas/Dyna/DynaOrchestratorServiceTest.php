@@ -331,4 +331,52 @@ class DynaOrchestratorServiceTest extends TestCase
         $this->assertStringContainsString('error', $systemText);
         $this->assertStringContainsString('briefing a colleague', $systemText);
     }
+
+    public function test_reply_only_offers_the_model_tools_the_user_may_use(): void
+    {
+        $staff = User::factory()->create();
+        $conversation = DynaConversation::create(['user_id' => $staff->id]);
+
+        $tool = new class implements DynaTool {
+            public function name(): string { return 'get_headcount'; }
+            public function description(): string { return 'x'; }
+            public function inputSchema(): array { return ['type' => 'object', 'properties' => []]; }
+            public function execute(User $user, array $input): array { return ['n' => 1]; }
+        };
+
+        $capturedArgs = null;
+        $bedrock = Mockery::mock(BedrockRuntimeClient::class);
+        $bedrock->shouldReceive('converse')->once()->andReturnUsing(function (array $args) use (&$capturedArgs) {
+            $capturedArgs = $args;
+
+            return new Result(['output' => ['message' => ['role' => 'assistant', 'content' => [['text' => 'ok']]]], 'stopReason' => 'end_turn']);
+        });
+        $clientFactory = Mockery::mock(DynaBedrockClientFactory::class);
+        $clientFactory->shouldReceive('make')->andReturn($bedrock);
+
+        (new DynaOrchestratorService(new DynaToolRegistry([$tool]), $clientFactory))->reply($staff, $conversation, 'headcount?');
+
+        $this->assertArrayNotHasKey('toolConfig', $capturedArgs);
+    }
+
+    public function test_reply_passes_page_context_into_the_system_prompt(): void
+    {
+        $user = $this->administrator();
+        $conversation = DynaConversation::create(['user_id' => $user->id]);
+
+        $capturedArgs = null;
+        $bedrock = Mockery::mock(BedrockRuntimeClient::class);
+        $bedrock->shouldReceive('converse')->once()->andReturnUsing(function (array $args) use (&$capturedArgs) {
+            $capturedArgs = $args;
+
+            return new Result(['output' => ['message' => ['role' => 'assistant', 'content' => [['text' => 'ok']]]], 'stopReason' => 'end_turn']);
+        });
+        $clientFactory = Mockery::mock(DynaBedrockClientFactory::class);
+        $clientFactory->shouldReceive('make')->andReturn($bedrock);
+
+        (new DynaOrchestratorService(new DynaToolRegistry([]), $clientFactory))
+            ->reply($user, $conversation, 'why is this red?', ['route' => 'hr.leave.index', 'title' => 'Leave Applications', 'facts' => []]);
+
+        $this->assertStringContainsString('Leave Applications', $capturedArgs['system'][0]['text']);
+    }
 }
