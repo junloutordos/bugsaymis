@@ -33,6 +33,13 @@ class AuditLogPresenter
 
     /** Plain phrases for action codes that do not read well when auto-humanised. */
     public const PHRASES = [
+        'dyna.access.granted' => 'Gave someone access to Dyna',
+        'dyna.access.denied' => 'Blocked someone from using Dyna',
+        'dyna.access.cleared' => 'Removed a Dyna access exception',
+        'dyna.access.settings' => 'Changed a person\'s Dyna limits',
+        'dyna.access.switch' => 'Changed the Dyna master settings',
+        'dyna.access.role_granted' => 'Turned Dyna on for a role',
+        'dyna.access.role_revoked' => 'Turned Dyna off for a role',
         'impersonation.action' => 'Made a change while viewing as another user',
         'impersonation.started' => 'Started viewing as another user',
         'impersonation.ended' => 'Stopped viewing as another user',

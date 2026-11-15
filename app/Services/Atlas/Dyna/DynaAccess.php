@@ -16,6 +16,35 @@ class DynaAccess
 {
     public function decide(User $user): DynaAccessDecision
     {
+        return $this->evaluate(
+            $user,
+            DynaAccessOverride::where('user_id', $user->id)->first(),
+            fn () => $user->hasPermission('atlas.dyna.access'),
+        );
+    }
+
+    /**
+     * Decisions for many users with one override query and no per-user permission queries
+     * (roles must be loaded with their permissions). Used by the admin page.
+     *
+     * @param  \Illuminate\Support\Collection<int, User>  $users  roles.permissions eager-loaded
+     * @return array<int, DynaAccessDecision> keyed by user id
+     */
+    public function decideMany($users): array
+    {
+        $overrides = DynaAccessOverride::whereIn('user_id', $users->pluck('id'))->get()->keyBy('user_id');
+
+        return $users->mapWithKeys(fn (User $u) => [
+            $u->id => $this->evaluate(
+                $u,
+                $overrides->get($u->id),
+                fn () => $u->roles->contains(fn ($r) => $r->permissions->contains('name', 'atlas.dyna.access')),
+            ),
+        ])->all();
+    }
+
+    private function evaluate(User $user, ?DynaAccessOverride $override, \Closure $hasRoleGrant): DynaAccessDecision
+    {
         if (! DynaSetting::get('enabled', true)) {
             return new DynaAccessDecision(false, 'disabled');
         }
@@ -29,14 +58,13 @@ class DynaAccess
             return new DynaAccessDecision(true, 'admin');
         }
 
-        $override = DynaAccessOverride::where('user_id', $user->id)->first();
         if ($override && $override->isActive()) {
             return $override->mode === 'deny'
                 ? new DynaAccessDecision(false, 'denied')
                 : new DynaAccessDecision(true, 'allowed');
         }
 
-        if ($user->hasPermission('atlas.dyna.access')) {
+        if ($hasRoleGrant()) {
             return new DynaAccessDecision(true, 'role');
         }
 

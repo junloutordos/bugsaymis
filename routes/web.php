@@ -303,6 +303,17 @@ Route::middleware(['auth'])->prefix('impersonate')->name('impersonate.')->group(
     });
 });
 
+// ── Dyna access management (Administrator only) ──────────────────────────────
+Route::middleware(['auth', 'role:Administrator'])->prefix('dyna-access')->name('dyna-access.')->group(function () {
+    $c = \App\Http\Controllers\Admin\DynaAccessController::class;
+    Route::get('/', [$c, 'index'])->name('index');
+    Route::post('/users/bulk', [$c, 'bulkAccess'])->name('access.bulk');
+    Route::post('/users/{user}/access', [$c, 'setAccess'])->name('access.set')->whereNumber('user');
+    Route::patch('/users/{user}/settings', [$c, 'updateSettings'])->name('settings.update')->whereNumber('user');
+    Route::patch('/settings', [$c, 'updateGlobal'])->name('global.update');
+    Route::post('/roles/{role}', [$c, 'toggleRole'])->name('roles.toggle')->whereNumber('role');
+});
+
 // ── In-app notifications ──────────────────────────────────────────────────────
 Route::middleware(['auth'])->prefix('api/notifications')->group(function () {
     Route::get('/',           [\App\Http\Controllers\NotificationController::class, 'index'])->name('notifications.index');
