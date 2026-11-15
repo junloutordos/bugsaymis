@@ -17,6 +17,9 @@ $mancom = ['roles' => ['Administrator', 'OCD', 'DivisionChief', 'CID Chief']];
 $campusLeaders = ['roles' => ['Administrator', 'OCD']];
 
 return [
+    // Stream answers token by token. Turn off (DYNA_STREAMING=false) to fall back to one-shot replies.
+    'streaming' => env('DYNA_STREAMING', true),
+
     // USD per million tokens, used only for the cost estimate in the usage view. These are ASSUMED Sonnet-class
     // rates; confirm against the Amazon Bedrock pricing page for the model in BEDROCK_INFERENCE_PROFILE_ID.
     'pricing' => ['input_per_million' => 3.0, 'output_per_million' => 15.0],

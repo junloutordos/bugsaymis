@@ -303,6 +303,19 @@ Route::middleware(['auth'])->prefix('impersonate')->name('impersonate.')->group(
     });
 });
 
+// ── Dyna assistant (in-app panel and page) ───────────────────────────────────
+Route::middleware(['auth', 'dyna.access'])->prefix('dyna')->name('dyna.web.')->group(function () {
+    $c = \App\Http\Controllers\DynaWebController::class;
+    Route::get('/', [$c, 'index'])->name('index');
+    Route::post('/chat', [$c, 'chat'])->middleware('throttle:30,1')->name('chat');
+    Route::post('/chat/stream', [$c, 'stream'])->middleware('throttle:30,1')->name('stream');
+    Route::get('/conversations', [$c, 'conversations'])->name('conversations');
+    Route::get('/conversations/{conversation}', [$c, 'show'])->name('conversations.show')->whereNumber('conversation');
+    Route::patch('/conversations/{conversation}', [$c, 'rename'])->name('conversations.rename')->whereNumber('conversation');
+    Route::delete('/conversations/{conversation}', [$c, 'destroy'])->name('conversations.destroy')->whereNumber('conversation');
+    Route::post('/messages/{message}/feedback', [$c, 'feedback'])->name('feedback')->whereNumber('message');
+});
+
 // ── Dyna access management (Administrator only) ──────────────────────────────
 Route::middleware(['auth', 'role:Administrator'])->prefix('dyna-access')->name('dyna-access.')->group(function () {
     $c = \App\Http\Controllers\Admin\DynaAccessController::class;
