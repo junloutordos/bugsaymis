@@ -48,6 +48,8 @@ use App\Services\Atlas\Dyna\Tools\ExplainModuleTool;
 use App\Services\Atlas\Dyna\Tools\NavigateToPageTool;
 use App\Services\Atlas\Dyna\Tools\CreateReminderTool;
 use App\Services\Atlas\Dyna\Tools\PrepareLeaveApplicationTool;
+use App\Services\Atlas\Dyna\Tools\GetMyLeaveCreditsTool;
+use App\Services\Atlas\Dyna\Tools\GetMyLeaveApplicationsTool;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\Facades\Event;
@@ -110,6 +112,8 @@ class AppServiceProvider extends ServiceProvider
                 $app->make(NavigateToPageTool::class),
                 $app->make(CreateReminderTool::class),
                 $app->make(PrepareLeaveApplicationTool::class),
+                $app->make(GetMyLeaveCreditsTool::class),
+                $app->make(GetMyLeaveApplicationsTool::class),
             ]);
         });
     }

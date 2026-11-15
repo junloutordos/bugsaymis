@@ -43,6 +43,10 @@ return [
         'create_reminder' => [],
         'prepare_leave_application' => ['permissions' => ['hr.leave.file']],
 
+        // Self-service: each reads ONLY the signed-in person's own records, so every Dyna user may use them.
+        'get_my_leave_credits' => [],
+        'get_my_leave_applications' => [],
+
         // Campus-wide analytics (MANCOM)
         'get_performance_stats' => $mancom,
         'get_requests_stats' => $mancom,
