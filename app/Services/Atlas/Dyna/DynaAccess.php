@@ -1,0 +1,76 @@
+<?php
+
+namespace App\Services\Atlas\Dyna;
+
+use App\Models\Atlas\DynaAccessOverride;
+use App\Models\Atlas\DynaSetting;
+use App\Models\Atlas\DynaUserSetting;
+use App\Models\User;
+
+/**
+ * The single place that decides whether an account may use Dyna, and with what limits.
+ * Order: kill switch -> not an active employee -> Administrator -> deny override ->
+ * allow override -> role grant (atlas.dyna.access) -> none. Default for anyone new is no access.
+ */
+class DynaAccess
+{
+    public function decide(User $user): DynaAccessDecision
+    {
+        if (! DynaSetting::get('enabled', true)) {
+            return new DynaAccessDecision(false, 'disabled');
+        }
+
+        if (! $user->isSelfServiceEligible()) {
+            return new DynaAccessDecision(false, 'not_employee');
+        }
+
+        // An Administrator can never be locked out by an override (protects the last admin).
+        if ($user->isSuperAdmin()) {
+            return new DynaAccessDecision(true, 'admin');
+        }
+
+        $override = DynaAccessOverride::where('user_id', $user->id)->first();
+        if ($override && $override->isActive()) {
+            return $override->mode === 'deny'
+                ? new DynaAccessDecision(false, 'denied')
+                : new DynaAccessDecision(true, 'allowed');
+        }
+
+        if ($user->hasPermission('atlas.dyna.access')) {
+            return new DynaAccessDecision(true, 'role');
+        }
+
+        return new DynaAccessDecision(false, 'none');
+    }
+
+    public function allows(User $user): bool
+    {
+        return $this->decide($user)->allowed;
+    }
+
+    /** Questions per day. A per-user null falls back to the global default; 0 blocks asking. */
+    public function dailyCap(User $user): int
+    {
+        $cap = $this->userSetting($user)?->daily_cap;
+
+        return $cap ?? (int) DynaSetting::get('default_daily_cap', 30);
+    }
+
+    public function voiceEnabled(User $user): bool
+    {
+        $voice = $this->userSetting($user)?->voice_enabled;
+
+        return $voice ?? (bool) DynaSetting::get('default_voice_enabled', false);
+    }
+
+    /** tap (default) | voice | auto. Per-action rules (always-tap for approvals) are enforced elsewhere. */
+    public function confirmMode(User $user): string
+    {
+        return $this->userSetting($user)?->confirm_mode ?? 'tap';
+    }
+
+    private function userSetting(User $user): ?DynaUserSetting
+    {
+        return DynaUserSetting::where('user_id', $user->id)->first();
+    }
+}
