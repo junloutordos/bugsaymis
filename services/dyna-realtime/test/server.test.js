@@ -6,8 +6,8 @@ import WebSocket from 'ws'
 import { createGateway } from '../src/server.js'
 
 const secret = 's3cret'
-const token = (uid, sid = 'sid' + Math.random(), mx) => {
-  const body = Buffer.from(JSON.stringify({ uid, sid, exp: Math.floor(Date.now() / 1000) + 30, mx })).toString('base64url')
+const token = (uid, sid = 'sid' + Math.random(), mx, vc) => {
+  const body = Buffer.from(JSON.stringify({ uid, sid, exp: Math.floor(Date.now() / 1000) + 30, mx, vc })).toString('base64url')
   return `${body}.${createHmac('sha256', secret).update(body).digest('base64url')}`
 }
 
@@ -163,5 +163,22 @@ test('a connection that stops answering pings is closed', async () => {
   await new Promise((r) => ws.on('open', r))
   const closed = new Promise((r) => ws.on('close', r))
   await Promise.race([closed, wait(400).then(() => { throw new Error('connection was not closed') })])
+  gateway.close()
+})
+
+test('the session speaks with the voice in the token, and falls back to the default for an unknown one', async () => {
+  const seen = []
+  const { gateway, port } = await boot({
+    voiceId: 'tiffany', maxSessions: 5,
+    novaFactory: (voiceId) => { seen.push(voiceId); return new FakeNova() },
+  })
+  const clients = [
+    await open(port, token(1, undefined, undefined, 'amy')),
+    await open(port, token(2, undefined, undefined, 'not-a-voice')),
+    await open(port, token(3)),
+  ]
+  await wait()
+  assert.deepEqual(seen, ['amy', 'tiffany', 'tiffany'])
+  clients.forEach((c) => c.ws.close())
   gateway.close()
 })

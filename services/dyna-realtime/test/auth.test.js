@@ -13,7 +13,7 @@ const now = 1_800_000_000_000
 
 test('accepts a valid token and returns the user and session', () => {
   const out = verifyToken(sign({ uid: 7, sid: 'abc', exp: now / 1000 + 30 }), secret, now)
-  assert.deepEqual(out, { userId: 7, sessionId: 'abc', exp: now / 1000 + 30, maxMinutes: undefined })
+  assert.deepEqual(out, { userId: 7, sessionId: 'abc', exp: now / 1000 + 30, maxMinutes: undefined, voiceId: undefined })
 })
 
 test('returns the session time limit the administrator set, when the token carries one', () => {
@@ -39,4 +39,9 @@ test('rejects a tampered payload', () => {
 
 test('rejects malformed input', () => {
   for (const bad of ['', 'nodot', 'a.b.c', null, undefined]) assert.throws(() => verifyToken(bad, secret, now), /malformed|signature/)
+})
+
+test('returns the voice the token carries', () => {
+  assert.equal(verifyToken(sign({ uid: 7, sid: 'abc', exp: now / 1000 + 30, vc: 'tiffany' }), secret, now).voiceId, 'tiffany')
+  assert.equal(verifyToken(sign({ uid: 7, sid: 'abc', exp: now / 1000 + 30, vc: 42 }), secret, now).voiceId, undefined)
 })

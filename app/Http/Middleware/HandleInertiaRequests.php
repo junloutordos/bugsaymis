@@ -73,6 +73,8 @@ class HandleInertiaRequests extends Middleware
                 return [
                     'allowed' => true,
                     'voice_enabled' => $access->voiceEnabled($authUser),
+                    'voice_id' => $access->voiceId($authUser),
+                    'voices' => config('dyna.voices'),
                     'confirm_mode' => $access->confirmMode($authUser),
                     'streaming' => (bool) config('dyna.streaming'),
                     'suggested' => app(\App\Services\Atlas\Dyna\DynaSuggestions::class)->for($authUser),

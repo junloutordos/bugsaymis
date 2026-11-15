@@ -18,6 +18,7 @@ const props = defineProps({
   roles: { type: Array, default: () => [] },
   settings: { type: Object, default: () => ({}) },
   stats: { type: Object, default: () => ({}) },
+  voices: { type: Object, default: () => ({}) },
 })
 
 const PER_PAGE = 15
@@ -42,6 +43,7 @@ const saveGlobal = () => {
     default_daily_cap: Number(global.default_daily_cap),
     default_voice_enabled: global.default_voice_enabled,
     voice_max_session_minutes: Number(global.voice_max_session_minutes),
+    default_voice_id: global.default_voice_id,
   }, { preserveScroll: true })
 
   if (props.settings.enabled && !global.enabled) {
@@ -133,11 +135,12 @@ const actions = (e) => [
 ].filter(Boolean)
 
 // ── Limits modal ────────────────────────────────────────────────────────────
-const limits = reactive({ show: false, id: null, name: '', daily_cap: '', voice: '', confirm_mode: 'tap', busy: false })
+const limits = reactive({ show: false, id: null, name: '', daily_cap: '', voice: '', voice_id: '', confirm_mode: 'tap', busy: false })
 const openLimits = (e) => Object.assign(limits, {
   show: true, id: e.id, name: e.name, busy: false,
   daily_cap: e.settings.daily_cap ?? '',
   voice: e.settings.voice_enabled === null ? '' : e.settings.voice_enabled ? '1' : '0',
+  voice_id: e.settings.voice_id ?? '',
   confirm_mode: e.settings.confirm_mode,
 })
 const submitLimits = () => {
@@ -145,6 +148,7 @@ const submitLimits = () => {
   router.patch(route('dyna-access.settings.update', limits.id), {
     daily_cap: limits.daily_cap === '' ? null : Number(limits.daily_cap),
     voice_enabled: limits.voice === '' ? null : limits.voice === '1',
+    voice_id: limits.voice_id || null,
     confirm_mode: limits.confirm_mode,
   }, { preserveScroll: true, onFinish: () => { limits.busy = false }, onSuccess: () => { limits.show = false } })
 }
@@ -175,6 +179,12 @@ const submitLimits = () => {
             <input v-model="global.default_voice_enabled" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
             <span><span class="font-medium">Voice by default</span><span class="block text-xs text-slate-500">Can be set per person</span></span>
           </label>
+          <div class="sm:col-span-2">
+            <AppSelect v-model="global.default_voice_id" label="Dyna's voice" :show-blank="false">
+              <option v-for="(label, id) in voices" :key="id" :value="id">{{ label }}</option>
+            </AppSelect>
+            <p class="mt-1 text-xs text-slate-500">Everyone hears this unless they or you choose another.</p>
+          </div>
           <div class="sm:col-span-3 sm:max-w-[14rem]">
             <label for="voice-minutes" class="mb-1.5 block text-xs font-medium text-slate-600">Longest voice session (minutes)</label>
             <input id="voice-minutes" v-model="global.voice_max_session_minutes" type="number" min="1" max="60" :class="inputCls" />
@@ -312,6 +322,10 @@ const submitLimits = () => {
           <option value="">Default ({{ global.default_voice_enabled ? 'on' : 'off' }})</option>
           <option value="1">On</option>
           <option value="0">Off</option>
+        </AppSelect>
+        <AppSelect v-model="limits.voice_id" label="Voice" :show-blank="false">
+          <option value="">Default ({{ voices[global.default_voice_id] || 'calm female' }})</option>
+          <option v-for="(label, id) in voices" :key="id" :value="id">{{ label }}</option>
         </AppSelect>
         <div>
           <AppSelect v-model="limits.confirm_mode" label="How Dyna confirms actions" :show-blank="false">

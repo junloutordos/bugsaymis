@@ -24,10 +24,10 @@ export const ASK_ATLAS_TOOL = {
 
 const ev = (name, body) => ({ event: { [name]: body } })
 
-export function startEvents({ promptName, systemPrompt, voiceId = 'matthew', contentName = 'system' }) {
+export function startEvents({ promptName, systemPrompt, voiceId = 'tiffany', contentName = 'system' }) {
   return [
     ev('sessionStart', {
-      inferenceConfiguration: { maxTokens: 1024, topP: 0.9, temperature: 0.7 },
+      inferenceConfiguration: { maxTokens: 1024, topP: 0.9, temperature: 0.5 },
       turnDetectionConfiguration: { endpointingSensitivity: 'MEDIUM' },
     }),
     ev('promptStart', {

@@ -28,7 +28,7 @@ class EventQueue {
  * same interface if the Phase 2 language prototype says Nova is not good enough for Filipino speakers.
  */
 export class NovaStream extends EventEmitter {
-  constructor({ client, clientFactory, region = 'ap-northeast-1', modelId = 'amazon.nova-2-sonic-v1:0', systemPrompt, voiceId = 'matthew' }) {
+  constructor({ client, clientFactory, region = 'ap-northeast-1', modelId = 'amazon.nova-2-sonic-v1:0', systemPrompt, voiceId = 'tiffany' }) {
     super()
     this.clientFactory = clientFactory ?? (() => client ?? new BedrockRuntimeClient({ region }))
     this.modelId = modelId

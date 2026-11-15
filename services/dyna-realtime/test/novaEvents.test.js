@@ -57,3 +57,11 @@ test('the ask_atlas tool tells the model to use it for every Atlas question', ()
   assert.match(ASK_ATLAS_TOOL.toolSpec.description, /every question about Atlas/i)
   assert.equal(JSON.parse(ASK_ATLAS_TOOL.toolSpec.inputSchema.json).required[0], 'question')
 })
+
+test('the voice prompt asks for a calm, unhurried tone and sampling is kept low', async () => {
+  const { VOICE_SYSTEM_PROMPT } = await import('../src/server.js')
+  assert.match(VOICE_SYSTEM_PROMPT, /calm/i)
+  const events = startEvents({ promptName: 'p1', systemPrompt: 'x' })
+  assert.ok(events[0].event.sessionStart.inferenceConfiguration.temperature <= 0.5)
+  assert.equal(events[1].event.promptStart.audioOutputConfiguration.voiceId, 'tiffany')
+})

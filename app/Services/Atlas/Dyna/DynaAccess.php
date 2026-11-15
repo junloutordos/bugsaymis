@@ -94,6 +94,20 @@ class DynaAccess
         return $voice ?? (bool) DynaSetting::get('default_voice_enabled', false);
     }
 
+    /** The voice Dyna speaks with: the person's own choice, else the master default, else the built-in calm female voice. */
+    public function voiceId(User $user): string
+    {
+        $voices = array_keys((array) config('dyna.voices'));
+
+        foreach ([$this->userSetting($user)?->voice_id, DynaSetting::get('default_voice_id'), config('dyna.default_voice')] as $candidate) {
+            if (is_string($candidate) && in_array($candidate, $voices, true)) {
+                return $candidate;
+            }
+        }
+
+        return 'tiffany';
+    }
+
     /** tap (default) | voice | auto. Per-action rules (always-tap for approvals) are enforced elsewhere. */
     public function confirmMode(User $user): string
     {

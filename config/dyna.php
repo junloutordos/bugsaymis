@@ -24,6 +24,17 @@ return [
     // rates; confirm against the Amazon Bedrock pricing page for the model in BEDROCK_INFERENCE_PROFILE_ID.
     'pricing' => ['input_per_million' => 3.0, 'output_per_million' => 15.0],
 
+    // Voices of Amazon Nova 2 Sonic (verified in the AWS docs). The id is what the gateway sends to the model.
+    'default_voice' => 'tiffany',
+    'voices' => [
+        'tiffany' => 'Tiffany · US English, calm female voice',
+        'amy' => 'Amy · British English, soft female voice',
+        'olivia' => 'Olivia · Australian English, relaxed female voice',
+        'kiara' => 'Kiara · Indian English, warm female voice',
+        'matthew' => 'Matthew · US English, male voice',
+        'arjun' => 'Arjun · Indian English, male voice',
+    ],
+
     // Realtime voice gateway (services/dyna-realtime). The secret comes from SSM (/crcmis/prod/DYNA_REALTIME_SECRET).
     'realtime' => [
         'url' => env('DYNA_REALTIME_URL', 'ws://localhost:8090/ws'),

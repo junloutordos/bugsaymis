@@ -118,13 +118,21 @@ class DynaWebController extends Controller
         return response()->json(['ok' => true]);
     }
 
-    /** A person's own preferences only. Caps, voice and confirmation mode stay with the Administrator. */
+    /** A person's own preferences only. Caps, voice on/off and confirmation mode stay with the Administrator. */
     public function preferences(Request $request): JsonResponse
     {
-        $data = $request->validate(['briefing_enabled' => ['required', 'boolean']]);
-        DynaUserSetting::updateOrCreate(['user_id' => $request->user()->id], ['briefing_enabled' => $data['briefing_enabled']]);
+        $data = $request->validate([
+            'briefing_enabled' => ['sometimes', 'boolean'],
+            'voice_id' => ['sometimes', Rule::in(array_keys(config('dyna.voices')))],
+        ]);
 
-        return response()->json(['briefing_enabled' => (bool) $data['briefing_enabled']]);
+        $setting = DynaUserSetting::firstOrNew(['user_id' => $request->user()->id]);
+        $setting->fill($data)->save();
+
+        return response()->json(array_intersect_key(
+            ['briefing_enabled' => (bool) $setting->briefing_enabled, 'voice_id' => $this->access->voiceId($request->user())],
+            $data,
+        ));
     }
 
     public function conversations(Request $request): JsonResponse

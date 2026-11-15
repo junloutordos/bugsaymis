@@ -13,17 +13,21 @@ export const VOICE_SYSTEM_PROMPT = [
   'Details such as tables and long lists stay on the screen; say a short summary and tell the user the details are on screen. Do not read out long numbers or IDs.',
   'When ask_atlas says something needs confirming, tell the user to tap Confirm on the card on screen. Never say an action is done until ask_atlas says it was done.',
   'If the user asks about something that is not Atlas, say politely that you can only help with Atlas.',
-  'Speak plainly and warmly, like a helpful colleague.',
+  'Speak in a calm, warm, unhurried voice, at a gentle pace, like a helpful colleague who is never in a rush. Never sound excited or rushed.',
 ].join(' ')
 
 /**
  * Builds the HTTP + WebSocket server. Everything environmental is injected so it can be tested:
  * secret (token HMAC), baseUrl (Laravel), allowedOrigins, maxSessions, novaFactory(), askAtlas().
  */
+/** The voices Nova 2 Sonic offers (mirrors config/dyna.php voices); anything else falls back to the default. */
+export const VOICES = ['tiffany', 'amy', 'olivia', 'kiara', 'matthew', 'arjun']
+
 export function createGateway({ secret, baseUrl, allowedOrigins, maxSessions = 20, region, voiceId, novaFactory, askAtlas = defaultAskAtlas, idleMs, renewMs, maxMs, hardCapMs = 60 * 60_000, pingMs = 25_000 }) {
   const sessions = new Map() // userId -> { session, ws }
   const usedTokens = new Map() // session id -> token expiry (s): a token starts one session only
-  const makeNova = novaFactory ?? (() => new NovaStream({ region, voiceId, systemPrompt: VOICE_SYSTEM_PROMPT }))
+  const defaultVoice = VOICES.includes(voiceId) ? voiceId : 'tiffany'
+  const makeNova = novaFactory ?? ((voice) => new NovaStream({ region, voiceId: voice, systemPrompt: VOICE_SYSTEM_PROMPT }))
 
   const server = createServer((req, res) => {
     if (req.url === '/health') {
@@ -64,11 +68,11 @@ export function createGateway({ secret, baseUrl, allowedOrigins, maxSessions = 2
     wss.handleUpgrade(req, socket, head, (ws) => start(ws, claims))
   })
 
-  async function start(ws, { userId, sessionId, maxMinutes }) {
+  async function start(ws, { userId, sessionId, maxMinutes, voiceId: requestedVoice }) {
     // One live voice session per person: a new one replaces the old.
     sessions.get(userId)?.session.close('replaced')
 
-    const nova = makeNova()
+    const nova = makeNova(VOICES.includes(requestedVoice) ? requestedVoice : defaultVoice)
     const session = createSession({
       userId, sessionId, nova,
       send: (frame) => ws.readyState === ws.OPEN && ws.send(frame, { binary: Buffer.isBuffer(frame) }),
@@ -134,7 +138,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     allowedOrigins: need('ALLOWED_ORIGINS').split(',').map((s) => s.trim()),
     maxSessions: Number(process.env.MAX_SESSIONS || 20),
     region: process.env.BEDROCK_REGION || 'ap-northeast-1',
-    voiceId: process.env.NOVA_VOICE_ID || 'matthew',
+    voiceId: process.env.NOVA_VOICE_ID || 'tiffany',
   })
   const port = Number(process.env.PORT || 8090)
   gateway.server.listen(port, () => console.log(`dyna-realtime listening on ${port}`))

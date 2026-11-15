@@ -55,6 +55,7 @@ class DynaAccessController extends Controller
                 'settings' => [
                     'daily_cap' => $s?->daily_cap,
                     'voice_enabled' => $s?->voice_enabled,
+                    'voice_id' => $s?->voice_id,
                     'confirm_mode' => $s?->confirm_mode ?? 'tap',
                 ],
                 'usage' => $usageByUser[$u->id] ?? ['today' => 0, 'week' => 0],
@@ -76,7 +77,9 @@ class DynaAccessController extends Controller
                 'default_daily_cap' => (int) DynaSetting::get('default_daily_cap', 30),
                 'default_voice_enabled' => (bool) DynaSetting::get('default_voice_enabled', false),
                 'voice_max_session_minutes' => (int) DynaSetting::get('voice_max_session_minutes', config('dyna.realtime.max_session_minutes', 30)),
+                'default_voice_id' => (string) DynaSetting::get('default_voice_id', config('dyna.default_voice')),
             ],
+            'voices' => config('dyna.voices'),
             'stats' => [
                 'allowed' => $employees->where('access.allowed', true)->count(),
                 'employees' => $employees->count(),
@@ -116,14 +119,18 @@ class DynaAccessController extends Controller
         $data = $request->validate([
             'daily_cap' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:1000'],
             'voice_enabled' => ['sometimes', 'nullable', 'boolean'],
+            'voice_id' => ['sometimes', 'nullable', Rule::in(array_keys(config('dyna.voices')))],
             'confirm_mode' => ['sometimes', Rule::in(['tap', 'voice', 'auto'])],
         ]);
 
         $setting = DynaUserSetting::firstOrNew(['user_id' => $target->id]);
-        $old = $setting->only(['daily_cap', 'voice_enabled', 'confirm_mode']);
+        $old = $setting->only(['daily_cap', 'voice_enabled', 'voice_id', 'confirm_mode']);
+        if (array_key_exists('voice_id', $data) && ! $data['voice_id']) {
+            $data['voice_id'] = null; // an empty choice means "use the default"
+        }
         $setting->fill($data)->save();
 
-        $this->audit($request->user(), 'dyna.access.settings', $target, $old, $setting->only(['daily_cap', 'voice_enabled', 'confirm_mode']));
+        $this->audit($request->user(), 'dyna.access.settings', $target, $old, $setting->only(['daily_cap', 'voice_enabled', 'voice_id', 'confirm_mode']));
 
         return back()->with('success', 'Limits saved.');
     }
@@ -135,6 +142,7 @@ class DynaAccessController extends Controller
             'default_daily_cap' => ['required', 'integer', 'min:0', 'max:1000'],
             'default_voice_enabled' => ['required', 'boolean'],
             'voice_max_session_minutes' => ['sometimes', 'integer', 'min:1', 'max:60'],
+            'default_voice_id' => ['sometimes', Rule::in(array_keys(config('dyna.voices')))],
         ]);
 
         $old = [
@@ -142,6 +150,7 @@ class DynaAccessController extends Controller
             'default_daily_cap' => (int) DynaSetting::get('default_daily_cap', 30),
             'default_voice_enabled' => (bool) DynaSetting::get('default_voice_enabled', false),
             'voice_max_session_minutes' => (int) DynaSetting::get('voice_max_session_minutes', config('dyna.realtime.max_session_minutes', 30)),
+            'default_voice_id' => (string) DynaSetting::get('default_voice_id', config('dyna.default_voice')),
         ];
         foreach ($data as $key => $value) {
             DynaSetting::put($key, $value);
