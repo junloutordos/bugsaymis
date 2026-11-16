@@ -51,6 +51,7 @@ use App\Services\Atlas\Dyna\Tools\CreateReminderTool;
 use App\Services\Atlas\Dyna\Tools\FileSoftwareRequestTool;
 use App\Services\Atlas\Dyna\Tools\GetAttendanceMonitoringTool;
 use App\Services\Atlas\Dyna\Tools\GetDocumentsTool;
+use App\Services\Atlas\Dyna\Tools\GetDtrSummaryTool;
 use App\Services\Atlas\Dyna\Tools\GetErrorReportsTool;
 use App\Services\Atlas\Dyna\Tools\GetModuleRecordsTool;
 use App\Services\Atlas\Dyna\Tools\GetMyPayslipsTool;
@@ -141,6 +142,7 @@ class AppServiceProvider extends ServiceProvider
                 $app->make(UpdateSoftwareRequestStatusTool::class),
                 $app->make(GetAttendanceMonitoringTool::class),
                 $app->make(GetDocumentsTool::class),
+                $app->make(GetDtrSummaryTool::class),
                 $app->make(GetMyPayslipsTool::class),
                 $app->make(GetModuleRecordsTool::class),
                 $app->make(GetMySalnStatusTool::class),
