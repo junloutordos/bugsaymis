@@ -182,9 +182,9 @@ class ServiceRecordController extends Controller
         $path = $evidence->getRawOriginal('s3_path');
         abort_unless(Storage::disk('s3')->exists($path), 404);
 
-        return response(Storage::disk('s3')->get($path), 200, [
-            'Content-Type' => $evidence->mime_type,
-            'Content-Disposition' => 'inline; filename="'.basename($evidence->original_filename).'"',
+        $bytes = Storage::disk('s3')->get($path);
+
+        return response($bytes, 200, \App\Support\SafeFile::headers($bytes, (string) $evidence->original_filename) + [
             'Cache-Control' => 'private, no-store',
         ]);
     }

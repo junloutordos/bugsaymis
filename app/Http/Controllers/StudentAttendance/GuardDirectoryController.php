@@ -81,8 +81,9 @@ class GuardDirectoryController extends Controller
 
         abort_if(! $path || ! Storage::disk('s3')->exists($path), 404);
 
-        return response(Storage::disk('s3')->get($path), 200, [
-            'Content-Type' => Storage::disk('s3')->mimeType($path) ?: 'image/jpeg',
+        $bytes = Storage::disk('s3')->get($path);
+
+        return response($bytes, 200, \App\Support\SafeFile::headers($bytes, basename($path)) + [
             'Cache-Control' => 'private, max-age=3600',
         ]);
     }

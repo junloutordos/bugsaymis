@@ -350,9 +350,7 @@ class StudentController extends Controller
         if (str_contains($img, '/')) {
             abort_if(! Storage::disk('s3')->exists($img), 404);
             $content = Storage::disk('s3')->get($img);
-            $mime = Storage::disk('s3')->mimeType($img) ?: 'image/jpeg';
-            return response($content, 200, [
-                'Content-Type'  => $mime,
+            return response($content, 200, \App\Support\SafeFile::headers($content, basename($img)) + [
                 'Cache-Control' => 'private, max-age=3600',
             ]);
         }
