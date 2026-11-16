@@ -20,7 +20,7 @@ onMounted(() => { if (props.variant !== 'floating') inlineTriggers.value++ })
 onBeforeUnmount(() => { if (props.variant !== 'floating') inlineTriggers.value-- })
 
 const classes = computed(() => ({
-  topbar: 'relative inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-2 text-slate-500 transition-colors hover:bg-indigo-50 hover:text-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 lg:px-2.5',
+  topbar: 'relative inline-flex h-9 items-center justify-center gap-1.5 rounded-xl px-2 text-slate-500 transition-all duration-150 active:scale-95 hover:bg-indigo-50 hover:text-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 lg:px-2.5',
   header: 'relative inline-flex h-8 items-center justify-center gap-1.5 rounded-lg px-1.5 text-slate-500 transition-colors hover:bg-indigo-50 hover:text-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 lg:px-2.5',
   floating: 'fixed bottom-4 left-4 z-30 inline-flex h-11 w-11 items-center justify-center rounded-full bg-indigo-600 text-white shadow-lg ring-4 ring-white/80 transition-colors hover:bg-indigo-700 focus:outline-none focus-visible:ring-indigo-300 print:hidden',
 }[props.variant]))

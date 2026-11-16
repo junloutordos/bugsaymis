@@ -57,6 +57,13 @@ use App\Services\Atlas\Dyna\Tools\GetDocumentsTool;
 use App\Services\Atlas\Dyna\Tools\GetFacultyLoadsTool;
 use App\Services\Atlas\Dyna\Tools\GetStudentAttendanceTool;
 use App\Services\Atlas\Dyna\Tools\GetOnlinePunchMonitoringTool;
+use App\Services\Atlas\Dyna\Tools\GetGatePassesTool;
+use App\Services\Atlas\Dyna\Tools\GetLeaveApplicationsTool;
+use App\Services\Atlas\Dyna\Tools\GetLeaveCreditsTool;
+use App\Services\Atlas\Dyna\Tools\GetMyWatTool;
+use App\Services\Atlas\Dyna\Tools\GetWhoIsOnLeaveTool;
+use App\Services\Atlas\Dyna\Tools\GetWatPlottingMonitorTool;
+use App\Services\Atlas\Dyna\Tools\GetWatStatusTool;
 use App\Services\Atlas\Dyna\Tools\GetWfhMonitoringTool;
 use App\Services\Atlas\Dyna\Tools\GetDtrSummaryTool;
 use App\Services\Atlas\Dyna\Tools\GetErrorReportsTool;
@@ -155,6 +162,13 @@ class AppServiceProvider extends ServiceProvider
                 $app->make(GetStudentAttendanceTool::class),
                 $app->make(GetFacultyLoadsTool::class),
                 $app->make(GetWfhMonitoringTool::class),
+                $app->make(GetWatPlottingMonitorTool::class),
+                $app->make(GetWatStatusTool::class),
+                $app->make(GetMyWatTool::class),
+                $app->make(GetLeaveApplicationsTool::class),
+                $app->make(GetLeaveCreditsTool::class),
+                $app->make(GetWhoIsOnLeaveTool::class),
+                $app->make(GetGatePassesTool::class),
                 $app->make(GetOnlinePunchMonitoringTool::class),
                 $app->make(GetDtrSummaryTool::class),
                 $app->make(GetMyPayslipsTool::class),

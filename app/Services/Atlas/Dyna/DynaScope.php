@@ -20,7 +20,8 @@ class DynaScope
     public const DIVISION = 'division';
     public const OWN = 'own';
 
-    public function level(User $user, ?string $allPermission = null): string
+    /** @param string|list<string>|null $allPermission a module permission (or any of several) that widens scope to everyone */
+    public function level(User $user, string|array|null $allPermission = null): string
     {
         if ($user->isSuperAdmin() || $user->hasAnyRole(['Administrator', 'OCD'])) {
             return self::ALL;
@@ -30,7 +31,7 @@ class DynaScope
             return self::DIVISION;
         }
 
-        return $allPermission && $user->hasPermission($allPermission) ? self::ALL : self::OWN;
+        return $allPermission && (is_array($allPermission) ? $user->hasAnyPermission($allPermission) : $user->hasPermission($allPermission)) ? self::ALL : self::OWN;
     }
 
     /** @return list<int> the divisions a chief heads, plus the one they belong to. */
@@ -41,7 +42,7 @@ class DynaScope
     }
 
     /** Narrows a query over users (by their id column) to the people this person may see. */
-    public function applyToUsers(EloquentBuilder|Builder $query, User $user, ?string $allPermission = null, string $idColumn = 'id', string $divisionColumn = 'division_id'): EloquentBuilder|Builder
+    public function applyToUsers(EloquentBuilder|Builder $query, User $user, string|array|null $allPermission = null, string $idColumn = 'id', string $divisionColumn = 'division_id'): EloquentBuilder|Builder
     {
         return match ($this->level($user, $allPermission)) {
             self::ALL => $query,
@@ -51,7 +52,7 @@ class DynaScope
     }
 
     /** Narrows a table owned by a user (an owner column holding users.id) to the rows this person may see. */
-    public function applyToOwner(EloquentBuilder|Builder $query, User $user, string $ownerColumn, ?string $allPermission = null): EloquentBuilder|Builder
+    public function applyToOwner(EloquentBuilder|Builder $query, User $user, string $ownerColumn, string|array|null $allPermission = null): EloquentBuilder|Builder
     {
         return match ($this->level($user, $allPermission)) {
             self::ALL => $query,
@@ -61,7 +62,7 @@ class DynaScope
     }
 
     /** For answers: what the person is looking at. */
-    public function label(User $user, ?string $allPermission = null): string
+    public function label(User $user, string|array|null $allPermission = null): string
     {
         return match ($this->level($user, $allPermission)) {
             self::ALL => 'the whole campus',

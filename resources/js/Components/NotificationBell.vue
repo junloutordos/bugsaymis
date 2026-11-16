@@ -160,14 +160,14 @@ onUnmounted(() => {
     <!-- Bell button -->
     <button
       @click.stop="open = !open"
-      class="relative p-1.5 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-colors focus:outline-none"
+      class="relative inline-flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 transition-all duration-150 hover:bg-slate-100 hover:text-slate-800 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
       aria-label="Notifications"
     >
       <component :is="unreadCount > 0 ? BellAlertIcon : BellIcon" class="h-5 w-5" />
       <MoonIcon v-if="dnd" class="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-white text-indigo-500" title="Do Not Disturb is on" />
       <span
         v-if="unreadCount > 0"
-        class="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white leading-none"
+        class="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white leading-none ring-2 ring-white"
       >
         {{ unreadCount > 9 ? '9+' : unreadCount }}
       </span>

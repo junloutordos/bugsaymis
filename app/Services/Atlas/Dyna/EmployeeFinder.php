@@ -17,7 +17,7 @@ class EmployeeFinder
     public function __construct(private readonly DynaScope $scope) {}
 
     /** @return array{status:'found',user:User}|array{status:'ambiguous',candidates:list<array<string,mixed>>}|array{status:'none'} */
-    public function find(User $viewer, string $typed, ?string $allPermission = null): array
+    public function find(User $viewer, string $typed, string|array|null $allPermission = null): array
     {
         $typed = trim($typed);
         $tokens = $this->tokens($typed);
