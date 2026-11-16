@@ -493,20 +493,23 @@ class MessengerialController extends Controller
         return back()->with('success', 'Action recorded.');
     }
 
+    /** Fields a requester may edit on their own Pending request. Status, owner, routing and courier fields are never client-settable. */
+    private const OWNER_EDITABLE = ['unit', 'purpose', 'destination', 'email', 'delivery_methods', 'consignee_name', 'consignee_contact', 'consignee_email', 'messengerial_kinds'];
+
     public function update(Request $request, MessengerialRequest $messengerialRequest)
     {
         $user = $request->user();
         $isAdmin = $user->isSuperAdmin();
 
-        // Non-admins may update only when the request is still Pending
+        // Only the requester (while Pending) or an Administrator may edit a request.
         if (! $isAdmin) {
-            if ($messengerialRequest->status !== 'Pending') {
-                abort(403);
-            }
+            abort_unless((int) $messengerialRequest->user_id === (int) $user->id, 403);
+            abort_unless($messengerialRequest->status === 'Pending', 403);
         }
 
-        // Restrict updates to model fillable attributes to prevent mass-assignment
-        $messengerialRequest->update($request->only($messengerialRequest->getFillable()));
+        // Whitelist, never the whole fillable set: status/user_id/division_chief_id/courier fields stay server-controlled.
+        $messengerialRequest->update($request->only(self::OWNER_EDITABLE));
+
         return redirect()->route('messengerial.index');
     }
 
@@ -515,14 +518,13 @@ class MessengerialController extends Controller
         $user = auth()->user();
         $isAdmin = $user->isSuperAdmin();
 
-        // Non-admins may delete only when the request is still Pending
         if (! $isAdmin) {
-            if ($messengerialRequest->status !== 'Pending') {
-                abort(403);
-            }
+            abort_unless((int) $messengerialRequest->user_id === (int) $user->id, 403);
+            abort_unless($messengerialRequest->status === 'Pending', 403);
         }
 
         $messengerialRequest->delete();
+
         return redirect()->route('messengerial.index');
     }
 

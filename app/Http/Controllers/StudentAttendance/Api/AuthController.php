@@ -104,7 +104,7 @@ class AuthController extends Controller
         }
 
         $student->tokens()->where('name', $deviceName)->delete();
-        $token = $student->createToken($deviceName, ['mobile'])->plainTextToken;
+        $token = $student->createToken($deviceName, ['mobile'], now()->addDays(90))->plainTextToken;
 
         return response()->json([
             'token'      => $token,
@@ -135,7 +135,7 @@ class AuthController extends Controller
         }
 
         $parentContact->tokens()->where('name', $deviceName)->delete();
-        $token = $parentContact->createToken($deviceName, ['mobile'])->plainTextToken;
+        $token = $parentContact->createToken($deviceName, ['mobile'], now()->addDays(90))->plainTextToken;
 
         return response()->json([
             'token'          => $token,
