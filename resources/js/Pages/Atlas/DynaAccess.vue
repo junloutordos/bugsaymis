@@ -7,6 +7,7 @@ import AppBadge from '@/Components/AppBadge.vue'
 import AppButton from '@/Components/AppButton.vue'
 import AppModal from '@/Components/AppModal.vue'
 import AppSelect from '@/Components/AppSelect.vue'
+import AppSwitch from '@/Components/AppSwitch.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import SearchInput from '@/Components/SearchInput.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
@@ -160,47 +161,85 @@ const submitLimits = () => {
     <AppPageHeader title="Dyna Access" subtitle="Choose who can use Dyna, and how much. New employees have no access until you grant it." />
 
     <!-- Master settings -->
-    <section class="mb-5 rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70 sm:p-6" aria-labelledby="master-title">
-      <div class="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+    <section class="mb-5 overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70" aria-labelledby="master-title">
+      <header class="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4 sm:px-6">
         <div class="min-w-0">
           <h2 id="master-title" class="font-heading text-base font-semibold text-indigo-900">Master settings</h2>
-          <p class="mt-0.5 text-sm text-slate-500">These apply to everyone. Individual limits below override the defaults.</p>
+          <p class="mt-0.5 text-sm text-slate-500">These apply to everyone. Limits set for a person below override the defaults.</p>
         </div>
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3 lg:min-w-[34rem]">
-          <label class="flex items-center gap-3 text-sm text-slate-700">
-            <input v-model="global.enabled" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
-            <span><span class="font-medium">Dyna is on</span><span class="block text-xs text-slate-500">Off stops it for everyone</span></span>
-          </label>
-          <div>
-            <label for="default-cap" class="mb-1.5 block text-xs font-medium text-slate-600">Default questions per day</label>
-            <input id="default-cap" v-model="global.default_daily_cap" type="number" min="0" max="1000" :class="inputCls" />
+        <span :class="['inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium', global.enabled ? 'bg-success-50 text-success-700' : 'bg-danger-50 text-danger-600']" role="status">
+          <span :class="['h-1.5 w-1.5 rounded-full', global.enabled ? 'bg-success-500' : 'bg-danger-500']" aria-hidden="true" />
+          {{ global.enabled ? 'Dyna is on' : 'Dyna is off' }}
+        </span>
+      </header>
+
+      <div class="divide-y divide-slate-100 px-5 sm:px-6">
+        <!-- Availability -->
+        <div class="py-2">
+          <h3 class="pt-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Availability</h3>
+          <div class="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
+            <div class="min-w-0">
+              <p class="text-sm font-medium text-slate-900">Dyna is on</p>
+              <p class="mt-0.5 text-sm text-slate-500">Turning this off stops Dyna for everyone, including administrators.</p>
+            </div>
+            <AppSwitch v-model="global.enabled" label="Dyna is on" />
           </div>
-          <label class="flex items-center gap-3 text-sm text-slate-700">
-            <input v-model="global.default_voice_enabled" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
-            <span><span class="font-medium">Voice by default</span><span class="block text-xs text-slate-500">Can be set per person</span></span>
-          </label>
-          <div class="sm:col-span-2">
-            <AppSelect v-model="global.default_voice_id" label="Dyna's voice" :show-blank="false">
+          <div class="flex flex-col gap-3 border-t border-slate-50 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
+            <div class="min-w-0">
+              <label for="default-cap" class="text-sm font-medium text-slate-900">Questions per day</label>
+              <p class="mt-0.5 text-sm text-slate-500">The default for everyone with access. 0 stops them from asking.</p>
+            </div>
+            <input id="default-cap" v-model="global.default_daily_cap" type="number" min="0" max="1000" :class="[inputCls, 'sm:!w-28']" />
+          </div>
+        </div>
+
+        <!-- Voice -->
+        <div class="py-2">
+          <h3 class="pt-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Voice</h3>
+          <div class="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
+            <div class="min-w-0">
+              <p class="text-sm font-medium text-slate-900">Voice for new access</p>
+              <p class="mt-0.5 text-sm text-slate-500">Whether people can talk to Dyna by default. You can change it for each person.</p>
+            </div>
+            <AppSwitch v-model="global.default_voice_enabled" label="Voice by default" />
+          </div>
+          <div class="flex flex-col gap-3 border-t border-slate-50 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
+            <div class="min-w-0">
+              <label for="default-voice" class="text-sm font-medium text-slate-900">Dyna's voice</label>
+              <p class="mt-0.5 text-sm text-slate-500">Everyone hears this unless they, or you, choose another.</p>
+            </div>
+            <select id="default-voice" v-model="global.default_voice_id" :class="[inputCls, 'sm:!w-80']">
               <option v-for="(label, id) in voices" :key="id" :value="id">{{ label }}</option>
-            </AppSelect>
-            <p class="mt-1 text-xs text-slate-500">Everyone hears this unless they or you choose another.</p>
+            </select>
           </div>
-          <div class="sm:col-span-3 sm:max-w-[14rem]">
-            <label for="voice-minutes" class="mb-1.5 block text-xs font-medium text-slate-600">Longest voice session (minutes)</label>
-            <input id="voice-minutes" v-model="global.voice_max_session_minutes" type="number" min="1" max="60" :class="inputCls" />
+          <div class="flex flex-col gap-3 border-t border-slate-50 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
+            <div class="min-w-0">
+              <label for="voice-minutes" class="text-sm font-medium text-slate-900">Longest voice chat</label>
+              <p class="mt-0.5 text-sm text-slate-500">A voice conversation ends after this many minutes.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <input id="voice-minutes" v-model="global.voice_max_session_minutes" type="number" min="1" max="60" :class="[inputCls, 'sm:!w-24']" />
+              <span class="text-sm text-slate-500">minutes</span>
+            </div>
           </div>
         </div>
       </div>
-      <div v-if="globalDirty" class="mt-4 flex justify-end border-t border-slate-100 pt-4">
-        <AppButton @click="saveGlobal">Save settings</AppButton>
-      </div>
+
+      <footer v-if="globalDirty" class="flex items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/70 px-5 py-3 sm:px-6">
+        <p class="text-sm text-slate-600" role="status">You have unsaved changes.</p>
+        <div class="flex items-center gap-2">
+          <AppButton variant="secondary" size="sm" @click="Object.assign(global, props.settings)">Discard</AppButton>
+          <AppButton size="sm" @click="saveGlobal">Save changes</AppButton>
+        </div>
+      </footer>
     </section>
 
     <!-- Stats -->
-    <dl class="mb-5 grid grid-cols-3 divide-x divide-slate-100 overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
-      <div v-for="s in [['With access', stats.allowed], ['Active employees', stats.employees], ['Questions, last 7 days', stats.questions_7d]]" :key="s[0]" class="px-5 py-4">
-        <dd class="font-heading text-2xl font-semibold tabular-nums text-slate-900">{{ n(s[1]) }}</dd>
-        <dt class="mt-0.5 text-xs text-slate-500">{{ s[0] }}</dt>
+    <dl class="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div v-for="s in [['With access', stats.allowed, 'people who can use Dyna'], ['Active employees', stats.employees, 'across the campus'], ['Questions, last 7 days', stats.questions_7d, 'asked of Dyna']]" :key="s[0]" class="rounded-xl bg-white px-5 py-4 shadow-sm ring-1 ring-slate-200/70">
+        <dt class="text-xs font-medium text-slate-500">{{ s[0] }}</dt>
+        <dd class="mt-1 font-heading text-3xl font-semibold tabular-nums tracking-tight text-slate-900">{{ n(s[1]) }}</dd>
+        <p class="mt-0.5 text-xs text-slate-400">{{ s[2] }}</p>
       </div>
     </dl>
 
@@ -212,7 +251,7 @@ const submitLimits = () => {
         <button
           v-for="r in roles" :key="r.id" type="button" :aria-pressed="r.granted"
           :class="['rounded-full border px-3 py-1.5 text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500',
-            r.granted ? 'border-indigo-200 bg-indigo-50 font-medium text-indigo-700' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50']"
+            r.granted ? 'border-indigo-300 bg-indigo-50 font-medium text-indigo-700 shadow-sm' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50']"
           @click="toggleRole(r)"
         >{{ r.name }}</button>
       </div>
@@ -318,12 +357,12 @@ const submitLimits = () => {
           <input id="l-cap" v-model="limits.daily_cap" type="number" min="0" max="1000" :placeholder="`Default (${global.default_daily_cap})`" :class="inputCls" />
           <p class="mt-1 text-xs text-slate-500">Leave empty to use the default. 0 stops them from asking.</p>
         </div>
-        <AppSelect v-model="limits.voice" label="Voice" :show-blank="false">
+        <AppSelect v-model="limits.voice" label="Can use voice" :show-blank="false">
           <option value="">Default ({{ global.default_voice_enabled ? 'on' : 'off' }})</option>
           <option value="1">On</option>
           <option value="0">Off</option>
         </AppSelect>
-        <AppSelect v-model="limits.voice_id" label="Voice" :show-blank="false">
+        <AppSelect v-model="limits.voice_id" label="Dyna's voice for this person" :show-blank="false">
           <option value="">Default ({{ voices[global.default_voice_id] || 'calm female' }})</option>
           <option v-for="(label, id) in voices" :key="id" :value="id">{{ label }}</option>
         </AppSelect>

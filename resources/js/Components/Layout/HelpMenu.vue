@@ -32,7 +32,7 @@ const itemClass = 'group flex w-full items-start gap-3 px-3 py-2 text-left trans
       <button
         type="button"
         data-menu-trigger
-        class="inline-flex h-9 items-center gap-1.5 rounded-lg px-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 sm:px-2.5"
+        class="inline-flex h-9 items-center gap-1.5 rounded-xl px-2 text-slate-500 transition-all duration-150 hover:bg-slate-100 hover:text-slate-800 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 sm:px-2.5"
         :class="{ 'bg-slate-100 text-slate-700': open }"
         aria-haspopup="menu"
         :aria-expanded="open"
