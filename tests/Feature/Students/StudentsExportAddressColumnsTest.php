@@ -32,7 +32,7 @@ class StudentsExportAddressColumnsTest extends TestCase
             'province' => 'Agusan del Norte', 'region' => 'Region XIII', 'zipcode' => '8600',
         ]);
 
-        $response = $this->actingAs(User::factory()->create(['email_verified_at' => now()]))
+        $response = $this->actingAs($this->registrar())
             ->get(route('students.export', ['status' => 'all']));
 
         $response->assertOk();
@@ -69,5 +69,14 @@ class StudentsExportAddressColumnsTest extends TestCase
         $this->assertSame('Agusan del Norte', $sheet->getCell("N{$row}")->getValue());
         $this->assertSame('Region XIII', $sheet->getCell("O{$row}")->getValue());
         $this->assertSame(8600, $sheet->getCell("P{$row}")->getValue());
+    }
+
+    /** The student export is for the Registrar (sidebar + server-side role gate, security audit 2026-11-15). */
+    private function registrar(): User
+    {
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $user->roles()->attach(\App\Models\Role::firstOrCreate(['name' => 'Registrar'])->id);
+
+        return $user->fresh();
     }
 }

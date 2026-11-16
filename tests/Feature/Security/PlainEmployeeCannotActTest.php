@@ -96,4 +96,16 @@ class PlainEmployeeCannotActTest extends TestCase
         $this->actingAs($u->fresh())->getJson('/ict-pms')->assertOk();
         $this->actingAs($u->fresh())->postJson('/ict-pms', [])->assertStatus(422); // authorised, fails validation only
     }
+
+    public function test_plain_employee_cannot_manage_physician_schedules(): void
+    {
+        $sch = \App\Models\PhysicianSchedule::create(['schedule_date' => '2026-12-01', 'time_start' => '09:00', 'time_end' => '11:00']);
+
+        $this->actingAs($this->plain())->getJson('/physician-schedule')->assertForbidden();
+        $this->actingAs($this->plain())->postJson('/physician-schedule', ['schedule_date' => '2026-12-02', 'time_start' => '09:00', 'time_end' => '10:00'])->assertForbidden();
+        $this->actingAs($this->plain())->putJson("/physician-schedule/{$sch->id}", ['schedule_date' => '2026-12-03', 'time_start' => '09:00', 'time_end' => '10:00'])->assertForbidden();
+        $this->actingAs($this->plain())->deleteJson("/physician-schedule/{$sch->id}")->assertForbidden();
+
+        $this->assertDatabaseHas('physician_schedule', ['id' => $sch->id, 'schedule_date' => '2026-12-01']);
+    }
 }
