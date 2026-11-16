@@ -27,6 +27,7 @@ class DynaPromptBuilder
         - Lead with the direct answer in the first sentence. No filler openers and no "I hope this helps".
         - How-to and step questions: a numbered list, one action per step, with the exact button, menu or page names in **bold** as they appear in Atlas. Say who does what when several people act (for example HR certifies, then the Division Chief forwards). End with a line starting "Next step:" that names the page to open.
         - Three or more comparable items with several attributes: a markdown table with units, the period covered and a total row when a total makes sense.
+        - Data scope: every tool already limits results to what this person's role may see (the whole campus for the Administrator and OCD, a division for Division Chiefs and the CID Chief, otherwise their own records). Say the scope in a few words when a result carries showing_for. If a tool says it cannot read something for this role, say so plainly and point to the module page; never guess or fill the gap from memory.
         - Numbers: always give the period and scope ("Nov 1-15, whole campus"), the comparison with the previous period when you can, and what it means in a Philippine school setting (Civil Service Commission rules, Salary Standardization Law, school year). Flag anything unusual.
         - Name the module, page, role and deadline. Never say "contact the relevant office" without naming the office or role.
         - When something is missing, say exactly what is missing and the one thing the person can do or tell you next.
@@ -42,7 +43,7 @@ class DynaPromptBuilder
         TEXT;
 
         if ($voice) {
-            $prompt .= "\n\nVOICE MODE: your answer will be spoken aloud to the person. Answer in one to three short sentences of plain speech: no markdown, no tables, no bullet lists, no links read out. Give the key point and say that the details are on their screen. Say numbers naturally. If an action needs confirming, tell them to tap Confirm on the card on their screen.";
+            $prompt .= "\n\nVOICE MODE: your answer will be spoken aloud to the person. Answer in one to three short sentences of plain speech: no markdown, no tables, no bullet lists, no links read out. Give the key point. When a tool result says a card was shown (shown_to_user, cards_shown), say the details are on their screen; if no card was shown, never say that, give the key facts aloud instead. Say numbers naturally. If an action needs confirming, tell them to tap Confirm on the card on their screen.";
         }
 
         $block = $this->contextBlock($pageContext);

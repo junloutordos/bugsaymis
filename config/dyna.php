@@ -14,7 +14,6 @@
 */
 
 $mancom = ['roles' => ['Administrator', 'OCD', 'DivisionChief', 'CID Chief']];
-$campusLeaders = ['roles' => ['Administrator', 'OCD']];
 
 return [
     // Stream answers token by token. Turn off (DYNA_STREAMING=false) to fall back to one-shot replies.
@@ -43,6 +42,102 @@ return [
         'max_session_minutes' => 30,
     ],
 
+    // Which Dyna tools answer questions about each Atlas module (config/atlas-modules.php keys). A module without tools is a
+    // known gap: Dyna can still explain it from the help library, but cannot read its data. DynaModuleCoverageTest fails when a
+    // module key is missing here, so a new module forces a decision, and when a named tool does not exist.
+    'module_coverage' => [
+        'employees' => ['tools' => ['get_employee_info', 'get_employee_full_profile', 'get_headcount']],
+        'leave' => ['tools' => ['get_my_leave_credits', 'get_my_leave_applications', 'prepare_leave_application', 'get_leave_trends']],
+        'dtr' => ['tools' => ['get_my_dtr_summary']],
+        'wfh' => ['tools' => ['get_module_records']],
+        'gatepass' => ['tools' => ['get_module_records']],
+        'online_punch' => ['tools' => ['get_module_records']],
+        'faculty_loading' => ['tools' => ['get_faculty_load_distribution']],
+        'class_scheduling' => ['tools' => ['get_class_schedule']],
+        'class_records' => ['tools' => ['get_class_record_compliance']],
+        'sis' => ['tools' => ['get_student_info', 'get_enrollment_status_breakdown', 'get_student_full_profile']],
+        'student_portal' => ['tools' => ['get_student_info']],
+        'residence_hall' => ['tools' => ['get_module_records']],
+        'rh_clinic_referral' => ['tools' => ['get_module_records']],
+        'rh_nightly_monitoring' => ['tools' => ['get_module_records']],
+        'discipline' => ['tools' => ['get_discipline_case_stats']],
+        'student_gate' => ['tools' => ['get_gate_attendance_trend']],
+        'egcu' => ['tools' => ['get_module_records']],
+        'payroll' => ['tools' => ['get_my_payslips']],
+        'ppmp' => ['tools' => ['get_module_records']],
+        'procurement' => ['tools' => ['get_module_records']],
+        'supply' => ['tools' => ['get_module_records']],
+        'vehicle_requests' => ['tools' => ['get_my_requests', 'get_requests_stats']],
+        'ipcr' => ['tools' => ['get_my_ipcr_status', 'get_performance_stats']],
+        'saln' => ['tools' => ['get_my_saln_status']],
+        'pds' => ['gap' => 'private: personal data sheets are never exposed through chat'],
+        'document_tracking' => ['tools' => ['get_documents']],
+        'calendar_of_activities' => ['tools' => ['get_module_records']],
+        'issuances' => ['tools' => ['get_module_records']],
+        'km' => ['tools' => ['get_module_records']],
+        'atlas_sentinel' => ['tools' => ['get_module_records']],
+        'it_job_requests' => ['tools' => ['get_my_requests', 'get_requests_stats']],
+        'facility_requests' => ['tools' => ['get_my_requests', 'get_requests_stats']],
+        'recruitment' => ['tools' => ['get_recruitment_stats']],
+        'chat' => ['gap' => 'private: messages are never exposed through chat'],
+        'my_calendar' => ['tools' => ['create_reminder']],
+        'gad_dashboard' => ['gap' => 'public statistics page with no table of its own'],
+        'csm_feedback' => ['tools' => ['get_satisfaction_stats']],
+        'mobile_api' => ['gap' => 'system integration, no user-facing data'],
+        'work_schedules' => ['tools' => ['get_module_records']],
+        'hr_document_requests' => ['tools' => ['get_module_records']],
+        'hr_substitutions' => ['tools' => ['get_module_records']],
+        'service_records' => ['tools' => ['get_module_records']],
+        'work_substitution' => ['tools' => ['get_module_records']],
+        'lnd' => ['tools' => ['get_module_records']],
+        'rewards' => ['tools' => ['get_module_records']],
+        'committees' => ['tools' => ['get_module_records']],
+        'accomplishments' => ['tools' => ['get_module_records']],
+        'employee_functions' => ['tools' => ['get_module_records']],
+        'wat' => ['tools' => ['get_module_records']],
+        'homeroom_attendance' => ['tools' => ['get_homeroom_attendance_summary']],
+        'scm' => ['tools' => ['get_module_records']],
+        'teacher_evaluation' => ['tools' => ['get_module_records']],
+        'teacher_attendance' => ['tools' => ['get_teacher_attendance_stats']],
+        'science_lab' => ['tools' => ['get_module_records']],
+        'learn' => ['tools' => ['get_module_records']],
+        'quiz' => ['tools' => ['get_module_records']],
+        'library' => ['tools' => ['get_library_stats']],
+        'alp' => ['tools' => ['get_module_records']],
+        'competitions' => ['tools' => ['get_competitions_stats']],
+        'research' => ['gap' => 'no page or table to read yet'],
+        'enrollment_applications' => ['tools' => ['get_module_records']],
+        'guidance' => ['tools' => ['get_module_records']],
+        'student_clearance' => ['tools' => ['get_module_records']],
+        'student_health' => ['tools' => ['get_module_records']],
+        'sos' => ['tools' => ['get_module_records']],
+        'lost_found' => ['tools' => ['get_module_records']],
+        'travel' => ['tools' => ['get_requests_stats']],
+        'disbursement' => ['tools' => ['get_module_records']],
+        'rfq_po' => ['tools' => ['get_module_records']],
+        'property' => ['tools' => ['get_module_records']],
+        'coa' => ['tools' => ['get_module_records']],
+        'ipcr_v2' => ['tools' => ['get_my_ipcr_status', 'get_performance_stats']],
+        'submission_ratings' => ['tools' => ['get_module_records']],
+        'opcr' => ['tools' => ['get_performance_stats']],
+        'approvals_inbox' => ['tools' => ['get_my_approvals', 'get_attention_items']],
+        'software_requests' => ['tools' => ['get_software_requests', 'file_software_request', 'comment_on_software_request', 'update_software_request_status']],
+        'computer_labs' => ['tools' => ['get_module_records']],
+        'ict_pms' => ['tools' => ['get_module_records']],
+        'work_requests' => ['tools' => ['get_requests_stats']],
+        'messengerial' => ['tools' => ['get_my_requests', 'get_requests_stats']],
+        'error_reports' => ['tools' => ['get_error_reports', 'update_error_report']],
+        'meetings' => ['tools' => ['get_module_records']],
+        'ams' => ['tools' => ['get_module_records']],
+        'announcements' => ['tools' => ['get_module_records']],
+        'dyna' => ['tools' => ['search_help', 'explain_module']],
+        'app_changelog' => ['tools' => ['get_module_records']],
+        'executive' => ['tools' => ['get_division_scorecard', 'get_operations_stats', 'get_finance_stats', 'get_academics_stats']],
+        'watchtower' => ['gap' => 'system monitor, no table of its own'],
+        'notifications' => ['gap' => 'each person\'s own in-app notifications, shown by the bell'],
+        'workspace_sync' => ['tools' => ['get_module_records']],
+    ],
+
     'tool_access' => [
         // Knowledge tools: open to every Dyna user; the help search itself filters by what the user may open.
         'search_help' => [],
@@ -64,6 +159,21 @@ return [
 
         // Reports: the catalog only lists what the person's role can open (the same middleware as the page).
         'find_report' => [],
+        // Software requests: anyone may look up and file their own; only reviewers may move a request along.
+        'get_software_requests' => [],
+        'file_software_request' => [],
+        'comment_on_software_request' => [],
+        'update_software_request_status' => ['permissions' => ['software-requests.manage']],
+        // Error reports: anyone looks up their own; only the MIS team sees the queue (checked inside) or updates reports.
+        // Document Tracking: the same visibility rule as the list (DocumentVisibility).
+        'get_documents' => [],
+        // Your own pay and SALN status only. SALN needs the permission to file one.
+        'get_my_payslips' => [],
+        // Generic read-only lookup over the modules in ModuleLookupCatalog; each is limited to your own rows or a campus-wide list and gated by the module's own page access.
+        'get_module_records' => [],
+        'get_my_saln_status' => [], // own status needs a SALN of your own; the Administrator and OCD can name an employee (checked inside)
+        'get_error_reports' => [],
+        'update_error_report' => ['permissions' => ['error-reports.manage']],
 
         // Campus-wide analytics (MANCOM)
         'get_performance_stats' => $mancom,
@@ -83,11 +193,11 @@ return [
         'get_class_schedule' => $mancom,
 
         // Tools that already restrict to Administrator/OCD inside execute()
-        'get_headcount' => $campusLeaders,
-        'get_leave_trends' => $campusLeaders,
-        'get_faculty_load_distribution' => $campusLeaders,
-        'get_class_record_compliance' => $campusLeaders,
-        'get_teacher_attendance_stats' => $campusLeaders,
+        'get_headcount' => $mancom, // scoped by DynaScope: whole campus for Administrator/OCD, the division for Division Chief and CID Chief
+        'get_leave_trends' => $mancom, // scoped by DynaScope: whole campus for Administrator/OCD, the division for Division Chief and CID Chief
+        'get_faculty_load_distribution' => $mancom, // scoped by DynaScope: whole campus for Administrator/OCD, the division for Division Chief and CID Chief
+        'get_class_record_compliance' => $mancom, // scoped by DynaScope: whole campus for Administrator/OCD, the division for Division Chief and CID Chief
+        'get_teacher_attendance_stats' => $mancom, // scoped by DynaScope: whole campus for Administrator/OCD, the division for Division Chief and CID Chief
 
         // Tools gated by a specific permission inside execute()
         'get_employee_info' => ['permissions' => ['hr.employees.manage']],

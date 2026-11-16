@@ -68,6 +68,16 @@ test('a pending action and a navigation from Laravel reach the browser as events
   assert.equal(msgs.find((m) => m.type === 'navigate').url, '/x')
 })
 
+test('cards reach the browser as a blocks event and Nova is only told they are on screen', async () => {
+  const cards = [{ type: 'table', title: 'T', columns: ['A'], rows: [['1']] }]
+  const { nova, sent } = make({ askAtlas: async () => ({ answer: 'Here you go.', blocks: cards }) })
+  nova.emit('tool', { id: 'tu1', name: 'ask_atlas', input: { question: 'show' } })
+  await new Promise((r) => setImmediate(r))
+
+  assert.deepEqual(json(sent).find((m) => m.type === 'blocks'), { type: 'blocks', blocks: cards })
+  assert.deepEqual(nova.results[0], ['tu1', { answer: 'Here you go.', cards_shown: 1 }])
+})
+
 test('an unknown tool or a failing ask returns an error result instead of hanging the conversation', async () => {
   const { nova } = make({ askAtlas: async () => { throw new Error('boom') } })
   nova.emit('tool', { id: 'a', name: 'ask_atlas', input: { question: 'q' } })

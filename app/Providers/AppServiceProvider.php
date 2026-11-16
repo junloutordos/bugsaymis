@@ -46,7 +46,17 @@ use App\Services\Atlas\Dyna\Tools\GetStudentFullProfileTool;
 use App\Services\Atlas\Dyna\Tools\SearchHelpTool;
 use App\Services\Atlas\Dyna\Tools\ExplainModuleTool;
 use App\Services\Atlas\Dyna\Tools\NavigateToPageTool;
+use App\Services\Atlas\Dyna\Tools\CommentOnSoftwareRequestTool;
 use App\Services\Atlas\Dyna\Tools\CreateReminderTool;
+use App\Services\Atlas\Dyna\Tools\FileSoftwareRequestTool;
+use App\Services\Atlas\Dyna\Tools\GetDocumentsTool;
+use App\Services\Atlas\Dyna\Tools\GetErrorReportsTool;
+use App\Services\Atlas\Dyna\Tools\GetModuleRecordsTool;
+use App\Services\Atlas\Dyna\Tools\GetMyPayslipsTool;
+use App\Services\Atlas\Dyna\Tools\GetMySalnStatusTool;
+use App\Services\Atlas\Dyna\Tools\GetSoftwareRequestsTool;
+use App\Services\Atlas\Dyna\Tools\UpdateErrorReportTool;
+use App\Services\Atlas\Dyna\Tools\UpdateSoftwareRequestStatusTool;
 use App\Services\Atlas\Dyna\Tools\PrepareLeaveApplicationTool;
 use App\Services\Atlas\Dyna\Tools\GetMyLeaveCreditsTool;
 use App\Services\Atlas\Dyna\Tools\GetMyLeaveApplicationsTool;
@@ -124,6 +134,16 @@ class AppServiceProvider extends ServiceProvider
                 $app->make(GetMyRequestsTool::class),
                 $app->make(GetMyIpcrStatusTool::class),
                 $app->make(FindReportTool::class),
+                $app->make(GetSoftwareRequestsTool::class),
+                $app->make(FileSoftwareRequestTool::class),
+                $app->make(CommentOnSoftwareRequestTool::class),
+                $app->make(UpdateSoftwareRequestStatusTool::class),
+                $app->make(GetDocumentsTool::class),
+                $app->make(GetMyPayslipsTool::class),
+                $app->make(GetModuleRecordsTool::class),
+                $app->make(GetMySalnStatusTool::class),
+                $app->make(GetErrorReportsTool::class),
+                $app->make(UpdateErrorReportTool::class),
             ]);
         });
     }

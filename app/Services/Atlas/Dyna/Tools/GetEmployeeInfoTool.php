@@ -39,9 +39,7 @@ class GetEmployeeInfoTool implements DynaTool
                     ->orWhere('email', $input['identifier']);
             });
 
-        if (! $user->hasAnyRole(['Administrator', 'OCD'])) {
-            $query->where('division_id', $user->division_id);
-        }
+        app(\App\Services\Atlas\Dyna\DynaScope::class)->applyToUsers($query, $user, 'hr.employees.manage');
 
         $employee = $query->first();
 

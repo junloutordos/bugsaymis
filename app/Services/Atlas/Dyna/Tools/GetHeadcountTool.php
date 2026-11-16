@@ -34,9 +34,7 @@ class GetHeadcountTool implements DynaTool
     {
         $query = User::employees()->where('status', '<>', 'inactive');
 
-        if (! $user->hasAnyRole(['Administrator', 'OCD'])) {
-            $query->where('division_id', $user->division_id);
-        }
+        app(\App\Services\Atlas\Dyna\DynaScope::class)->applyToUsers($query, $user);
 
         if (! empty($input['group_by_division'])) {
             return $query->with('division')
