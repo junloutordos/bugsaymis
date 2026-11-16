@@ -110,10 +110,13 @@ function signOut() {
       </button>
     </form>
 
-    <button type="button" class="mt-5 inline-flex items-center gap-1.5 text-sm font-medium text-[#0068d6] hover:underline" @click="useRecovery = !useRecovery; error = ''; code = ''; recovery = ''">
-      <component :is="useRecovery ? DevicePhoneMobileIcon : KeyIcon" class="h-4 w-4" />
-      {{ useRecovery ? 'Use my authenticator app' : 'Use a recovery code instead' }}
-    </button>
+    <div class="mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <button type="button" class="inline-flex items-center gap-1.5 text-sm font-medium text-[#0068d6] hover:underline" @click="useRecovery = !useRecovery; error = ''; code = ''; recovery = ''">
+        <component :is="useRecovery ? DevicePhoneMobileIcon : KeyIcon" class="h-4 w-4" />
+        {{ useRecovery ? 'Use my authenticator app' : 'Use a recovery code instead' }}
+      </button>
+      <a :href="route('mfa.guide')" target="_blank" rel="noopener" class="text-sm font-medium text-slate-500 hover:text-slate-800">Need help?</a>
+    </div>
 
     <div class="mt-8 flex items-center justify-between border-t border-slate-100 pt-4 text-xs text-slate-500">
       <span class="truncate">Signed in as <span class="font-medium text-slate-700">{{ email }}</span></span>

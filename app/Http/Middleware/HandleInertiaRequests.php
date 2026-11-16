@@ -117,6 +117,22 @@ class HandleInertiaRequests extends Middleware
                     : null,
             ],
             'impersonating' => fn () => app(\App\Services\Impersonation\ImpersonationService::class)->summary($request),
+            // Two-step sign-in status for the countdown banner. Null for students/parents and while viewing as someone else.
+            'mfaStatus' => function () use ($authUser, $request) {
+                if (! $authUser instanceof \App\Models\User || ! $authUser->isEmployeeAccount()
+                    || app(\App\Services\Impersonation\ImpersonationService::class)->isActive($request)) {
+                    return null;
+                }
+                $policy = app(\App\Services\Mfa\MfaPolicy::class);
+
+                return [
+                    'state' => $policy->state(),
+                    'enforceAt' => $policy->enforceAt()?->toIso8601String(),
+                    'daysLeft' => $policy->daysUntilEnforcement(),
+                    'enrolled' => $authUser->hasMfaEnabled(),
+                    'exempt' => $policy->isExempt($authUser),
+                ];
+            },
             // In-page "i" guide: which Help Center article explains this page (null = none).
             'help' => fn () => app(\App\Services\HelpCenterService::class)
                 ->contextFor($request->route()?->getName(), $authUser),

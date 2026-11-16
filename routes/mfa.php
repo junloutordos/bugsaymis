@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\MfaChallengeController;
 use App\Http\Controllers\Auth\MfaSetupController;
+use App\Http\Controllers\MfaGuideController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -14,6 +15,8 @@ Route::middleware('auth')->prefix('mfa')->name('mfa.')->group(function () {
     Route::get('/challenge', [MfaChallengeController::class, 'show'])->name('challenge');
     Route::post('/challenge', [MfaChallengeController::class, 'verify'])->middleware('throttle:30,1')->name('challenge.verify');
     Route::post('/challenge/recovery', [MfaChallengeController::class, 'recovery'])->middleware('throttle:30,1')->name('challenge.recovery');
+
+    Route::get('/guide', [MfaGuideController::class, 'show'])->name('guide');
 
     Route::get('/setup', [MfaSetupController::class, 'show'])->name('setup');
     Route::post('/setup/begin', [MfaSetupController::class, 'begin'])->middleware('throttle:20,1')->name('setup.begin');

@@ -13,6 +13,7 @@ import ProfileEditModal from '@/Components/ProfileEditModal.vue';
 import AdminTopbar from '@/Components/Layout/AdminTopbar.vue';
 import ActingAsBanner from '@/Components/Layout/ActingAsBanner.vue';
 import ImpersonationBanner from '@/Components/Impersonation/ImpersonationBanner.vue';
+import EnforcementBanner from '@/Components/Mfa/EnforcementBanner.vue';
 import ReportDateRangeModal from '@/Components/Layout/ReportDateRangeModal.vue';
 import SessionExpiredOverlay from '@/Components/Layout/SessionExpiredOverlay.vue';
 import VersionHistoryModal from '@/Components/Layout/VersionHistoryModal.vue';
@@ -481,7 +482,7 @@ const sidebarSearchResultCount = computed(() =>
         <main id="main-content" ref="mainEl" tabindex="-1" class="min-w-0 flex-1 p-4 focus:outline-none md:p-6 lg:px-8 lg:py-7">
           <Transition name="page-fade" mode="out-in">
             <PageSkeleton v-if="isNavigating" key="skeleton" />
-            <div v-else key="content" class="mx-auto w-full max-w-[1600px]"><slot /></div>
+            <div v-else key="content" class="mx-auto w-full max-w-[1600px]"><EnforcementBanner /><slot /></div>
           </Transition>
         </main>
       </div>

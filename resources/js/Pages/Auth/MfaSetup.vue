@@ -102,6 +102,7 @@ const primary = 'inline-flex h-11 w-full items-center justify-center gap-2 round
 
       <p v-if="error" class="mt-4 text-sm text-red-600" role="alert">{{ error }}</p>
       <button type="button" :class="[primary, 'mt-7']" :disabled="busy" @click="begin">{{ busy ? 'Starting…' : 'I have an app' }}</button>
+      <a :href="route('mfa.guide')" target="_blank" rel="noopener" class="mt-4 block text-center text-sm font-medium text-[#0068d6] hover:underline">How does this work?</a>
       <Link v-if="!forced" :href="route('dashboard')" class="mt-4 block text-center text-sm font-medium text-slate-500 hover:text-slate-800">Do this later</Link>
     </section>
 
