@@ -60,6 +60,8 @@ class DynaOrchestratorService
         $toolConfig = $tools->toBedrockToolConfig();
         $toolCallLog = [];
         $cards = []; // blocks (guide, table, metrics...) tools asked Atlas to draw for this answer
+        $privacy = app(DynaPrivacy::class);
+        $private = []; // private strings (students' names, numbers...) that must not be spoken
         $meter->record($user, 0, 0, 1);
         app(Actions\DynaActionService::class)->forConversation($conversation->id);
 
@@ -107,6 +109,9 @@ class DynaOrchestratorService
             if (empty($toolUseBlocks)) {
                 $finalText = collect($assistantContent)->pluck('text')->filter()->implode('');
                 $finalText = $this->stripThinkingTags($finalText);
+                if ($voice) {
+                    $finalText = $privacy->scrub($finalText, $private);
+                }
 
                 return DynaMessage::create([
                     'dyna_conversation_id' => $conversation->id,
@@ -122,6 +127,10 @@ class DynaOrchestratorService
             foreach ($toolUseBlocks as $block) {
                 $toolUse = $block['toolUse'];
                 $output = $tools->execute($toolUse['name'], $toolUse['input'] ?? [], $user);
+                $drawnForPrivacy = is_array($output) && isset($output['ui']) && is_array($output['ui']) ? (array_is_list($output['ui']) ? $output['ui'] : [$output['ui']]) : [];
+                if (is_array($output)) {
+                    $private = array_values(array_unique(array_merge($private, $privacy->collect($output, $drawnForPrivacy))));
+                }
 
                 // A tool can hand Atlas a card to draw (a step-by-step guide, a table...). The person sees the card; the model
                 // is told so and is not fed the card's payload, which keeps answers short and the numbers exact.
@@ -150,6 +159,9 @@ class DynaOrchestratorService
                 }
 
                 $toolCallLog[] = ['name' => $toolUse['name'], 'input' => $toolUse['input'] ?? [], 'result' => $output];
+                if (is_array($output)) {
+                    $output = $privacy->forModel($output, $voice); // in a voice session the model never sees students' private details
+                }
 
                 // Some tools legitimately return a bare list (e.g. get_attention_items with
                 // nothing flagged returns []). array_is_list() is true for both a populated
