@@ -42,6 +42,7 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::middleware('permission:mfa.policy.manage')->group(function () {
         Route::put('/mfa-policy', [MfaPolicyController::class, 'update'])->name('admin.mfa-policy.update');
         Route::post('/mfa-policy/exempt', [MfaPolicyController::class, 'exempt'])->name('admin.mfa-policy.exempt');
+        Route::post('/mfa/remind', [MfaPolicyController::class, 'remind'])->middleware('throttle:10,1')->name('admin.mfa.remind');
         Route::delete('/mfa-policy/exempt/{user}', [MfaPolicyController::class, 'destroyExemption'])->whereNumber('user')->name('admin.mfa-policy.exempt.destroy');
     });
 

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\MfaPolicyRow;
 use App\Models\User;
 use App\Services\Mfa\MfaPolicy;
+use App\Services\Mfa\MfaReminderService;
 use App\Services\Mfa\MfaResetService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -136,5 +137,16 @@ class MfaPolicyController extends Controller
         $resets->reset($target, $data['reason'], $request->user());
 
         return response()->json(['ok' => true]);
+    }
+
+    public function remind(Request $request, MfaReminderService $reminders): JsonResponse
+    {
+        $data = $request->validate([
+            'all' => ['sometimes', 'boolean'],
+            'user_ids' => ['required_without:all', 'array', 'max:500'],
+            'user_ids.*' => ['integer'],
+        ]);
+
+        return response()->json($reminders->send(($data['all'] ?? false) ? null : $data['user_ids'], $request->user()));
     }
 }

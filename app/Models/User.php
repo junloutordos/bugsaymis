@@ -65,6 +65,7 @@ class User extends Authenticatable
             'two_factor_recovery_codes' => 'encrypted:array',
             'two_factor_confirmed_at' => 'datetime',
             'mfa_exempt_until'  => 'date',
+            'mfa_last_reminded_at' => 'datetime',
         ];
     }
 
