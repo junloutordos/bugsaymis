@@ -49,9 +49,9 @@ return [
         'employees' => ['tools' => ['get_employee_info', 'get_employee_full_profile', 'get_headcount']],
         'leave' => ['tools' => ['get_my_leave_credits', 'get_my_leave_applications', 'prepare_leave_application', 'get_leave_trends']],
         'dtr' => ['tools' => ['get_my_dtr_summary', 'get_attendance_monitoring', 'get_dtr_summary']],
-        'wfh' => ['tools' => ['get_module_records']],
+        'wfh' => ['tools' => ['get_module_records', 'get_wfh_monitoring']],
         'gatepass' => ['tools' => ['get_module_records']],
-        'online_punch' => ['tools' => ['get_module_records']],
+        'online_punch' => ['tools' => ['get_module_records', 'get_online_punch_monitoring']],
         'faculty_loading' => ['tools' => ['get_faculty_load_distribution']],
         'class_scheduling' => ['tools' => ['get_class_schedule']],
         'class_records' => ['tools' => ['get_class_record_compliance']],
@@ -169,6 +169,8 @@ return [
         // HR attendance: the Attendance Monitoring page's roster and lens (AttendanceMonitoringService), behind its permission.
         'get_attendance_monitoring' => ['permissions' => ['hr.attendance.monitor']],
         'get_dtr_summary' => ['permissions' => ['hr.dtr.view']],
+        'get_wfh_monitoring' => ['permissions' => ['wfh.monitor']],
+        'get_online_punch_monitoring' => ['permissions' => ['hr.online-punch.monitor']],
         'get_documents' => [],
         // Your own pay and SALN status only. SALN needs the permission to file one.
         'get_my_payslips' => [],

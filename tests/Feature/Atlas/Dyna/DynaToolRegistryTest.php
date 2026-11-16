@@ -59,7 +59,7 @@ class DynaToolRegistryTest extends TestCase
         foreach (['navigate_to_page', 'create_reminder', 'prepare_leave_application'] as $action) {
             $this->assertContains($action, $names);
         }
-        $this->assertCount(49, $names);
+        $this->assertCount(51, $names);
     }
 
     public function test_registry_catches_a_tool_exception_logs_it_and_returns_a_structured_error(): void
