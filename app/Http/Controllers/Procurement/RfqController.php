@@ -473,12 +473,8 @@ class RfqController extends Controller
 
         $bytes    = Storage::disk('s3')->get($supplier->quotation_file_s3_key);
         $filename = $supplier->quotation_filename ?: 'quotation.pdf';
-        $mime     = Storage::disk('s3')->mimeType($supplier->quotation_file_s3_key) ?: 'application/octet-stream';
 
-        return response($bytes, 200, [
-            'Content-Type'        => $mime,
-            'Content-Disposition' => 'inline; filename="' . $filename . '"',
-        ]);
+        return response($bytes, 200, \App\Support\SafeFile::headers($bytes, $filename));
     }
 
     public function printRfq(Rfq $rfq, RfqPdfService $pdf): StreamedResponse

@@ -656,8 +656,11 @@ class DocumentTrackingController extends Controller
         if (! empty($data['scan_base64'])) {
             try {
                 $raw      = base64_decode(preg_replace('/^data:[^;]+;base64,/', '', $data['scan_base64']));
+                if (\App\Support\SafeFile::isDangerous($raw)) {
+                    throw new \RuntimeException('Scan rejected: active content (html/svg/script) is not allowed.');
+                }
                 $fileName = ($data['scan_filename'] ?? $document->tracking_no) . '_scan';
-                $mime     = $data['scan_mime'] ?? 'application/pdf';
+                $mime     = \App\Support\SafeFile::sniff($raw);
                 $result   = $this->drive->uploadRaw($raw, $fileName, $mime, $this->dtsFolder(), public: false);
 
                 DocumentAttachment::create([
@@ -1841,9 +1844,7 @@ class DocumentTrackingController extends Controller
 
         try {
             $file = $this->drive->download($attachment->gdrive_file_id);
-            return response($file['content'], 200, [
-                'Content-Type'        => $file['mimeType'],
-                'Content-Disposition' => 'inline; filename="' . $attachment->file_name . '"',
+            return response($file['content'], 200, \App\Support\SafeFile::headers($file['content'], (string) $attachment->file_name) + [
                 'Cache-Control'       => 'private, max-age=300',
             ]);
         } catch (\Throwable $e) {

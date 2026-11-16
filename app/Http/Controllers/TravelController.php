@@ -376,8 +376,13 @@ class TravelController extends Controller
             return back()->withErrors(['file_base64' => 'Invalid file data.']);
         }
 
-        $mime = $data['mime_type'] ?: $matches[1];
-        $ext = pathinfo($data['file_name'], PATHINFO_EXTENSION) ?: 'bin';
+        // Never trust the client's mime type or extension: active content (html/svg/xml/script) is refused outright,
+        // and the stored type comes from the file's own bytes.
+        if (\App\Support\SafeFile::isDangerous($bytes)) {
+            return back()->withErrors(['file_base64' => 'This file type is not allowed. Upload a PDF or an image.']);
+        }
+        $mime = \App\Support\SafeFile::sniff($bytes);
+        $ext = strtolower(preg_replace('/[^A-Za-z0-9]/', '', pathinfo($data['file_name'], PATHINFO_EXTENSION))) ?: 'bin';
         $key = 'travel/' . $travel->id . '/' . $data['type'] . '-' . uniqid() . '.' . $ext;
 
         Storage::disk('s3')->put($key, $bytes);
@@ -400,10 +405,9 @@ class TravelController extends Controller
         abort_unless((int) $attachment->travel_request_id === (int) $travel->id, 404);
         abort_unless(Storage::disk('s3')->exists($attachment->s3_key), 404);
 
-        return response(Storage::disk('s3')->get($attachment->s3_key), 200, [
-            'Content-Type' => $attachment->mime_type ?: 'application/octet-stream',
-            'Content-Disposition' => 'inline; filename="' . $attachment->file_name . '"',
-        ]);
+        $bytes = Storage::disk('s3')->get($attachment->s3_key);
+
+        return response($bytes, 200, \App\Support\SafeFile::headers($bytes, (string) $attachment->file_name));
     }
 
     public function deleteAttachment(Request $request, TravelRequest $travel, TravelAttachment $attachment)
