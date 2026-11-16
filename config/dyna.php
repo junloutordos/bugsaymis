@@ -52,9 +52,9 @@ return [
         'wfh' => ['tools' => ['get_module_records', 'get_wfh_monitoring']],
         'gatepass' => ['tools' => ['get_module_records']],
         'online_punch' => ['tools' => ['get_module_records', 'get_online_punch_monitoring']],
-        'faculty_loading' => ['tools' => ['get_faculty_load_distribution']],
+        'faculty_loading' => ['tools' => ['get_faculty_load_distribution', 'get_faculty_loads']],
         'class_scheduling' => ['tools' => ['get_class_schedule']],
-        'class_records' => ['tools' => ['get_class_record_compliance']],
+        'class_records' => ['tools' => ['get_class_record_compliance', 'get_class_records', 'get_student_attendance']],
         'sis' => ['tools' => ['get_student_info', 'get_enrollment_status_breakdown', 'get_student_full_profile']],
         'student_portal' => ['tools' => ['get_student_info']],
         'residence_hall' => ['tools' => ['get_module_records']],
@@ -171,6 +171,10 @@ return [
         'get_dtr_summary' => ['permissions' => ['hr.dtr.view']],
         'get_wfh_monitoring' => ['permissions' => ['wfh.monitor']],
         'get_online_punch_monitoring' => ['permissions' => ['hr.online-punch.monitor']],
+        // Academic data: students are reached only through the class records the person may see (DynaStudentScope).
+        'get_class_records' => [],
+        'get_student_attendance' => [],
+        'get_faculty_loads' => ['permissions' => ['faculty_loading.view', 'faculty_loading.view_own']],
         'get_documents' => [],
         // Your own pay and SALN status only. SALN needs the permission to file one.
         'get_my_payslips' => [],
