@@ -16,4 +16,12 @@ Route::middleware('auth')->prefix('mfa')->name('mfa.')->group(function () {
     Route::post('/challenge/recovery', [MfaChallengeController::class, 'recovery'])->middleware('throttle:30,1')->name('challenge.recovery');
 
     Route::get('/setup', [MfaSetupController::class, 'show'])->name('setup');
+    Route::post('/setup/begin', [MfaSetupController::class, 'begin'])->middleware('throttle:20,1')->name('setup.begin');
+    Route::post('/setup/confirm', [MfaSetupController::class, 'confirm'])->middleware('throttle:30,1')->name('setup.confirm');
+
+    // Below this line the normal EnsureMfa gate applies (enrolled users must be verified).
+    Route::post('/recovery/regenerate', [MfaSetupController::class, 'regenerate'])->middleware('throttle:30,1')->name('recovery.regenerate');
+    Route::get('/devices', [MfaSetupController::class, 'devices'])->name('devices');
+    Route::delete('/devices/{device}', [MfaSetupController::class, 'destroyDevice'])->whereNumber('device')->name('devices.destroy');
+    Route::post('/devices/revoke-all', [MfaSetupController::class, 'revokeAllDevices'])->name('devices.revoke-all');
 });

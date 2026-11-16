@@ -60,7 +60,7 @@ class EnsureMfa
         return $next($request);
     }
 
-    /** Requests that never need the second factor: viewing-as sessions, MFA/auth routes, health pings, non-employees. */
+    /** Requests that never need the second factor: viewing-as sessions, MFA challenge/setup and auth routes, health pings, non-employees. */
     private function isExempted(Request $request, User $user): bool
     {
         if ($this->impersonation->isActive($request)) {
@@ -68,7 +68,8 @@ class EnsureMfa
         }
 
         $name = (string) $request->route()?->getName();
-        if (str_starts_with($name, 'mfa.') || in_array($name, ['logout', 'auth.google', 'auth.google.callback', 'health'], true)) {
+        if (str_starts_with($name, 'mfa.challenge') || str_starts_with($name, 'mfa.setup') || $name === 'mfa.guide'
+            || in_array($name, ['logout', 'auth.google', 'auth.google.callback', 'health'], true)) {
             return true;
         }
 
