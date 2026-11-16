@@ -5,6 +5,7 @@ namespace App\Services\Atlas\Dyna\Tools;
 use App\Models\ClassRecord\ClassRecord;
 use App\Models\User;
 use App\Services\Atlas\Dyna\DynaStudentScope;
+use App\Services\Atlas\Dyna\EmployeeFinder;
 use App\Services\Atlas\Dyna\Tools\Concerns\BuildsCards;
 use Illuminate\Support\Facades\DB;
 
@@ -38,12 +39,23 @@ class GetClassRecordsTool implements DynaTool
         $visible = ClassRecord::query()->whereIn('id', $scope->classRecordIds($user));
         $counts = (clone $visible)->selectRaw('status, count(*) c')->groupBy('status')->pluck('c', 'status')->map(fn ($c) => (int) $c)->all();
 
+        // A teacher's name may be typed in any order ("Juan Dela Cruz" or "Dela Cruz, Juan"), so resolve it with the finder as well as a plain substring.
+        $teacherIds = collect();
+        if (! empty($input['search'])) {
+            $like = '%'.addcslashes(trim((string) $input['search']), '%_\\').'%';
+            $teacherIds = User::where('name', 'like', $like)->pluck('id');
+            $found = app(EmployeeFinder::class)->find($user, (string) $input['search']);
+            if ($found['status'] === 'found') {
+                $teacherIds->push($found['user']->id);
+            }
+        }
+
         $q = (clone $visible)
             ->when(! empty($input['status']), fn ($q) => $q->where('status', $input['status']))
-            ->when(! empty($input['search']), function ($q) use ($input) {
+            ->when(! empty($input['search']), function ($q) use ($input, $teacherIds) {
                 $like = '%'.addcslashes(trim((string) $input['search']), '%_\\').'%';
                 $q->where(fn ($w) => $w->where('subject_name', 'like', $like)->orWhere('year_level_section', 'like', $like)
-                    ->orWhereIn('teacher_id', User::where('name', 'like', $like)->select('id')));
+                    ->orWhereIn('teacher_id', $teacherIds));
             });
 
         $total = (clone $q)->count();

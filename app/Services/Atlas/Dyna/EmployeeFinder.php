@@ -3,7 +3,6 @@
 namespace App\Services\Atlas\Dyna;
 
 use App\Models\User;
-use Illuminate\Support\Str;
 
 /**
  * Finds the employee a person means, however they typed it: any word order, commas, titles, middle initials, accents,
@@ -12,7 +11,7 @@ use Illuminate\Support\Str;
  */
 class EmployeeFinder
 {
-    private const TITLES = ['dr', 'mr', 'mrs', 'ms', 'miss', 'sir', 'maam', 'madam', 'engr', 'atty', 'prof', 'hon', 'jr', 'sr', 'ii', 'iii', 'iv', 'phd', 'mba', 'ma', 'lpt', 'cpa'];
+    use MatchesNames;
 
     public function __construct(private readonly DynaScope $scope) {}
 
@@ -35,7 +34,7 @@ class EmployeeFinder
             return ['status' => 'found', 'user' => $exact];
         }
 
-        $scored = $pool->map(fn (User $u) => ['user' => $u, 'score' => $this->score($tokens, $u)])
+        $scored = $pool->map(fn (User $u) => ['user' => $u, 'score' => $this->scoreName($tokens, $u->name, $u->nickname ?? '')])
             ->filter(fn ($r) => $r['score'] >= 40)
             ->sortByDesc('score')->values();
 
@@ -59,61 +58,5 @@ class EmployeeFinder
         $t = mb_strtolower(trim($typed));
 
         return collect($values)->filter()->contains(fn ($v) => mb_strtolower(trim((string) $v)) === $t);
-    }
-
-    /** @return list<string> lower-case words without accents, titles, punctuation or one-letter initials */
-    private function tokens(string $text): array
-    {
-        $plain = Str::of(Str::ascii($text))->lower()->replaceMatches('/[^a-z0-9 ]+/', ' ')->squish()->toString();
-
-        return collect(explode(' ', $plain))
-            ->reject(fn ($w) => $w === '' || mb_strlen($w) < 2 || in_array($w, self::TITLES, true))->values()->all();
-    }
-
-    private function score(array $query, User $u): int
-    {
-        $name = $this->tokens($u->name.' '.($u->nickname ?? ''));
-        if ($query === [] || $name === []) {
-            return 0;
-        }
-        $joined = implode('', $name);
-
-        // Whole name typed in any order, with or without the middle name.
-        $queryJoined = implode('', $query);
-        if ($this->sorted($query) === $this->sorted($this->tokens($u->name))) {
-            return 100;
-        }
-        if ($queryJoined === $joined || str_contains($joined, $queryJoined) && mb_strlen($queryJoined) >= 6) {
-            return 85; // "delacruz", "juandelacruz"
-        }
-
-        $best = 100;
-        foreach ($query as $q) {
-            $word = 0;
-            foreach ($name as $n) {
-                $word = max($word, match (true) {
-                    $q === $n => 90,
-                    str_starts_with($n, $q) => 75,
-                    str_contains($n, $q) && mb_strlen($q) >= 4 => 60,
-                    mb_strlen($q) >= 4 && levenshtein($q, $n) <= (mb_strlen($q) >= 7 ? 2 : 1) => 45,
-                    // a name typed as one word, e.g. "delacruz", against separate words
-                    mb_strlen($q) >= 6 && str_contains($joined, $q) => 70,
-                    default => 0,
-                });
-            }
-            if ($word === 0) {
-                return 0;
-            }
-            $best = min($best, $word);
-        }
-
-        return $best;
-    }
-
-    private function sorted(array $words): array
-    {
-        sort($words);
-
-        return $words;
     }
 }

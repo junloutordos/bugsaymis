@@ -51,15 +51,14 @@ class GetStudentFullProfileTool implements DynaTool
             throw new \RuntimeException('This account does not have student enrollment access.');
         }
 
-        $student = \DB::table('students')
-            ->where('lastname', 'like', '%'.$input['identifier'].'%')
-            ->orWhere('firstname', 'like', '%'.$input['identifier'].'%')
-            ->orWhere('pisaysystemID', $input['identifier'])
-            ->first();
-
-        if (! $student) {
+        $found = app(\App\Services\Atlas\Dyna\StudentFinder::class)->find((string) $input['identifier']);
+        if ($found['status'] === 'ambiguous') {
+            return ['clarify' => 'More than one student matches. Ask which one is meant.', 'candidates' => $found['candidates']];
+        }
+        if ($found['status'] === 'none') {
             return ['note' => "No student found matching \"{$input['identifier']}\"."];
         }
+        $student = $found['student'];
 
         $currentSchoolYearId = \App\Models\FacultyLoading\SchoolYear::where('is_current', true)->value('id');
 

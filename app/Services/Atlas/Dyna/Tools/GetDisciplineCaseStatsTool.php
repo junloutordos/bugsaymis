@@ -3,7 +3,6 @@
 namespace App\Services\Atlas\Dyna\Tools;
 
 use App\Models\Discipline\DisciplineCase;
-use App\Models\Student;
 use App\Models\User;
 
 class GetDisciplineCaseStatsTool implements DynaTool
@@ -47,14 +46,14 @@ class GetDisciplineCaseStatsTool implements DynaTool
 
     private function individualCases(string $identifier): array
     {
-        $student = Student::where('lastname', 'like', "%{$identifier}%")
-            ->orWhere('firstname', 'like', "%{$identifier}%")
-            ->orWhere('pisaysystemID', $identifier)
-            ->first();
-
-        if (! $student) {
+        $found = app(\App\Services\Atlas\Dyna\StudentFinder::class)->find((string) $identifier);
+        if ($found['status'] === 'ambiguous') {
+            return ['clarify' => 'More than one student matches. Ask which one is meant.', 'candidates' => $found['candidates']];
+        }
+        if ($found['status'] === 'none') {
             return ['cases' => [], 'note' => "No student found matching \"{$identifier}\"."];
         }
+        $student = $found['student'];
 
         $cases = DisciplineCase::where('student_id', $student->id)->get([
             'case_no', 'status', 'threat_level', 'nature_of_offense', 'incident_date', 'resolution', 'sanction',

@@ -3,7 +3,6 @@
 namespace App\Services\Atlas\Dyna\Tools;
 
 use App\Models\HomeroomAttendance\MonthlyReportLine;
-use App\Models\Student;
 use App\Models\User;
 
 class GetHomeroomAttendanceSummaryTool implements DynaTool
@@ -52,14 +51,14 @@ class GetHomeroomAttendanceSummaryTool implements DynaTool
 
     private function individualRecord(string $identifier): array
     {
-        $student = Student::where('lastname', 'like', "%{$identifier}%")
-            ->orWhere('firstname', 'like', "%{$identifier}%")
-            ->orWhere('pisaysystemID', $identifier)
-            ->first();
-
-        if (! $student) {
+        $found = app(\App\Services\Atlas\Dyna\StudentFinder::class)->find((string) $identifier);
+        if ($found['status'] === 'ambiguous') {
+            return ['clarify' => 'More than one student matches. Ask which one is meant.', 'candidates' => $found['candidates']];
+        }
+        if ($found['status'] === 'none') {
             return ['records' => [], 'note' => "No student found matching \"{$identifier}\"."];
         }
+        $student = $found['student'];
 
         $lines = MonthlyReportLine::where('student_id', $student->id)->get([
             'days_present', 'excused_absences', 'unexcused_absences', 'cutting_count', 'tardy_count', 'is_perfect_attendance',

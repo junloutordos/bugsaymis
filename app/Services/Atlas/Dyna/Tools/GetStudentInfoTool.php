@@ -4,7 +4,6 @@ namespace App\Services\Atlas\Dyna\Tools;
 
 use App\Models\Discipline\DisciplineCase;
 use App\Models\Registrar\StudentEnrollment;
-use App\Models\Student;
 use App\Models\User;
 
 class GetStudentInfoTool implements DynaTool
@@ -34,14 +33,14 @@ class GetStudentInfoTool implements DynaTool
             throw new \RuntimeException('This account does not have student enrollment access.');
         }
 
-        $student = Student::where('lastname', 'like', '%'.$input['identifier'].'%')
-            ->orWhere('firstname', 'like', '%'.$input['identifier'].'%')
-            ->orWhere('pisaysystemID', $input['identifier'])
-            ->first();
-
-        if (! $student) {
+        $found = app(\App\Services\Atlas\Dyna\StudentFinder::class)->find((string) $input['identifier']);
+        if ($found['status'] === 'ambiguous') {
+            return ['clarify' => 'More than one student matches. Ask which one is meant.', 'candidates' => $found['candidates']];
+        }
+        if ($found['status'] === 'none') {
             return ['note' => "No student found matching \"{$input['identifier']}\"."];
         }
+        $student = $found['student'];
 
         $enrollment = StudentEnrollment::where('student_id', $student->id)->latest('id')->first();
 

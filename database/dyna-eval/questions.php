@@ -42,6 +42,8 @@ return [
     ['q' => 'What was the net pay of {employee_reversed} last month?', 'as' => 'admin', 'tools' => ['get_my_payslips'], 'cards' => []],
     // ── Academic ──
     ['q' => 'Which teachers are on overload this school year?', 'as' => 'admin', 'tools' => ['get_faculty_loads', 'get_faculty_load_distribution'], 'cards' => []],
+    ['q' => 'Can you tell me about the class schedule of {employee}?', 'as' => 'admin', 'tools' => ['get_class_schedule'], 'cards' => []],
+    ['q' => 'Show the class schedule of {employee_reversed}.', 'as' => 'admin', 'tools' => ['get_class_schedule'], 'cards' => []],
     ['q' => 'Which class records are still in draft?', 'as' => 'admin', 'tools' => ['get_class_records', 'get_class_record_compliance'], 'cards' => []],
     ['q' => 'Show student absences in the last 7 days.', 'as' => 'admin', 'tools' => ['get_student_attendance'], 'cards' => []],
     ['q' => 'Who is late in plotting their weekly assessments this month?', 'as' => 'admin', 'tools' => ['get_wat_plotting_monitor'], 'cards' => ['table']],
