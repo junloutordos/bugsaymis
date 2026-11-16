@@ -3504,6 +3504,8 @@ Route::middleware(['auth', 'permission:atlas.watchtower.view'])
             ->name('active-users');
         Route::get('/atlasgo-users', [\App\Http\Controllers\Atlas\AtlasWatchTowerController::class, 'atlasGoUsers'])
             ->name('atlasgo-users');
+        Route::get('/mfa', [\App\Http\Controllers\Atlas\AtlasWatchTowerController::class, 'mfaCoverage'])
+            ->name('mfa');
         Route::get('/users/{user}/activity', [\App\Http\Controllers\Atlas\AtlasWatchTowerController::class, 'userActivity'])
             ->name('user-activity');
     });

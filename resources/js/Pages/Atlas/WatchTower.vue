@@ -5,6 +5,9 @@ import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
 import AppCard from '@/Components/AppCard.vue'
 import AppBadge from '@/Components/AppBadge.vue'
+import AppTabs from '@/Components/AppTabs.vue'
+import CoverageCard from '@/Components/Mfa/CoverageCard.vue'
+import WatchtowerMfaTab from '@/Components/Mfa/WatchtowerMfaTab.vue'
 import ActiveUsersCard from '@/Components/Atlas/ActiveUsersCard.vue'
 import AtlasGoUsersCard from '@/Components/Atlas/AtlasGoUsersCard.vue'
 import WatchStatTile from '@/Components/Atlas/WatchStatTile.vue'
@@ -22,6 +25,7 @@ import {
   CheckCircleIcon,
   BoltIcon,
   SignalIcon,
+  ShieldCheckIcon,
 } from '@heroicons/vue/24/outline'
 import {
   Chart as ChartJS,
@@ -46,7 +50,16 @@ const props = defineProps({
   slowQueries: { type: Array, default: () => [] },
   queueThroughput: { type: Object, default: () => ({}) },
   infra: { type: Object, default: () => ({}) },
+  mfa: { type: Object, default: null },
 })
+
+const tab = ref('overview')
+const mfaOpened = ref(false)
+const tabs = computed(() => [
+  { key: 'overview', label: 'Overview', icon: ChartBarIcon },
+  { key: 'mfa', label: 'Two-step sign-in', icon: ShieldCheckIcon, count: props.mfa?.notEnrolled || null, countTone: 'amber' },
+])
+function openTab(key) { tab.value = key; if (key === 'mfa') mfaOpened.value = true }
 
 function formatTime(unixSeconds) {
   return new Date(unixSeconds * 1000).toLocaleString('en-PH', {
@@ -135,6 +148,9 @@ const p99 = computed(() => latest(alb.value?.latencyP99))
         Atlas WatchTower is currently disabled (<code>PULSE_ENABLED=false</code>). No new telemetry is being recorded.
       </div>
 
+      <AppTabs v-if="mfa" :tabs="tabs" :model-value="tab" variant="pills" @update:model-value="openTab" />
+
+      <div v-show="tab === 'overview'" class="space-y-6">
       <!-- Health strip -->
       <div class="dash-section grid grid-cols-2 gap-3 lg:grid-cols-4" style="--stagger: 1">
         <WatchStatTile
@@ -154,6 +170,8 @@ const p99 = computed(() => latest(alb.value?.latencyP99))
           caption="load balancer" :tone="p99 >= 2 ? 'warn' : 'neutral'"
         />
       </div>
+
+      <CoverageCard v-if="mfa" class="dash-section" style="--stagger: 2" :mfa="mfa" @open="openTab('mfa')" />
 
       <!-- Active users -->
       <ActiveUsersCard class="dash-section" style="--stagger: 2" />
@@ -420,6 +438,9 @@ const p99 = computed(() => latest(alb.value?.latencyP99))
           </table>
         </div>
       </AppCard>
+      </div>
+
+      <WatchtowerMfaTab v-if="mfa && mfaOpened" v-show="tab === 'mfa'" />
     </div>
   </AdminLayout>
 </template>

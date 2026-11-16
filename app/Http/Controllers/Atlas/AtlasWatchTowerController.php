@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\Atlas\AtlasGoUsageService;
 use App\Services\Atlas\AtlasWatchTowerInfraService;
+use App\Services\Mfa\MfaCoverageService;
 use Carbon\Carbon;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redis;
@@ -22,6 +24,7 @@ class AtlasWatchTowerController extends Controller
     public function __construct(
         private readonly AtlasWatchTowerInfraService $infra,
         private readonly AtlasGoUsageService $atlasGo,
+        private readonly MfaCoverageService $mfaCoverage,
     ) {}
 
     public function index()
@@ -60,6 +63,37 @@ class AtlasWatchTowerController extends Controller
                 ];
             }),
             'queueThroughput' => $this->queueThroughput($since),
+            // Headline numbers for the Overview card; the full table loads with the MFA tab.
+            'mfa' => Cache::remember('atlas.mfa.summary.lite', 30, fn () => $this->mfaCoverage->summary(false)),
+        ]);
+    }
+
+    /** Two-step sign-in coverage: JSON for the MFA tab, or a CSV of everyone who hasn't set it up. */
+    public function mfaCoverage(Request $request)
+    {
+        $filters = $request->only(['search', 'division_id', 'role']);
+        $rows = $this->mfaCoverage->notEnrolled($filters);
+
+        if ($request->query('export') === 'csv') {
+            return response()->streamDownload(function () use ($rows) {
+                $out = fopen('php://output', 'w');
+                fputcsv($out, ['Name', 'Email', 'Division', 'Role', 'Last sign-in', 'Last reminded', 'Status', 'Exempt until']);
+                foreach ($rows as $r) {
+                    fputcsv($out, [$r['name'], $r['email'], $r['division'], $r['role'], $r['last_login_at'], $r['last_reminded_at'], $r['status'], $r['exempt_until']]);
+                }
+                fclose($out);
+            }, 'two-step-signin-not-set-up-'.now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv']);
+        }
+
+        $viewer = $request->user();
+
+        return response()->json([
+            'summary' => Cache::remember('atlas.mfa.summary', 30, fn () => $this->mfaCoverage->summary()),
+            'rows' => $rows,
+            'filters' => $this->mfaCoverage->filterOptions(),
+            'activity' => $this->mfaCoverage->recentActivity(),
+            'canManage' => $viewer->hasPermission('mfa.policy.manage'),
+            'canReset' => $viewer->hasPermission('users.mfa.reset'),
         ]);
     }
 
