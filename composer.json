@@ -31,6 +31,7 @@
         "phpoffice/phpspreadsheet": "^1.30",
         "phpoffice/phpword": "^1.4",
         "picqer/php-barcode-generator": "^3.2",
+        "pragmarx/google2fa": "^8",
         "predis/predis": "^3.4",
         "pusher/pusher-php-server": "^7.2",
         "setasign/fpdi": "^2.6.7",
