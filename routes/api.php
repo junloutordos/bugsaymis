@@ -269,7 +269,6 @@ Route::post('/internal/dyna/voice/ask', [\App\Http\Controllers\Internal\DynaVoic
     ->middleware('throttle:240,1')->name('dyna.voice.ask');
 
 Route::prefix('dyna')->name('dyna.')->group(function () {
-    Route::post('/login', [DynaAuthController::class, 'login'])->name('login')->middleware('throttle:10,1');
     Route::post('/login/google', [DynaAuthController::class, 'loginWithGoogle'])->name('login.google')->middleware('throttle:10,1');
 
     Route::middleware(['auth:sanctum', 'dyna.access'])->group(function () {
