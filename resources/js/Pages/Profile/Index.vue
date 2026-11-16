@@ -8,13 +8,14 @@ import AppCard from '@/Components/AppCard.vue'
 import AppInput from '@/Components/AppInput.vue'
 import AppButton from '@/Components/AppButton.vue'
 import AppBadge from '@/Components/AppBadge.vue'
+import SecurityCard from '@/Components/Mfa/SecurityCard.vue'
 import {
   UserCircleIcon, PencilSquareIcon,
   CameraIcon, FingerPrintIcon, ShieldCheckIcon, BellIcon,
 } from '@heroicons/vue/24/outline'
 import { notifyWarning } from '@/Composables/useConfirm'
 
-const props = defineProps({ profile: Object })
+const props = defineProps({ profile: Object, mfa: { type: Object, default: null } })
 
 const page  = usePage()
 const flash = computed(() => page.props.flash ?? {})
@@ -243,6 +244,9 @@ const empCategoryLabel = {
           {{ profile.has_signature ? 'Manage Signature & PIN' : 'Upload Signature' }}
         </AppButton>
       </AppCard>
+
+      <!-- ── Two-step sign-in ──────────────────────────────────────────────── -->
+      <SecurityCard v-if="mfa" :mfa="mfa" />
 
       <!-- ── Notifications ─────────────────────────────────────────────────── -->
       <AppCard>

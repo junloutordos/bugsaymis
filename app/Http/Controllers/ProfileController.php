@@ -5,6 +5,9 @@ namespace App\Http\Controllers;
 use App\Http\Requests\ProfileUpdateRequest;
 use App\Models\Division;
 use App\Models\Office;
+use App\Services\Mfa\MfaPolicy;
+use App\Services\Mfa\MfaService;
+use App\Services\Mfa\TrustedDeviceService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
@@ -20,7 +23,19 @@ class ProfileController extends Controller
         $division = $user->division_id ? Division::select('id', 'division_name as name')->find($user->division_id) : null;
         $office   = $user->office_id   ? Office::select('id', 'name')->find($user->office_id)     : null;
 
+        $policy = app(MfaPolicy::class);
+
         return Inertia::render('Profile/Index', [
+            'mfa' => [
+                'enabled'           => $user->hasMfaEnabled(),
+                'confirmedAt'       => $user->two_factor_confirmed_at?->toIso8601String(),
+                'recoveryRemaining' => app(MfaService::class)->recoveryCodesRemaining($user),
+                'state'             => $policy->state(),
+                'enforceAt'         => $policy->enforceAt()?->toIso8601String(),
+                'exemptUntil'       => $policy->isExempt($user) ? $user->mfa_exempt_until->toDateString() : null,
+                'trustDays'         => (int) config('mfa.trust_days'),
+                'devices'           => $user->hasMfaEnabled() ? app(TrustedDeviceService::class)->list($user, $request)->values() : [],
+            ],
             'profile' => [
                 'id'              => $user->id,
                 'name'            => $user->name,
