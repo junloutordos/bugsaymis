@@ -8,6 +8,7 @@ use App\Services\AuditLogger;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -23,6 +24,8 @@ class MfaPolicy
 
     public const ENFORCED = 'enforced';
 
+    private const CACHE_KEY = 'mfa.enforce_at';
+
     public function state(): string
     {
         $at = $this->enforceAt();
@@ -36,9 +39,14 @@ class MfaPolicy
 
     public function enforceAt(): ?CarbonImmutable
     {
-        $at = MfaPolicyRow::current()->enforce_at;
+        // Read on every authenticated request, so cache it briefly (busted by setEnforceAt) and never insert from here.
+        $raw = Cache::remember(
+            self::CACHE_KEY,
+            60,
+            fn () => MfaPolicyRow::query()->first()?->enforce_at?->toIso8601String() ?? ''
+        );
 
-        return $at ? CarbonImmutable::instance($at) : null;
+        return $raw === '' ? null : CarbonImmutable::parse($raw);
     }
 
     public function daysUntilEnforcement(): ?int
@@ -64,6 +72,7 @@ class MfaPolicy
             $row->cutover_at = null;
         }
         $row->save();
+        Cache::forget(self::CACHE_KEY);
 
         $this->audit('mfa.policy_updated', $actor, [
             'from' => $old,
