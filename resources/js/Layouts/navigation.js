@@ -145,6 +145,13 @@ export const menuItems = [
         permissions: ["roles.assign"],
       },
       {
+        label: "Two-step Sign-in",
+        routeName: "admin.mfa-policy.index",
+        href: route("admin.mfa-policy.index"),
+        icon: ShieldCheckIcon,
+        permissions: ["mfa.policy.manage", "users.mfa.reset"],
+      },
+      {
         label: "Division",
         routeName: "roles.divisions",
         href: route("roles.divisions"),

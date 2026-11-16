@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\MfaPolicyController;
 use App\Http\Controllers\Auth\MfaChallengeController;
 use App\Http\Controllers\Auth\MfaSetupController;
 use App\Http\Controllers\MfaGuideController;
@@ -27,4 +28,22 @@ Route::middleware('auth')->prefix('mfa')->name('mfa.')->group(function () {
     Route::get('/devices', [MfaSetupController::class, 'devices'])->name('devices');
     Route::delete('/devices/{device}', [MfaSetupController::class, 'destroyDevice'])->whereNumber('device')->name('devices.destroy');
     Route::post('/devices/revoke-all', [MfaSetupController::class, 'revokeAllDevices'])->name('devices.revoke-all');
+});
+
+/*
+| Administration: enforcement date, exemptions, resets. Normal EnsureMfa gate applies.
+*/
+Route::middleware('auth')->prefix('admin')->group(function () {
+    Route::middleware('permission:mfa.policy.manage|users.mfa.reset')->group(function () {
+        Route::get('/mfa-policy', [MfaPolicyController::class, 'index'])->name('admin.mfa-policy.index');
+        Route::get('/mfa-policy/users', [MfaPolicyController::class, 'users'])->name('admin.mfa-policy.users');
+    });
+
+    Route::middleware('permission:mfa.policy.manage')->group(function () {
+        Route::put('/mfa-policy', [MfaPolicyController::class, 'update'])->name('admin.mfa-policy.update');
+        Route::post('/mfa-policy/exempt', [MfaPolicyController::class, 'exempt'])->name('admin.mfa-policy.exempt');
+        Route::delete('/mfa-policy/exempt/{user}', [MfaPolicyController::class, 'destroyExemption'])->whereNumber('user')->name('admin.mfa-policy.exempt.destroy');
+    });
+
+    Route::post('/mfa/reset', [MfaPolicyController::class, 'reset'])->middleware('permission:users.mfa.reset')->name('admin.mfa.reset');
 });
