@@ -24,9 +24,7 @@ class GetClassRecordComplianceTool implements DynaTool
     {
         $query = ClassRecord::query();
 
-        if (! $user->hasAnyRole(['Administrator', 'OCD'])) {
-            $query->whereHas('teacher', fn ($q) => $q->where('division_id', $user->division_id));
-        }
+        $query->whereHas('teacher', fn ($q) => app(\App\Services\Atlas\Dyna\DynaScope::class)->applyToUsers($q, $user));
 
         return $query->selectRaw('status, count(*) as total')
             ->groupBy('status')

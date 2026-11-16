@@ -24,9 +24,7 @@ class GetFacultyLoadDistributionTool implements DynaTool
     {
         $query = FacultyLoad::query();
 
-        if (! $user->hasAnyRole(['Administrator', 'OCD'])) {
-            $query->whereHas('faculty', fn ($q) => $q->where('division_id', $user->division_id));
-        }
+        $query->whereHas('faculty', fn ($q) => app(\App\Services\Atlas\Dyna\DynaScope::class)->applyToUsers($q, $user));
 
         return $query->selectRaw('load_status, count(*) as total')
             ->groupBy('load_status')
