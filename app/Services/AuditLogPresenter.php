@@ -33,6 +33,20 @@ class AuditLogPresenter
 
     /** Plain phrases for action codes that do not read well when auto-humanised. */
     public const PHRASES = [
+        'mfa.enrolled' => 'Set up multi-factor sign-in',
+        'mfa.challenge_passed' => 'Entered a sign-in code',
+        'mfa.challenge_failed' => 'Entered a wrong sign-in code',
+        'mfa.lockout' => 'Was temporarily locked out after too many wrong sign-in codes',
+        'mfa.recovery_used' => 'Signed in with a recovery code',
+        'mfa.codes_regenerated' => 'Generated a new set of recovery codes',
+        'mfa.device_trusted' => 'Chose to trust a browser for 30 days',
+        'mfa.device_revoked' => 'Removed a trusted browser',
+        'mfa.policy_updated' => 'Changed when multi-factor sign-in becomes required',
+        'mfa.exemption_granted' => 'Exempted someone from multi-factor sign-in',
+        'mfa.exemption_revoked' => 'Removed someone\'s multi-factor exemption',
+        'mfa.admin_reset' => 'Reset someone\'s multi-factor sign-in',
+        'mfa.reminder_sent' => 'Sent multi-factor setup reminders',
+        'mfa.step_up_passed' => 'Confirmed their identity before a sensitive action',
         'dyna.action.confirmed' => 'Did something through Dyna after confirming it',
         'dyna.action.failed' => 'Asked Dyna to do something that could not be completed',
         'dyna.action.cancelled' => 'Cancelled something Dyna had prepared',
@@ -169,7 +183,7 @@ class AuditLogPresenter
     public const ACTION_MODULES = [
         'rbac' => 'Access Control', 'admin' => 'Administration', 'teacher_eval' => 'Teacher Evaluation',
         'scm' => 'Student Conduct & Monitoring', 'ipcr' => 'IPCR', 'committee' => 'Committees',
-        'issuance' => 'Official Issuances', 'report' => 'Reports', 'login' => 'Sign in', 'logout' => 'Sign in',
+        'issuance' => 'Official Issuances', 'mfa' => 'Multi-factor sign-in', 'report' => 'Reports', 'login' => 'Sign in', 'logout' => 'Sign in',
     ];
 
     private const LABEL_OVERRIDES = [
