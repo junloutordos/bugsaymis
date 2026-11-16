@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Atlas\Dyna;
 
+use App\Models\Division;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\Atlas\Dyna\ModuleLookups\ModuleLookupCatalog;
@@ -61,6 +62,62 @@ class ModuleRecordsToolTest extends TestCase
         $this->assertSame(['open' => 1, 'done' => 1], $out['count_by_status']);
         $this->assertStringNotContainsString('Not mine', json_encode($out));
         $this->assertCount(2, $this->table($out)['rows']);
+    }
+
+    private function withRole(string $role, ?Division $division = null): User
+    {
+        $u = User::factory()->create(['division_id' => $division?->id]);
+        $u->roles()->attach(Role::firstOrCreate(['name' => $role]));
+
+        return $u->fresh();
+    }
+
+    public function test_administrator_and_ocd_see_everyones_rows_by_default_and_can_narrow_to_their_own(): void
+    {
+        $this->probe();
+        $admin = $this->withRole('Administrator');
+        $ocd = $this->withRole('OCD');
+        $this->row($admin, 'Admin row');
+        $this->row(User::factory()->create(), 'Someone else');
+
+        $this->assertSame(2, app(GetModuleRecordsTool::class)->execute($admin, ['module' => 'probe'])['total']);
+        $this->assertSame(2, app(GetModuleRecordsTool::class)->execute($ocd, ['module' => 'probe'])['total']);
+        $this->assertSame(1, app(GetModuleRecordsTool::class)->execute($admin, ['module' => 'probe', 'scope' => 'mine'])['total']);
+        $this->assertSame('the whole campus', app(GetModuleRecordsTool::class)->execute($admin, ['module' => 'probe'])['showing_for']);
+    }
+
+    public function test_division_chiefs_and_the_cid_chief_see_only_their_divisions_rows(): void
+    {
+        $this->probe();
+        $cid = Division::create(['division_name' => 'CID', 'status' => 'active']);
+        $other = Division::create(['division_name' => 'Admin Division', 'status' => 'active']);
+        $chief = $this->withRole('DivisionChief', $cid);
+        $cidChief = $this->withRole('CID Chief', $cid);
+        $this->row(User::factory()->create(['division_id' => $cid->id]), 'CID colleague');
+        $this->row($chief, 'Chief own');
+        $this->row(User::factory()->create(['division_id' => $other->id]), 'Other division');
+
+        foreach ([$chief, $cidChief] as $who) {
+            $out = app(GetModuleRecordsTool::class)->execute($who, ['module' => 'probe']);
+            $this->assertSame(2, $out['total']);
+            $this->assertStringNotContainsString('Other division', json_encode($out));
+            $this->assertSame('CID', $out['showing_for']);
+        }
+    }
+
+    public function test_all_only_modules_are_for_the_administrator_and_ocd_alone(): void
+    {
+        $this->probe(['modes' => ['all_only'], 'owner' => null]);
+        $this->row(User::factory()->create(), 'Sensitive row');
+        $staff = User::factory()->create();
+        $cid = Division::create(['division_name' => 'CID', 'status' => 'active']);
+
+        foreach ([$staff, $this->withRole('DivisionChief', $cid), $this->withRole('CID Chief', $cid)] as $who) {
+            $this->assertArrayHasKey('error', app(GetModuleRecordsTool::class)->execute($who, ['module' => 'probe']));
+        }
+        foreach ([$this->withRole('Administrator'), $this->withRole('OCD')] as $who) {
+            $this->assertSame(1, app(GetModuleRecordsTool::class)->execute($who, ['module' => 'probe'])['total']);
+        }
     }
 
     public function test_status_and_search_narrow_the_rows(): void
