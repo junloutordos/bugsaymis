@@ -449,6 +449,16 @@ class User extends Authenticatable
         });
     }
 
+    /** Instance form of scopeEmployees(): true for staff/faculty accounts, false for students and parents. */
+    public function isEmployeeAccount(): bool
+    {
+        if ($this->account_type !== null) {
+            return $this->account_type === 'employee';
+        }
+
+        return ! $this->hasAnyRole(['Student', 'Parent']);
+    }
+
     // ─── HR / Payroll Relationships ────────────────────────────────────────────
 
     public function calendarConnection()
