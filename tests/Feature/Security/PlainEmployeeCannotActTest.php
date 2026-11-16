@@ -108,4 +108,26 @@ class PlainEmployeeCannotActTest extends TestCase
 
         $this->assertDatabaseHas('physician_schedule', ['id' => $sch->id, 'schedule_date' => '2026-12-01']);
     }
+
+    public function test_plain_employee_cannot_delete_an_it_job_request_but_a_manager_can(): void
+    {
+        $owner = User::factory()->create();
+        $jr = \App\Models\ITJobRequest::forceCreate([
+            'itjr_no' => 'ITJR-2026-9001', 'user_id' => $owner->id, 'category' => 'Hardware', 'title' => 'Audit', 'description' => 'x',
+            'status' => 'For Approval of DC', 'divisionchief_id' => $owner->id,
+        ]);
+
+        $this->actingAs($this->plain())->deleteJson("/job-requests/{$jr->id}")->assertForbidden();
+        $this->actingAs($owner)->deleteJson("/job-requests/{$jr->id}")->assertForbidden(); // the UI never offers delete, not even to the owner
+        $this->assertDatabaseHas('it_job_requests', ['id' => $jr->id]);
+
+        $perm = \App\Models\Permission::firstOrCreate(['name' => 'it.requests.manage'], ['module' => 'IT', 'description' => 'Manage IT requests']);
+        $role = \App\Models\Role::create(['name' => 'ItMgr_'.uniqid()]);
+        $role->permissions()->attach($perm->id);
+        $mgr = User::factory()->create();
+        $mgr->roles()->attach($role->id);
+
+        $this->actingAs($mgr->fresh())->deleteJson("/job-requests/{$jr->id}")->assertRedirect();
+        $this->assertDatabaseMissing('it_job_requests', ['id' => $jr->id]);
+    }
 }
