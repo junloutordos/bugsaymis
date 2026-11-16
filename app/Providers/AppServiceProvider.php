@@ -50,7 +50,9 @@ use App\Services\Atlas\Dyna\Tools\CommentOnSoftwareRequestTool;
 use App\Services\Atlas\Dyna\Tools\CreateReminderTool;
 use App\Services\Atlas\Dyna\Tools\FileSoftwareRequestTool;
 use App\Services\Atlas\Dyna\Tools\GetAttendanceMonitoringTool;
+use App\Services\Atlas\Dyna\Tools\DescribeDataTool;
 use App\Services\Atlas\Dyna\Tools\GetClassRecordsTool;
+use App\Services\Atlas\Dyna\Tools\QueryDataTool;
 use App\Services\Atlas\Dyna\Tools\GetDocumentsTool;
 use App\Services\Atlas\Dyna\Tools\GetFacultyLoadsTool;
 use App\Services\Atlas\Dyna\Tools\GetStudentAttendanceTool;
@@ -148,6 +150,8 @@ class AppServiceProvider extends ServiceProvider
                 $app->make(GetAttendanceMonitoringTool::class),
                 $app->make(GetDocumentsTool::class),
                 $app->make(GetClassRecordsTool::class),
+                $app->make(DescribeDataTool::class),
+                $app->make(QueryDataTool::class),
                 $app->make(GetStudentAttendanceTool::class),
                 $app->make(GetFacultyLoadsTool::class),
                 $app->make(GetWfhMonitoringTool::class),

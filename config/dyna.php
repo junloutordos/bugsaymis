@@ -172,6 +172,9 @@ return [
         'get_wfh_monitoring' => ['permissions' => ['wfh.monitor']],
         'get_online_punch_monitoring' => ['permissions' => ['hr.online-punch.monitor']],
         // Academic data: students are reached only through the class records the person may see (DynaStudentScope).
+        // The data explorer: read-only structured queries over any readable table, for the Administrator and OCD (checked again inside).
+        'describe_data' => ['roles' => ['Administrator', 'OCD']],
+        'query_data' => ['roles' => ['Administrator', 'OCD']],
         'get_class_records' => [],
         'get_student_attendance' => [],
         'get_faculty_loads' => ['permissions' => ['faculty_loading.view', 'faculty_loading.view_own']],
