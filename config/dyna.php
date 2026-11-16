@@ -48,7 +48,7 @@ return [
     'module_coverage' => [
         'employees' => ['tools' => ['get_employee_info', 'get_employee_full_profile', 'get_headcount']],
         'leave' => ['tools' => ['get_my_leave_credits', 'get_my_leave_applications', 'prepare_leave_application', 'get_leave_trends']],
-        'dtr' => ['tools' => ['get_my_dtr_summary']],
+        'dtr' => ['tools' => ['get_my_dtr_summary', 'get_attendance_monitoring']],
         'wfh' => ['tools' => ['get_module_records']],
         'gatepass' => ['tools' => ['get_module_records']],
         'online_punch' => ['tools' => ['get_module_records']],
@@ -166,6 +166,8 @@ return [
         'update_software_request_status' => ['permissions' => ['software-requests.manage']],
         // Error reports: anyone looks up their own; only the MIS team sees the queue (checked inside) or updates reports.
         // Document Tracking: the same visibility rule as the list (DocumentVisibility).
+        // HR attendance: the Attendance Monitoring page's roster and lens (AttendanceMonitoringService), behind its permission.
+        'get_attendance_monitoring' => ['permissions' => ['hr.attendance.monitor']],
         'get_documents' => [],
         // Your own pay and SALN status only. SALN needs the permission to file one.
         'get_my_payslips' => [],

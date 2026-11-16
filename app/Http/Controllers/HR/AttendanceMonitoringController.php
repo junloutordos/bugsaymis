@@ -47,15 +47,6 @@ class AttendanceMonitoringController extends Controller
      */
     private function resolveLens(Request $request): array
     {
-        $user = $request->user();
-
-        $ownDivisionId = Division::where('division_chief_id', $user->id)->value('id');
-        $isCampusLens  = $user->isSuperAdmin() || $user->hasRole('OCD') || $user->hasRole('HR') || ! $ownDivisionId;
-
-        $divisionId = $isCampusLens
-            ? ($request->integer('division_id') ?: null)
-            : $ownDivisionId;
-
-        return [$divisionId, $isCampusLens];
+        return $this->monitoring->lens($request->user(), $request->integer('division_id') ?: null);
     }
 }

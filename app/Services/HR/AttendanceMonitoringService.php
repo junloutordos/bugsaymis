@@ -2,6 +2,7 @@
 
 namespace App\Services\HR;
 
+use App\Models\Division;
 use App\Models\HR\DtrRecord;
 use App\Models\User;
 
@@ -17,6 +18,20 @@ class AttendanceMonitoringService
         'on_official_business'  => 'Official Business',
         'not_yet_recorded'      => 'Not Yet Recorded',
     ];
+
+    /**
+     * Administrator / OCD / HR (and anyone holding the permission who does not head a division): campus-wide, optionally
+     * narrowed to one division. A Division Chief is locked to their own division. Used by the page and by Dyna.
+     *
+     * @return array{0: ?int, 1: bool} [division id to show, whether this is the campus lens]
+     */
+    public function lens(User $user, ?int $requestedDivisionId = null): array
+    {
+        $ownDivisionId = Division::where('division_chief_id', $user->id)->value('id');
+        $isCampusLens = $user->isSuperAdmin() || $user->hasRole('OCD') || $user->hasRole('HR') || ! $ownDivisionId;
+
+        return [$isCampusLens ? ($requestedDivisionId ?: null) : $ownDivisionId, $isCampusLens];
+    }
 
     /** @return array{roster: array<int, array<string, mixed>>, summary: array<string, int>} */
     public function buildRoster(?int $divisionId, string $date): array
