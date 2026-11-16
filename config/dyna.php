@@ -167,10 +167,10 @@ return [
         // Error reports: anyone looks up their own; only the MIS team sees the queue (checked inside) or updates reports.
         // Document Tracking: the same visibility rule as the list (DocumentVisibility).
         // HR attendance: the Attendance Monitoring page's roster and lens (AttendanceMonitoringService), behind its permission.
-        'get_attendance_monitoring' => ['permissions' => ['hr.attendance.monitor']],
-        'get_dtr_summary' => ['permissions' => ['hr.dtr.view']],
-        'get_wfh_monitoring' => ['permissions' => ['wfh.monitor']],
-        'get_online_punch_monitoring' => ['permissions' => ['hr.online-punch.monitor']],
+        'get_attendance_monitoring' => ['permissions' => ['hr.attendance.monitor'], 'roles' => ['OCD']],
+        'get_dtr_summary' => ['permissions' => ['hr.dtr.view'], 'roles' => ['OCD']],
+        'get_wfh_monitoring' => ['permissions' => ['wfh.monitor'], 'roles' => ['OCD']],
+        'get_online_punch_monitoring' => ['permissions' => ['hr.online-punch.monitor'], 'roles' => ['OCD']],
         // Academic data: students are reached only through the class records the person may see (DynaStudentScope).
         // The data explorer: read-only structured queries over any readable table, for the Administrator and OCD (checked again inside).
         'describe_data' => ['roles' => ['Administrator', 'OCD']],
@@ -186,7 +186,7 @@ return [
         'get_gate_passes' => [],
         'get_class_records' => [],
         'get_student_attendance' => [],
-        'get_faculty_loads' => ['permissions' => ['faculty_loading.view', 'faculty_loading.view_own']],
+        'get_faculty_loads' => ['permissions' => ['faculty_loading.view', 'faculty_loading.view_own'], 'roles' => ['OCD']],
         'get_documents' => [],
         // Your own pay and SALN status only. SALN needs the permission to file one.
         'get_my_payslips' => [],
@@ -221,10 +221,10 @@ return [
         'get_teacher_attendance_stats' => $mancom, // scoped by DynaScope: whole campus for Administrator/OCD, the division for Division Chief and CID Chief
 
         // Tools gated by a specific permission inside execute()
-        'get_employee_info' => ['permissions' => ['hr.employees.manage']],
-        'get_employee_full_profile' => ['permissions' => ['hr.employees.manage']],
-        'get_discipline_case_stats' => ['permissions' => ['discipline.view']],
-        'get_student_info' => ['permissions' => ['students.enrollment.view', 'discipline.view']],
-        'get_student_full_profile' => ['permissions' => ['students.enrollment.view']],
+        'get_employee_info' => ['permissions' => ['hr.employees.manage'], 'roles' => ['OCD']],
+        'get_employee_full_profile' => ['permissions' => ['hr.employees.manage'], 'roles' => ['OCD']],
+        'get_discipline_case_stats' => ['permissions' => ['discipline.view'], 'roles' => ['OCD']],
+        'get_student_info' => ['permissions' => ['students.enrollment.view', 'discipline.view'], 'roles' => ['OCD']],
+        'get_student_full_profile' => ['permissions' => ['students.enrollment.view'], 'roles' => ['OCD']],
     ],
 ];

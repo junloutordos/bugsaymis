@@ -34,6 +34,12 @@ class DynaScope
         return $allPermission && (is_array($allPermission) ? $user->hasAnyPermission($allPermission) : $user->hasPermission($allPermission)) ? self::ALL : self::OWN;
     }
 
+    /** Campus-wide roles (Administrator, OCD) may use a module's data without holding its permission; everyone else needs it. */
+    public function allows(User $user, string $permission): bool
+    {
+        return $this->level($user) === self::ALL || $user->hasPermission($permission);
+    }
+
     /** @return list<int> the divisions a chief heads, plus the one they belong to. */
     public function divisionIds(User $user): array
     {

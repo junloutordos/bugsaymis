@@ -99,4 +99,26 @@ class DynaScopeTest extends TestCase
         $this->assertSame('Curriculum and Instruction Division', $scope->label($this->user('DivisionChief', $div)));
         $this->assertSame('your own records', $scope->label($this->user('Staff')));
     }
+
+    public function test_ocd_is_offered_the_permission_gated_read_tools_and_a_plain_role_is_not(): void
+    {
+        $registry = app(\App\Services\Atlas\Dyna\DynaToolRegistry::class);
+        $ocd = $this->user('OCD');
+        $staff = $this->user('Staff');
+
+        foreach (['get_dtr_summary', 'get_attendance_monitoring', 'get_wfh_monitoring', 'get_online_punch_monitoring', 'get_employee_info', 'get_faculty_loads', 'get_student_info'] as $tool) {
+            $this->assertContains($tool, $registry->forUser($ocd)->toolNames(), "OCD should have {$tool}");
+            $this->assertNotContains($tool, $registry->forUser($staff)->toolNames(), "staff should not have {$tool}");
+        }
+    }
+
+    public function test_allows_is_true_for_campus_wide_roles_without_the_permission_and_false_for_others(): void
+    {
+        $scope = app(DynaScope::class);
+
+        $this->assertTrue($scope->allows($this->user('OCD'), 'hr.employees.manage'));
+        $this->assertTrue($scope->allows($this->user('Administrator'), 'hr.employees.manage'));
+        $this->assertFalse($scope->allows($this->user('Staff'), 'hr.employees.manage'));
+        $this->assertTrue($scope->allows($this->user('HR', null, ['hr.employees.manage']), 'hr.employees.manage'));
+    }
 }

@@ -50,7 +50,7 @@ class GetEmployeeFullProfileTool implements DynaTool
 
     public function execute(User $user, array $input): array
     {
-        if (! $user->hasPermission('hr.employees.manage')) {
+        if (! app(\App\Services\Atlas\Dyna\DynaScope::class)->allows($user, 'hr.employees.manage')) {
             throw new \RuntimeException('This account does not have HR employee access.');
         }
 
@@ -70,7 +70,7 @@ class GetEmployeeFullProfileTool implements DynaTool
             'status' => $employee->status,
         ];
 
-        if ($user->hasPermission('hr.leave.credits.view') || $isSelf) {
+        if (app(\App\Services\Atlas\Dyna\DynaScope::class)->allows($user, 'hr.leave.credits.view') || $isSelf) {
             $profile['leave'] = [
                 'credits' => LeaveCredit::with('leaveType')->where('user_id', $employee->id)->where('year', now()->year)->get()
                     ->map(fn (LeaveCredit $c) => ['type' => $c->leaveType?->name, 'balance' => $c->balance])->values()->toArray(),
@@ -80,7 +80,7 @@ class GetEmployeeFullProfileTool implements DynaTool
             ];
         }
 
-        if ($user->hasPermission('hr.dtr.view') || $isSelf) {
+        if (app(\App\Services\Atlas\Dyna\DynaScope::class)->allows($user, 'hr.dtr.view') || $isSelf) {
             $profile['dtr_recent'] = DtrRecord::where('user_id', $employee->id)->orderByDesc('work_date')->limit(10)->get()
                 ->map(fn (DtrRecord $d) => ['date' => $d->work_date?->format('Y-m-d'), 'status' => $d->attendance_status, 'hours' => $d->hours_worked])->values()->toArray();
         }
@@ -132,18 +132,18 @@ class GetEmployeeFullProfileTool implements DynaTool
             }
         }
 
-        if ($user->hasPermission('saln.view_all') || $isSelf) {
+        if (app(\App\Services\Atlas\Dyna\DynaScope::class)->allows($user, 'saln.view_all') || $isSelf) {
             $profile['saln'] = SalnRecord::where('user_id', $employee->id)->orderByDesc('year')->limit(3)->get()
                 ->map(fn (SalnRecord $s) => ['year' => $s->year, 'status' => $s->status, 'filed_at' => $s->filed_at?->toDateTimeString()])->values()->toArray();
         }
 
-        if ($user->hasPermission('ipcr.view') || $isSelf) {
+        if (app(\App\Services\Atlas\Dyna\DynaScope::class)->allows($user, 'ipcr.view') || $isSelf) {
             $profile['ipcr_history'] = EmployeeIPCR::with('period')->where('user_id', $employee->id)
                 ->orderByDesc('id')->limit(5)->get()
                 ->map(fn (EmployeeIPCR $i) => ['period' => $i->period?->name, 'status' => $i->status, 'rating' => $i->final_adjectival_rating])->values()->toArray();
         }
 
-        if ($user->hasPermission('faculty_loading.view') || ($isSelf && $user->hasPermission('faculty_loading.view_own'))) {
+        if (app(\App\Services\Atlas\Dyna\DynaScope::class)->allows($user, 'faculty_loading.view') || ($isSelf && app(\App\Services\Atlas\Dyna\DynaScope::class)->allows($user, 'faculty_loading.view_own'))) {
             $loads = LoadAssignment::where('user_id', $employee->id)->get(['assignment_type', 'subject_id', 'load_units']);
             if ($loads->isNotEmpty()) {
                 $profile['faculty_loading'] = $loads->toArray();
@@ -151,7 +151,7 @@ class GetEmployeeFullProfileTool implements DynaTool
         }
 
 
-        if ($user->hasPermission('faculty_loading.view') || $isSelf) {
+        if (app(\App\Services\Atlas\Dyna\DynaScope::class)->allows($user, 'faculty_loading.view') || $isSelf) {
             $assignments = FacultyCommitteeAssignment::with('accomplishments')->where('user_id', $employee->id)->where('status', 'active')->get();
             $profile['committees'] = $assignments->map(fn (FacultyCommitteeAssignment $a) => ['committee_name' => $a->committee_name, 'role' => $a->role])->toArray();
 
@@ -163,7 +163,7 @@ class GetEmployeeFullProfileTool implements DynaTool
             }
         }
 
-        if ($user->hasPermission('hr.dtr.view') || $isSelf) {
+        if (app(\App\Services\Atlas\Dyna\DynaScope::class)->allows($user, 'hr.dtr.view') || $isSelf) {
             if ($employee->badge_id) {
                 $profile['gate_pass_recent'] = \DB::table('gatepass')
                     ->whereRaw('CAST(badgeNumber AS CHAR) = ?', [(string) $employee->badge_id])
@@ -194,7 +194,7 @@ class GetEmployeeFullProfileTool implements DynaTool
                 ->toArray();
         }
 
-        if ($user->hasPermission('recruitment.view')) {
+        if (app(\App\Services\Atlas\Dyna\DynaScope::class)->allows($user, 'recruitment.view')) {
             $applicant = Applicant::where('email', $employee->email)->first();
             if ($applicant) {
                 $profile['recruitment'] = $applicant->applications()->with('placement')->get()
@@ -202,7 +202,7 @@ class GetEmployeeFullProfileTool implements DynaTool
             }
         }
 
-        if ($user->hasPermission('wfh.view') || $isSelf) {
+        if (app(\App\Services\Atlas\Dyna\DynaScope::class)->allows($user, 'wfh.view') || $isSelf) {
             $profile['wfh_recent'] = WFHAttendance::where('user_id', $employee->id)->orderByDesc('date')->limit(5)->get()
                 ->map(fn (WFHAttendance $w) => ['date' => $w->date?->format('Y-m-d'), 'time_in' => $w->time_in?->format('H:i'), 'time_out' => $w->time_out?->format('H:i')])->values()->toArray();
         }

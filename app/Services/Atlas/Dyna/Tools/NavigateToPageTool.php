@@ -18,8 +18,9 @@ class NavigateToPageTool implements DynaTool
 
     public function description(): string
     {
-        return 'Opens an Atlas page for the user, given its route name (for example hr.leave.index). Use it when the '
-             . 'user asks to open, go to or show a page. Take the route name from a help article\'s link or from the '
+        return 'Opens an Atlas page for the user, given its route name (for example hr.leave.index). ALWAYS use it, instead of '
+             . 'writing a link yourself, when the user asks to open, go to, take me to or show a page ("open my leave applications page"). '
+             . 'If you do not know the route name, call search_help first and take it from the article\'s link, then call this tool. Take the route name from a help article\'s link or from the '
              . 'page context; never guess. Only pages the user\'s role can open work.';
     }
 
