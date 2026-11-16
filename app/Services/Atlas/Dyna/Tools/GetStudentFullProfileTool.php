@@ -47,7 +47,7 @@ class GetStudentFullProfileTool implements DynaTool
 
     public function execute(User $user, array $input): array
     {
-        if (! $user->hasPermission('students.enrollment.view')) {
+        if (! app(\App\Services\Atlas\Dyna\DynaScope::class)->allows($user, 'students.enrollment.view')) {
             throw new \RuntimeException('This account does not have student enrollment access.');
         }
 
@@ -73,7 +73,7 @@ class GetStudentFullProfileTool implements DynaTool
         // students.records.export (already trusted with the same PII via COE/Good
         // Moral/Clearance PDFs) rather than gating on the base students.enrollment.view
         // required just to run this tool at all.
-        if ($user->hasPermission('students.records.export')) {
+        if (app(\App\Services\Atlas\Dyna\DynaScope::class)->allows($user, 'students.records.export')) {
             $profile['personal_info'] += [
                 'birthday' => $student->birthday,
                 'sex' => $student->sex,
@@ -98,7 +98,7 @@ class GetStudentFullProfileTool implements DynaTool
             $profile['guardian_contact'] = $guardians->toArray();
         }
 
-        if ($currentSchoolYearId && $user->hasPermission('class-records.view')) {
+        if ($currentSchoolYearId && app(\App\Services\Atlas\Dyna\DynaScope::class)->allows($user, 'class-records.view')) {
             $profile['academic_record'] = $this->transcripts->getTranscript($student->id, $currentSchoolYearId);
 
             $standing = StudentAcademicStanding::where('student_id', $student->id)->where('school_year_id', $currentSchoolYearId)->first();
@@ -107,18 +107,18 @@ class GetStudentFullProfileTool implements DynaTool
             }
         }
 
-        if ($user->hasPermission('homeroom-attendance.admin')) {
+        if (app(\App\Services\Atlas\Dyna\DynaScope::class)->allows($user, 'homeroom-attendance.admin')) {
             $profile['attendance_homeroom'] = AttendanceRecord::with('attendanceDate')->where('student_id', $student->id)
                 ->latest('id')->limit(10)->get()
                 ->map(fn (AttendanceRecord $r) => ['date' => $r->attendanceDate?->date?->format('Y-m-d'), 'status' => $r->status])->values()->toArray();
         }
 
-        if ($user->hasPermission('students.attendance.view')) {
+        if (app(\App\Services\Atlas\Dyna\DynaScope::class)->allows($user, 'students.attendance.view')) {
             $profile['attendance_gate'] = StudentAttendanceLog::where('student_id', $student->id)
                 ->latest('scan_time')->limit(10)->get(['scan_time', 'type', 'gate_location'])->toArray();
         }
 
-        if ($user->hasPermission('discipline.view')) {
+        if (app(\App\Services\Atlas\Dyna\DynaScope::class)->allows($user, 'discipline.view')) {
             $profile['discipline'] = DisciplineCase::where('student_id', $student->id)
                 ->get(['case_no', 'status', 'threat_level', 'nature_of_offense'])->toArray();
         }
@@ -128,18 +128,18 @@ class GetStudentFullProfileTool implements DynaTool
         $profile['library'] = \App\Models\Borrowing::where('borrower_type', 'student')->where('borrower_id', $student->id)
             ->get(['status', 'due_date'])->toArray();
 
-        if ($user->hasPermission('cid.competitions.manage')) {
+        if (app(\App\Services\Atlas\Dyna\DynaScope::class)->allows($user, 'cid.competitions.manage')) {
             $profile['competitions'] = CompetitionParticipant::with('competition')->where('student_id', $student->id)
                 ->get()->map(fn (CompetitionParticipant $c) => ['competition' => $c->competition?->name, 'role' => $c->role, 'award' => $c->award])->values()->toArray();
         }
 
-        if ($user->hasPermission('health.manage')) {
+        if (app(\App\Services\Atlas\Dyna\DynaScope::class)->allows($user, 'health.manage')) {
             $profile['health_records'] = Consultation::where('student_id', $student->id)
                 ->latest('id')->limit(10)
                 ->get(['reason', 'status', 'scheduled_at', 'date_attended', 'notes'])->toArray();
         }
 
-        if ($user->hasPermission('guidance.view')) {
+        if (app(\App\Services\Atlas\Dyna\DynaScope::class)->allows($user, 'guidance.view')) {
             // requestor_id is a legacy ambiguous FK (can point to students or users) — matches
             // the same students-table-first resolution GuidanceConsultationController uses.
             $profile['guidance_records'] = GuidanceConsultation::where('requestor_id', $student->id)

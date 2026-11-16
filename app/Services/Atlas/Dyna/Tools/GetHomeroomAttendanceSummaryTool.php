@@ -32,7 +32,7 @@ class GetHomeroomAttendanceSummaryTool implements DynaTool
 
     public function execute(User $user, array $input): array
     {
-        if (! $user->hasPermission('homeroom-attendance.admin')) {
+        if (! app(\App\Services\Atlas\Dyna\DynaScope::class)->allows($user, 'homeroom-attendance.admin')) {
             throw new \RuntimeException('This account does not have homeroom attendance admin access.');
         }
 

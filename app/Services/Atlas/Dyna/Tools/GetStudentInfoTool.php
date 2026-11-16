@@ -30,7 +30,7 @@ class GetStudentInfoTool implements DynaTool
 
     public function execute(User $user, array $input): array
     {
-        if (! $user->hasPermission('students.enrollment.view')) {
+        if (! app(\App\Services\Atlas\Dyna\DynaScope::class)->allows($user, 'students.enrollment.view')) {
             throw new \RuntimeException('This account does not have student enrollment access.');
         }
 
@@ -51,7 +51,7 @@ class GetStudentInfoTool implements DynaTool
             'grade_level' => $enrollment?->grade_level,
         ];
 
-        if ($user->hasPermission('discipline.view')) {
+        if (app(\App\Services\Atlas\Dyna\DynaScope::class)->allows($user, 'discipline.view')) {
             $result['discipline_cases'] = DisciplineCase::where('student_id', $student->id)
                 ->get(['case_no', 'status', 'threat_level', 'nature_of_offense'])
                 ->toArray();

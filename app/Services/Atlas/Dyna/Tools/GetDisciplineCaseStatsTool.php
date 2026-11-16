@@ -31,7 +31,7 @@ class GetDisciplineCaseStatsTool implements DynaTool
 
     public function execute(User $user, array $input): array
     {
-        if (! $user->hasPermission('discipline.view')) {
+        if (! app(\App\Services\Atlas\Dyna\DynaScope::class)->allows($user, 'discipline.view')) {
             throw new \RuntimeException('This account does not have discipline access.');
         }
 

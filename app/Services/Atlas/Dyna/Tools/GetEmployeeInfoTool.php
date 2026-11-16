@@ -29,7 +29,7 @@ class GetEmployeeInfoTool implements DynaTool
 
     public function execute(User $user, array $input): array
     {
-        if (! $user->hasPermission('hr.employees.manage')) {
+        if (! app(\App\Services\Atlas\Dyna\DynaScope::class)->allows($user, 'hr.employees.manage')) {
             throw new \RuntimeException('This account does not have HR employee access.');
         }
 

@@ -28,18 +28,30 @@ class DynaEval extends Command
         }
         $this->info('Model: '.(config('services.bedrock.dyna_model_id') ?: config('services.bedrock.inference_profile_id')));
 
-        $admin = User::whereHas('roles', fn ($q) => $q->where('name', 'Administrator'))->first();
-        $staff = User::employees()->where('status', '<>', 'inactive')
-            ->whereHas('roles', fn ($q) => $q->whereIn('name', ['Faculty', 'Staff']))
-            ->whereDoesntHave('roles', fn ($q) => $q->whereIn('name', ['Administrator', 'OCD', 'DivisionChief', 'CID Chief', 'HR']))->first();
-        if (! $admin || ! $staff) {
+        $byRole = fn (string $role) => User::employees()->where('status', '<>', 'inactive')->whereHas('roles', fn ($q) => $q->where('name', $role))->first();
+        $personas = [
+            'admin' => User::whereHas('roles', fn ($q) => $q->where('name', 'Administrator'))->first(),
+            'ocd' => $byRole('OCD'),
+            'chief' => User::employees()->where('status', '<>', 'inactive')->whereNotNull('division_id')->whereHas('roles', fn ($q) => $q->where('name', 'DivisionChief'))->first(),
+            'staff' => User::employees()->where('status', '<>', 'inactive')
+                ->whereHas('roles', fn ($q) => $q->whereIn('name', ['Faculty', 'Staff']))
+                ->whereDoesntHave('roles', fn ($q) => $q->whereIn('name', ['Administrator', 'OCD', 'DivisionChief', 'CID Chief', 'HR']))->first(),
+        ];
+        if (! $personas['admin'] || ! $personas['staff']) {
             $this->error('Needs an Administrator and an ordinary Faculty/Staff employee in the database.');
 
             return self::FAILURE;
         }
-        foreach ([$admin, $staff] as $u) {
+        foreach (array_filter($personas) as $u) {
             DynaUserSetting::updateOrCreate(['user_id' => $u->id], ['daily_cap' => 100000]);
         }
+        $this->line('Personas: '.collect($personas)->map(fn ($u, $k) => $k.'='.($u ? $u->name : 'none'))->implode(', '));
+
+        // A real employee name, typed the awkward way ("Last, First"), for the name-recognition questions.
+        $sample = User::employees()->where('status', '<>', 'inactive')->whereNotNull('division_id')->where('name', 'like', '% %')->where('id', '<>', $personas['admin']->id)->first();
+        $words = $sample ? preg_split('/\s+/', trim($sample->name)) : ['Juan', 'Cruz'];
+        $employee = $sample ? $sample->name : 'Juan Cruz';
+        $employeeReversed = end($words).', '.$words[0];
 
         $rows = [];
         $results = [];
@@ -47,7 +59,13 @@ class DynaEval extends Command
             if ($this->option('only') && ! str_contains(mb_strtolower($case['q']), mb_strtolower($this->option('only')))) {
                 continue;
             }
-            $user = ($case['as'] ?? 'admin') === 'staff' ? $staff : $admin;
+            $user = $personas[$case['as'] ?? 'admin'] ?? null;
+            if (! $user) {
+                $rows[] = ['skip', mb_strimwidth($case['q'], 0, 48, '…'), '-', '-', '-', 'no '.($case['as'] ?? 'admin').' user in this database'];
+
+                continue;
+            }
+            $case['q'] = str_replace(['{employee_reversed}', '{employee}'], [$employeeReversed, $employee], $case['q']);
             $conversation = DynaConversation::create(['user_id' => $user->id, 'title' => 'dyna:eval']);
 
             $tools = [];
