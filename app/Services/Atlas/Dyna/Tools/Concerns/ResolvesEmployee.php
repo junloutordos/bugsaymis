@@ -19,17 +19,14 @@ trait ResolvesEmployee
             return [null, ['error' => 'You can only look up your own records here.']];
         }
 
-        $like = '%'.addcslashes($who, '\\%_').'%';
-        $matches = User::employees()->where('status', '<>', 'inactive')
-            ->where(fn ($q) => $q->where('name', 'like', $like)->orWhere('employee_no', $who))->limit(6)->get(['id', 'name', 'employee_no']);
-
-        if ($matches->isEmpty()) {
+        $found = app(\App\Services\Atlas\Dyna\EmployeeFinder::class)->find($user, $who);
+        if ($found['status'] === 'none') {
             return [null, ['error' => "I couldn't find an employee matching \"{$who}\"."]];
         }
-        if ($matches->count() > 1) {
-            return [null, ['clarify' => 'Several employees match. Which one?', 'candidates' => $matches->map(fn ($u) => $u->name.($u->employee_no ? " ({$u->employee_no})" : ''))->all()]];
+        if ($found['status'] === 'ambiguous') {
+            return [null, ['clarify' => 'Several employees match. Which one?', 'candidates' => array_map(fn ($c) => $c['name'].($c['position'] ? ' - '.$c['position'] : '').($c['division'] ? ', '.$c['division'] : ''), $found['candidates'])]];
         }
 
-        return [$matches->first(), null];
+        return [$found['user'], null];
     }
 }

@@ -43,7 +43,7 @@ class GetEmployeeFullProfileTool implements DynaTool
             'type' => 'object',
             'required' => ['identifier'],
             'properties' => [
-                'identifier' => ['type' => 'string', 'description' => 'Employee name or email.'],
+                'identifier' => ['type' => 'string', 'description' => 'Employee name (any order, with or without middle name or title), nickname, email or employee number.'],
             ],
         ];
     }
@@ -54,18 +54,14 @@ class GetEmployeeFullProfileTool implements DynaTool
             throw new \RuntimeException('This account does not have HR employee access.');
         }
 
-        $query = User::where(function ($q) use ($input) {
-            $q->where('name', 'like', '%'.$input['identifier'].'%')
-                ->orWhere('email', $input['identifier']);
-        });
-
-        app(\App\Services\Atlas\Dyna\DynaScope::class)->applyToUsers($query, $user, 'hr.employees.manage');
-
-        $employee = $query->first();
-
-        if (! $employee) {
+        $found = app(\App\Services\Atlas\Dyna\EmployeeFinder::class)->find($user, (string) $input['identifier'], 'hr.employees.manage');
+        if ($found['status'] === 'ambiguous') {
+            return ['clarify' => 'More than one employee matches. Ask which one is meant.', 'candidates' => $found['candidates']];
+        }
+        if ($found['status'] === 'none') {
             return ['note' => "No employee found matching \"{$input['identifier']}\" in your accessible scope."];
         }
+        $employee = $found['user'];
 
         $isSelf = $user->id === $employee->id;
         $profile = [
