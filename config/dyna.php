@@ -47,10 +47,10 @@ return [
     // module key is missing here, so a new module forces a decision, and when a named tool does not exist.
     'module_coverage' => [
         'employees' => ['tools' => ['get_employee_info', 'get_employee_full_profile', 'get_headcount']],
-        'leave' => ['tools' => ['get_my_leave_credits', 'get_my_leave_applications', 'prepare_leave_application', 'get_leave_trends']],
+        'leave' => ['tools' => ['get_my_leave_credits', 'get_my_leave_applications', 'prepare_leave_application', 'get_leave_trends', 'get_leave_applications', 'get_leave_credits', 'get_who_is_on_leave']],
         'dtr' => ['tools' => ['get_my_dtr_summary', 'get_attendance_monitoring', 'get_dtr_summary']],
         'wfh' => ['tools' => ['get_module_records', 'get_wfh_monitoring']],
-        'gatepass' => ['tools' => ['get_module_records']],
+        'gatepass' => ['tools' => ['get_module_records', 'get_gate_passes']],
         'online_punch' => ['tools' => ['get_module_records', 'get_online_punch_monitoring']],
         'faculty_loading' => ['tools' => ['get_faculty_load_distribution', 'get_faculty_loads']],
         'class_scheduling' => ['tools' => ['get_class_schedule']],
@@ -94,7 +94,7 @@ return [
         'committees' => ['tools' => ['get_module_records']],
         'accomplishments' => ['tools' => ['get_module_records']],
         'employee_functions' => ['tools' => ['get_module_records']],
-        'wat' => ['tools' => ['get_module_records']],
+        'wat' => ['tools' => ['get_module_records', 'get_wat_plotting_monitor', 'get_wat_status', 'get_my_wat']],
         'homeroom_attendance' => ['tools' => ['get_homeroom_attendance_summary']],
         'scm' => ['tools' => ['get_module_records']],
         'teacher_evaluation' => ['tools' => ['get_module_records']],
@@ -175,6 +175,15 @@ return [
         // The data explorer: read-only structured queries over any readable table, for the Administrator and OCD (checked again inside).
         'describe_data' => ['roles' => ['Administrator', 'OCD']],
         'query_data' => ['roles' => ['Administrator', 'OCD']],
+        // Weekly Assessment Tracker: plotting monitoring (the page's own service), review status, and the teacher's own plotting.
+        'get_wat_plotting_monitor' => [], // access is decided inside: administrators, OCD, chiefs (their division), coordinators (their sections)
+        'get_wat_status' => [],
+        'get_my_wat' => [],
+        // Leave and gate passes: scope decided inside (HR/Administrator/OCD all, chiefs their division, others their own).
+        'get_leave_applications' => [],
+        'get_leave_credits' => [],
+        'get_who_is_on_leave' => [],
+        'get_gate_passes' => [],
         'get_class_records' => [],
         'get_student_attendance' => [],
         'get_faculty_loads' => ['permissions' => ['faculty_loading.view', 'faculty_loading.view_own']],
