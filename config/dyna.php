@@ -49,12 +49,12 @@ return [
         'employees' => ['tools' => ['get_employee_info', 'get_employee_full_profile', 'get_headcount']],
         'leave' => ['tools' => ['get_my_leave_credits', 'get_my_leave_applications', 'prepare_leave_application', 'get_leave_trends']],
         'dtr' => ['tools' => ['get_my_dtr_summary', 'get_attendance_monitoring', 'get_dtr_summary']],
-        'wfh' => ['tools' => ['get_module_records']],
+        'wfh' => ['tools' => ['get_module_records', 'get_wfh_monitoring']],
         'gatepass' => ['tools' => ['get_module_records']],
-        'online_punch' => ['tools' => ['get_module_records']],
-        'faculty_loading' => ['tools' => ['get_faculty_load_distribution']],
+        'online_punch' => ['tools' => ['get_module_records', 'get_online_punch_monitoring']],
+        'faculty_loading' => ['tools' => ['get_faculty_load_distribution', 'get_faculty_loads']],
         'class_scheduling' => ['tools' => ['get_class_schedule']],
-        'class_records' => ['tools' => ['get_class_record_compliance']],
+        'class_records' => ['tools' => ['get_class_record_compliance', 'get_class_records', 'get_student_attendance']],
         'sis' => ['tools' => ['get_student_info', 'get_enrollment_status_breakdown', 'get_student_full_profile']],
         'student_portal' => ['tools' => ['get_student_info']],
         'residence_hall' => ['tools' => ['get_module_records']],
@@ -169,6 +169,15 @@ return [
         // HR attendance: the Attendance Monitoring page's roster and lens (AttendanceMonitoringService), behind its permission.
         'get_attendance_monitoring' => ['permissions' => ['hr.attendance.monitor']],
         'get_dtr_summary' => ['permissions' => ['hr.dtr.view']],
+        'get_wfh_monitoring' => ['permissions' => ['wfh.monitor']],
+        'get_online_punch_monitoring' => ['permissions' => ['hr.online-punch.monitor']],
+        // Academic data: students are reached only through the class records the person may see (DynaStudentScope).
+        // The data explorer: read-only structured queries over any readable table, for the Administrator and OCD (checked again inside).
+        'describe_data' => ['roles' => ['Administrator', 'OCD']],
+        'query_data' => ['roles' => ['Administrator', 'OCD']],
+        'get_class_records' => [],
+        'get_student_attendance' => [],
+        'get_faculty_loads' => ['permissions' => ['faculty_loading.view', 'faculty_loading.view_own']],
         'get_documents' => [],
         // Your own pay and SALN status only. SALN needs the permission to file one.
         'get_my_payslips' => [],

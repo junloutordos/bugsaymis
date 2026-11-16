@@ -207,6 +207,30 @@ class GetEmployeeFullProfileTool implements DynaTool
                 ->map(fn (WFHAttendance $w) => ['date' => $w->date?->format('Y-m-d'), 'time_in' => $w->time_in?->format('H:i'), 'time_out' => $w->time_out?->format('H:i')])->values()->toArray();
         }
 
+        // Personal, family and SALN details are shown on screen but never spoken (see DynaPrivacy).
+        $privateKeys = array_values(array_filter(['personal_info', 'family_background', 'saln'], fn ($k) => ! empty($profile[$k])));
+        if ($privateKeys) {
+            $rows = [];
+            $flatten = function ($value, string $label) use (&$flatten, &$rows) {
+                if (is_array($value)) {
+                    foreach ($value as $k => $v) {
+                        $flatten($v, is_int($k) ? $label : trim($label.' '.str_replace('_', ' ', (string) $k)));
+                    }
+                } elseif ($value !== null && $value !== '') {
+                    $rows[] = ['field' => $label, 'value' => (string) $value];
+                }
+            };
+            foreach ($privateKeys as $k) {
+                $flatten($profile[$k], ucfirst(str_replace('_', ' ', $k)));
+            }
+            $profile['private_keys'] = $privateKeys;
+            $profile['ui'] = [[
+                'type' => 'table', 'title' => $employee->name.': personal details', 'note' => 'Shown on screen only',
+                'columns' => [['key' => 'field', 'label' => 'Detail'], ['key' => 'value', 'label' => 'Value', 'private' => true]],
+                'rows' => $rows, 'csv_name' => 'employee-details',
+            ]];
+        }
+
         return $profile;
     }
 }
