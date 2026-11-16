@@ -6,6 +6,7 @@ use App\Models\FacultyLoading\ClassSchedule;
 use App\Models\FacultyLoading\SchoolYear;
 use App\Models\User;
 use App\Services\Atlas\Dyna\EmployeeFinder;
+use App\Services\Atlas\Dyna\StudentFinder;
 use App\Services\StudentSectionResolver;
 
 class GetClassScheduleTool implements DynaTool
@@ -67,15 +68,14 @@ class GetClassScheduleTool implements DynaTool
                 throw new \RuntimeException('This account can only view its own schedule.');
             }
 
-            $student = \DB::table('students')
-                ->where('lastname', 'like', '%'.$input['student_identifier'].'%')
-                ->orWhere('firstname', 'like', '%'.$input['student_identifier'].'%')
-                ->orWhere('pisaysystemID', $input['student_identifier'])
-                ->first();
-
-            if (! $student) {
+            $found = app(StudentFinder::class)->find((string) $input['student_identifier']);
+            if ($found['status'] === 'ambiguous') {
+                return ['clarify' => 'More than one student matches. Ask which one is meant.', 'candidates' => $found['candidates']];
+            }
+            if ($found['status'] === 'none') {
                 return ['note' => "No student found matching \"{$input['student_identifier']}\"."];
             }
+            $student = $found['student'];
 
             $section = (new StudentSectionResolver())->latestForStudent($student->id);
             if (! $section || ! $section->sectionid) {
