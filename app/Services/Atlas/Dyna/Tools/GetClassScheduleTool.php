@@ -5,6 +5,7 @@ namespace App\Services\Atlas\Dyna\Tools;
 use App\Models\FacultyLoading\ClassSchedule;
 use App\Models\FacultyLoading\SchoolYear;
 use App\Models\User;
+use App\Services\Atlas\Dyna\EmployeeFinder;
 use App\Services\StudentSectionResolver;
 
 class GetClassScheduleTool implements DynaTool
@@ -43,13 +44,14 @@ class GetClassScheduleTool implements DynaTool
             ->when($currentSchoolYearId, fn ($q) => $q->where('school_year_id', $currentSchoolYearId));
 
         if (! empty($input['faculty_identifier'])) {
-            $faculty = User::where('name', 'like', '%'.$input['faculty_identifier'].'%')
-                ->orWhere('email', $input['faculty_identifier'])
-                ->first();
-
-            if (! $faculty) {
+            $found = app(EmployeeFinder::class)->find($user, (string) $input['faculty_identifier'], 'faculty_loading.view');
+            if ($found['status'] === 'ambiguous') {
+                return ['clarify' => 'More than one faculty member matches. Ask which one is meant.', 'candidates' => $found['candidates']];
+            }
+            if ($found['status'] === 'none') {
                 return ['note' => "No faculty member found matching \"{$input['faculty_identifier']}\"."];
             }
+            $faculty = $found['user'];
 
             $isSelf = $user->id === $faculty->id;
             if (! $isSelf && ! $user->hasPermission('faculty_loading.view')) {
