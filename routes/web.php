@@ -292,9 +292,9 @@ Route::middleware(['auth'])->prefix('impersonate')->name('impersonate.')->group(
 
     Route::middleware('permission:impersonation.start')->group(function () {
         Route::post('/start', [\App\Http\Controllers\Admin\ImpersonationController::class, 'start'])
-            ->middleware('throttle:10,1')->name('start');
+            ->middleware(['throttle:10,1', 'mfa.fresh'])->name('start');
         Route::post('/student/start', [\App\Http\Controllers\Admin\ImpersonationController::class, 'startStudent'])
-            ->middleware('throttle:10,1')->name('student.start');
+            ->middleware(['throttle:10,1', 'mfa.fresh'])->name('student.start');
         Route::get('/', [\App\Http\Controllers\Admin\ImpersonationController::class, 'index'])->name('index');
         Route::get('/export', [\App\Http\Controllers\Admin\ImpersonationController::class, 'export'])->name('export');
         Route::get('/sessions/{session}', [\App\Http\Controllers\Admin\ImpersonationController::class, 'show'])->name('sessions.show')->whereNumber('session');
@@ -1604,27 +1604,27 @@ Route::middleware(['auth', 'permission:roles.assign'])
     ->group(function () {
         // Roles
         Route::get('/roles',                                   [\App\Http\Controllers\Admin\RoleController::class, 'index'])->name('roles.index');
-        Route::post('/roles',                                  [\App\Http\Controllers\Admin\RoleController::class, 'store'])->name('roles.store');
+        Route::post('/roles',                                  [\App\Http\Controllers\Admin\RoleController::class, 'store'])->middleware('mfa.fresh')->name('roles.store');
         Route::get('/roles/{role}',                            [\App\Http\Controllers\Admin\RoleController::class, 'show'])->name('roles.show');
-        Route::put('/roles/{role}',                            [\App\Http\Controllers\Admin\RoleController::class, 'update'])->name('roles.update');
-        Route::delete('/roles/{role}',                         [\App\Http\Controllers\Admin\RoleController::class, 'destroy'])->name('roles.destroy');
-        Route::put('/roles/{role}/permissions',                [\App\Http\Controllers\Admin\RoleController::class, 'syncPermissions'])->name('roles.permissions.sync');
+        Route::put('/roles/{role}',                            [\App\Http\Controllers\Admin\RoleController::class, 'update'])->middleware('mfa.fresh')->name('roles.update');
+        Route::delete('/roles/{role}',                         [\App\Http\Controllers\Admin\RoleController::class, 'destroy'])->middleware('mfa.fresh')->name('roles.destroy');
+        Route::put('/roles/{role}/permissions',                [\App\Http\Controllers\Admin\RoleController::class, 'syncPermissions'])->middleware('mfa.fresh')->name('roles.permissions.sync');
         Route::get('/permissions-all',                         [\App\Http\Controllers\Admin\RoleController::class, 'allPermissions'])->name('permissions.all');
 
         // Permissions
         Route::get('/permissions',                             [\App\Http\Controllers\Admin\PermissionController::class, 'index'])->name('permissions.index');
-        Route::post('/permissions',                            [\App\Http\Controllers\Admin\PermissionController::class, 'store'])->name('permissions.store');
-        Route::put('/permissions/{permission}',                [\App\Http\Controllers\Admin\PermissionController::class, 'update'])->name('permissions.update');
-        Route::delete('/permissions/{permission}',             [\App\Http\Controllers\Admin\PermissionController::class, 'destroy'])->name('permissions.destroy');
+        Route::post('/permissions',                            [\App\Http\Controllers\Admin\PermissionController::class, 'store'])->middleware('mfa.fresh')->name('permissions.store');
+        Route::put('/permissions/{permission}',                [\App\Http\Controllers\Admin\PermissionController::class, 'update'])->middleware('mfa.fresh')->name('permissions.update');
+        Route::delete('/permissions/{permission}',             [\App\Http\Controllers\Admin\PermissionController::class, 'destroy'])->middleware('mfa.fresh')->name('permissions.destroy');
 
         // User → Role assignment
         Route::get('/users',                                   [\App\Http\Controllers\Admin\UserRoleController::class, 'index'])->name('users.index');
         Route::get('/users/{user}',                            [\App\Http\Controllers\Admin\UserRoleController::class, 'show'])->name('users.show');
-        Route::put('/users/{user}/roles',                      [\App\Http\Controllers\Admin\UserRoleController::class, 'sync'])->name('users.roles.sync');
+        Route::put('/users/{user}/roles',                      [\App\Http\Controllers\Admin\UserRoleController::class, 'sync'])->middleware('mfa.fresh')->name('users.roles.sync');
         Route::get('/roles-list',                              [\App\Http\Controllers\Admin\UserRoleController::class, 'rolesList'])->name('roles.list');
         // Access Control hub data
         Route::get('/matrix',                                  [\App\Http\Controllers\Admin\AccessControlController::class, 'matrix'])->name('matrix');
-        Route::put('/matrix',                                  [\App\Http\Controllers\Admin\AccessControlController::class, 'saveMatrix'])->name('matrix.save');
+        Route::put('/matrix',                                  [\App\Http\Controllers\Admin\AccessControlController::class, 'saveMatrix'])->middleware('mfa.fresh')->name('matrix.save');
         Route::post('/simulate',                               [\App\Http\Controllers\Admin\AccessControlController::class, 'simulate'])->name('simulate');
         Route::get('/audit',                                   [\App\Http\Controllers\Admin\AccessControlController::class, 'audit'])->name('audit');
         // Delegations ("Delegate D covers Delegator T's work") — create/end are Administrator-only (checked in the controller).
@@ -1803,7 +1803,7 @@ Route::middleware(['auth'])->prefix('hr/face-enrollment')->name('hr.face-enrollm
 Route::middleware('auth')->get('/library/statistics/report', [\App\Http\Controllers\LibraryAttendanceController::class, 'report'])->name('library.statistics.report');
     // Students CRUD (Registrar / public admin may use)
     Route::get('/students', [\App\Http\Controllers\StudentController::class, 'index'])->name('students.index');
-    Route::get('/students/export', [\App\Http\Controllers\StudentController::class, 'export'])->name('students.export');
+    Route::get('/students/export', [\App\Http\Controllers\StudentController::class, 'export'])->middleware('mfa.fresh')->name('students.export');
     Route::get('/students/export/count', [\App\Http\Controllers\StudentController::class, 'exportCount'])->name('students.export.count');
     Route::get('/students/{id}', [\App\Http\Controllers\StudentController::class, 'show'])->whereNumber('id')->name('students.show');
     Route::get('/students/{id}/id-card', [\App\Http\Controllers\StudentController::class, 'idCard'])->name('students.id-card');
@@ -2773,7 +2773,7 @@ Route::middleware(['auth', 'verified'])->prefix('payroll')->name('payroll.')->gr
             Route::get('/{period}/form.xlsx', [$cc, 'formXlsx'])->name('form.xlsx');
             Route::get('/{period}/scan',      [$cc, 'scanShow'])->name('scan.show');
         });
-        Route::middleware('permission:payroll.certify')->post('/{period}/sign', [$cc, 'sign'])->name('sign');
+        Route::middleware(['permission:payroll.certify', 'mfa.fresh'])->post('/{period}/sign', [$cc, 'sign'])->name('sign');
         Route::middleware('permission:payroll.certify|payroll.workbench.edit')->post('/{period}/reopen', [$cc, 'reopen'])->name('reopen');   // authority is checked in the service
         Route::middleware('permission:payroll.workbench.edit')->group(function () use ($cc) {
             Route::post('/{period}/submit',  [$cc, 'submit'])->name('submit');

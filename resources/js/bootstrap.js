@@ -3,6 +3,7 @@ import { isGloballyShown } from './Utils/errors/normalizeError';
 import { useErrorHandler } from './Composables/useErrorHandler';
 import { reportNetworkFailure } from './Composables/useConnectionStatus';
 import { notifyInfo } from './Composables/useConfirm';
+import { installStepUpInterceptor } from './Composables/useStepUp';
 window.axios = axios;
 
 // An XHR aborted by navigation/unload reaches the interceptor as status 0 — not a real outage.
@@ -11,6 +12,10 @@ window.addEventListener('beforeunload', () => { pageUnloading = true; });
 window.addEventListener('pageshow', () => { pageUnloading = false; });
 
 window.axios.defaults.headers.common['X-Requested-With'] = 'XMLHttpRequest';
+
+// Sensitive actions answer 428 when a fresh code is needed: ask for it, then replay the request. Registered first so
+// the generic error interceptors below never see (or toast) the 428 that we are about to resolve.
+installStepUpInterceptor(window.axios);
 
 // ── Laravel Echo + Soketi (Pusher-compatible WebSocket) ───────────────────
 import Echo from 'laravel-echo';

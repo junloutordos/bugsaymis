@@ -14,6 +14,7 @@ import AdminTopbar from '@/Components/Layout/AdminTopbar.vue';
 import ActingAsBanner from '@/Components/Layout/ActingAsBanner.vue';
 import ImpersonationBanner from '@/Components/Impersonation/ImpersonationBanner.vue';
 import EnforcementBanner from '@/Components/Mfa/EnforcementBanner.vue';
+import StepUpModal from '@/Components/Mfa/StepUpModal.vue';
 import ReportDateRangeModal from '@/Components/Layout/ReportDateRangeModal.vue';
 import SessionExpiredOverlay from '@/Components/Layout/SessionExpiredOverlay.vue';
 import VersionHistoryModal from '@/Components/Layout/VersionHistoryModal.vue';
@@ -487,6 +488,7 @@ const sidebarSearchResultCount = computed(() =>
         </main>
       </div>
 
+      <StepUpModal />
       <ProfileEditModal :show="showProfileModal" @close="showProfileModal = false" />
       <SignatureSetupModal :show="showSignatureSetupModal" @close="showSignatureSetupModal = false" />
       <EmployeeIdSetupModal :show="showEmployeeIdSetupModal" @done="showEmployeeIdSetupModal = false" />

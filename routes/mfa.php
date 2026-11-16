@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\MfaPolicyController;
 use App\Http\Controllers\Auth\MfaChallengeController;
 use App\Http\Controllers\Auth\MfaSetupController;
+use App\Http\Controllers\Auth\MfaStepUpController;
 use App\Http\Controllers\MfaGuideController;
 use Illuminate\Support\Facades\Route;
 
@@ -23,6 +24,10 @@ Route::middleware('auth')->prefix('mfa')->name('mfa.')->group(function () {
     Route::post('/setup/begin', [MfaSetupController::class, 'begin'])->middleware('throttle:20,1')->name('setup.begin');
     Route::post('/setup/confirm', [MfaSetupController::class, 'confirm'])->middleware('throttle:30,1')->name('setup.confirm');
 
+    // Step-up: re-prove a code before a sensitive action (EnsureMfa still applies: you must already be verified).
+    Route::get('/step-up', [MfaStepUpController::class, 'show'])->name('step-up');
+    Route::post('/step-up', [MfaStepUpController::class, 'verify'])->middleware('throttle:30,1')->name('step-up.verify');
+
     // Below this line the normal EnsureMfa gate applies (enrolled users must be verified).
     Route::post('/recovery/regenerate', [MfaSetupController::class, 'regenerate'])->middleware('throttle:30,1')->name('recovery.regenerate');
     Route::get('/devices', [MfaSetupController::class, 'devices'])->name('devices');
@@ -40,11 +45,11 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     });
 
     Route::middleware('permission:mfa.policy.manage')->group(function () {
-        Route::put('/mfa-policy', [MfaPolicyController::class, 'update'])->name('admin.mfa-policy.update');
-        Route::post('/mfa-policy/exempt', [MfaPolicyController::class, 'exempt'])->name('admin.mfa-policy.exempt');
+        Route::put('/mfa-policy', [MfaPolicyController::class, 'update'])->middleware('mfa.fresh')->name('admin.mfa-policy.update');
+        Route::post('/mfa-policy/exempt', [MfaPolicyController::class, 'exempt'])->middleware('mfa.fresh')->name('admin.mfa-policy.exempt');
         Route::post('/mfa/remind', [MfaPolicyController::class, 'remind'])->middleware('throttle:10,1')->name('admin.mfa.remind');
         Route::delete('/mfa-policy/exempt/{user}', [MfaPolicyController::class, 'destroyExemption'])->whereNumber('user')->name('admin.mfa-policy.exempt.destroy');
     });
 
-    Route::post('/mfa/reset', [MfaPolicyController::class, 'reset'])->middleware('permission:users.mfa.reset')->name('admin.mfa.reset');
+    Route::post('/mfa/reset', [MfaPolicyController::class, 'reset'])->middleware(['permission:users.mfa.reset', 'mfa.fresh'])->name('admin.mfa.reset');
 });
