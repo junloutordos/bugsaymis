@@ -270,6 +270,7 @@ Route::post('/internal/dyna/voice/ask', [\App\Http\Controllers\Internal\DynaVoic
 
 Route::prefix('dyna')->name('dyna.')->group(function () {
     Route::post('/login/google', [DynaAuthController::class, 'loginWithGoogle'])->name('login.google')->middleware('throttle:10,1');
+    Route::post('/login/mfa', [DynaAuthController::class, 'loginWithMfa'])->name('login.mfa')->middleware('throttle:20,1');
 
     Route::middleware(['auth:sanctum', 'dyna.access'])->group(function () {
         Route::post('/chat', [DynaController::class, 'chat'])->name('chat');

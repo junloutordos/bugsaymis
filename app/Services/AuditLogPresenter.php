@@ -45,6 +45,7 @@ class AuditLogPresenter
         'mfa.exemption_granted' => 'Exempted someone from multi-factor sign-in',
         'mfa.exemption_revoked' => 'Removed someone\'s multi-factor exemption',
         'mfa.admin_reset' => 'Reset someone\'s multi-factor sign-in',
+        'mfa.dyna_cutover' => 'Signed everyone out of Dyna when two-step sign-in became required',
         'mfa.reminder_sent' => 'Sent multi-factor setup reminders',
         'mfa.step_up_passed' => 'Confirmed their identity before a sensitive action',
         'dyna.action.confirmed' => 'Did something through Dyna after confirming it',

@@ -20,6 +20,7 @@ Artisan::command('inspire', function () {
 |--------------------------------------------------------------------------
 */
 //Schedule::command('db:backup')->everyMinute();
+Schedule::command('mfa:cutover')->everyFiveMinutes()->withoutOverlapping(); // signs out old Dyna tokens once two-step sign-in becomes required
 Schedule::command('db:backup')->dailyAt('06:00'); // 6 AM — early window, survives fresh deploys
 Schedule::command('db:backup')->dailyAt('08:00'); // 8 AM
 Schedule::command('db:backup')->dailyAt('12:00'); // 12 NN
