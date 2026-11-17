@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\MfaPolicyController;
 use App\Http\Controllers\Auth\MfaChallengeController;
 use App\Http\Controllers\Auth\MfaSetupController;
 use App\Http\Controllers\Auth\MfaStepUpController;
+use App\Http\Controllers\Auth\PasskeyController;
 use App\Http\Controllers\MfaGuideController;
 use Illuminate\Support\Facades\Route;
 
@@ -17,6 +18,22 @@ Route::middleware('auth')->prefix('mfa')->name('mfa.')->group(function () {
     Route::get('/challenge', [MfaChallengeController::class, 'show'])->name('challenge');
     Route::post('/challenge', [MfaChallengeController::class, 'verify'])->middleware('throttle:30,1')->name('challenge.verify');
     Route::post('/challenge/recovery', [MfaChallengeController::class, 'recovery'])->middleware('throttle:30,1')->name('challenge.recovery');
+
+    // Passkeys (WebAuthn). Every route below answers 404 unless mfa.passkeys.enabled is on.
+    Route::middleware('passkeys.enabled')->group(function () {
+        Route::post('/challenge/passkey/options', [MfaChallengeController::class, 'passkeyOptions'])->middleware('throttle:30,1')->name('challenge.passkey.options');
+        Route::post('/challenge/passkey/verify', [MfaChallengeController::class, 'passkeyVerify'])->middleware('throttle:30,1')->name('challenge.passkey.verify');
+        Route::post('/step-up/passkey/options', [MfaStepUpController::class, 'passkeyOptions'])->middleware('throttle:30,1')->name('step-up.passkey.options');
+        Route::post('/step-up/passkey/verify', [MfaStepUpController::class, 'passkeyVerify'])->middleware('throttle:30,1')->name('step-up.passkey.verify');
+
+        // Managing your own passkeys: normal gate (must be verified) plus a fresh code.
+        Route::middleware('mfa.fresh')->group(function () {
+            Route::post('/passkeys/options', [PasskeyController::class, 'options'])->middleware('throttle:30,1')->name('passkeys.options');
+            Route::post('/passkeys', [PasskeyController::class, 'store'])->middleware('throttle:30,1')->name('passkeys.store');
+            Route::patch('/passkeys/{passkey}', [PasskeyController::class, 'update'])->whereNumber('passkey')->name('passkeys.update');
+            Route::delete('/passkeys/{passkey}', [PasskeyController::class, 'destroy'])->whereNumber('passkey')->name('passkeys.destroy');
+        });
+    });
 
     Route::get('/guide', [MfaGuideController::class, 'show'])->name('guide');
 
