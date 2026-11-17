@@ -11,6 +11,7 @@ return Application::configure(basePath: dirname(__DIR__))
             __DIR__.'/../routes/ams.php',
             __DIR__.'/../routes/calendar.php',
             __DIR__.'/../routes/adms.php',
+            __DIR__.'/../routes/mfa.php',
         ],
         api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
@@ -36,12 +37,14 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\AtlasRequestStatsMiddleware::class,
             \App\Http\Middleware\EnsureActingAsWindowValid::class,
             \App\Http\Middleware\EnforceImpersonation::class,
+            \App\Http\Middleware\EnsureMfa::class,
         ]);
 
         // Register custom middleware
         $middleware->alias([
             'role'          => \App\Http\Middleware\RoleMiddleware::class,
             'permission'    => \App\Http\Middleware\CheckPermission::class,
+            'mfa.fresh'     => \App\Http\Middleware\RequireFreshMfa::class,
             'dyna.access'   => \App\Http\Middleware\EnsureDynaAccess::class,
             'hazard.access' => \App\Http\Middleware\EnsureHazardAccess::class,
             'no-self-approval' => \App\Http\Middleware\NoSelfApproval::class,

@@ -85,6 +85,8 @@ class GoogleAuthController extends Controller
         }
 
         Auth::login($user, true);
+        // A fresh Google sign-in must pass the second factor again (or present a trusted-device cookie).
+        session()->forget(['mfa_verified_at', 'mfa_fresh_at']);
         $this->securityLog('info', 'Socialite login success', ['email' => $email, 'ip' => $ip, 'role' => $user->role ?? 'staff']);
 
         $this->flagSignatureSetupPrompt($user);

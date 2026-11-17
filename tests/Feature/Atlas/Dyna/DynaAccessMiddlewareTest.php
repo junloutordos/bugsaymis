@@ -8,7 +8,9 @@ use App\Models\Role;
 use App\Models\User;
 use App\Services\Atlas\Dyna\DynaOrchestratorService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Hash;
+use App\Services\Atlas\Dyna\DynaGoogleClientFactory;
+use Google\Client as GoogleClient;
+use Mockery;
 use Tests\TestCase;
 
 class DynaAccessMiddlewareTest extends TestCase
@@ -50,21 +52,32 @@ class DynaAccessMiddlewareTest extends TestCase
 
     public function test_login_refuses_an_employee_who_was_blocked_by_override(): void
     {
-        $user = User::factory()->create(['password' => Hash::make('correct-password')]);
+        $user = User::factory()->create();
         DynaAccessOverride::create(['user_id' => $user->id, 'mode' => 'deny']);
+        $this->mockGoogleIdentity($user->email);
 
-        $this->postJson('/api/dyna/login', [
-            'email' => $user->email, 'password' => 'correct-password', 'device_name' => 'Mac',
+        $this->postJson('/api/dyna/login/google', [
+            'id_token' => 'good-token', 'device_name' => 'Mac',
         ])->assertStatus(403);
     }
 
     public function test_login_accepts_an_employee_granted_by_override(): void
     {
-        $user = User::factory()->create(['password' => Hash::make('correct-password')]);
+        $user = User::factory()->create();
         DynaAccessOverride::create(['user_id' => $user->id, 'mode' => 'allow']);
+        $this->mockGoogleIdentity($user->email);
 
-        $this->postJson('/api/dyna/login', [
-            'email' => $user->email, 'password' => 'correct-password', 'device_name' => 'Mac',
+        $this->postJson('/api/dyna/login/google', [
+            'id_token' => 'good-token', 'device_name' => 'Mac',
         ])->assertOk()->assertJsonStructure(['token']);
+    }
+
+    private function mockGoogleIdentity(string $email): void
+    {
+        $googleClient = Mockery::mock(GoogleClient::class);
+        $googleClient->shouldReceive('verifyIdToken')->once()->andReturn(['email' => $email]);
+        $factory = Mockery::mock(DynaGoogleClientFactory::class);
+        $factory->shouldReceive('make')->andReturn($googleClient);
+        $this->app->instance(DynaGoogleClientFactory::class, $factory);
     }
 }

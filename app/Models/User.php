@@ -50,6 +50,8 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'two_factor_secret',
+        'two_factor_recovery_codes',
     ];
 
     protected function casts(): array
@@ -59,7 +61,18 @@ class User extends Authenticatable
             'password'          => 'hashed',
             'signature_pin'     => 'hashed',
             'on_study_leave'    => 'boolean',
+            'two_factor_secret' => 'encrypted',
+            'two_factor_recovery_codes' => 'encrypted:array',
+            'two_factor_confirmed_at' => 'datetime',
+            'mfa_exempt_until'  => 'date',
+            'mfa_last_reminded_at' => 'datetime',
         ];
+    }
+
+    /** True once the user has confirmed a first TOTP code (MFA is live for them). */
+    public function hasMfaEnabled(): bool
+    {
+        return $this->two_factor_confirmed_at !== null;
     }
 
     // ─── Relationships ────────────────────────────────────────────────────────
@@ -435,6 +448,16 @@ class User extends Authenticatable
                         ->whereDoesntHave('roles', fn ($r) => $r->whereIn('name', ['Student', 'Parent']));
                 });
         });
+    }
+
+    /** Instance form of scopeEmployees(): true for staff/faculty accounts, false for students and parents. */
+    public function isEmployeeAccount(): bool
+    {
+        if ($this->account_type !== null) {
+            return $this->account_type === 'employee';
+        }
+
+        return ! $this->hasAnyRole(['Student', 'Parent']);
     }
 
     // ─── HR / Payroll Relationships ────────────────────────────────────────────
