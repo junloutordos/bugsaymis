@@ -26,6 +26,13 @@ const data = ref(null)
 const search = ref('')
 const divisionId = ref('')
 const role = ref('')
+const status = ref('not_enrolled')
+const STATUS_OPTIONS = [
+  { value: 'not_enrolled', label: 'Not yet set up' },
+  { value: 'enrolled', label: 'Set up' },
+  { value: 'exempt', label: 'Exempt' },
+  { value: 'all', label: 'Everyone' },
+]
 const selected = ref(new Set())
 const page = ref(1)
 const showAllDivisions = ref(false)
@@ -33,18 +40,26 @@ const PER_PAGE = 15
 
 const ctl = 'w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500'
 
+const filterParams = () => ({ search: search.value || undefined, division_id: divisionId.value || undefined, role: role.value || undefined, status: status.value })
+
 let timer = null
-async function load() {
+async function load(retries = 1) {
   try {
-    const { data: d } = await axios.get(route('atlas.watchtower.mfa'), { params: { search: search.value || undefined, division_id: divisionId.value || undefined, role: role.value || undefined } })
+    const { data: d } = await axios.get(route('atlas.watchtower.mfa'), { params: filterParams() })
     data.value = d
     failed.value = false
     selected.value = new Set()
-  } catch { failed.value = true } finally { loading.value = false }
+    loading.value = false
+  } catch (e) {
+    console.error('Two-step sign-in coverage failed to load', e)
+    if (retries > 0) { await new Promise((r) => setTimeout(r, 1500)); return load(retries - 1) }
+    failed.value = true
+    loading.value = false
+  }
 }
 onMounted(load)
 watch([search], () => { clearTimeout(timer); timer = setTimeout(() => { page.value = 1; load() }, 300) })
-watch([divisionId, role], () => { page.value = 1; load() })
+watch([divisionId, role, status], () => { page.value = 1; load() })
 
 const s = computed(() => data.value?.summary)
 const rows = computed(() => data.value?.rows ?? [])
@@ -100,7 +115,12 @@ async function grant() {
   } catch (e) { exError.value = errorMessage(e) } finally { exBusy.value = false }
 }
 
-const exportUrl = computed(() => route('atlas.watchtower.mfa', { export: 'csv', search: search.value || undefined, division_id: divisionId.value || undefined, role: role.value || undefined }))
+const exportUrl = computed(() => route('atlas.watchtower.mfa', { export: 'csv', ...filterParams() }))
+
+const statusLabel = computed(() => STATUS_OPTIONS.find((o) => o.value === status.value)?.label ?? '')
+const filtered = computed(() => !!(search.value || divisionId.value || role.value))
+const canAct = (r) => r.status !== 'enrolled'
+const setFilter = (v) => { status.value = v }
 </script>
 
 <template>
@@ -115,8 +135,12 @@ const exportUrl = computed(() => route('atlas.watchtower.mfa', { export: 'csv', 
     <template v-else>
       <!-- Headline numbers -->
       <div :class="['grid grid-cols-2 gap-3', s.passkeysEnabled ? 'lg:grid-cols-5' : 'lg:grid-cols-4']">
-        <WatchStatTile label="Set up" :icon="CheckBadgeIcon" :value="`${Math.round(s.percent)}%`" :caption="`${s.enrolled} of ${s.employees}`" tone="neutral" />
-        <WatchStatTile label="Not yet" :icon="UserGroupIcon" :value="s.notEnrolled" :caption="s.exempt ? `${s.exempt} exempt` : 'no exemptions'" :tone="s.notEnrolled && s.state === 'enforced' ? 'warn' : 'neutral'" />
+        <button type="button" class="rounded-xl text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500" :aria-label="`Show people who have set it up (${s.enrolled})`" @click="setFilter('enrolled')">
+          <WatchStatTile label="Set up" :icon="CheckBadgeIcon" :value="`${Math.round(s.percent)}%`" :caption="`${s.enrolled} of ${s.employees}`" tone="neutral" />
+        </button>
+        <button type="button" class="rounded-xl text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500" :aria-label="`Show people who have not set it up (${s.notEnrolled})`" @click="setFilter('not_enrolled')">
+          <WatchStatTile label="Not yet" :icon="UserGroupIcon" :value="s.notEnrolled" :caption="s.exempt ? `${s.exempt} exempt` : 'no exemptions'" :tone="s.notEnrolled && s.state === 'enforced' ? 'warn' : 'neutral'" />
+        </button>
         <WatchStatTile label="Enforcement" :icon="ClockIcon" :value="enforceValue" :caption="enforceCaption" :tone="enforceTone" />
         <WatchStatTile label="Trusted" :icon="DevicePhoneMobileIcon" :value="s.trustedDevices" caption="30-day trust" />
         <WatchStatTile v-if="s.passkeysEnabled" label="Passkeys" :icon="FingerPrintIcon" :value="s.withPasskey" caption="people with one" />
@@ -157,28 +181,29 @@ const exportUrl = computed(() => route('atlas.watchtower.mfa', { export: 'csv', 
         <div class="border-b border-slate-100 px-4 py-4 sm:px-5">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 class="font-heading text-sm font-semibold text-slate-900">Not yet set up</h3>
-              <p class="mt-0.5 text-xs text-slate-500">{{ rows.length }} {{ rows.length === 1 ? 'person' : 'people' }}<span v-if="search || divisionId || role"> match these filters</span></p>
+              <h3 class="font-heading text-sm font-semibold text-slate-900">{{ statusLabel }}</h3>
+              <p class="mt-0.5 text-xs text-slate-500">{{ rows.length }} {{ rows.length === 1 ? 'person' : 'people' }}<span v-if="filtered"> match these filters</span></p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <a :href="exportUrl" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"><ArrowDownTrayIcon class="h-4 w-4" />CSV</a>
               <Link v-if="data.canManage || data.canReset" :href="route('admin.mfa-policy.index')" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"><Cog6ToothIcon class="h-4 w-4" />Policy</Link>
-              <AppButton v-if="data.canManage" size="sm" :loading="busy" :disabled="!rows.length" @click="remind(selected.size ? [...selected] : null)">
+              <AppButton v-if="data.canManage && status !== 'enrolled'" size="sm" :loading="busy" :disabled="!rows.some(canAct)" @click="remind(selected.size ? [...selected] : null)">
                 <BellAlertIcon class="h-4 w-4" />{{ selected.size ? `Remind ${selected.size} selected` : 'Remind everyone' }}
               </AppButton>
             </div>
           </div>
-          <div class="mt-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_12rem_12rem]">
+          <div class="mt-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_10rem_12rem_12rem]">
             <div class="relative">
               <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
               <input v-model="search" type="search" placeholder="Search name or email" :class="[ctl, 'w-full pl-9']" aria-label="Search" />
             </div>
+            <select v-model="status" :class="ctl" aria-label="Two-step status"><option v-for="o in STATUS_OPTIONS" :key="o.value" :value="o.value">{{ o.label }}</option></select>
             <select v-model="divisionId" :class="ctl" aria-label="Division"><option value="">All divisions</option><option v-for="d in data.filters.divisions" :key="d.id" :value="d.id">{{ d.name }}</option></select>
             <select v-model="role" :class="ctl" aria-label="Role"><option value="">All roles</option><option v-for="r in data.filters.roles" :key="r" :value="r">{{ r }}</option></select>
           </div>
         </div>
 
-        <EmptyState v-if="!rows.length" title="Everyone is set up" :subtitle="search || divisionId || role ? 'No one matches these filters.' : 'No employee is missing two-step sign-in.'" :icon="CheckBadgeIcon" />
+        <EmptyState v-if="!rows.length" :title="filtered || status !== 'not_enrolled' ? 'No one to show' : 'Everyone is set up'" :subtitle="filtered || status !== 'not_enrolled' ? 'No one matches these filters.' : 'No employee is missing two-step sign-in.'" :icon="CheckBadgeIcon" />
 
         <template v-else>
           <!-- Desktop table -->
@@ -186,23 +211,25 @@ const exportUrl = computed(() => route('atlas.watchtower.mfa', { export: 'csv', 
             <table class="w-full text-sm">
               <thead>
                 <tr class="border-b border-slate-100 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                  <th class="w-10 py-2.5 pl-5"><input v-if="data.canManage" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-indigo-600" :checked="allOnPageSelected" aria-label="Select page" @change="togglePage" /></th>
+                  <th class="w-10 py-2.5 pl-5"><input v-if="data.canManage && status !== 'enrolled'" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-indigo-600" :checked="allOnPageSelected" aria-label="Select page" @change="togglePage" /></th>
                   <th class="py-2.5 pr-3">Person</th><th class="hidden py-2.5 pr-3 lg:table-cell">Division</th><th class="py-2.5 pr-3">Last sign-in</th><th class="py-2.5 pr-3">Reminded</th><th class="py-2.5 pr-3">Status</th><th class="py-2.5 pr-5 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-50">
                 <tr v-for="r in shown" :key="r.id" class="hover:bg-slate-50/60">
-                  <td class="py-3 pl-5"><input v-if="data.canManage" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-indigo-600" :checked="selected.has(r.id)" :aria-label="`Select ${r.name}`" @change="toggle(r.id)" /></td>
+                  <td class="py-3 pl-5"><input v-if="data.canManage && canAct(r)" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-indigo-600" :checked="selected.has(r.id)" :aria-label="`Select ${r.name}`" @change="toggle(r.id)" /></td>
                   <td class="min-w-[12rem] py-3 pr-3"><p class="font-medium text-slate-800">{{ r.name }}</p><p class="text-xs text-slate-500">{{ r.role ?? '—' }}<span class="lg:hidden" v-if="r.division"> · {{ r.division }}</span></p></td>
                   <td class="hidden py-3 pr-3 text-slate-600 lg:table-cell">{{ r.division ?? '—' }}</td>
                   <td class="whitespace-nowrap py-3 pr-3 text-xs tabular-nums text-slate-500">{{ ago(r.last_login_at) }}</td>
-                  <td class="whitespace-nowrap py-3 pr-3 text-xs tabular-nums text-slate-500">{{ ago(r.last_reminded_at) }}</td>
+                  <td class="whitespace-nowrap py-3 pr-3 text-xs tabular-nums text-slate-500">{{ canAct(r) ? ago(r.last_reminded_at) : '—' }}</td>
                   <td class="whitespace-nowrap py-3 pr-3">
-                    <AppBadge v-if="r.status === 'exempt'" :color="daysTo(r.exempt_until) <= 14 ? 'amber' : 'slate'">Exempt until {{ fmtDate(r.exempt_until) }}</AppBadge>
+                    <AppBadge v-if="r.status === 'enrolled'" color="green">Set up{{ r.enrolled_at ? ` · ${fmtDate(r.enrolled_at)}` : '' }}</AppBadge>
+                    <AppBadge v-else-if="r.status === 'exempt'" :color="daysTo(r.exempt_until) <= 14 ? 'amber' : 'slate'">Exempt until {{ fmtDate(r.exempt_until) }}</AppBadge>
                     <AppBadge v-else color="amber">Not started</AppBadge>
+                    <span v-if="r.has_passkey" class="ml-1.5 inline-flex align-middle text-slate-400" title="Has a passkey"><FingerPrintIcon class="h-4 w-4" /></span>
                   </td>
                   <td class="whitespace-nowrap py-3 pr-5 text-right">
-                    <template v-if="data.canManage">
+                    <template v-if="data.canManage && canAct(r)">
                       <button type="button" class="rounded-md px-2 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50" @click="remind([r.id])">Remind</button>
                       <button v-if="r.can_exempt && r.status !== 'exempt'" type="button" class="rounded-md px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100" @click="openExempt(r)">Exempt</button>
                     </template>
@@ -216,17 +243,18 @@ const exportUrl = computed(() => route('atlas.watchtower.mfa', { export: 'csv', 
           <ul class="divide-y divide-slate-100 md:hidden">
             <li v-for="r in shown" :key="r.id" class="px-4 py-3.5">
               <div class="flex items-start gap-3">
-                <input v-if="data.canManage" type="checkbox" class="mt-1 h-5 w-5 shrink-0 rounded border-slate-300 text-indigo-600" :checked="selected.has(r.id)" :aria-label="`Select ${r.name}`" @change="toggle(r.id)" />
+                <input v-if="data.canManage && canAct(r)" type="checkbox" class="mt-1 h-5 w-5 shrink-0 rounded border-slate-300 text-indigo-600" :checked="selected.has(r.id)" :aria-label="`Select ${r.name}`" @change="toggle(r.id)" />
                 <div class="min-w-0 flex-1">
                   <div class="flex items-start justify-between gap-2">
                     <p class="font-medium text-slate-800">{{ r.name }}</p>
-                    <AppBadge v-if="r.status === 'exempt'" :color="daysTo(r.exempt_until) <= 14 ? 'amber' : 'slate'">Exempt</AppBadge>
+                    <AppBadge v-if="r.status === 'enrolled'" color="green">Set up</AppBadge>
+                    <AppBadge v-else-if="r.status === 'exempt'" :color="daysTo(r.exempt_until) <= 14 ? 'amber' : 'slate'">Exempt</AppBadge>
                     <AppBadge v-else color="amber">Not started</AppBadge>
                   </div>
                   <p class="mt-0.5 text-xs text-slate-500">{{ r.role ?? '—' }}<span v-if="r.division"> · {{ r.division }}</span></p>
-                  <p class="mt-1 text-xs text-slate-400">Signed in {{ ago(r.last_login_at) }} · reminded {{ ago(r.last_reminded_at) }}</p>
+                  <p class="mt-1 text-xs text-slate-400">Signed in {{ ago(r.last_login_at) }}<template v-if="r.status === 'enrolled'"> · set up {{ fmtDate(r.enrolled_at) }}<template v-if="r.has_passkey"> · passkey</template></template><template v-else> · reminded {{ ago(r.last_reminded_at) }}</template></p>
                   <p v-if="r.status === 'exempt'" class="mt-1 text-xs text-slate-500">Exempt until {{ fmtDate(r.exempt_until) }}</p>
-                  <div v-if="data.canManage" class="mt-2.5 flex gap-2">
+                  <div v-if="data.canManage && canAct(r)" class="mt-2.5 flex gap-2">
                     <button type="button" class="h-9 flex-1 rounded-lg border border-slate-200 bg-white text-xs font-medium text-indigo-600" @click="remind([r.id])">Remind</button>
                     <button v-if="r.can_exempt && r.status !== 'exempt'" type="button" class="h-9 flex-1 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-600" @click="openExempt(r)">Exempt</button>
                   </div>

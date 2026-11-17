@@ -71,18 +71,18 @@ class AtlasWatchTowerController extends Controller
     /** Two-step sign-in coverage: JSON for the MFA tab, or a CSV of everyone who hasn't set it up. */
     public function mfaCoverage(Request $request)
     {
-        $filters = $request->only(['search', 'division_id', 'role']);
-        $rows = $this->mfaCoverage->notEnrolled($filters);
+        $filters = $request->only(['search', 'division_id', 'role', 'status']);
+        $rows = $this->mfaCoverage->people($filters);
 
         if ($request->query('export') === 'csv') {
             return response()->streamDownload(function () use ($rows) {
                 $out = fopen('php://output', 'w');
-                fputcsv($out, ['Name', 'Email', 'Division', 'Role', 'Last sign-in', 'Last reminded', 'Status', 'Exempt until']);
+                fputcsv($out, ['Name', 'Email', 'Division', 'Role', 'Last sign-in', 'Last reminded', 'Status', 'Set up on', 'Exempt until']);
                 foreach ($rows as $r) {
-                    fputcsv($out, [$r['name'], $r['email'], $r['division'], $r['role'], $r['last_login_at'], $r['last_reminded_at'], $r['status'], $r['exempt_until']]);
+                    fputcsv($out, [$r['name'], $r['email'], $r['division'], $r['role'], $r['last_login_at'], $r['last_reminded_at'], $r['status'], $r['enrolled_at'], $r['exempt_until']]);
                 }
                 fclose($out);
-            }, 'two-step-signin-not-set-up-'.now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv']);
+            }, 'two-step-signin-'.($filters['status'] ?? 'not_enrolled').'-'.now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv']);
         }
 
         $viewer = $request->user();
