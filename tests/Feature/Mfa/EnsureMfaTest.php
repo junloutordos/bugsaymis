@@ -80,15 +80,16 @@ class EnsureMfaTest extends TestCase
             ->assertStatus(401)->assertJson(['mfa_required' => true]);
     }
 
-    public function test_valid_code_sets_the_session_and_redirects_to_the_intended_page(): void
+    public function test_valid_code_sets_the_session_then_the_trust_screen_returns_to_the_intended_page(): void
     {
         $user = $this->enrolled();
 
         $this->actingAs($user)->get('/__mfa_probe')->assertRedirect(route('mfa.challenge'));
 
         $this->postJson(route('mfa.challenge.verify'), ['code' => $this->codeFor($user)])
-            ->assertOk()->assertJson(['ok' => true, 'redirect' => url('/__mfa_probe')]);
+            ->assertOk()->assertJson(['ok' => true, 'redirect' => route('mfa.trust')]);
 
+        $this->postJson(route('mfa.trust.skip'))->assertOk()->assertJson(['redirect' => url('/__mfa_probe')]);
         $this->get('/__mfa_probe')->assertOk();
     }
 
@@ -124,16 +125,69 @@ class EnsureMfaTest extends TestCase
             ->get('/__mfa_probe')->assertOk();
     }
 
-    public function test_remember_device_on_verify_issues_the_trust_cookie(): void
+    public function test_correct_code_sends_the_person_to_the_trust_screen_without_a_cookie(): void
     {
         $user = $this->enrolled();
 
-        $response = $this->actingAs($user)->postJson(route('mfa.challenge.verify'), [
-            'code' => $this->codeFor($user), 'remember_device' => true,
-        ])->assertOk();
+        $response = $this->actingAs($user)->postJson(route('mfa.challenge.verify'), ['code' => $this->codeFor($user)])
+            ->assertOk()->assertJson(['ok' => true, 'redirect' => route('mfa.trust')]);
+
+        $response->assertCookieMissing(TrustedDeviceService::COOKIE);
+        $this->assertDatabaseCount('mfa_trusted_devices', 0);
+    }
+
+    public function test_trusting_the_browser_sets_the_cookie_and_returns_to_the_intended_page(): void
+    {
+        $user = $this->enrolled();
+        $this->actingAs($user)->withSession(['url.intended' => url('/somewhere')])
+            ->postJson(route('mfa.challenge.verify'), ['code' => $this->codeFor($user)])->assertOk();
+
+        $this->get(route('mfa.trust'))->assertOk();
+        $response = $this->postJson(route('mfa.trust.store'))->assertOk()->assertJson(['redirect' => url('/somewhere')]);
 
         $response->assertCookie(TrustedDeviceService::COOKIE);
         $this->assertDatabaseCount('mfa_trusted_devices', 1);
+    }
+
+    public function test_not_now_sets_no_cookie_and_the_screen_does_not_come_back(): void
+    {
+        $user = $this->enrolled();
+        $this->actingAs($user)->postJson(route('mfa.challenge.verify'), ['code' => $this->codeFor($user)])->assertOk();
+
+        $this->postJson(route('mfa.trust.skip'))->assertOk()->assertCookieMissing(TrustedDeviceService::COOKIE);
+        $this->assertDatabaseCount('mfa_trusted_devices', 0);
+        $this->get(route('mfa.trust'))->assertRedirect();
+    }
+
+    public function test_trust_endpoint_is_refused_without_a_verified_session(): void
+    {
+        $user = $this->enrolled();
+
+        $this->actingAs($user)->postJson(route('mfa.trust.store'))->assertStatus(401);
+        $this->assertDatabaseCount('mfa_trusted_devices', 0);
+    }
+
+    public function test_trust_endpoint_is_refused_when_no_prompt_is_pending(): void
+    {
+        $user = $this->enrolled();
+
+        $this->actingAs($user)->withSession([
+            EnsureMfa::SESSION_VERIFIED => now()->toIso8601String(),
+            EnsureMfa::SESSION_FRESH => now()->toIso8601String(),
+        ])->postJson(route('mfa.trust.store'))->assertStatus(403);
+        $this->assertDatabaseCount('mfa_trusted_devices', 0);
+    }
+
+    public function test_trust_endpoint_is_refused_when_the_code_was_entered_long_ago(): void
+    {
+        $user = $this->enrolled();
+
+        $this->actingAs($user)->withSession([
+            EnsureMfa::SESSION_VERIFIED => now()->toIso8601String(),
+            EnsureMfa::SESSION_FRESH => now()->subMinutes(30)->toIso8601String(),
+            'mfa_trust_prompt' => true,
+        ])->postJson(route('mfa.trust.store'))->assertStatus(403);
+        $this->assertDatabaseCount('mfa_trusted_devices', 0);
     }
 
     public function test_enforced_unenrolled_user_is_redirected_to_setup(): void

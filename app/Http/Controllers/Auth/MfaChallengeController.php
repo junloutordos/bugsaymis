@@ -14,7 +14,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Cookie;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -37,7 +36,6 @@ class MfaChallengeController extends Controller
 
         return Inertia::render('Auth/MfaChallenge', [
             'email' => $user->email,
-            'trustDays' => (int) config('mfa.trust_days'),
             'passkeys' => [
                 'enabled' => $this->passkeys->enabled(),
                 'has' => $this->passkeys->enabled() && $this->passkeys->has($user),
@@ -47,16 +45,16 @@ class MfaChallengeController extends Controller
 
     public function verify(Request $request): JsonResponse
     {
-        $data = $request->validate(['code' => ['required', 'string', 'max:20'], 'remember_device' => ['sometimes', 'boolean']]);
+        $data = $request->validate(['code' => ['required', 'string', 'max:20']]);
 
-        return $this->complete($request, fn ($user) => $this->mfa->verify($user, $data['code']), (bool) ($data['remember_device'] ?? false));
+        return $this->complete($request, fn ($user) => $this->mfa->verify($user, $data['code']));
     }
 
     public function recovery(Request $request): JsonResponse
     {
-        $data = $request->validate(['recovery_code' => ['required', 'string', 'max:30'], 'remember_device' => ['sometimes', 'boolean']]);
+        $data = $request->validate(['recovery_code' => ['required', 'string', 'max:30']]);
 
-        return $this->complete($request, fn ($user) => $this->mfa->verifyRecoveryCode($user, $data['recovery_code']), (bool) ($data['remember_device'] ?? false));
+        return $this->complete($request, fn ($user) => $this->mfa->verifyRecoveryCode($user, $data['recovery_code']));
     }
 
     public function passkeyOptions(Request $request): JsonResponse
@@ -70,12 +68,12 @@ class MfaChallengeController extends Controller
 
     public function passkeyVerify(Request $request): JsonResponse
     {
-        $data = $request->validate(['credential' => ['required', 'array'], 'remember_device' => ['sometimes', 'boolean']]);
+        $data = $request->validate(['credential' => ['required', 'array']]);
 
-        return $this->complete($request, fn ($user) => $this->passkeys->assert($user, $data['credential']), (bool) ($data['remember_device'] ?? false));
+        return $this->complete($request, fn ($user) => $this->passkeys->assert($user, $data['credential']));
     }
 
-    private function complete(Request $request, callable $check, bool $rememberDevice): JsonResponse
+    private function complete(Request $request, callable $check): JsonResponse
     {
         $user = $request->user();
 
@@ -102,8 +100,11 @@ class MfaChallengeController extends Controller
         $request->session()->put(EnsureMfa::SESSION_VERIFIED, now()->toIso8601String());
         $request->session()->put(EnsureMfa::SESSION_FRESH, now()->toIso8601String());
 
-        if ($rememberDevice) {
-            Cookie::queue($this->devices->trust($user, $request));
+        // Offer "Trust this browser?" on its own screen, unless this browser is already trusted.
+        if (! $this->devices->isTrusted($user, $request)) {
+            $request->session()->put(MfaTrustController::SESSION_PROMPT, true);
+
+            return response()->json(['ok' => true, 'redirect' => route('mfa.trust')]);
         }
 
         return response()->json(['ok' => true, 'redirect' => $request->session()->pull('url.intended', route('dashboard'))]);

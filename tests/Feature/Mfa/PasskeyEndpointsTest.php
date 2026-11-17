@@ -204,22 +204,24 @@ class PasskeyEndpointsTest extends TestCase
 
         $options = $this->postJson(route('mfa.challenge.passkey.options'))->json();
         $this->postJson(route('mfa.challenge.passkey.verify'), ['credential' => $auth->getAssertion($options)])
-            ->assertOk()->assertJson(['ok' => true, 'redirect' => url('/somewhere')]);
+            ->assertOk()->assertJson(['ok' => true, 'redirect' => route('mfa.trust')]);
 
+        $this->postJson(route('mfa.trust.skip'))->assertOk()->assertJson(['redirect' => url('/somewhere')]);
         $this->assertNotNull(session('mfa_verified_at'));
         $this->assertNotNull(session('mfa_fresh_at'));
     }
 
-    public function test_remember_device_on_a_passkey_sign_in_issues_the_trust_cookie(): void
+    public function test_a_passkey_sign_in_leads_to_the_trust_screen_and_trusting_sets_the_cookie(): void
     {
         $user = $this->user();
         [$auth] = $this->withPasskey($user);
         $this->unverified($user);
 
         $options = $this->postJson(route('mfa.challenge.passkey.options'))->json();
-        $this->postJson(route('mfa.challenge.passkey.verify'), ['credential' => $auth->getAssertion($options), 'remember_device' => true])
-            ->assertOk()->assertCookie('atlas_mfa_td');
+        $this->postJson(route('mfa.challenge.passkey.verify'), ['credential' => $auth->getAssertion($options)])
+            ->assertOk()->assertJson(['redirect' => route('mfa.trust')])->assertCookieMissing('atlas_mfa_td');
 
+        $this->postJson(route('mfa.trust.store'))->assertOk()->assertCookie('atlas_mfa_td');
         $this->assertSame(1, MfaTrustedDevice::where('user_id', $user->id)->count());
     }
 

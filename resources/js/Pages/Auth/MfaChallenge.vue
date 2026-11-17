@@ -5,12 +5,10 @@ import axios from 'axios'
 import { ArrowRightOnRectangleIcon, KeyIcon, DevicePhoneMobileIcon, FingerPrintIcon } from '@heroicons/vue/24/outline'
 import MfaAuthShell from '@/Components/Mfa/MfaAuthShell.vue'
 import CodeInput from '@/Components/Mfa/CodeInput.vue'
-import AppSwitch from '@/Components/AppSwitch.vue'
 import { getPasskey, passkeysSupported } from '@/Composables/usePasskeys'
 
 const props = defineProps({
   email: { type: String, default: '' },
-  trustDays: { type: Number, default: 30 },
   stepUp: { type: Boolean, default: false },
   passkeys: { type: Object, default: () => ({ enabled: false, has: false }) },
 })
@@ -18,7 +16,6 @@ const props = defineProps({
 const code = ref('')
 const recovery = ref('')
 const useRecovery = ref(false)
-const trust = ref(false)
 const busy = ref(false)
 const error = ref('')
 const lockedUntil = ref(0)
@@ -52,7 +49,7 @@ async function submit() {
   try {
     const url = props.stepUp ? route('mfa.step-up.verify') : useRecovery.value ? route('mfa.challenge.recovery') : route('mfa.challenge.verify')
     const body = useRecovery.value ? { recovery_code: recovery.value } : { code: code.value }
-    const { data } = await axios.post(url, { ...body, remember_device: trust.value })
+    const { data } = await axios.post(url, body)
     go(data)
   } catch (e) {
     fail(e)
@@ -90,7 +87,7 @@ async function usePasskey() {
     const result = await getPasskey(options)
     if (result.status === 'cancelled') { passkeyNote.value = 'No passkey was used. You can try again, or enter a code.'; return }
     if (result.status === 'error') { passkeyNote.value = result.message; return }
-    const { data } = await axios.post(route(verifyRoute), { credential: result.credential, remember_device: trust.value })
+    const { data } = await axios.post(route(verifyRoute), { credential: result.credential })
     go(data)
   } catch (e) {
     fail(e)
@@ -146,14 +143,6 @@ function signOut() {
       <p v-if="locked" class="mt-4 rounded-lg bg-amber-50 px-3.5 py-2.5 text-sm text-amber-800" role="alert">
         Too many attempts. You can try again in <span class="font-semibold tabular-nums">{{ countdown }}</span>.
       </p>
-
-      <div v-if="!stepUp" class="mt-6 flex items-start justify-between gap-4 rounded-xl border border-slate-200 px-4 py-3.5">
-        <div>
-          <p class="text-sm font-medium text-slate-800">Trust this device for {{ trustDays }} days</p>
-          <p class="mt-0.5 text-xs leading-snug text-slate-500">Skip this step on this browser. Don't use it on shared or lab computers.</p>
-        </div>
-        <AppSwitch v-model="trust" label="Trust this device" class="mt-0.5" />
-      </div>
 
       <button
         type="submit" :disabled="!canSubmit"
