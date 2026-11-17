@@ -32,6 +32,8 @@ trait BuildsScmWorld
 {
     protected SchoolYear $sy;
 
+    protected bool $scmS3Faked = false;
+
     protected AcademicTerm $term;
 
     protected Section $section;
@@ -259,5 +261,20 @@ trait BuildsScmWorld
             'division_name' => $acronym.' Division', 'acronym' => $acronym, 'division_chief_id' => $chief?->id,
             'year' => '2026', 'status' => 'active',
         ]);
+    }
+
+    /** Gives a user what SCM signing now requires: a signature PIN and a signature image on (fake) S3. Returns the PIN. */
+    protected function readyToSign(User $user, string $pin = '123456'): string
+    {
+        if (! ($this->scmS3Faked ?? false)) {
+            \Illuminate\Support\Facades\Storage::fake('s3');
+            $this->scmS3Faked = true;
+        }
+        $path = 'signatures/'.$user->id.'.png';
+        \Illuminate\Support\Facades\Storage::disk('s3')->put($path, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='));
+        app(\App\Services\DigitalSignatureService::class)->setPin($user, $pin);
+        $user->forceFill(['electronic_signature' => $path])->save();
+
+        return $pin;
     }
 }

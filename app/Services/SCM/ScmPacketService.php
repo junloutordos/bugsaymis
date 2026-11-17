@@ -160,19 +160,21 @@ class ScmPacketService
     {
         abort_unless($p->status === 'locked', 422, 'Only a locked packet can be unlocked.');
 
-        return $this->move($p, 'unlock', 'draft', $this->clearedStamps(), $userId, $reason);
+        return $this->move($p, 'unlock', 'draft', $this->clearedStamps($p), $userId, $reason);
     }
 
     public function returnToDraft(ScmPacket $p, int $userId, string $reason): ScmPacket
     {
         abort_unless(in_array($p->status, ['submitted', 'checked'], true), 422, 'Only a submitted or checked packet can be returned.');
 
-        return $this->move($p, 'return', 'draft', $this->clearedStamps(), $userId, $reason);
+        return $this->move($p, 'return', 'draft', $this->clearedStamps($p), $userId, $reason);
     }
 
-    private function clearedStamps(): array
+    /** Back to draft: every timestamp is cleared and a new signing round starts (earlier signatures stay as history). */
+    private function clearedStamps(ScmPacket $p): array
     {
         return [
+            'sign_cycle' => (int) $p->sign_cycle + 1,
             'snapshot' => null, 'snapshot_at' => null, 'submitted_by' => null, 'submitted_at' => null,
             'checked_by' => null, 'checked_at' => null, 'locked_by' => null, 'locked_at' => null,
             'released_at' => null, 'released_by' => null, 'release_notified_at' => null,

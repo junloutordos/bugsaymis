@@ -24,6 +24,7 @@ class ScmPacketControllerTest extends TestCase
 
         $this->adviser = $this->grant(User::factory()->create(), ['scm.packet.view', 'scm.packet.edit', 'scm.packet.submit', 'scm.guidance.context']);
         $this->assignAdviser($this->adviser, $this->section);
+        $this->readyToSign($this->adviser);
     }
 
     public function test_adviser_sees_only_own_section_on_the_command_center(): void
@@ -92,22 +93,24 @@ class ScmPacketControllerTest extends TestCase
         $packet = $this->makeScmPacket();
 
         $this->actingAs($this->adviser)->post(route('scm.packets.check', $packet))->assertForbidden();   // no scm.packet.check
-        $this->actingAs($this->adviser)->post(route('scm.packets.submit', $packet), ['acknowledge_incomplete' => true])->assertRedirect();
+        $this->actingAs($this->adviser)->post(route('scm.packets.submit', $packet), ['acknowledge_incomplete' => true, 'pin' => '123456'])->assertRedirect();
         $this->assertSame('submitted', $packet->fresh()->status);
 
-        $this->actingAs($this->adviser)->post(route('scm.packets.submit', $packet->fresh()))->assertForbidden();   // no longer a draft
+        $this->actingAs($this->adviser)->post(route('scm.packets.submit', $packet->fresh()), ['pin' => '123456'])->assertForbidden();   // no longer a draft
 
         $coordinator = $this->grant(User::factory()->create(), ['scm.packet.view-all', 'scm.packet.check', 'scm.packet.lock']);
-        $this->actingAs($coordinator)->post(route('scm.packets.lock', $packet->fresh()))->assertStatus(422);   // must be checked first
-        $this->actingAs($coordinator)->post(route('scm.packets.check', $packet->fresh()))->assertRedirect();
-        $this->actingAs($coordinator)->post(route('scm.packets.lock', $packet->fresh()))->assertRedirect();
+        $this->readyToSign($coordinator);
+        $pin = ['pin' => '123456'];
+        $this->actingAs($coordinator)->post(route('scm.packets.lock', $packet->fresh()), $pin)->assertStatus(422);   // must be checked first
+        $this->actingAs($coordinator)->post(route('scm.packets.check', $packet->fresh()), $pin)->assertRedirect();
+        $this->actingAs($coordinator)->post(route('scm.packets.lock', $packet->fresh()), $pin)->assertRedirect();
         $this->assertSame('locked', $packet->fresh()->status);
     }
 
     public function test_frozen_packet_is_served_from_its_snapshot(): void
     {
         $packet = $this->makeScmPacket();
-        $this->actingAs($this->adviser)->post(route('scm.packets.submit', $packet), ['acknowledge_incomplete' => true])->assertRedirect();
+        $this->actingAs($this->adviser)->post(route('scm.packets.submit', $packet), ['acknowledge_incomplete' => true, 'pin' => '123456'])->assertRedirect();
         \DB::table('class_record_scores')->update(['score' => 5]);
 
         $this->actingAs($this->adviser)->get(route('scm.packets.show', $packet->fresh()))

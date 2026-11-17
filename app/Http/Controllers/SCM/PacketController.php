@@ -7,6 +7,7 @@ use App\Models\SCM\ScmPacket;
 use App\Models\User;
 use App\Services\FacultyLoading\AdvisoryScheduleScopeService;
 use App\Services\HomeroomAttendance\RosterService;
+use App\Services\AuditLogger;
 use App\Services\NotificationService;
 use App\Services\SCM\ScmAccess;
 use App\Services\SCM\ScmCompleteness;
@@ -15,6 +16,8 @@ use App\Services\SCM\ScmDocuments;
 use App\Services\SCM\ScmDocumentTables;
 use App\Services\SCM\ScmOverrideService;
 use App\Services\SCM\ScmPacketService;
+use App\Services\SCM\ScmSigningService;
+use Illuminate\Support\Facades\DB;
 use DomainException;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -26,6 +29,7 @@ class PacketController extends Controller
         private ScmAccess $access,
         private ScmPacketService $packets,
         private ScmOverrideService $overrides,
+        private ScmSigningService $signing,
     ) {
     }
 
@@ -80,6 +84,7 @@ class PacketController extends Controller
             'docOrder' => $viewModel ? array_values(array_filter([...ScmDocuments::ORDER, ScmDocuments::FORM], fn ($k) => isset($viewModel['documents'][$k]))) : [],
             'docTitles' => ScmDocuments::TITLES,
             'tables' => $viewModel ? ScmDocumentTables::forViewModel($viewModel) : [],
+            'signing' => $this->signingPanel($user, $packet),
         ]);
     }
 
@@ -95,9 +100,14 @@ class PacketController extends Controller
             ], 422);
         }
 
-        $this->packets->submit($packet, $request->user()->id);
+        $user = $request->user();
+        $this->signing->assertReadyToSign($user, $request->input('pin'));
+        DB::transaction(function () use ($packet, $user) {
+            $this->packets->submit($packet, $user->id);
+            $this->signing->sign($packet, $user, ScmSigningService::STAGE_SUBMIT, 'adviser');
+        });
 
-        return $request->expectsJson() ? response()->json(['ok' => true]) : back()->with('success', 'Packet submitted. Its numbers are now frozen.');
+        return $request->expectsJson() ? response()->json(['ok' => true]) : back()->with('success', 'Packet submitted and signed. Its numbers are now frozen.');
     }
 
     public function unlock(Request $request, ScmPacket $packet)
@@ -188,17 +198,68 @@ class PacketController extends Controller
     public function check(Request $request, ScmPacket $packet)
     {
         abort_unless($this->access->canCheck($request->user(), $packet->section_id, $packet->school_year_id), 403);
-        $this->packets->check($packet, $request->user()->id);
+        $user = $request->user();
+        $this->signing->assertReadyToSign($user, $request->input('pin'));
+        DB::transaction(function () use ($packet, $user) {
+            $this->packets->check($packet, $user->id);
+            $this->signing->sign($packet, $user, ScmSigningService::STAGE_CHECK, 'homeroom_coordinator');
+        });
+        $this->signing->notifySigners($packet->fresh());
 
-        return back()->with('success', 'Packet checked.');
+        return $request->expectsJson() ? response()->json(['ok' => true]) : back()->with('success', 'Packet checked and signed. It is now waiting for the sign-offs.');
     }
 
+    /** Lock needs every sign-off — or a reason, recorded in the audit log, when someone is away. */
     public function lock(Request $request, ScmPacket $packet)
     {
         abort_unless($this->access->canLock($request->user(), $packet->section_id, $packet->school_year_id), 403);
-        $this->packets->lock($packet, $request->user()->id);
+        $user = $request->user();
+        $data = $request->validate(['override_reason' => ['nullable', 'string', 'max:500']]);
 
-        return back()->with('success', 'Packet locked.');
+        $pending = $packet->status === 'checked' ? $this->signing->pendingTitles($packet) : [];
+        $override = trim((string) ($data['override_reason'] ?? ''));
+        if ($pending !== [] && $override === '') {
+            return response()->json([
+                'message' => count($pending).' sign-off(s) are still missing. Wait for them, or lock anyway with a reason.',
+                'pending' => $pending,
+            ], 422);
+        }
+
+        $this->signing->assertReadyToSign($user, $request->input('pin'));
+        DB::transaction(function () use ($packet, $user, $pending, $override) {
+            $this->packets->lock($packet, $user->id);
+            $this->signing->sign($packet, $user, ScmSigningService::STAGE_LOCK, 'ssd_chief');
+            if ($pending !== []) {
+                AuditLogger::log([
+                    'user_id' => $user->id, 'action' => 'scm.packet.lock_override',
+                    'auditable_type' => ScmPacket::class, 'auditable_id' => $packet->id,
+                    'new_values' => ['missing' => $pending, 'reason' => $override],
+                ]);
+            }
+        });
+
+        return $request->expectsJson() ? response()->json(['ok' => true]) : back()->with('success', 'Packet locked.');
+    }
+
+    /** The signatory sign-off: one PIN signs every role the user holds on this checked packet. */
+    public function sign(Request $request, ScmPacket $packet)
+    {
+        abort_unless($this->access->canViewSection($request->user(), $packet->section_id, $packet->school_year_id), 403);
+        $roles = $this->signing->signOff($packet, $request->user(), $request->input('pin'));
+        $message = 'Signed as '.implode(', ', array_map(fn ($r) => str_replace('_', ' ', $r), $roles)).'.';
+
+        return $request->expectsJson() ? response()->json(['ok' => true, 'message' => $message]) : back()->with('success', $message);
+    }
+
+    /** @return array{cycle:int,roster:list<array>,my_roles:list<string>,has_pin:bool,signature_uri:?string,pending:list<string>} */
+    private function signingPanel(User $user, ScmPacket $packet): array
+    {
+        return [
+            'cycle' => (int) $packet->sign_cycle,
+            'roster' => $packet->status === 'draft' ? [] : $this->signing->roster($packet),
+            'my_roles' => $this->signing->rolesFor($user, $packet),
+            'pending' => $packet->status === 'checked' ? $this->signing->pendingTitles($packet) : [],
+        ] + $this->signing->readiness($user);
     }
 
     private function can(User $user, string $permission): bool
@@ -206,7 +267,7 @@ class PacketController extends Controller
         return $user->isSuperAdmin() || $user->hasPermission($permission);
     }
 
-    /** @return array{edit:bool,submit:bool,check:bool,lock:bool,release:bool,retract:bool,unlock:bool,return:bool,settings:bool,override:bool} */
+    /** @return array{edit:bool,submit:bool,check:bool,lock:bool,signoff:bool,release:bool,retract:bool,unlock:bool,return:bool,settings:bool,override:bool} */
     private function abilities(User $user, ScmPacket $packet): array
     {
         $draft = $packet->status === 'draft';
@@ -220,6 +281,7 @@ class PacketController extends Controller
             'release' => $packet->status === 'locked' && ! $packet->isReleased() && $this->access->canRelease($user, $packet->section_id, $packet->school_year_id),
             'retract' => $packet->isReleased() && $this->access->canRelease($user, $packet->section_id, $packet->school_year_id),
             'unlock' => $packet->status === 'locked' && $this->can($user, 'scm.packet.unlock'),
+            'signoff' => $this->signing->rolesFor($user, $packet) !== [],
             'return' => in_array($packet->status, ['submitted', 'checked'], true) && $this->access->canCheck($user, $packet->section_id, $packet->school_year_id),
             'settings' => $this->can($user, 'scm.config.manage'),
             'override' => $draft && $this->access->canOverrideSection($user, $packet->section_id, $packet->school_year_id),

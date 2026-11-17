@@ -32,6 +32,7 @@ class ScmPdfTest extends TestCase
         ScmSignatory::create(['role_key' => 'registrar', 'display_name' => 'MARIFE D. MALLONGA', 'title' => 'Registrar', 'sort' => 1]);
 
         $this->adviser = $this->grant(User::factory()->create(), ['scm.packet.view', 'scm.packet.edit', 'scm.packet.submit']);
+        $this->readyToSign($this->adviser);
         $this->assignAdviser($this->adviser, $this->section);
         $this->packet = $this->makeScmPacket();
     }
@@ -86,7 +87,7 @@ class ScmPdfTest extends TestCase
 
     public function test_a_frozen_packet_renders_without_touching_class_record_tables(): void
     {
-        $this->actingAs($this->adviser)->post(route('scm.packets.submit', $this->packet), ['acknowledge_incomplete' => true])->assertRedirect();
+        $this->actingAs($this->adviser)->post(route('scm.packets.submit', $this->packet), ['acknowledge_incomplete' => true, 'pin' => '123456'])->assertRedirect();
 
         DB::flushQueryLog();
         DB::enableQueryLog();

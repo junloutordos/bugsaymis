@@ -6,7 +6,7 @@ import { PlusIcon, TrashIcon, ArrowUpIcon, ArrowDownIcon, DocumentDuplicateIcon 
 import { confirmAction, confirmDelete } from '@/Composables/useConfirm.js'
 
 const props = defineProps({
-  schoolYears: Array, schoolYear: Object, groups: Array, strands: Array, rules: Object, signatories: Array,
+  schoolYears: Array, schoolYear: Object, groups: Array, strands: Array, rules: Object, signatories: Array, employees: Array,
 })
 
 const input = 'rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full'
@@ -86,7 +86,7 @@ function saveRules() {
 }
 
 // ── Signatories ──────────────────────────────────────────────────────────
-const sigs = ref(props.signatories.map((s) => ({ role_key: s.role_key, display_name: s.display_name, title: s.title, mode: s.mode || 'auto' })))
+const sigs = ref(props.signatories.map((s) => ({ role_key: s.role_key, display_name: s.display_name, title: s.title, mode: s.mode || 'auto', base_role: s.base_role ?? null, user_id: s.user_id ?? null, grade_min: s.grade_min ?? null, grade_max: s.grade_max ?? null })))
 const previewFor = (key) => props.signatories.find((s) => s.role_key === key)?.preview
 const savingSigs = ref(false)
 function saveSigs() {
@@ -214,11 +214,26 @@ function saveSigs() {
             <select v-model="s.mode" :class="input"><option value="auto">Automatic</option><option value="manual">Manual</option></select>
             <button class="p-2 text-slate-400 hover:text-red-600" @click="sigs.splice(i, 1)"><TrashIcon class="h-4 w-4" /></button>
           </div>
-          <p v-if="s.mode === 'auto'" class="px-1 text-xs text-slate-500">
-            Today resolves to:
-            <span v-if="previewFor(s.role_key)" class="font-medium text-slate-700">{{ previewFor(s.role_key) }}</span>
-            <span v-else class="text-amber-700">nobody currently holds this office — the typed name is used</span>
-          </p>
+          <div class="flex flex-wrap items-center gap-2 px-1 text-xs text-slate-500">
+            <label class="flex items-center gap-1.5">Signs as
+              <select v-model="s.user_id" class="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs">
+                <option :value="null">{{ s.mode === 'auto' ? 'Whoever holds the office' : '— nobody (cannot sign) —' }}</option>
+                <option v-for="e in employees" :key="e.id" :value="e.id">{{ e.name }}</option>
+              </select>
+            </label>
+            <label v-if="s.base_role || s.grade_min" class="flex items-center gap-1.5">Grades
+              <select v-model="s.grade_min" class="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs"><option v-for="l in levels" :key="l" :value="l">{{ l }}</option></select>
+              –
+              <select v-model="s.grade_max" class="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs"><option v-for="l in levels" :key="l" :value="l">{{ l }}</option></select>
+            </label>
+            <span v-if="s.user_id" class="text-emerald-700">Linked: this person signs and is printed.</span>
+            <template v-else-if="s.mode === 'auto'">
+              <span>Today resolves to:</span>
+              <span v-if="previewFor(s.role_key)" class="font-medium text-slate-700">{{ previewFor(s.role_key) }}</span>
+              <span v-else class="text-amber-700">nobody holds this office — the typed name prints, but nobody can sign. Pick a person above.</span>
+            </template>
+            <span v-else class="text-amber-700">Typed name only — nobody can sign. Pick a person above.</span>
+          </div>
         </div>
         <div class="flex items-center justify-between pt-2">
           <button :class="ghost" @click="sigs.push({ role_key: '', display_name: '', title: '', mode: 'manual' })"><PlusIcon class="mr-1 inline h-4 w-4" />Add signatory</button>
