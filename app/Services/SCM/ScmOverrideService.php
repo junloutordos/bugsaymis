@@ -401,7 +401,7 @@ class ScmOverrideService
      *
      * @param  list<int>  $studentIds  already checked to be on the section roster
      * @param  bool  $includeTeacherCells  false when the user may edit the manual grid but not override teachers' cells
-     * @return array{teacher:int,manual:int}  cells filled
+     * @return array{teacher:int,manual:int,waiting:int}  cells filled; teachers whose sheet is not Complete
      */
     public function fillBlankCharacterCells(ScmPacket $p, array $studentIds, string $rating, string $reason, int $userId, bool $includeTeacherCells = true): array
     {
@@ -435,7 +435,8 @@ class ScmOverrideService
             }
         }
 
-        $filled = ['teacher' => 0, 'manual' => 0];
+        // teachers still rating — their blank cells are left to them (reported so the adviser knows why cells stay empty)
+        $filled = ['teacher' => 0, 'manual' => 0, 'waiting' => count(array_filter($source['board'], fn ($b) => $b['status'] !== 'complete'))];
         DB::transaction(function () use ($p, $manual, $teacher, $rating, $userId, &$filled) {
             foreach (array_chunk($teacher, 500) as $chunk) {
                 $filled['teacher'] += ScmCharacterCellOverride::insertOrIgnore($chunk);

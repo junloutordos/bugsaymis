@@ -147,6 +147,8 @@ class BehaviorDocuments
                 'trait_adjustments' => $traitAdjustments,
                 'source' => $sourced ? 'teachers' : 'manual',
                 'raters' => (int) ($teacher['raters'][$s['id']] ?? 0),
+                // board columns of teachers whose record includes this scholar — the only ones a cell override can target
+                'slots' => array_map('strval', array_keys($teacher['roster'][$s['id']] ?? [])),
             ];
         }
 
