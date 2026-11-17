@@ -75,6 +75,12 @@ class User extends Authenticatable
         return $this->two_factor_confirmed_at !== null;
     }
 
+    /** Passkeys (WebAuthn credentials) registered as a second factor. */
+    public function passkeys(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(MfaPasskey::class);
+    }
+
     // ─── Relationships ────────────────────────────────────────────────────────
 
     /** Legacy single-role relationship via role_id FK. */
