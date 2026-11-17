@@ -5,6 +5,7 @@ namespace App\Services\Mfa;
 use App\Models\MfaPasskey;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Services\Mfa\Passkeys\ZeroTolerantCounterChecker;
 use Cose\Algorithm\Manager as AlgorithmManager;
 use Cose\Algorithm\Signature\ECDSA\ES256;
 use Cose\Algorithm\Signature\EdDSA\Ed25519;
@@ -14,6 +15,8 @@ use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
 use Symfony\Component\Serializer\SerializerInterface;
 use Webauthn\AttestationStatement\AttestationStatementSupportManager;
 use Webauthn\AttestationStatement\NoneAttestationStatementSupport;
+use Webauthn\AuthenticatorAssertionResponse;
+use Webauthn\AuthenticatorAssertionResponseValidator;
 use Webauthn\AuthenticatorAttestationResponse;
 use Webauthn\AuthenticatorAttestationResponseValidator;
 use Webauthn\AuthenticatorSelectionCriteria;
@@ -24,6 +27,8 @@ use Webauthn\PublicKeyCredential;
 use Webauthn\PublicKeyCredentialCreationOptions;
 use Webauthn\PublicKeyCredentialDescriptor;
 use Webauthn\PublicKeyCredentialParameters;
+use Webauthn\Exception\CounterException;
+use Webauthn\PublicKeyCredentialRequestOptions;
 use Webauthn\PublicKeyCredentialRpEntity;
 use Webauthn\PublicKeyCredentialUserEntity;
 
@@ -36,6 +41,8 @@ class PasskeyService
     public const SESSION_KEY = 'mfa_webauthn_challenge';
 
     private ?SerializerInterface $serializer = null;
+
+    public function __construct(private MfaService $mfa) {}
 
     public function enabled(): bool
     {
@@ -149,6 +156,99 @@ class PasskeyService
         $this->audit('mfa.passkey_removed', $user, ['name' => $name]);
     }
 
+    // ─── Sign-in / step-up ───────────────────────────────────────────────────
+
+    /** @return array<string,mixed> request options, JSON-ready for navigator.credentials.get() */
+    public function assertionOptions(User $user): array
+    {
+        $passkeys = $user->passkeys()->get();
+        if ($passkeys->isEmpty()) {
+            throw new PasskeyException('You have not added a passkey yet.', 'none_registered');
+        }
+
+        $options = PublicKeyCredentialRequestOptions::create(
+            random_bytes(32),
+            $this->rpId(),
+            $passkeys->map(fn (MfaPasskey $p) => PublicKeyCredentialDescriptor::create('public-key', self::fromB64Url($p->credential_id), $p->transports ?? []))->all(),
+            AuthenticatorSelectionCriteria::USER_VERIFICATION_REQUIREMENT_REQUIRED,
+            (int) config('mfa.passkeys.timeout_ms'),
+        );
+
+        $json = $this->serializer()->serialize($options, 'json', [AbstractObjectNormalizer::SKIP_NULL_VALUES => true]);
+        $this->storeChallenge('assertion', $user, $json);
+
+        return json_decode($json, true);
+    }
+
+    /**
+     * Verify a sign-in (or step-up) assertion. Shares the per-user attempt allowance with TOTP codes.
+     * Reasons: ok | invalid | expired | locked | not_enrolled.
+     *
+     * @param  array<string,mixed>  $credential  PublicKeyCredential.toJSON() from the browser
+     */
+    public function assert(User $user, array $credential): MfaResult
+    {
+        if (! $user->hasMfaEnabled()) {
+            return MfaResult::fail('not_enrolled');
+        }
+
+        // Always consume the challenge first, so it can never be replayed whatever happens next.
+        try {
+            $options = $this->serializer()->deserialize($this->pullChallenge('assertion', $user), PublicKeyCredentialRequestOptions::class, 'json');
+        } catch (PasskeyException) {
+            return MfaResult::fail('expired');
+        }
+
+        if ($locked = $this->mfa->lockedResult($user)) {
+            return $locked;
+        }
+
+        try {
+            $parsed = $this->serializer()->deserialize(json_encode($this->toLibraryShape($credential)), PublicKeyCredential::class, 'json');
+            if (! $parsed->response instanceof AuthenticatorAssertionResponse) {
+                throw new \InvalidArgumentException('Not an assertion response.');
+            }
+
+            // Only this person's own credentials count: another user's passkey is just a wrong answer.
+            $passkey = $user->passkeys()->where('credential_id', self::toB64Url($parsed->rawId))->first();
+            if (! $passkey) {
+                throw new \InvalidArgumentException('Credential does not belong to this user.');
+            }
+
+            $record = $this->serializer()->deserialize($passkey->source, CredentialRecord::class, 'json');
+            $record->counter = (int) $passkey->sign_count;
+
+            $updated = $this->assertionValidator()->check($record, $parsed->response, $options, $this->rpId(), $this->userHandle($user));
+        } catch (\Throwable $e) {
+            return $this->failedAssertion($user, $e);
+        }
+
+        $passkey->forceFill([
+            'sign_count' => $updated->counter,
+            'last_used_at' => now(),
+            'backed_up' => (bool) $updated->backupStatus,
+            'source' => $this->serializer()->serialize($updated, 'json'),
+        ])->save();
+
+        $this->mfa->clearFailures($user);
+        $this->audit('mfa.passkey_used', $user, ['name' => $passkey->name]);
+
+        return MfaResult::ok();
+    }
+
+    private function failedAssertion(User $user, \Throwable $e): MfaResult
+    {
+        $this->mfa->hitFailure($user);
+
+        if ($e instanceof CounterException) {
+            $this->audit('mfa.passkey_clone_suspected', $user);
+        }
+        $this->audit('mfa.passkey_failed', $user, ['reason' => $e instanceof CounterException ? 'counter' : 'rejected']);
+        \Log::notice('Passkey assertion rejected: '.$e->getMessage(), ['user_id' => $user->getKey()]);
+
+        return MfaResult::fail('invalid');
+    }
+
     /** 'synced' (copied between a person's devices), 'device' (stays on this device) or 'security_key' (USB/NFC/Bluetooth key). */
     public function deviceType(MfaPasskey $passkey): string
     {
@@ -206,6 +306,14 @@ class PasskeyService
         $factory->setAlgorithmManager(AlgorithmManager::create()->add(...$algorithms));
 
         return $factory;
+    }
+
+    protected function assertionValidator(): AuthenticatorAssertionResponseValidator
+    {
+        $factory = $this->ceremonyFactory();
+        $factory->setCounterChecker(new ZeroTolerantCounterChecker());
+
+        return AuthenticatorAssertionResponseValidator::create($factory->requestCeremony());
     }
 
     protected function attestationValidator(): AuthenticatorAttestationResponseValidator

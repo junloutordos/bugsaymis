@@ -192,17 +192,29 @@ class MfaService
 
     private function recordFailure(User $user, string $reason): MfaResult
     {
-        RateLimiter::hit($this->limiterKey($user), $this->lockoutSeconds());
+        $this->hitFailure($user);
         $this->audit('mfa.challenge_failed', $user, ['reason' => $reason]);
-
-        if (RateLimiter::tooManyAttempts($this->limiterKey($user), (int) config('mfa.lockout_attempts'))) {
-            $this->audit('mfa.lockout', $user);
-        }
 
         return MfaResult::fail($reason);
     }
 
-    private function lockedResult(User $user): ?MfaResult
+    /** Count one failed second-factor attempt (code or passkey share the same allowance) and audit a lockout. */
+    public function hitFailure(User $user): void
+    {
+        RateLimiter::hit($this->limiterKey($user), $this->lockoutSeconds());
+
+        if (RateLimiter::tooManyAttempts($this->limiterKey($user), (int) config('mfa.lockout_attempts'))) {
+            $this->audit('mfa.lockout', $user);
+        }
+    }
+
+    public function clearFailures(User $user): void
+    {
+        RateLimiter::clear($this->limiterKey($user));
+    }
+
+    /** A "locked" result while the user is inside a lockout, otherwise null. */
+    public function lockedResult(User $user): ?MfaResult
     {
         if (RateLimiter::tooManyAttempts($this->limiterKey($user), (int) config('mfa.lockout_attempts'))) {
             return MfaResult::fail('locked', RateLimiter::availableIn($this->limiterKey($user)));
