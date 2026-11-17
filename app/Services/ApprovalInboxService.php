@@ -466,6 +466,10 @@ class ApprovalInboxService
             $this->mergeOrAddTab($tabs, 'ila_compliance_summaries', 'ILA Compliance Summaries', $ilaItems);
         }
 
+        // ── SCM packets: sign-off roles sign a checked packet (always the person's own role — admins sign none) ──
+        $scmItems = $this->scmSignatureItems($user);
+        $scmItems !== [] && $this->addTab($tabs, 'scm_packet_signatures', 'SCM Packets to Sign', $scmItems);
+
         // ── Work Substitution Plans: the teacher's supervisor (admins see all) ──
         $wspItems = WorkSubstitutionPlan::with(['teacher:id,name', 'periods.substitute:id,name'])
             ->where('status', WorkSubstitutionPlan::STATUS_SUBMITTED)
@@ -1165,6 +1169,48 @@ class ApprovalInboxService
                 ])),
             ]],
         ];
+    }
+
+    /** Checked SCM packets that wait on a role this user holds. */
+    private function scmSignatureItems(User $user): array
+    {
+        $signing = app(\App\Services\SCM\ScmSigningService::class);        // one instance: office lookups are memoised across packets
+        if (! $signing->isSignatory($user)) {
+            return [];
+        }
+        $items = [];
+        $packets = \App\Models\SCM\ScmPacket::with('section:id,levelid,sectionname')->where('status', 'checked')
+            ->orderBy('checked_at')->get();
+        foreach ($packets as $packet) {
+            $roles = $signing->rolesFor($user, $packet);
+            if ($roles === []) {
+                continue;
+            }
+            $label = 'Grade '.($packet->section?->levelid ?? '?').' '.($packet->section?->sectionname ?? "#{$packet->section_id}");
+            $as = implode(', ', array_map(fn ($r) => ucwords(str_replace('_', ' ', $r)), $roles));
+            $items[] = [
+                'id' => $packet->id,
+                'type' => 'scm_packet_signatures',
+                'reference_no' => "SCM · {$label}",
+                'requester_name' => $packet->checked_by ? (User::find($packet->checked_by)?->name ?? '—') : '—',
+                'filed_at' => $packet->checked_at?->toISOString(),
+                'status' => "Waiting for your signature as {$as}",
+                'approve_label' => 'Sign packet',
+                'summary' => "{$label} · Q{$packet->quarter} SCM packet",
+                'view_url' => route('scm.packets.pdf', $packet->id),
+                'overdue' => $packet->checked_at !== null && $packet->checked_at->lt(now()->subDays(3)),
+                'sections' => [[
+                    'title' => 'SCM packet',
+                    'fields' => [
+                        ['label' => 'Section', 'value' => $label],
+                        ['label' => 'Quarter', 'value' => "Q{$packet->quarter}"],
+                        ['label' => 'You sign as', 'value' => $as],
+                    ],
+                ]],
+            ];
+        }
+
+        return $items;
     }
 
     private function normaliseIlaComplianceSummary(IlaComplianceSummary $r): array

@@ -7,19 +7,20 @@ use App\Models\SCM\ScmPacket;
 use App\Services\SCM\ScmAccess;
 use App\Services\SCM\ScmPacketService;
 use App\Services\SCM\ScmPdfService;
+use App\Services\SCM\ScmSigningService;
 use DomainException;
 use Illuminate\Http\Request;
 
 class ExportController extends Controller
 {
-    public function __construct(private ScmAccess $access, private ScmPacketService $packets)
+    public function __construct(private ScmAccess $access, private ScmPacketService $packets, private ScmSigningService $signing)
     {
     }
 
     public function pdf(Request $request, ScmPacket $packet, ScmPdfService $pdf, ?string $docKey = null)
     {
         $vm = $this->viewModel($request, $packet);
-        $bytes = $pdf->render($vm, $docKey);
+        $bytes = $pdf->render($vm, $docKey, $this->signing->printData($packet), $this->signing->footer($packet));
 
         return response($bytes, 200, [
             'Content-Type' => 'application/pdf',
@@ -33,7 +34,7 @@ class ExportController extends Controller
     {
         $vm = $this->viewModel($request, $packet);
         $only = $request->validate(['student_id' => ['nullable', 'integer'], 'subject_key' => ['nullable', 'string', 'max:80']]);
-        $bytes = $pdf->renderForms($vm, $only['student_id'] ?? null, $only['subject_key'] ?? null);
+        $bytes = $pdf->renderForms($vm, $only['student_id'] ?? null, $only['subject_key'] ?? null, $this->signing->printData($packet), $this->signing->footer($packet));
 
         return response($bytes, 200, [
             'Content-Type' => 'application/pdf',

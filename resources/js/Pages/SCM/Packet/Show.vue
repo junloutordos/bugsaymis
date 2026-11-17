@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import StudentSortToggle from '@/Components/StudentSortToggle.vue'
 import { Head, Link, router } from '@inertiajs/vue3'
 import axios from 'axios'
@@ -13,10 +13,13 @@ import CharacterGrid from './../components/CharacterGrid.vue'
 import AdjustmentsPanel from './../components/AdjustmentsPanel.vue'
 import { AdjustmentsHorizontalIcon, ArrowLeftIcon, ArrowDownTrayIcon, ChevronDownIcon, ExclamationTriangleIcon, InformationCircleIcon } from '@heroicons/vue/24/outline'
 import { confirmAction } from '@/Composables/useConfirm.js'
+import DigitalSignaturePin from '@/Components/DigitalSignaturePin.vue'
+import { CheckCircleIcon, ClockIcon, PencilSquareIcon } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
   packet: Object, viewModel: Object, blocked: String, abilities: Object, docOrder: Array, docTitles: Object, tables: Object,
   adjustmentsPanel: { type: Object, default: null },
+  signing: { type: Object, default: () => ({ roster: [], my_roles: [], pending: [], has_pin: false, signature_uri: null }) },
 })
 
 const primary = 'bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50'
@@ -59,15 +62,40 @@ const reasonFor = ref(null)      // 'unlock' | 'return' | 'retract'
 const reason = ref('')
 const reasonError = ref('')
 
-async function submitPacket(acknowledge = false) {
-  busy.value = true
+// ── Signing: Submit, Check, Lock and the sign-offs all need the signer's PIN and signature image ──
+const pinModal = reactive({ show: false, loading: false, error: '', action: null })
+const setupMissing = ref(false)
+const acknowledge = ref(false)
+const lockPanel = ref(false)
+const overrideReason = ref('')
+const PIN_ROUTES = { submit: 'scm.packets.submit', check: 'scm.packets.check', lock: 'scm.packets.lock', sign: 'scm.packets.sign' }
+const PIN_LABELS = { submit: 'Sign and submit', check: 'Sign and mark checked', lock: 'Sign and lock', sign: 'Sign packet' }
+const roleLabel = (r) => r.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+
+function startSign(action) {
+  setupMissing.value = !props.signing.has_pin || !props.signing.signature_uri
+  if (setupMissing.value) return
+  pinModal.action = action; pinModal.error = ''; pinModal.show = true
+}
+function lockClick() {
+  if (props.signing.pending.length) { lockPanel.value = true; return }
+  startSign('lock')
+}
+async function confirmPin(pin) {
+  pinModal.loading = true; pinModal.error = ''
   try {
-    await axios.post(route('scm.packets.submit', props.packet.id), { acknowledge_incomplete: acknowledge })
+    const body = { pin }
+    if (pinModal.action === 'submit') body.acknowledge_incomplete = acknowledge.value
+    if (pinModal.action === 'lock' && overrideReason.value.trim()) body.override_reason = overrideReason.value.trim()
+    await axios.post(route(PIN_ROUTES[pinModal.action], props.packet.id), body)
+    pinModal.show = false; lockPanel.value = false; overrideReason.value = ''; acknowledge.value = false; missing.value = []
     router.reload({ preserveScroll: true })
   } catch (e) {
-    if (e.response?.status === 422 && e.response.data?.missing) missing.value = e.response.data.missing
-    else reasonError.value = e.response?.data?.message || 'Could not submit the packet.'
-  } finally { busy.value = false }
+    const d = e.response?.data
+    if (e.response?.status === 422 && d?.missing) { pinModal.show = false; missing.value = d.missing }
+    else if (e.response?.status === 422 && d?.pending) { pinModal.show = false; lockPanel.value = true }
+    else pinModal.error = d?.errors?.pin?.[0] || d?.message || 'Could not sign.'
+  } finally { pinModal.loading = false }
 }
 async function sendReason() {
   reasonError.value = ''
@@ -137,9 +165,10 @@ const when = (d) => (d ? new Date(d).toLocaleString('en-PH', { year: 'numeric', 
                   </div>
                 </template>
               </div>
-              <button v-if="abilities.submit" :class="primary" :disabled="busy" @click="submitPacket(false)">Submit packet</button>
-              <button v-if="abilities.check" :class="primary" :disabled="busy" @click="act('check')">Mark as checked</button>
-              <button v-if="abilities.lock" :class="primary" :disabled="busy" @click="act('lock')">Lock packet</button>
+              <button v-if="abilities.submit" :class="primary" :disabled="busy" @click="acknowledge = false; startSign('submit')">Sign and submit</button>
+              <button v-if="abilities.check" :class="primary" :disabled="busy" @click="startSign('check')">Sign and mark checked</button>
+              <button v-if="abilities.signoff" :class="primary" :disabled="busy" @click="startSign('sign')">Sign as {{ signing.my_roles.map(roleLabel).join(' + ') }}</button>
+              <button v-if="abilities.lock" :class="primary" :disabled="busy" @click="lockClick">Sign and lock</button>
               <button v-if="abilities.release" :class="primary" :disabled="busy" @click="releaseGrades">Release grades to students</button>
             </div>
           </div>
@@ -150,7 +179,7 @@ const when = (d) => (d ? new Date(d).toLocaleString('en-PH', { year: 'numeric', 
           <ul class="mt-1 list-disc pl-5"><li v-for="m in missing.slice(0, 8)" :key="m">{{ m }}</li><li v-if="missing.length > 8">…and {{ missing.length - 8 }} more</li></ul>
           <div class="mt-3 flex gap-2">
             <button :class="ghost" @click="missing = []">Keep editing</button>
-            <button :class="primary" @click="submitPacket(true); missing = []">Submit anyway</button>
+            <button :class="primary" @click="acknowledge = true; startSign('submit')">Submit anyway</button>
           </div>
         </div>
         <div v-if="reasonFor" class="rounded-xl ring-1 ring-slate-200/70 bg-white p-4 shadow-sm">
@@ -158,6 +187,36 @@ const when = (d) => (d ? new Date(d).toLocaleString('en-PH', { year: 'numeric', 
           <textarea v-model="reason" rows="2" maxlength="500" class="app-input mt-1" />
           <p v-if="reasonError" class="mt-1 text-sm text-red-600">{{ reasonError }}</p>
           <div class="mt-2 flex gap-2"><button :class="ghost" @click="reasonFor = null">Cancel</button><button :class="primary" :disabled="!reason.trim()" @click="sendReason">Confirm</button></div>
+        </div>
+
+        <div v-if="setupMissing" class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          <span>Signing this packet needs your <strong>signature PIN</strong> and <strong>signature image</strong>. {{ !signing.has_pin ? 'You have not set a PIN yet.' : 'You have not added a signature image yet.' }}</span>
+          <Link :href="route('profile.edit')" class="font-medium text-indigo-700 underline">Open Profile → Digital Signature</Link>
+        </div>
+        <div v-if="lockPanel" class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          <div class="flex items-center gap-2 font-medium"><ExclamationTriangleIcon class="h-4 w-4" /> {{ signing.pending.length }} sign-off(s) are still missing</div>
+          <ul class="mt-1 list-disc pl-5"><li v-for="t in signing.pending" :key="t">{{ t }}</li></ul>
+          <label class="mt-3 block text-sm font-medium">Lock anyway — reason (recorded in the audit log)</label>
+          <textarea v-model="overrideReason" rows="2" maxlength="500" class="app-input mt-1" placeholder="e.g. Registrar is on leave; grades must be released today" />
+          <div class="mt-2 flex gap-2"><button :class="ghost" @click="lockPanel = false">Wait for the signatures</button><button :class="primary" :disabled="!overrideReason.trim()" @click="startSign('lock')">Lock anyway</button></div>
+        </div>
+
+        <div v-if="signing.roster.length" class="rounded-xl border border-slate-200 bg-white">
+          <div class="flex items-center justify-between px-5 py-3">
+            <h2 class="text-sm font-semibold text-slate-800">Signatures</h2>
+            <span class="text-xs text-slate-500">{{ signing.roster.filter((r) => r.signed).length }} of {{ signing.roster.length }} sign-offs{{ signing.cycle > 1 ? ` · round ${signing.cycle}` : '' }}</span>
+          </div>
+          <ul class="divide-y divide-slate-100 border-t border-slate-100">
+            <li v-for="r in signing.roster" :key="r.role_key" class="flex flex-wrap items-center justify-between gap-2 px-5 py-2.5 text-sm">
+              <div>
+                <div class="font-medium text-slate-800">{{ r.title }}</div>
+                <div class="text-xs text-slate-500">{{ r.signed ? r.signed_by : r.name }}</div>
+              </div>
+              <span v-if="r.signed" class="inline-flex items-center gap-1 text-xs font-medium text-emerald-700"><CheckCircleIcon class="h-4 w-4" /> Signed {{ when(r.signed_at) }}</span>
+              <span v-else-if="!r.user_id" class="inline-flex items-center gap-1 text-xs font-medium text-amber-700"><PencilSquareIcon class="h-4 w-4" /> Cannot sign yet — no account linked</span>
+              <span v-else class="inline-flex items-center gap-1 text-xs text-slate-500"><ClockIcon class="h-4 w-4" /> Waiting</span>
+            </li>
+          </ul>
         </div>
 
         <AdjustmentsPanel
@@ -200,5 +259,16 @@ const when = (d) => (d ? new Date(d).toLocaleString('en-PH', { year: 'numeric', 
         <CharacterGrid v-if="tab === 'character_rating'" :key="packet.id" :packet-id="packet.id" :doc="doc" :editable="abilities.edit" :overridable="abilities.override" />
       </template>
     </div>
+
+    <DigitalSignaturePin
+      :show="pinModal.show"
+      :has-pin="signing.has_pin"
+      :loading="pinModal.loading"
+      :server-error="pinModal.error"
+      :signature-uri="signing.signature_uri"
+      :confirm-label="PIN_LABELS[pinModal.action] || 'Sign'"
+      @confirm="confirmPin"
+      @cancel="pinModal.show = false"
+    />
   </AdminLayout>
 </template>

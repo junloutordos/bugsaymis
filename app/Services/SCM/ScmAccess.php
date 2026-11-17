@@ -2,6 +2,7 @@
 
 namespace App\Services\SCM;
 
+use App\Models\SCM\ScmSignatory;
 use App\Models\User;
 use App\Services\FacultyLoading\AdvisoryScheduleScopeService;
 use App\Services\HomeroomAttendance\RosterService;
@@ -73,8 +74,12 @@ class ScmAccess
     /** Offices that review every section: the ACIDs, CID Chief, SSD Chief and any division chief. */
     public function isReviewer(User $user, ?int $schoolYearId = null): bool
     {
-        return $this->org->holdsAny($user, ScmOrgDirectory::REVIEWER_DESIGNATIONS, $this->org->termId($schoolYearId))
-            || $this->org->isDivisionChief($user);
+        $termId = $this->org->termId($schoolYearId);
+
+        return $this->org->holdsAny($user, ScmOrgDirectory::REVIEWER_DESIGNATIONS, $termId)
+            || $this->org->isDivisionChief($user)
+            || in_array($user->id, $this->org->holdersByCategory('SCO', $termId), true)     // Student Conduct Officers sign every section of their grades
+            || ScmSignatory::where('user_id', $user->id)->exists();                          // so does anyone linked as a signatory in Settings
     }
 
     /** Check (and return-to-adviser): check-permission holders, or the section's grade coordinator. */

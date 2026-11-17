@@ -156,6 +156,8 @@ class AuditLogPresenter
         'teacher_eval.report.own_packet' => 'Viewed their own evaluation packet',
         'teacher_eval.comment.hide' => 'Hid a student comment',
         'teacher_eval.comment.unhide' => 'Showed a hidden student comment',
+        'scm.packet.signoff' => 'Signed an SCM packet',
+        'scm.packet.lock_override' => 'Locked an SCM packet without every sign-off',
         'scm.adjustments.attendance' => 'Adjusted attendance in a student conduct record',
         'scm.adjustments.case.create' => 'Added a discipline case adjustment',
         'scm.adjustments.case.update' => 'Updated a discipline case adjustment',

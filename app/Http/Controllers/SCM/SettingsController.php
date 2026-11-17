@@ -9,6 +9,7 @@ use App\Models\FacultyLoading\Subject;
 use App\Models\SCM\ScmSignatory;
 use App\Models\SCM\ScmStandingRule;
 use App\Models\SCM\ScmSubjectGroup;
+use App\Models\User;
 use App\Services\SCM\ScmRules;
 use App\Services\SCM\ScmSignatoryResolver;
 use App\Services\SCM\ScmSubjectSync;
@@ -32,7 +33,9 @@ class SettingsController extends Controller
             'groups' => $this->groupsWithSources($sy->id),
             'strands' => Section::whereNotNull('strand')->where('strand', '!=', '')->distinct()->orderBy('strand')->pluck('strand'),
             'rules' => ScmRules::forSchoolYear($sy->id)->all(),
-            'signatories' => ScmSignatory::orderBy('sort')->get(['id', 'role_key', 'display_name', 'title', 'mode'])
+            'employees' => User::employees()->where(fn ($q) => $q->whereNull('status')->orWhere('status', '<>', 'inactive'))
+                ->orderBy('name')->get(['id', 'name'])->map(fn ($u) => ['id' => $u->id, 'name' => $u->name])->values(),
+            'signatories' => ScmSignatory::orderBy('sort')->get(['id', 'role_key', 'base_role', 'display_name', 'title', 'mode', 'user_id', 'grade_min', 'grade_max'])
                 ->map(fn ($s) => $s->toArray() + ['preview' => $resolver->preview($s)])->values(),
         ]);
     }
@@ -160,6 +163,10 @@ class SettingsController extends Controller
             'signatories.*.display_name' => ['required', 'string', 'max:255'],
             'signatories.*.title' => ['required', 'string', 'max:255'],
             'signatories.*.mode' => ['sometimes', 'in:auto,manual'],
+            'signatories.*.base_role' => ['nullable', 'string', 'max:40'],
+            'signatories.*.user_id' => ['nullable', 'integer', 'exists:users,id'],
+            'signatories.*.grade_min' => ['nullable', 'integer', 'between:7,12'],
+            'signatories.*.grade_max' => ['nullable', 'integer', 'between:7,12', 'gte:signatories.*.grade_min'],
         ]);
 
         DB::transaction(function () use ($data) {

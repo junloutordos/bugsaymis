@@ -38,6 +38,8 @@ class ScmWorkflowTest extends TestCase
         $this->adviser = $this->grant(User::factory()->create(), ['scm.packet.view', 'scm.packet.edit', 'scm.packet.submit', 'scm.character.edit']);
         $this->assignAdviser($this->adviser, $this->section);
         $this->coordinator = $this->grant(User::factory()->create(), ['scm.packet.view-all', 'scm.packet.check', 'scm.packet.lock']);
+        $this->readyToSign($this->adviser);
+        $this->readyToSign($this->coordinator);
         $this->admin = $this->grant(User::factory()->create(), ['scm.packet.view-all', 'scm.packet.check', 'scm.packet.lock', 'scm.packet.unlock']);
         $this->packet = $this->makeScmPacket();
     }
@@ -72,17 +74,17 @@ class ScmWorkflowTest extends TestCase
 
         $this->assertSame(1, $c['grades']);
         $this->assertContains('Grades — NOGRADE, Nia X.', $c['items']);
-        $this->actingAs($this->adviser)->postJson(route('scm.packets.submit', $this->packet))
+        $this->actingAs($this->adviser)->postJson(route('scm.packets.submit', $this->packet), ['pin' => '123456'])
             ->assertStatus(422)->assertJsonFragment(['Grades — NOGRADE, Nia X.']);
     }
 
     public function test_submit_is_blocked_while_incomplete_unless_acknowledged(): void
     {
-        $this->actingAs($this->adviser)->postJson(route('scm.packets.submit', $this->packet))
+        $this->actingAs($this->adviser)->postJson(route('scm.packets.submit', $this->packet), ['pin' => '123456'])
             ->assertStatus(422)->assertJsonStructure(['message', 'missing']);
         $this->assertSame('draft', $this->packet->fresh()->status);
 
-        $this->actingAs($this->adviser)->postJson(route('scm.packets.submit', $this->packet), ['acknowledge_incomplete' => true])->assertOk();
+        $this->actingAs($this->adviser)->postJson(route('scm.packets.submit', $this->packet), ['acknowledge_incomplete' => true, 'pin' => '123456'])->assertOk();
         $this->assertSame('submitted', $this->packet->fresh()->status);
     }
 
@@ -90,14 +92,14 @@ class ScmWorkflowTest extends TestCase
     {
         $this->complete();
 
-        $this->actingAs($this->adviser)->postJson(route('scm.packets.submit', $this->packet))->assertOk();
+        $this->actingAs($this->adviser)->postJson(route('scm.packets.submit', $this->packet), ['pin' => '123456'])->assertOk();
         $this->assertSame(0, ScmCompleteness::for(app(ScmPacketService::class)->viewModel($this->packet->fresh()))['narratives']);
     }
 
     public function test_return_to_draft_keeps_narratives_and_ratings_and_notifies_the_adviser(): void
     {
         $this->complete();
-        $this->actingAs($this->adviser)->postJson(route('scm.packets.submit', $this->packet))->assertOk();
+        $this->actingAs($this->adviser)->postJson(route('scm.packets.submit', $this->packet), ['pin' => '123456'])->assertOk();
 
         $this->actingAs($this->adviser)->postJson(route('scm.packets.return', $this->packet), ['reason' => 'x'])->assertForbidden();
         $this->actingAs($this->coordinator)->postJson(route('scm.packets.return', $this->packet), [])->assertStatus(422);              // reason required
