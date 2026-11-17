@@ -1378,8 +1378,8 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
     */
     Route::middleware('permission:users.view')->group(function () {
         Route::get('/users', [UserController::class, 'index'])->name('users.index');
-        Route::post('users', [UserController::class, 'store'])->name('users.store');
-        Route::put('users/{id}', [UserController::class, 'update'])->name('users.update')->middleware('permission:hr.employees.manage');
+        Route::post('users', [UserController::class, 'store'])->middleware('mfa.fresh:role_ids')->name('users.store');
+        Route::put('users/{id}', [UserController::class, 'update'])->name('users.update')->middleware(['permission:hr.employees.manage', 'mfa.fresh:role_ids']);
         Route::post('users/{user}/photo', [UserController::class, 'updatePhoto'])->name('users.photo.update')->middleware('permission:hr.employees.manage');
         Route::delete('users/{id}', [UserController::class, 'destroy'])->name('users.destroy');
         Route::post('users/{user}/upload-signature', [UserController::class, 'uploadSignature'])->name('users.upload_signature');
@@ -1431,9 +1431,9 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
     // permission inherited); split out so it's gated on its own permission.
     Route::middleware('permission:roles.assign')->group(function () {
         Route::redirect('/users-roles', '/admin/access?tab=roles')->name('roles.index');
-        Route::post('users-roles', [RolesController::class, 'store'])->name('roles.store');
-        Route::put('users-roles/{id}', [RolesController::class, 'update'])->name('roles.update');
-        Route::delete('users-roles/{id}', [RolesController::class, 'destroy'])->name('roles.destroy');
+        Route::post('users-roles', [RolesController::class, 'store'])->middleware('mfa.fresh')->name('roles.store');
+        Route::put('users-roles/{id}', [RolesController::class, 'update'])->middleware('mfa.fresh')->name('roles.update');
+        Route::delete('users-roles/{id}', [RolesController::class, 'destroy'])->middleware('mfa.fresh')->name('roles.destroy');
 
         Route::get('/users-division', [RolesController::class, 'showDivisions'])->name('roles.divisions');
         Route::post('users-divisions', [RolesController::class, 'storeDivision'])->name('roles.divisions_store');
@@ -1661,15 +1661,15 @@ Route::middleware(['auth', 'permission:roles.assign'])
         Route::get('/audit',                                   [\App\Http\Controllers\Admin\AccessControlController::class, 'audit'])->name('audit');
         // Delegations ("Delegate D covers Delegator T's work") — create/end are Administrator-only (checked in the controller).
         Route::get('/delegations',                             [\App\Http\Controllers\Admin\DelegationController::class, 'index'])->name('delegations.index');
-        Route::post('/delegations',                            [\App\Http\Controllers\Admin\DelegationController::class, 'store'])->name('delegations.store');
-        Route::post('/delegations/{delegation}/end',           [\App\Http\Controllers\Admin\DelegationController::class, 'end'])->name('delegations.end');
+        Route::post('/delegations',                            [\App\Http\Controllers\Admin\DelegationController::class, 'store'])->middleware('mfa.fresh')->name('delegations.store');
+        Route::post('/delegations/{delegation}/end',           [\App\Http\Controllers\Admin\DelegationController::class, 'end'])->middleware('mfa.fresh')->name('delegations.end');
         Route::post('/roles-preview',                          [\App\Http\Controllers\Admin\UserRoleController::class, 'preview'])->name('roles.preview');
     });
 // ─────────────────────────────────────────────────────────────────────────────
 
 // HR Employees page
 Route::middleware(['auth','permission:hr.employees.manage'])->get('/hr/employees', [UserController::class, 'employeesIndex'])->name('hr.employees.index');
-Route::middleware(['auth','permission:hr.employees.manage'])->post('/hr/employees', [UserController::class, 'employeesStore'])->name('hr.employees.store');
+Route::middleware(['auth','permission:hr.employees.manage'])->post('/hr/employees', [UserController::class, 'employeesStore'])->middleware('mfa.fresh:role_ids')->name('hr.employees.store');
 Route::middleware(['auth','permission:hr.employees.manage'])->put('/hr/employees/{id}', [UserController::class, 'employeesUpdate'])->name('hr.employees.update');
 Route::middleware(['auth','permission:hr.employees.manage'])->patch('/hr/employees/{user}/salary-grade', [UserController::class, 'assignSalaryGrade'])->name('hr.employees.salary-grade');
 Route::middleware(['auth','permission:hr.employees.manage'])->get('/hr/employees/{user}/id-card', [UserController::class, 'idCard'])->name('hr.employees.id-card');

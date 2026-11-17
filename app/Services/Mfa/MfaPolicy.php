@@ -82,7 +82,10 @@ class MfaPolicy
 
     public function isExempt(User $user): bool
     {
-        return $user->mfa_exempt_until !== null && $user->mfa_exempt_until->copy()->endOfDay()->isFuture();
+        // A guarded role can never be exempt, even if the exemption was granted before they got that role.
+        return $user->mfa_exempt_until !== null
+            && $user->mfa_exempt_until->copy()->endOfDay()->isFuture()
+            && $this->canBeExempted($user);
     }
 
     public function canBeExempted(User $user): bool

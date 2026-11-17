@@ -17,6 +17,8 @@ class MfaResetService
         $this->mfa->reset($target);
         $this->devices->revokeAll($target);
         $target->passkeys()->delete();
+        // Ends any "remember me" cookie, so a stolen one cannot walk the person into re-enrolling their own authenticator.
+        $target->forceFill(['remember_token' => \Illuminate\Support\Str::random(60)])->save();
         $target->tokens()->delete();
 
         AuditLogger::log([
