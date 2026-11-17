@@ -4,6 +4,7 @@ namespace App\Services\Mfa;
 
 use App\Models\AuditLog;
 use App\Models\Division;
+use App\Models\MfaPasskey;
 use App\Models\MfaTrustedDevice;
 use App\Models\Role;
 use App\Models\User;
@@ -35,6 +36,8 @@ class MfaCoverageService
             'notEnrolled' => $total - $enrolled->count(),
             'exempt' => $exempt->count(),
             'trustedDevices' => MfaTrustedDevice::where('expires_at', '>', now())->count(),
+            'passkeysEnabled' => (bool) config('mfa.passkeys.enabled'),
+            'withPasskey' => MfaPasskey::whereIn('user_id', $people->pluck('id'))->distinct()->count('user_id'),
             'percent' => $total ? round($enrolled->count() / $total * 100, 1) : 0.0,
             'state' => $this->policy->state(),
             'enforceAt' => $this->policy->enforceAt()?->toIso8601String(),

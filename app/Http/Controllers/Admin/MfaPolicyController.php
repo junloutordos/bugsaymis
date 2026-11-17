@@ -42,7 +42,9 @@ class MfaPolicyController extends Controller
                 'enrolled' => $enrolled,
                 'exempt' => $exemptQuery()->count(),
                 'notEnrolled' => $total - $enrolled,
+                'withPasskey' => \App\Models\MfaPasskey::whereIn('user_id', $employees()->pluck('id'))->distinct()->count('user_id'),
             ],
+            'passkeysEnabled' => (bool) config('mfa.passkeys.enabled'),
             'exemptions' => $exemptQuery()->orderBy('mfa_exempt_until')->limit(200)->get()->map(fn (User $u) => [
                 'user' => ['id' => $u->id, 'name' => $u->name, 'email' => $u->email],
                 'until' => $u->mfa_exempt_until->toDateString(),

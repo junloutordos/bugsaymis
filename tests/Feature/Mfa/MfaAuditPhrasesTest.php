@@ -11,7 +11,8 @@ class MfaAuditPhrasesTest extends TestCase
     private const EXPECTED = [
         'mfa.enrolled', 'mfa.challenge_passed', 'mfa.challenge_failed', 'mfa.recovery_used', 'mfa.codes_regenerated',
         'mfa.device_trusted', 'mfa.device_revoked', 'mfa.lockout', 'mfa.policy_updated', 'mfa.exemption_granted',
-        'mfa.exemption_revoked', 'mfa.admin_reset', 'mfa.reminder_sent', 'mfa.step_up_passed',
+        'mfa.exemption_revoked', 'mfa.admin_reset', 'mfa.reminder_sent', 'mfa.step_up_passed', 'mfa.dyna_cutover',
+        'mfa.passkey_added', 'mfa.passkey_renamed', 'mfa.passkey_removed', 'mfa.passkey_used', 'mfa.passkey_failed', 'mfa.passkey_clone_suspected',
     ];
 
     public function test_every_mfa_action_has_a_plain_language_phrase(): void

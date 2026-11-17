@@ -7,6 +7,8 @@ use App\Http\Middleware\EnsureMfa;
 use App\Services\Mfa\MfaPolicy;
 use App\Services\Mfa\MfaResult;
 use App\Services\Mfa\MfaService;
+use App\Services\Mfa\PasskeyException;
+use App\Services\Mfa\PasskeyService;
 use App\Services\Mfa\TrustedDeviceService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -22,6 +24,7 @@ class MfaChallengeController extends Controller
         private MfaService $mfa,
         private MfaPolicy $policy,
         private TrustedDeviceService $devices,
+        private PasskeyService $passkeys,
     ) {}
 
     public function show(Request $request): Response|RedirectResponse
@@ -35,6 +38,10 @@ class MfaChallengeController extends Controller
         return Inertia::render('Auth/MfaChallenge', [
             'email' => $user->email,
             'trustDays' => (int) config('mfa.trust_days'),
+            'passkeys' => [
+                'enabled' => $this->passkeys->enabled(),
+                'has' => $this->passkeys->enabled() && $this->passkeys->has($user),
+            ],
         ]);
     }
 
@@ -50,6 +57,22 @@ class MfaChallengeController extends Controller
         $data = $request->validate(['recovery_code' => ['required', 'string', 'max:30'], 'remember_device' => ['sometimes', 'boolean']]);
 
         return $this->complete($request, fn ($user) => $this->mfa->verifyRecoveryCode($user, $data['recovery_code']), (bool) ($data['remember_device'] ?? false));
+    }
+
+    public function passkeyOptions(Request $request): JsonResponse
+    {
+        try {
+            return response()->json($this->passkeys->assertionOptions($request->user()));
+        } catch (PasskeyException $e) {
+            return response()->json(['message' => $e->getMessage(), 'reason' => $e->reason], 409);
+        }
+    }
+
+    public function passkeyVerify(Request $request): JsonResponse
+    {
+        $data = $request->validate(['credential' => ['required', 'array'], 'remember_device' => ['sometimes', 'boolean']]);
+
+        return $this->complete($request, fn ($user) => $this->passkeys->assert($user, $data['credential']), (bool) ($data['remember_device'] ?? false));
     }
 
     private function complete(Request $request, callable $check, bool $rememberDevice): JsonResponse
@@ -90,6 +113,7 @@ class MfaChallengeController extends Controller
     {
         return match ($result->reason) {
             'locked' => 'Too many attempts. Try again in '.max(1, (int) ceil(($result->retryAfter ?? 60) / 60)).' minute(s).',
+            'expired' => 'That passkey request expired. Please try again.',
             'replayed' => 'That code was already used. Wait for the next one to appear and try again.',
             default => "That code didn't match. Check your authenticator app and try again. If it keeps failing, make sure your phone's date and time are set automatically.",
         };

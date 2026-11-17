@@ -18,4 +18,30 @@ return [
     'non_exemptible_roles' => ['Administrator', 'HR', 'Payroll Officer', 'OCD'],
 
     'issuer' => 'Atlas PSHS-CRC',
+
+    /*
+    | Passkeys (WebAuthn) as an additional second factor. Off by default: with the flag off every passkey
+    | route answers 404 and no passkey UI is shown.
+    */
+    'passkeys' => [
+        'enabled' => (bool) env('MFA_PASSKEYS_ENABLED', false),
+
+        // Relying-party id: the host the passkey is bound to. Defaults to the host of APP_URL.
+        'rp_id' => env('MFA_PASSKEY_RP_ID') ?: parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST),
+
+        // Origins a browser may report. Defaults to APP_URL exactly. Comma list in MFA_PASSKEY_ORIGINS.
+        'origins' => env('MFA_PASSKEY_ORIGINS')
+            ? array_values(array_filter(array_map('trim', explode(',', (string) env('MFA_PASSKEY_ORIGINS')))))
+            : [rtrim((string) env('APP_URL', 'http://localhost'), '/')],
+
+        // Roles that must register a passkey after normal verification. Empty = nobody (default).
+        // Set without a deploy via MFA_PASSKEY_REQUIRED_ROLES="Administrator,HR" (comma-separated role names).
+        'required_roles' => array_values(array_filter(array_map('trim', explode(',', (string) env('MFA_PASSKEY_REQUIRED_ROLES', ''))))),
+
+        // Reserved: later, only accept device-bound (non-synced) passkeys for required roles.
+        'require_device_bound' => false,
+
+        'challenge_ttl_seconds' => 300,
+        'timeout_ms' => 60000,
+    ],
 ];

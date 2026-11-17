@@ -132,6 +132,22 @@ class MfaPolicy
             && ! $this->isExempt($user);
     }
 
+    /**
+     * Must add a passkey now: passkeys are on, their role is on the required list, they already have TOTP (it comes first)
+     * and no passkey yet. Using a passkey is never forced, only having one.
+     */
+    public function mustRegisterPasskey(User $user): bool
+    {
+        $roles = (array) config('mfa.passkeys.required_roles');
+
+        return (bool) config('mfa.passkeys.enabled')
+            && $roles !== []
+            && $user->isEmployeeAccount()
+            && $user->hasMfaEnabled()
+            && $user->hasAnyRole($roles)
+            && ! $user->passkeys()->exists();
+    }
+
     /** Must prove a code: anyone enrolled stays enforced, even if exempt or before the date. */
     public function mustChallenge(User $user): bool
     {

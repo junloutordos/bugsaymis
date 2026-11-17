@@ -37,8 +37,13 @@
         "setasign/fpdi": "^2.6.7",
         "simplesoftwareio/simple-qrcode": "^4.2",
         "smalot/pdfparser": "^2.12",
+        "symfony/property-access": "^7.4",
+        "symfony/property-info": "^7.4",
+        "symfony/serializer": "^7.4",
+        "symfony/type-info": "^7.4",
         "tecnickcom/tcpdf": "^6.7",
-        "tightenco/ziggy": "^2.0"
+        "tightenco/ziggy": "^2.0",
+        "web-auth/webauthn-lib": "^5.3"
     },
     "require-dev": {
         "laravel/breeze": "^2.3",

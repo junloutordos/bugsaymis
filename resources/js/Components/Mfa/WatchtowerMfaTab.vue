@@ -8,7 +8,7 @@ import { Link } from '@inertiajs/vue3'
 import axios from 'axios'
 import {
   CheckBadgeIcon, UserGroupIcon, ClockIcon, DevicePhoneMobileIcon, MagnifyingGlassIcon,
-  ArrowDownTrayIcon, BellAlertIcon, Cog6ToothIcon, ShieldCheckIcon,
+  ArrowDownTrayIcon, BellAlertIcon, Cog6ToothIcon, ShieldCheckIcon, FingerPrintIcon,
 } from '@heroicons/vue/24/outline'
 import AppCard from '@/Components/AppCard.vue'
 import AppBadge from '@/Components/AppBadge.vue'
@@ -114,11 +114,12 @@ const exportUrl = computed(() => route('atlas.watchtower.mfa', { export: 'csv', 
 
     <template v-else>
       <!-- Headline numbers -->
-      <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div :class="['grid grid-cols-2 gap-3', s.passkeysEnabled ? 'lg:grid-cols-5' : 'lg:grid-cols-4']">
         <WatchStatTile label="Set up" :icon="CheckBadgeIcon" :value="`${Math.round(s.percent)}%`" :caption="`${s.enrolled} of ${s.employees}`" tone="neutral" />
         <WatchStatTile label="Not yet" :icon="UserGroupIcon" :value="s.notEnrolled" :caption="s.exempt ? `${s.exempt} exempt` : 'no exemptions'" :tone="s.notEnrolled && s.state === 'enforced' ? 'warn' : 'neutral'" />
         <WatchStatTile label="Enforcement" :icon="ClockIcon" :value="enforceValue" :caption="enforceCaption" :tone="enforceTone" />
         <WatchStatTile label="Trusted" :icon="DevicePhoneMobileIcon" :value="s.trustedDevices" caption="30-day trust" />
+        <WatchStatTile v-if="s.passkeysEnabled" label="Passkeys" :icon="FingerPrintIcon" :value="s.withPasskey" caption="people with one" />
       </div>
 
       <!-- Division coverage -->

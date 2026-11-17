@@ -18,6 +18,7 @@ const props = defineProps({
   exemptions: { type: Array, default: () => [] },
   canManage: { type: Boolean, default: false },
   canReset: { type: Boolean, default: false },
+  passkeysEnabled: { type: Boolean, default: false },
 })
 
 const input = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500'
@@ -173,10 +174,11 @@ async function resetUser(u) {
           </div>
         </div>
 
-        <div class="mt-5 grid grid-cols-3 gap-3 text-center">
+        <div :class="['mt-5 grid gap-3 text-center', passkeysEnabled ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3']">
           <div class="rounded-lg bg-slate-50 px-2 py-3"><p class="text-xl font-semibold tabular-nums text-slate-900">{{ counts.enrolled }}</p><p class="text-[11px] text-slate-500">Set up</p></div>
           <div class="rounded-lg bg-slate-50 px-2 py-3"><p class="text-xl font-semibold tabular-nums text-slate-900">{{ counts.notEnrolled }}</p><p class="text-[11px] text-slate-500">Not yet</p></div>
           <div class="rounded-lg bg-slate-50 px-2 py-3"><p class="text-xl font-semibold tabular-nums text-slate-900">{{ counts.exempt }}</p><p class="text-[11px] text-slate-500">Exempt</p></div>
+          <div v-if="passkeysEnabled" class="rounded-lg bg-slate-50 px-2 py-3"><p class="text-xl font-semibold tabular-nums text-slate-900">{{ counts.withPasskey ?? 0 }}</p><p class="text-[11px] text-slate-500">With a passkey</p></div>
         </div>
 
         <div v-if="canManage" class="mt-6 border-t border-slate-100 pt-5">

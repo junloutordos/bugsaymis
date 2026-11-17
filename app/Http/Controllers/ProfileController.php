@@ -7,6 +7,7 @@ use App\Models\Division;
 use App\Models\Office;
 use App\Services\Mfa\MfaPolicy;
 use App\Services\Mfa\MfaService;
+use App\Services\Mfa\PasskeyService;
 use App\Services\Mfa\TrustedDeviceService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -24,6 +25,7 @@ class ProfileController extends Controller
         $office   = $user->office_id   ? Office::select('id', 'name')->find($user->office_id)     : null;
 
         $policy = app(MfaPolicy::class);
+        $passkeyService = app(PasskeyService::class);
 
         return Inertia::render('Profile/Index', [
             'mfa' => [
@@ -35,7 +37,16 @@ class ProfileController extends Controller
                 'exemptUntil'       => $policy->isExempt($user) ? $user->mfa_exempt_until->toDateString() : null,
                 'trustDays'         => (int) config('mfa.trust_days'),
                 'devices'           => $user->hasMfaEnabled() ? app(TrustedDeviceService::class)->list($user, $request)->values() : [],
-            ],
+            ] + ($passkeyService->enabled() && $user->hasMfaEnabled() ? [
+                // Only what a person may see: never the credential id or the stored credential record.
+                'passkeys' => ['items' => $user->passkeys()->orderBy('created_at')->get()->map(fn ($p) => [
+                    'id' => $p->id,
+                    'name' => $p->name,
+                    'device_type' => $passkeyService->deviceType($p),
+                    'created_at' => $p->created_at?->toIso8601String(),
+                    'last_used_at' => $p->last_used_at?->toIso8601String(),
+                ])->values()],
+            ] : []),
             'profile' => [
                 'id'              => $user->id,
                 'name'            => $user->name,
