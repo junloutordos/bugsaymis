@@ -102,7 +102,9 @@ async function fillBlankVG() {
     })
     router.reload({ preserveScroll: true })
     error.message = ''
-    fillNote.message = data.count ? `Filled ${data.count} empty cell${data.count === 1 ? '' : 's'} with VG.` : 'There are no empty cells to fill.'
+    const done = data.count ? `Filled ${data.count} empty cell${data.count === 1 ? '' : 's'} with VG.` : 'There are no empty cells to fill.'
+    const w = data.waiting ?? 0
+    fillNote.message = w ? `${done} ${w} teacher${w === 1 ? ' has' : 's have'} not finished their sheet — their cells are left for them to rate.` : done
   } catch (e) {
     error.message = e.response?.data?.message || 'Could not fill the empty cells. Try again.'
   }
@@ -131,7 +133,9 @@ function openCell(p, t, i) {
     return
   }
   const taken = new Set((cellMeta[p.student_id]?.[t.code] ?? []).map((c) => c.slot))
-  const slots = board.value.filter((b) => !taken.has(b.slot))
+  // only teachers whose class record includes this scholar (a pooled/leveled subject may not)
+  const applies = new Set(p.slots ?? [])
+  const slots = board.value.filter((b) => !taken.has(b.slot) && applies.has(b.slot))
   if (!slots.length) return
   Object.assign(cd, base, { slot: slots[0].slot, slots, label: '', teacher: null, had: false, rating: 'VG' })
 }

@@ -197,7 +197,7 @@ class ScmCharacterCellOverrideTest extends TestCase
         [$none] = $this->teacher('English', null);                     // never started
         $this->setCell($s1, 'NI')->assertOk();
 
-        $this->fillBlank()->assertOk()->assertJson(['ok' => true, 'count' => 0]);
+        $this->fillBlank()->assertOk()->assertJson(['ok' => true, 'count' => 0, 'waiting' => 2]);   // Science (draft) + English (not started)
 
         $this->assertSame(1, \App\Models\SCM\ScmCharacterCellOverride::count(), 'only the adviser\'s own earlier override exists');
         $this->assertSame('NI', \App\Models\SCM\ScmCharacterCellOverride::where('trait', 'A')->where('rater_id', explode(':', $s1)[1])->value('rating'), 'the adviser\'s earlier override is kept');
@@ -242,6 +242,23 @@ class ScmCharacterCellOverrideTest extends TestCase
 
         $this->fillBlank(['student_ids' => [$c]])->assertOk()->assertJson(['count' => 0]);
         $this->assertSame(0, \App\Models\SCM\ScmCharacterCellOverride::where('student_id', $c)->count(), 'CHARLIE is not in the English record, so no VG is written under that teacher');
+    }
+
+    /** ERR-2026-0207: the dialog offered every board column, so a column that does not apply to the scholar came back 422 "slot". */
+    public function test_each_scholar_row_lists_only_the_teacher_columns_that_apply_to_them(): void
+    {
+        [$s1] = $this->teacher('Math 1', 'E');
+        [$s2] = $this->teacher('English', 'E');   // ALPHA is on both records
+        $c = $this->makeScmStudent('CHARLIE', 'Ch', 'M');
+        $this->enrollScm($c);
+        $crq = (int) explode(':', $s1)[0];
+        ClassRecordStudent::create(['class_record_quarter_id' => $crq, 'student_id' => $c, 'family_name' => 'C', 'given_name' => 'Ch', 'sequence_number' => 3, 'is_active' => true]);   // CHARLIE only on Math
+
+        $rows = collect(app(ScmPacketService::class)->buildLive($this->packet)['documents']['character_rating']['males'])->keyBy('student_id');
+
+        $this->assertEqualsCanonicalizing([$s1, $s2], $rows[$this->a]['slots']);
+        $this->assertSame([$s1], array_values($rows[$c]['slots']));
+        $this->setCell($s2, 'VG', ['student_id' => $c])->assertStatus(422)->assertJsonValidationErrors('slot');   // the server rule stays
     }
 
     public function test_fill_empty_cells_with_an_empty_student_list_is_not_an_error(): void
