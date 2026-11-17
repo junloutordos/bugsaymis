@@ -15,13 +15,14 @@ use Illuminate\Support\Facades\Storage;
  */
 class ScmRevertForSigning extends Command
 {
-    protected $signature = 'scm:revert-for-signing {--apply : actually revert (default is a dry run)} {--user= : audit-log user id (default: first Administrator)}';
+    protected $signature = 'scm:revert-for-signing {--apply : actually revert (default is a dry run)} {--user= : audit-log user id (default: first Administrator)} {--except=* : packet id to leave alone (repeatable), e.g. one already signed}';
 
     protected $description = 'Return submitted/checked SCM packets to draft so they can be signed (dry run unless --apply)';
 
     public function handle(ScmSigningService $signing): int
     {
         $packets = ScmPacket::with('section:id,levelid,sectionname')->whereIn('status', ['submitted', 'checked'])->whereNull('released_at')
+            ->whereNotIn('id', array_map('intval', (array) $this->option('except')))
             ->orderBy('school_year_id')->orderBy('quarter')->orderBy('section_id')->get();
 
         $this->table(['id', 'section', 'quarter', 'status', 'submitted_at'], $packets->map(fn ($p) => [

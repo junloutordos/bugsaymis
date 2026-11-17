@@ -294,6 +294,24 @@ class ScmSigningTest extends TestCase
         $this->assertCount(1, \Illuminate\Support\Facades\Storage::disk('s3')->allFiles('backups'));
     }
 
+    public function test_revert_command_can_skip_packets_that_were_already_signed(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('s3');
+        $admin = User::factory()->create();
+        $signed = $this->packet;
+        $signed->update(['status' => 'submitted', 'submitted_at' => now(), 'snapshot' => ['x' => 1]]);
+        $unsigned = $this->makeScmPacket(2);
+        $unsigned->update(['status' => 'submitted', 'submitted_at' => now(), 'snapshot' => ['x' => 1]]);
+
+        $this->artisan('scm:revert-for-signing', ['--apply' => true, '--user' => $admin->id, '--except' => [$signed->id]])->assertSuccessful();
+
+        $this->assertSame('submitted', $signed->fresh()->status, 'the skipped packet is untouched');
+        $this->assertSame(1, $signed->fresh()->sign_cycle);
+        $this->assertSame('draft', $unsigned->fresh()->status);
+        $backup = json_decode(\Illuminate\Support\Facades\Storage::disk('s3')->get(\Illuminate\Support\Facades\Storage::disk('s3')->allFiles('backups')[0]), true);
+        $this->assertSame([$unsigned->id], array_column($backup, 'id'), 'the backup holds only the packets being reverted');
+    }
+
     public function test_all_advisers_of_a_section_are_named_on_the_packet(): void
     {
         $second = User::factory()->create();
