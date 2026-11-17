@@ -77,4 +77,16 @@ class ChallengePasskeyPropTest extends TestCase
         $this->actingAs($with)->withSession(['mfa_verified_at' => now()->toIso8601String()])->get(route('mfa.guide'))
             ->assertInertia(fn (Assert $p) => $p->where('mfaStatus.passkey', false));
     }
+
+    public function test_the_setup_guide_only_mentions_passkeys_when_they_are_on(): void
+    {
+        $user = $this->enrolled(false);
+
+        $this->actingAs($user)->withSession(['mfa_verified_at' => now()->toIso8601String()])->get(route('mfa.guide'))
+            ->assertInertia(fn (Assert $p) => $p->where('passkeysEnabled', true));
+
+        config(['mfa.passkeys.enabled' => false]);
+        $this->actingAs($user)->withSession(['mfa_verified_at' => now()->toIso8601String()])->get(route('mfa.guide'))
+            ->assertInertia(fn (Assert $p) => $p->where('passkeysEnabled', false));
+    }
 }

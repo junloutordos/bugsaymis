@@ -8,6 +8,7 @@ const props = defineProps({
   enforceAt: { type: String, default: null },
   state: { type: String, default: 'voluntary' },
   trustDays: { type: Number, default: 30 },
+  passkeysEnabled: { type: Boolean, default: false },
 })
 
 const date = computed(() => props.enforceAt
@@ -26,6 +27,8 @@ const faqs = [
   { q: 'My code is rejected', a: 'Make sure the code you type is the one currently on screen, and that your phone’s date and time are set to “automatic”. A wrong clock is the most common cause. If it still fails, wait for the next code.' },
   { q: 'I lost or changed my phone', a: 'Sign in with one of your recovery codes, then ask the MIS administrator to reset your two-step sign-in so you can set it up on the new phone. If you have no recovery codes left, the administrator will verify your identity first.' },
   { q: 'I don’t have a smartphone', a: 'Tell the MIS administrator. A temporary exemption can be arranged for staff who have a good reason. It always has an end date.' },
+  { q: 'What if I lose the device my passkey is on?', a: 'Sign in with your authenticator app or a recovery code, then remove that passkey from My Profile. Passkeys synced to your Google or Apple account may also be on your other devices.', passkey: true },
+  { q: 'My device says it can’t use a passkey.', a: 'Some older computers and browsers don’t support them. Use your authenticator app instead, or try Atlas in an up-to-date browser or on your phone.', passkey: true },
   { q: 'What does “Trust this device” do?', a: `Atlas stops asking for a code on that browser for ${props.trustDays} days. Use it only on your own computer or phone, never on shared or laboratory computers. You can remove trusted browsers any time from My Profile.` },
 ]
 
@@ -76,10 +79,21 @@ function back() {
         <p class="mt-2 text-sm leading-relaxed">Sign in with Google, then type the code your app is showing. On your own computer or phone you can tick “Trust this device for {{ trustDays }} days” so you aren’t asked every time.</p>
       </section>
 
+      <section v-if="passkeysEnabled" class="mt-10">
+        <h2 class="text-lg font-semibold text-slate-900">Faster sign-in with a passkey</h2>
+        <p class="mt-2 text-sm leading-relaxed">A passkey lets you sign in with your fingerprint, face or screen lock instead of typing a code. It only works on the real Atlas website, which makes it much harder for a fake page to trick you. Your authenticator app keeps working as a backup.</p>
+        <ol class="mt-3 list-decimal space-y-1 pl-5 text-sm leading-relaxed">
+          <li>Sign in, then open My Profile and find Two-step sign-in.</li>
+          <li>Choose Add a passkey and give it a name, such as “Work laptop”.</li>
+          <li>Your device asks for your fingerprint, face or screen lock. That's it.</li>
+        </ol>
+        <p class="mt-3 text-sm leading-relaxed">Add one only on your own devices, never on a shared or laboratory computer.</p>
+      </section>
+
       <section class="mt-10">
         <h2 class="text-lg font-semibold text-slate-900">Questions</h2>
         <div class="mt-3 divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
-          <details v-for="f in faqs" :key="f.q" class="group px-4 py-3.5 sm:px-5">
+          <details v-for="f in faqs.filter((x) => !x.passkey || passkeysEnabled)" :key="f.q" class="group px-4 py-3.5 sm:px-5">
             <summary class="flex cursor-pointer list-none items-center justify-between gap-3 text-[15px] font-medium text-slate-800">
               {{ f.q }}
               <span class="text-slate-400 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
