@@ -76,7 +76,7 @@ class EnsureMfa
     /** Requests that never need the second factor: viewing-as sessions, MFA challenge/setup and auth routes, health pings, non-employees. */
     private function isExempted(Request $request, User $user): bool
     {
-        if ($this->impersonation->isActive($request)) {
+        if ($this->impersonation->isImpersonatingEmployee($request)) {
             return true;
         }
 

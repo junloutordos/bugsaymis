@@ -94,7 +94,11 @@ class MfaSetupController extends Controller
             return response()->json(['message' => "That code didn't match.", 'reason' => $result->reason, 'retry_after' => $result->retryAfter], $result->reason === 'locked' ? 429 : 422);
         }
 
-        return response()->json(['recovery_codes' => $this->mfa->regenerateRecoveryCodes($user)]);
+        $codes = $this->mfa->regenerateRecoveryCodes($user);
+        // New codes mean something may be wrong: every browser that skipped the code has to prove it again.
+        $this->devices->revokeAll($user);
+
+        return response()->json(['recovery_codes' => $codes]);
     }
 
     public function devices(Request $request): JsonResponse

@@ -23,11 +23,20 @@ class RequireFreshMfa
 {
     public function __construct(private ImpersonationService $impersonation, private MfaPolicy $policy) {}
 
-    public function handle(Request $request, Closure $next): Response
+    /**
+     * @param  string|null  $onlyWhenRolesIn  Name of a request input that carries role ids. When given, the check only
+     *                                        applies if the request would actually change roles (for create: any role;
+     *                                        for edit: a set different from the person's current roles).
+     */
+    public function handle(Request $request, Closure $next, ?string $onlyWhenRolesIn = null): Response
     {
+        if ($onlyWhenRolesIn !== null && ! $this->changesRoles($request, $onlyWhenRolesIn)) {
+            return $next($request);
+        }
+
         $user = $request->user();
 
-        if (! $user instanceof User || $this->impersonation->isActive($request) || ! $this->policy->mustChallenge($user)) {
+        if (! $user instanceof User || $this->impersonation->isImpersonatingEmployee($request) || ! $this->policy->mustChallenge($user)) {
             return $next($request);
         }
 
@@ -49,5 +58,23 @@ class RequireFreshMfa
         $request->session()->put('url.intended', $request->isMethod('GET') ? $request->fullUrl() : url()->previous());
 
         return redirect()->route('mfa.step-up');
+    }
+
+    private function changesRoles(Request $request, string $input): bool
+    {
+        if (! $request->has($input)) {
+            return false;
+        }
+
+        $submitted = collect($request->input($input, []))->map(fn ($id) => (int) $id)->filter()->unique()->sort()->values()->all();
+        $targetId = $request->route('id') ?? $request->route('user');
+
+        if ($targetId === null) {
+            return $submitted !== []; // creating someone with roles
+        }
+
+        $current = \App\Models\User::find($targetId)?->roles()->pluck('roles.id')->map(fn ($id) => (int) $id)->sort()->values()->all() ?? [];
+
+        return $submitted !== $current;
     }
 }

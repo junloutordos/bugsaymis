@@ -21,6 +21,16 @@ return [
         'admin.rbac.users.roles.sync',
         'admin.rbac.roles.permissions.sync',
         'impersonate.start',
+        // An admin viewing as someone must not be able to change that person's second factor.
+        'mfa.setup.begin',
+        'mfa.setup.confirm',
+        'mfa.recovery.regenerate',
+        'mfa.devices.destroy',
+        'mfa.devices.revoke-all',
+        'mfa.passkeys.options',
+        'mfa.passkeys.store',
+        'mfa.passkeys.update',
+        'mfa.passkeys.destroy',
         'impersonate.student.start',
         // Irreversible or real-world actions a student's portal can trigger.
         'student-portal.sos.trigger',

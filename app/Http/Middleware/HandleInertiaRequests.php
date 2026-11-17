@@ -44,6 +44,16 @@ class HandleInertiaRequests extends Middleware
         return parent::version($request);
     }
 
+    private function awaitingSecondFactor(Request $request): bool
+    {
+        $user = $request->user();
+
+        return $user instanceof \App\Models\User
+            && $request->route()?->getName() === 'mfa.challenge'
+            && ! $request->session()->has(\App\Http\Middleware\EnsureMfa::SESSION_VERIFIED)
+            && app(\App\Services\Mfa\MfaPolicy::class)->mustChallenge($user);
+    }
+
     /**
      * Define the props that are shared by default.
      *
@@ -52,6 +62,20 @@ class HandleInertiaRequests extends Middleware
     // app/Http/Middleware/HandleInertiaRequests.php
     public function share(Request $request): array
     {
+        // A Google-only session on the code prompt has not proven who it is yet: give that page the same
+        // payload a signed-out visitor gets (no profile, roles, permissions, counts or signed S3 links), and
+        // leave the one-shot "set up your signature / ID" flags in the session for the real first page.
+        if ($this->awaitingSecondFactor($request)) {
+            $guest = clone $request;
+            $guest->setUserResolver(fn () => null);
+
+            return array_merge($this->share($guest), [
+                'promptSignatureSetup' => false,
+                'promptEmployeeIdSetup' => false,
+                'promptEssentialInfoSetup' => false,
+            ]);
+        }
+
         $authUser = $request->user();
         if ($authUser) {
             $authUser->loadMissing(['roles', 'primaryUnitAssignment.unit:id,name,code,type']);

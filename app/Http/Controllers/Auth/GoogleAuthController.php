@@ -84,6 +84,13 @@ class GoogleAuthController extends Controller
                 ->with('error', 'Unable to log in. Contact MIS administrator.');
         }
 
+        // A fresh sign-in never inherits a half-finished "view as" session (it would skip the second factor).
+        session()->forget([
+            \App\Services\Impersonation\ImpersonationService::KEY_IMPERSONATOR, \App\Services\Impersonation\ImpersonationService::KEY_STARTED_AT,
+            \App\Services\Impersonation\ImpersonationService::KEY_REASON, \App\Services\Impersonation\ImpersonationService::KEY_KIND,
+            \App\Services\Impersonation\ImpersonationService::KEY_TARGET, \App\Services\Impersonation\ImpersonationService::KEY_SESSION,
+            \App\Services\Impersonation\ImpersonationService::KEY_STUDENT_IMPERSONATOR,
+        ]);
         Auth::login($user, true);
         // A fresh Google sign-in must pass the second factor again (or present a trusted-device cookie).
         session()->forget(['mfa_verified_at', 'mfa_fresh_at']);

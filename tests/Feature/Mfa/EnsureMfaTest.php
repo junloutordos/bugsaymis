@@ -189,6 +189,7 @@ class EnsureMfaTest extends TestCase
 
         $impersonation = Mockery::mock(ImpersonationService::class);
         $impersonation->shouldReceive('isActive')->andReturn(true);
+        $impersonation->shouldReceive('isImpersonatingEmployee')->andReturn(true);
         $middleware = new EnsureMfa($impersonation, app(MfaPolicy::class), app(TrustedDeviceService::class));
 
         $request = Request::create('/__mfa_probe');

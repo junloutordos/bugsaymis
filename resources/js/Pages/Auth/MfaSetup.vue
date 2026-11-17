@@ -7,6 +7,7 @@ import MfaAuthShell from '@/Components/Mfa/MfaAuthShell.vue'
 import CodeInput from '@/Components/Mfa/CodeInput.vue'
 import RecoveryCodesPanel from '@/Components/Mfa/RecoveryCodesPanel.vue'
 import PasskeyList from '@/Components/Mfa/PasskeyList.vue'
+import StepUpModal from '@/Components/Mfa/StepUpModal.vue'
 import { passkeysSupported } from '@/Composables/usePasskeys'
 
 const props = defineProps({
@@ -177,5 +178,8 @@ const primary = 'inline-flex h-11 w-full items-center justify-center gap-2 round
       <button type="button" :class="[primary, 'mt-7']" :disabled="!saved" @click="finish">Finish and continue to Atlas</button>
     </section>
     </template>
+
+    <!-- Adding a passkey needs a fresh code. This page has no app layout, so it hosts the prompt itself. -->
+    <StepUpModal />
   </MfaAuthShell>
 </template>

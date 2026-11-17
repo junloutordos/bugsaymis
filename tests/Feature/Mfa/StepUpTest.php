@@ -136,7 +136,7 @@ class StepUpTest extends TestCase
             'impersonate.start', 'impersonate.student.start', 'admin.mfa.reset', 'admin.mfa-policy.update', 'admin.mfa-policy.exempt',
             'admin.rbac.roles.store', 'admin.rbac.roles.update', 'admin.rbac.roles.destroy', 'admin.rbac.roles.permissions.sync',
             'admin.rbac.permissions.store', 'admin.rbac.permissions.update', 'admin.rbac.permissions.destroy',
-            'admin.rbac.users.roles.sync', 'admin.rbac.matrix.save', 'students.export',
+            'admin.rbac.users.roles.sync', 'admin.rbac.matrix.save', 'students.export', 'payroll.workbench.sign',
         ];
 
         foreach ($protected as $name) {
