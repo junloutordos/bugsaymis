@@ -35,7 +35,8 @@ return [
             : [rtrim((string) env('APP_URL', 'http://localhost'), '/')],
 
         // Roles that must register a passkey after normal verification. Empty = nobody (default).
-        'required_roles' => [],
+        // Set without a deploy via MFA_PASSKEY_REQUIRED_ROLES="Administrator,HR" (comma-separated role names).
+        'required_roles' => array_values(array_filter(array_map('trim', explode(',', (string) env('MFA_PASSKEY_REQUIRED_ROLES', ''))))),
 
         // Reserved: later, only accept device-bound (non-synced) passkeys for required roles.
         'require_device_bound' => false,

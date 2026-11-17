@@ -27,10 +27,21 @@ class MfaSetupController extends Controller
         $user = $request->user();
 
         if ($user->hasMfaEnabled()) {
+            // Already has TOTP: the only reason to be here is a role that requires a passkey.
+            if ($this->policy->mustRegisterPasskey($user)) {
+                return Inertia::render('Auth/MfaSetup', [
+                    'mode' => 'passkey',
+                    'forced' => true,
+                    'enforceAt' => null,
+                    'passkeysEnabled' => true,
+                ]);
+            }
+
             return redirect()->route('dashboard');
         }
 
         return Inertia::render('Auth/MfaSetup', [
+            'mode' => 'totp',
             'forced' => $this->policy->mustEnroll($user),
             'enforceAt' => $this->policy->enforceAt()?->toIso8601String(),
             'passkeysEnabled' => app(PasskeyService::class)->enabled(),

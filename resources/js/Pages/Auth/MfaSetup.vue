@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue'
-import { Head, Link } from '@inertiajs/vue3'
+import { Head, Link, router } from '@inertiajs/vue3'
 import axios from 'axios'
 import { ArrowLeftIcon, ClipboardDocumentIcon, CheckIcon, ExclamationTriangleIcon } from '@heroicons/vue/24/outline'
 import MfaAuthShell from '@/Components/Mfa/MfaAuthShell.vue'
@@ -13,7 +13,15 @@ const props = defineProps({
   forced: { type: Boolean, default: false },
   enforceAt: { type: String, default: null },
   passkeysEnabled: { type: Boolean, default: false },
+  mode: { type: String, default: 'totp' }, // totp | passkey (role requires a passkey; TOTP already set up)
 })
+
+const passkeyAdded = ref(false)
+const canPasskey = passkeysSupported()
+
+function signOut() {
+  router.post(route('logout'))
+}
 
 const steps = ['Get the app', 'Scan', 'Confirm', 'Back-up codes']
 const step = ref(0)
@@ -82,6 +90,19 @@ const primary = 'inline-flex h-11 w-full items-center justify-center gap-2 round
 <template>
   <Head title="Set up two-step sign-in" />
   <MfaAuthShell>
+    <!-- Role requires a passkey (TOTP is already set up) -->
+    <section v-if="mode === 'passkey'">
+      <h2 class="text-2xl font-semibold text-slate-900">Add a passkey</h2>
+      <p class="mt-2 text-sm leading-relaxed text-slate-500">Your role needs a passkey: a faster, safer way to sign in with your fingerprint, face or screen lock. Your authenticator app still works as a backup.</p>
+      <div class="mt-6"><PasskeyList v-if="canPasskey" mode="offer" :optional="false" @added="passkeyAdded = true" /></div>
+      <div v-if="!canPasskey" class="mt-6 rounded-xl bg-amber-50 px-4 py-3.5 text-sm leading-relaxed text-amber-800">
+        This browser can't create a passkey. Open Atlas in an up-to-date browser, or on your phone, and try again. If you can't, ask the MIS administrator.
+      </div>
+      <button type="button" :class="[primary, 'mt-7']" :disabled="!passkeyAdded" @click="finish">Continue to Atlas</button>
+      <button type="button" class="mt-4 text-sm font-medium text-slate-500 hover:text-slate-800" @click="signOut">Sign out</button>
+    </section>
+
+    <template v-else>
     <!-- Progress -->
     <ol class="mb-8 flex items-center gap-2" aria-label="Setup progress">
       <li v-for="(label, i) in steps" :key="label" class="flex flex-1 flex-col gap-1.5" :aria-current="i === step ? 'step' : null">
@@ -155,5 +176,6 @@ const primary = 'inline-flex h-11 w-full items-center justify-center gap-2 round
       <div v-if="passkeysEnabled && passkeysSupported()" class="mt-6"><PasskeyList mode="offer" /></div>
       <button type="button" :class="[primary, 'mt-7']" :disabled="!saved" @click="finish">Finish and continue to Atlas</button>
     </section>
+    </template>
   </MfaAuthShell>
 </template>

@@ -41,19 +41,32 @@ class EnsureMfa
 
         if ($this->policy->mustChallenge($user)) {
             if ($request->session()->has(self::SESSION_VERIFIED)) {
-                return $next($request);
+                return $this->passkeyGate($request, $user, $next);
             }
 
             if ($this->devices->isTrusted($user, $request)) {
                 $request->session()->put(self::SESSION_VERIFIED, now()->toIso8601String());
 
-                return $next($request);
+                return $this->passkeyGate($request, $user, $next);
             }
 
             return $this->deny($request, 'mfa.challenge');
         }
 
         if ($this->policy->mustEnroll($user)) {
+            return $this->deny($request, 'mfa.setup');
+        }
+
+        return $next($request);
+    }
+
+    /** Verified people on a role that requires a passkey are sent to add one first (the routes that let them do it stay open). */
+    private function passkeyGate(Request $request, User $user, Closure $next): Response
+    {
+        $name = (string) $request->route()?->getName();
+        $wayOut = str_starts_with($name, 'mfa.passkeys.') || str_starts_with($name, 'mfa.step-up');
+
+        if (! $wayOut && $this->policy->mustRegisterPasskey($user)) {
             return $this->deny($request, 'mfa.setup');
         }
 

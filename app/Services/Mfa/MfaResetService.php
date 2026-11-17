@@ -16,6 +16,7 @@ class MfaResetService
     {
         $this->mfa->reset($target);
         $this->devices->revokeAll($target);
+        $target->passkeys()->delete();
         $target->tokens()->delete();
 
         AuditLogger::log([

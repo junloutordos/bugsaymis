@@ -15,6 +15,7 @@ import { confirmAction, notifySuccess, notifyError, errorMessage } from '@/Compo
 const props = defineProps({
   items: { type: Array, default: () => [] },
   mode: { type: String, default: 'manage' }, // manage | offer
+  optional: { type: Boolean, default: true }, // offer mode: false when a role requires a passkey
 })
 const emit = defineEmits(['added'])
 
@@ -117,7 +118,7 @@ const addLabel = computed(() => list.value.length ? 'Add another passkey' : 'Add
       <span><span class="font-medium">{{ lastAdded.name }}</span> was added. Next time, tap it instead of typing a code.</span>
     </div>
     <div v-else-if="supported" class="rounded-xl border border-slate-200 px-4 py-4">
-      <p class="text-sm font-medium text-slate-900">Add a passkey <span class="font-normal text-slate-500">(optional)</span></p>
+      <p class="text-sm font-medium text-slate-900">Add a passkey <span v-if="optional" class="font-normal text-slate-500">(optional)</span></p>
       <p class="mt-1 text-xs leading-relaxed text-slate-500">Use your fingerprint, face or screen lock instead of typing a code. It only works on the real Atlas site.</p>
       <AppButton variant="secondary" size="sm" class="mt-3 w-full justify-center sm:w-auto" :loading="busy" @click="startAdd"><PlusIcon class="h-4 w-4" />Add a passkey</AppButton>
       <p v-if="notice" class="mt-2 text-xs text-slate-500" role="status">{{ notice }}</p>
