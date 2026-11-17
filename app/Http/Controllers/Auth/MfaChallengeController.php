@@ -38,6 +38,10 @@ class MfaChallengeController extends Controller
         return Inertia::render('Auth/MfaChallenge', [
             'email' => $user->email,
             'trustDays' => (int) config('mfa.trust_days'),
+            'passkeys' => [
+                'enabled' => $this->passkeys->enabled(),
+                'has' => $this->passkeys->enabled() && $this->passkeys->has($user),
+            ],
         ]);
     }
 

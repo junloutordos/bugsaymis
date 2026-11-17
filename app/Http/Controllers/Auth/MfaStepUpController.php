@@ -30,6 +30,10 @@ class MfaStepUpController extends Controller
             'email' => $request->user()->email,
             'trustDays' => (int) config('mfa.trust_days'),
             'stepUp' => true,
+            'passkeys' => [
+                'enabled' => $this->passkeys->enabled(),
+                'has' => $this->passkeys->enabled() && $this->passkeys->has($request->user()),
+            ],
         ]);
     }
 

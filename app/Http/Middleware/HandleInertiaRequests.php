@@ -131,6 +131,8 @@ class HandleInertiaRequests extends Middleware
                     'daysLeft' => $policy->daysUntilEnforcement(),
                     'enrolled' => $authUser->hasMfaEnabled(),
                     'exempt' => $policy->isExempt($authUser),
+                    // Can a passkey be offered in the step-up prompt? Only when the feature is on and they have one.
+                    'passkey' => ($passkeys = app(\App\Services\Mfa\PasskeyService::class))->enabled() && $passkeys->has($authUser),
                 ];
             },
             // In-page "i" guide: which Help Center article explains this page (null = none).
