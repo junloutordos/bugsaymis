@@ -13,11 +13,12 @@ class ClassRecordCharacterSubmission extends Model
 
     protected $table = 'class_record_character_submissions';
 
-    protected $fillable = ['class_record_quarter_id', 'rater_id', 'status', 'completed_at', 'reopened_at', 'reminded_at'];
+    protected $fillable = ['class_record_quarter_id', 'rater_id', 'status', 'signature_cycle', 'completed_at', 'reopened_at', 'reminded_at'];
 
     protected $casts = [
         'class_record_quarter_id' => 'integer',
         'rater_id' => 'integer',
+        'signature_cycle' => 'integer',
         'completed_at' => 'datetime',
         'reopened_at' => 'datetime',
         'reminded_at' => 'datetime',

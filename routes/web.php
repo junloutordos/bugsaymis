@@ -3238,6 +3238,8 @@ Route::middleware(['auth'])->prefix('api/v1')->group(function () {
     Route::post('/class-records/{classRecord}/quarters/{q}/character-rating/fill',     [\App\Http\Controllers\ClassRecord\ClassRecordCharacterRatingController::class, 'fill'])->name('class-records.character-rating.fill');
     Route::post('/class-records/{classRecord}/quarters/{q}/character-rating/complete', [\App\Http\Controllers\ClassRecord\ClassRecordCharacterRatingController::class, 'complete'])->name('class-records.character-rating.complete');
     Route::post('/class-records/{classRecord}/quarters/{q}/character-rating/reopen',   [\App\Http\Controllers\ClassRecord\ClassRecordCharacterRatingController::class, 'reopen'])->name('class-records.character-rating.reopen');
+    Route::get('/class-records/{classRecord}/quarters/{q}/character-rating/pdf',       [\App\Http\Controllers\ClassRecord\ClassRecordCharacterRatingController::class, 'pdf'])->name('class-records.character-rating.pdf');
+    Route::get('/class-records/{classRecord}/quarters/{q}/character-rating/export',    [\App\Http\Controllers\ClassRecord\ClassRecordCharacterRatingController::class, 'export'])->name('class-records.character-rating.export');
 
     // Final grades
 

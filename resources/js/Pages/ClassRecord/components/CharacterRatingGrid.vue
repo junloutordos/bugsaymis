@@ -1,8 +1,9 @@
 <script setup>
 import { ref, reactive, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import axios from 'axios'
-import { CheckCircleIcon, LockClosedIcon, ArrowUturnLeftIcon, InformationCircleIcon, UserGroupIcon } from '@heroicons/vue/24/outline'
+import { CheckCircleIcon, LockClosedIcon, ArrowUturnLeftIcon, InformationCircleIcon, UserGroupIcon, PrinterIcon, ArrowDownTrayIcon, PencilSquareIcon } from '@heroicons/vue/24/outline'
 import AppButton from '@/Components/AppButton.vue'
+import DigitalSignaturePin from '@/Components/DigitalSignaturePin.vue'
 import { useErrorHandler } from '@/Composables/useErrorHandler'
 
 const { showError } = useErrorHandler()
@@ -44,6 +45,8 @@ const locked    = ref(false)
 const showGuide = ref(false)
 const rowState  = reactive({})     // id -> 'dirty' | 'saving' | 'saved' | 'error'
 const busy      = ref(false)
+const signing   = ref({ has_pin: false, signature_uri: null, signed_at: null })
+const pinModal  = reactive({ show: false, loading: false, error: '' })
 const timers    = {}
 
 const editable = computed(() => isRater.value && !locked.value && !props.readOnly)
@@ -57,6 +60,15 @@ const ratedCount = computed(() => students.value.filter(s => rowDone(s.id)).leng
 const total      = computed(() => students.value.length)
 const pct        = computed(() => (total.value ? Math.round((ratedCount.value / total.value) * 100) : 0))
 const canComplete = computed(() => editable.value && !isComplete.value && total.value > 0 && ratedCount.value === total.value)
+
+// Print / export read what is saved on the server, so wait for pending autosaves first.
+const unsaved = computed(() => Object.values(rowState).some(v => v === 'dirty' || v === 'saving'))
+const printUrl  = computed(() => route('class-records.character-rating.pdf', [props.classRecordId, props.quarterNumber]))
+const exportUrl = computed(() => route('class-records.character-rating.export', [props.classRecordId, props.quarterNumber]))
+const signedLabel = computed(() => signing.value.signed_at
+  ? new Date(signing.value.signed_at).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' })
+  : null)
+const setupMissing = computed(() => !signing.value.has_pin || !signing.value.signature_uri)
 
 const boardDone = computed(() => board.value.filter(b => b.status === 'complete').length)
 
@@ -76,6 +88,7 @@ async function load() {
     status.value   = data.status ?? 'draft'
     locked.value   = data.locked
     board.value    = data.board
+    signing.value  = data.signing ?? { has_pin: false, signature_uri: null, signed_at: null }
     for (const k of Object.keys(mine)) delete mine[k]
     for (const s of data.students) {
       mine[s.id] = Object.fromEntries(data.traits.map(t => [t.code, data.mine?.[s.id]?.[t.code] ?? null]))
@@ -132,17 +145,26 @@ async function fillBlank(code) {
   }
 }
 
-async function markComplete() {
-  busy.value = true
+function markComplete() {
+  pinModal.error = ''
+  pinModal.show = true
+}
+
+async function confirmPin(pin) {
+  pinModal.loading = true
+  pinModal.error = ''
   try {
-    const { data } = await axios.post(route('class-records.character-rating.complete', [props.classRecordId, props.quarterNumber]))
+    const { data } = await axios.post(route('class-records.character-rating.complete', [props.classRecordId, props.quarterNumber]), { pin })
     status.value = data.status
     board.value = data.board
+    pinModal.show = false
+    signing.value = { ...signing.value, signed_at: new Date().toISOString() }
     emit('status', { complete: true, rated: ratedCount.value, total: total.value })
   } catch (e) {
-    showError(e, { fallback: 'Could not mark the character rating complete.' })
+    const d = e.response?.data
+    pinModal.error = d?.errors?.pin?.[0] || d?.message || 'Could not sign the character rating.'
   } finally {
-    busy.value = false
+    pinModal.loading = false
   }
 }
 
@@ -152,6 +174,7 @@ async function reopen() {
     const { data } = await axios.post(route('class-records.character-rating.reopen', [props.classRecordId, props.quarterNumber]))
     status.value = data.status
     board.value = data.board
+    signing.value = { ...signing.value, signed_at: null }
     emit('status', { complete: false, rated: ratedCount.value, total: total.value })
   } catch (e) {
     showError(e, { fallback: 'Could not reopen the character rating.' })
@@ -207,6 +230,7 @@ const ratingCls = (code) => ({
             <CheckCircleIcon v-if="isComplete" class="h-3.5 w-3.5" />
             {{ isComplete ? 'Complete' : (ratedCount ? 'In progress' : 'Not started') }}
           </span>
+          <span v-if="isComplete && signedLabel" class="inline-flex items-center gap-1 text-[11px] text-slate-500"><PencilSquareIcon class="h-3.5 w-3.5" /> Signed {{ signedLabel }}</span>
           <span v-if="locked" class="inline-flex items-center gap-1 text-[11px] text-slate-500"><LockClosedIcon class="h-3.5 w-3.5" /> Locked</span>
         </div>
         <p class="mt-1 text-xs text-slate-500">
@@ -230,6 +254,16 @@ const ratingCls = (code) => ({
         <button type="button" class="inline-flex items-center gap-1 text-xs font-medium text-indigo-700 hover:underline" @click="showGuide = !showGuide">
           <InformationCircleIcon class="h-4 w-4" /> Rubric guide
         </button>
+        <a :href="unsaved ? undefined : printUrl" target="_blank" rel="noopener" :aria-disabled="unsaved"
+          class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+          :class="unsaved ? 'pointer-events-none opacity-50' : ''" :title="isComplete ? 'Print the signed sheet' : 'Print a draft (unsigned) copy'">
+          <PrinterIcon class="h-4 w-4" /> Print
+        </a>
+        <a :href="unsaved ? undefined : exportUrl" :aria-disabled="unsaved"
+          class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+          :class="unsaved ? 'pointer-events-none opacity-50' : ''" :title="isComplete ? 'Export the signed sheet to Excel' : 'Export a draft (unsigned) copy to Excel'">
+          <ArrowDownTrayIcon class="h-4 w-4" /> Export
+        </a>
         <template v-if="editable">
           <div class="inline-flex items-center overflow-hidden rounded-lg border border-slate-200 text-xs">
             <span class="bg-slate-50 px-2 py-1.5 font-medium text-slate-500">Fill blanks</span>
@@ -240,11 +274,17 @@ const ratingCls = (code) => ({
             <ArrowUturnLeftIcon class="h-3.5 w-3.5" /> Reopen
           </AppButton>
           <AppButton v-else size="sm" :disabled="!canComplete || busy" @click="markComplete">
-            <CheckCircleIcon class="h-4 w-4" /> Mark complete
+            <PencilSquareIcon class="h-4 w-4" /> Sign &amp; mark complete
           </AppButton>
         </template>
       </div>
     </div>
+
+    <p v-if="editable && !isComplete && setupMissing" class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+      Signing the sheet needs your <strong>signature PIN</strong> and <strong>signature image</strong>.
+      {{ !signing.has_pin ? 'You have not set a PIN yet.' : 'You have not added a signature image yet.' }}
+      Set them up under Profile → Digital Signature. You can still print or export a draft meanwhile.
+    </p>
 
     <!-- Rubric guide -->
     <div v-if="showGuide" class="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600 md:grid-cols-3">
@@ -314,5 +354,16 @@ const ratingCls = (code) => ({
         </tbody>
       </table>
     </div>
+
+    <DigitalSignaturePin
+      :show="pinModal.show"
+      :has-pin="signing.has_pin"
+      :signature-uri="signing.signature_uri"
+      :loading="pinModal.loading"
+      :server-error="pinModal.error"
+      confirm-label="Sign & mark complete"
+      @confirm="confirmPin"
+      @cancel="pinModal.show = false"
+    />
   </div>
 </template>
