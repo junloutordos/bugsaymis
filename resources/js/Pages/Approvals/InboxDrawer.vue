@@ -23,6 +23,8 @@ const panel = ref(null)
 const showDecline = ref(false)
 const reason = ref('')
 const isWat = computed(() => props.item?.type === 'wat_reviews')
+// WAT reviews and SCM packets are returned to their owner for revision rather than declined.
+const isReturn = computed(() => ['wat_reviews', 'scm_packet_signatures'].includes(props.item?.type))
 const canDecline = computed(() => reason.value.trim().length > 0)
 
 // A new item starts clean; opening moves focus into the panel.
@@ -184,13 +186,13 @@ const needsDetail = computed(() => props.detailLoading && !props.item?.timeline 
               </a>
               <span v-else class="mr-auto" />
               <template v-if="!showDecline">
-                <AppButton v-if="item.can_decline !== false" variant="secondary" class="!text-rose-700 hover:!bg-rose-50" :disabled="busy" @click="showDecline = true"><XCircleIcon class="h-4 w-4" /> {{ isWat ? 'Return' : 'Decline' }}</AppButton>
+                <AppButton v-if="item.can_decline !== false" variant="secondary" class="!text-rose-700 hover:!bg-rose-50" :disabled="busy" @click="showDecline = true"><XCircleIcon class="h-4 w-4" /> {{ isReturn ? 'Return' : 'Decline' }}</AppButton>
                 <AppButton :disabled="busy" @click="emit('approve', item)"><CheckCircleIcon class="h-4 w-4" /> {{ approveLabel }}</AppButton>
               </template>
               <template v-else>
                 <AppButton variant="secondary" @click="showDecline = false; reason = ''">Cancel</AppButton>
                 <AppButton variant="danger" :disabled="!canDecline || busy" @click="emit('decline', { item, reason })">
-                  {{ busy ? (isWat ? 'Returning…' : 'Declining…') : (isWat ? 'Return for revision' : 'Submit decline') }}
+                  {{ busy ? (isReturn ? 'Returning…' : 'Declining…') : (isReturn ? 'Return for revision' : 'Submit decline') }}
                 </AppButton>
               </template>
             </div>

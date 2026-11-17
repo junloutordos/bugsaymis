@@ -61,6 +61,7 @@ class ApprovalInboxController extends Controller
         'work_substitution_plans',
         'hr_document_requests',
         'coa_requests',
+        'scm_packet_signatures',
     ];
 
     /**
@@ -510,6 +511,7 @@ class ApprovalInboxController extends Controller
             || $this->holdsAcidaaDesignation($user)
             || $this->holdsAcademicUnitHeadship($user)
             || $this->holdsClassRecordApproval($user)
+            || app(\App\Services\SCM\ScmSigningService::class)->isSignatory($user)
             || \App\Models\WorkSubstitution\WorkSubstitutionPlan::where('status', 'submitted')
                 ->where('approver_user_id', $user->id)->exists();
     }
@@ -679,6 +681,14 @@ class ApprovalInboxController extends Controller
                 }
 
                 return [\App\Models\ClassRecord\WatReview::class, $record];
+
+            case 'scm_packet_signatures':
+                $record = \App\Models\SCM\ScmPacket::find($id);
+                if (! $record) {
+                    abort(404);
+                }
+
+                return [\App\Models\SCM\ScmPacket::class, $record];
 
             case 'ila_compliance_summaries':
                 $record = \App\Models\ClassRecord\IlaComplianceSummary::find($id);
@@ -902,6 +912,13 @@ class ApprovalInboxController extends Controller
                 }
                 abort(403);
 
+            case 'scm_packet_signatures':
+                // Only the people the packet is waiting on; a packet that already moved on falls through to the 409.
+                if ($record->status !== 'checked' || app(\App\Services\SCM\ScmSigningService::class)->rolesFor($user, $record) !== []) {
+                    break;
+                }
+                abort(403, 'This packet is not waiting for your signature.');
+
             case 'ila_compliance_summaries':
                 // A finished item falls through so checkPending() answers 409 "already acted upon".
                 if (! $record->isOpen()
@@ -966,6 +983,7 @@ class ApprovalInboxController extends Controller
             'work_substitution_plans' => ['submitted'],
             'hr_document_requests' => ['pending_ocd_approval'],
             'coa_requests' => ['requested'],
+            'scm_packet_signatures' => ['checked'],
         ];
 
         $allowed = $pendingStatuses[$type] ?? [];
@@ -1145,6 +1163,11 @@ class ApprovalInboxController extends Controller
 
                 return back()->with('success', 'HR document request approved and signed.');
 
+            case 'scm_packet_signatures':
+                $roles = app(\App\Services\SCM\ScmSigningService::class)->signOff($record, $user, $request->input('pin'));
+
+                return back()->with('success', 'SCM packet signed as '.implode(', ', array_map(fn ($r) => str_replace('_', ' ', $r), $roles)).'.');
+
             case 'coa_requests':
                 app(CoaRequestService::class)
                     ->approveByOcd($record, $user, $request->input('pin'));
@@ -1311,6 +1334,11 @@ class ApprovalInboxController extends Controller
                     ->returnByOcd($record, $user, $request->input('reason'));
 
                 return back()->with('success', 'HR document request returned to HR for revision.');
+
+            case 'scm_packet_signatures':
+                app(\App\Services\SCM\ScmSigningService::class)->returnToAdviser($record, $user, (string) $request->input('reason'));
+
+                return back()->with('success', 'Packet returned to the adviser. Every signature of this round starts over.');
 
             case 'coa_requests':
                 app(CoaRequestService::class)

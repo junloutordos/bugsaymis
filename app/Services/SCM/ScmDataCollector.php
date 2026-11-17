@@ -225,12 +225,18 @@ class ScmDataCollector
         return ScmOverrideService::scholarLabel($code);
     }
 
+    /** Every adviser of the section (a section may have two), formal names joined — the one who submits signs under them. */
     private function adviserName(Section $section, SchoolYear $schoolYear): ?string
     {
         $term = $this->roster->currentAcademicTerm($schoolYear);
-        $userId = $this->scope->sectionAdviserUserIdsBySection($term->id, [$section->id])->get($section->id);
-        $user = $userId ? User::find($userId) : null;
+        $ids = \App\Models\FacultyLoading\LoadAssignment::where('academic_term_id', $term->id)
+            ->whereNotNull('designation_id')->whereNotNull('user_id')
+            ->whereHas('designation', fn ($q) => $q->where('is_active', true)->where('section_id', $section->id)
+                ->whereHas('category', fn ($c) => $c->whereIn('code', ['HR_ADV', 'HR_ACAD'])))
+            ->orderBy('id')->pluck('user_id')->unique()->values();
+        $users = User::whereIn('id', $ids)->get()->keyBy('id');
+        $names = $ids->map(fn ($id) => $users->get($id))->filter()->map(fn ($u) => $this->names->formal($u))->values();
 
-        return $user ? $this->names->formal($user) : null;
+        return $names->isEmpty() ? null : $names->implode(' / ');
     }
 }

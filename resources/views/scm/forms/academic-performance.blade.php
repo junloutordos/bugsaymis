@@ -82,9 +82,17 @@
       <td width="38%" style="border-bottom:0.5pt solid #000; height:6mm; vertical-align:bottom; text-align:center;">{{ $f['unit_head'] }}</td>
       <td width="5%"></td>
       <td width="12%" style="vertical-align:bottom; white-space:nowrap; padding-left:3mm;">CID Chief:</td>
-      <td style="border-bottom:0.5pt solid #000; vertical-align:bottom; text-align:center;">{{ $cidChief }}</td>
+      <td style="border-bottom:0.5pt solid #000; vertical-align:bottom; text-align:center;">
+        @if (! empty($cidSig))
+          @include('partials.signature.signed-image', ['image' => $cidSig['image'], 'signedAt' => $cidSig['signed_at'], 'signed' => true, 'center' => true, 'imgHeight' => '8mm', 'imgWidth' => '24mm'])
+        @endif
+        {{ $cidChief }}
+      </td>
     </tr>
   </table>
+  @if (! empty($sigFooter))
+    <div style="margin-top:2mm; font-size:6.5pt; color:#52657a;">Digitally signed — verify at {{ $sigFooter['url'] }}</div>
+  @endif
 @endforeach
 </body>
 </html>

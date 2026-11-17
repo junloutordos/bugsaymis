@@ -127,13 +127,16 @@ class ScmDesignationAccessTest extends TestCase
         $packet = $this->makeScmPacket();
         $packet->update(['status' => 'submitted']);
 
-        $this->actingAs($ssd)->postJson(route('scm.packets.check', $packet))->assertForbidden();          // SSD chief locks, does not check
-        $this->actingAs($coordinator)->postJson(route('scm.packets.check', $packet))->assertRedirect();
+        $this->readyToSign($coordinator);
+        $this->readyToSign($ssd);
+        $pin = ['pin' => '123456'];
+        $this->actingAs($ssd)->postJson(route('scm.packets.check', $packet), $pin)->assertForbidden();          // SSD chief locks, does not check
+        $this->actingAs($coordinator)->postJson(route('scm.packets.check', $packet), $pin)->assertOk();
         $this->assertSame('checked', $packet->fresh()->status);
 
-        $this->actingAs($acid)->postJson(route('scm.packets.lock', $packet))->assertForbidden();
-        $this->actingAs($coordinator)->postJson(route('scm.packets.lock', $packet))->assertForbidden();
-        $this->actingAs($ssd)->postJson(route('scm.packets.lock', $packet))->assertRedirect();
+        $this->actingAs($acid)->postJson(route('scm.packets.lock', $packet), $pin)->assertForbidden();
+        $this->actingAs($coordinator)->postJson(route('scm.packets.lock', $packet), $pin)->assertForbidden();
+        $this->actingAs($ssd)->postJson(route('scm.packets.lock', $packet), $pin)->assertOk();
         $this->assertSame('locked', $packet->fresh()->status);
     }
 

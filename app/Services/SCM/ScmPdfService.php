@@ -18,8 +18,12 @@ class ScmPdfService
         ],
     ];
 
-    /** @return string PDF bytes */
-    public function render(array $vm, ?string $docKey = null): string
+    /**
+     * @param  array<string,array{image:?string,signed_at:string,name:string}>  $signed  role → signature (ScmSigningService::printData)
+     * @param  array{qr:string,url:string,count:int}|null  $footer  verification QR for the packet's signatures
+     * @return string PDF bytes
+     */
+    public function render(array $vm, ?string $docKey = null, array $signed = [], ?array $footer = null): string
     {
         $available = array_values(array_filter(ScmDocuments::ORDER, fn ($k) => isset($vm['documents'][$k])));
         $keys = $docKey === null ? $available : [$docKey];
@@ -27,7 +31,7 @@ class ScmPdfService
 
         $signatures = [];
         foreach ($keys as $k) {
-            $signatures[$k] = $this->signatureBlocks($vm, $k);
+            $signatures[$k] = $this->signatureBlocks($vm, $k, $signed);
         }
 
         $letterhead = [
@@ -38,7 +42,7 @@ class ScmPdfService
 
         $html = view('scm.packet', [
             'vm' => $vm, 'keys' => $keys, 'tables' => ScmDocumentTables::forViewModel($vm), 'signatures' => $signatures,
-            'letterhead' => $letterhead, 'withAdjustments' => $docKey === null,
+            'letterhead' => $letterhead, 'withAdjustments' => $docKey === null, 'sigFooter' => $footer,
         ])->render();
 
         // Full-bleed letterhead pages: margins are 0 and each document pads its own content.
@@ -63,7 +67,7 @@ class ScmPdfService
      * The CID Academic Performance Form (PSHS-00-F-CID-12), one Letter page per low-grade student and subject. The form
      * carries its own title block, so it has no letterhead. @return string PDF bytes
      */
-    public function renderForms(array $vm, int|string|null $studentId = null, ?string $subjectKey = null): string
+    public function renderForms(array $vm, int|string|null $studentId = null, ?string $subjectKey = null, array $signed = [], ?array $footer = null): string
     {
         $forms = array_values(array_filter(
             $vm['documents'][ScmDocuments::FORM]['forms'] ?? [],
@@ -75,7 +79,9 @@ class ScmPdfService
         $html = view('scm.forms.academic-performance', [
             'forms' => array_map(fn ($f) => $this->formView($f, $vm['meta']), $forms),
             'campus' => 'Caraga Region',
-            'cidChief' => $by['cid_chief']['name'] ?? '',
+            'cidChief' => $signed['cid_chief']['name'] ?? $by['cid_chief']['name'] ?? '',
+            'cidSig' => $signed['cid_chief'] ?? null,
+            'sigFooter' => $footer,
         ])->render();
 
         $mpdf = new Mpdf([
@@ -153,11 +159,27 @@ class ScmPdfService
         return $mpdf->Output('', 'S');
     }
 
-    /** @return array{prepared:array{name:string,title:string},checked:list<list<array{name:string,title:string}>>} */
-    private function signatureBlocks(array $vm, string $key): array
+    /**
+     * "Prepared by" is the submitting adviser; each "Checked by" slot is the role's signer once signed (their own name and
+     * signature), else the role's resolved name unsigned.
+     *
+     * @return array{prepared:array,checked:list<list<array>>}
+     */
+    private function signatureBlocks(array $vm, string $key, array $signed = []): array
     {
         $by = collect($vm['signatories'] ?? [])->keyBy('role_key');
-        $person = fn (string $role) => isset($by[$role]) ? ['name' => $by[$role]['name'], 'title' => $by[$role]['title']] : null;
+        $person = function (string $role) use ($by, $signed) {
+            if (! isset($by[$role]) && ! isset($signed[$role])) {
+                return null;
+            }
+            $sig = $signed[$role] ?? null;
+
+            return [
+                'name' => $sig['name'] ?? $by[$role]['name'],
+                'title' => $by[$role]['title'] ?? ucwords(str_replace('_', ' ', $role)),
+                'sig' => $sig,
+            ];
+        };
 
         $checked = [];
         foreach (self::CHECKED[$key] ?? self::STANDARD_CHECKED as $row) {
@@ -165,7 +187,12 @@ class ScmPdfService
             $people !== [] && $checked[] = $people;
         }
 
-        return ['prepared' => ['name' => (string) ($vm['meta']['adviser'] ?? ''), 'title' => 'Homeroom Adviser'], 'checked' => $checked];
+        $adviser = $signed['adviser'] ?? null;
+
+        return [
+            'prepared' => ['name' => $adviser['name'] ?? (string) ($vm['meta']['adviser'] ?? ''), 'title' => 'Homeroom Adviser', 'sig' => $adviser],
+            'checked' => $checked,
+        ];
     }
 
     /** @return array{header:string,footer:string,top:float,bottom:float} margins sized from the images' aspect ratio */
