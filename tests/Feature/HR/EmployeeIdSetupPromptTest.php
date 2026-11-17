@@ -4,20 +4,18 @@ namespace Tests\Feature\HR;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\SignsInWithGoogle;
 use Tests\TestCase;
 
 class EmployeeIdSetupPromptTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, SignsInWithGoogle;
 
     public function test_login_flags_the_prompt_when_id_number_is_missing(): void
     {
-        $user = User::factory()->create(['employee_idno_new' => null, 'password' => bcrypt('secret123')]);
+        $user = User::factory()->create(['employee_idno_new' => null, 'account_type' => 'employee', 'status' => 'active']);
 
-        $response = $this->post(route('login'), [
-            'email' => $user->email,
-            'password' => 'secret123',
-        ]);
+        $response = $this->signInViaGoogle($user);
 
         $response->assertRedirect();
         $this->assertTrue(session('prompt_employee_id_setup'));
@@ -27,13 +25,11 @@ class EmployeeIdSetupPromptTest extends TestCase
     {
         $user = User::factory()->create([
             'employee_idno_new' => 'E13-2020-01-001',
-            'password' => bcrypt('secret123'),
+            'account_type' => 'employee',
+            'status' => 'active',
         ]);
 
-        $this->post(route('login'), [
-            'email' => $user->email,
-            'password' => 'secret123',
-        ]);
+        $this->signInViaGoogle($user);
 
         $this->assertFalse(session()->has('prompt_employee_id_setup') && session('prompt_employee_id_setup'));
     }

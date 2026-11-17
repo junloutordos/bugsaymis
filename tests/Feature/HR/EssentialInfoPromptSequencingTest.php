@@ -7,20 +7,22 @@ use App\Models\Pds;
 use App\Models\PDSPersonalInfo;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\SignsInWithGoogle;
 use Tests\TestCase;
 
 class EssentialInfoPromptSequencingTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, SignsInWithGoogle;
 
     public function test_essential_info_prompt_does_not_fire_when_employee_id_still_missing(): void
     {
         $user = User::factory()->create([
             'employee_idno_new' => null,
-            'password' => bcrypt('secret123'),
+            'account_type' => 'employee',
+            'status' => 'active',
         ]);
 
-        $this->post(route('login'), ['email' => $user->email, 'password' => 'secret123']);
+        $this->signInViaGoogle($user);
 
         $this->assertTrue(session('prompt_employee_id_setup'));
         $this->assertFalse(session()->has('prompt_essential_info_setup') && session('prompt_essential_info_setup'));
@@ -30,10 +32,11 @@ class EssentialInfoPromptSequencingTest extends TestCase
     {
         $user = User::factory()->create([
             'employee_idno_new' => 'E13-2020-01-001',
-            'password' => bcrypt('secret123'),
+            'account_type' => 'employee',
+            'status' => 'active',
         ]);
 
-        $this->post(route('login'), ['email' => $user->email, 'password' => 'secret123']);
+        $this->signInViaGoogle($user);
 
         $this->assertFalse(session()->has('prompt_employee_id_setup') && session('prompt_employee_id_setup'));
         $this->assertTrue(session('prompt_essential_info_setup'));
@@ -43,7 +46,8 @@ class EssentialInfoPromptSequencingTest extends TestCase
     {
         $user = User::factory()->create([
             'employee_idno_new' => 'E13-2020-01-001',
-            'password' => bcrypt('secret123'),
+            'account_type' => 'employee',
+            'status' => 'active',
         ]);
         $pds = Pds::create(['user_id' => $user->id]);
         PDSPersonalInfo::create([
@@ -57,7 +61,7 @@ class EssentialInfoPromptSequencingTest extends TestCase
             'emergency_contact_name' => 'X', 'emergency_contact_phone' => 'Y', 'emergency_contact_address' => 'Z',
         ]);
 
-        $this->post(route('login'), ['email' => $user->email, 'password' => 'secret123']);
+        $this->signInViaGoogle($user);
 
         $this->assertFalse(session()->has('prompt_essential_info_setup') && session('prompt_essential_info_setup'));
     }

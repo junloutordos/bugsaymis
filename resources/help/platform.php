@@ -446,4 +446,73 @@ return [
         ],
         'updated' => '2026-11-14',
     ],
+    [
+        'slug'     => 'two-step-signin',
+        'title'    => 'Two-step sign-in',
+        'group'    => 'platform',
+        'icon'     => 'KeyIcon',
+        'summary'  => 'Choose when employees must use a phone code to sign in, help people set it up, and handle exemptions and resets.',
+        'keywords' => ['two-step', 'two step', 'mfa', '2fa', 'authenticator', 'verification code', 'recovery code', 'enforcement', 'exemption', 'reset', 'trusted device', 'security'],
+        'access'   => ['permissions' => ['mfa.policy.manage', 'users.mfa.reset']],
+        'route'    => 'admin.mfa-policy.index',
+        'audience' => ['Administrators', 'MIS'],
+        'overview' => [
+            'After signing in with Google, employees enter a 6-digit code from an authenticator app on their phone. This protects payroll, HR records and student data even if someone gets into a Google account. You decide the date it becomes required, so people have time to learn how.',
+        ],
+        'tasks' => [
+            [
+                'id'    => 'set-date',
+                'title' => 'Set when it becomes required',
+                'who'   => 'Administrators',
+                'steps' => [
+                    'Open Two-step Sign-in under Administration.',
+                    'Pick the date and time in Required from, or use a quick choice such as In 3 weeks, then choose Save date and confirm.',
+                    'Everyone who has not set it up sees a countdown banner until then. Use Remind everyone, or send reminders from the Watchtower Two-step sign-in tab, to email the people who still need to.',
+                ],
+                'tip' => 'Two to three weeks gives people time to be shown how. Clearing the date makes it optional again for people who have not set it up.',
+            ],
+            [
+                'id'    => 'watch-coverage',
+                'title' => 'See who has not set it up',
+                'who'   => 'Administrators',
+                'steps' => [
+                    'Open Atlas Watchtower and choose the Two-step sign-in tab.',
+                    'Use the division chart to see where coverage is lowest, and the list below it to find people by name, division or role.',
+                    'Use Remind on a row, or select several people and choose Remind selected. Export CSV gives you the list to follow up in person.',
+                ],
+            ],
+            [
+                'id'    => 'exemptions',
+                'title' => 'Exempt someone for a limited time',
+                'who'   => 'Administrators',
+                'steps' => [
+                    'On the Two-step Sign-in page, choose Add under Exemptions and search for the person.',
+                    'Write the reason and, if you want, an end date. With no date it lasts 90 days.',
+                    'Choose Grant exemption. They are not forced to set it up until it ends, and you can remove it any time.',
+                ],
+                'tip' => 'Administrators, HR, Payroll and OCD accounts cannot be exempted.',
+            ],
+            [
+                'id'    => 'reset-mfa',
+                'title' => 'Reset a lost or replaced phone',
+                'who'   => 'Administrators',
+                'steps' => [
+                    'Check who the person is first, in person or by another trusted way.',
+                    'On the Two-step Sign-in page, search for them under Reset someone’s two-step sign-in and choose Reset.',
+                    'Write the reason. They are emailed, and set it up again at their next sign-in.',
+                ],
+                'tip' => 'You cannot reset your own. Ask another administrator.',
+            ],
+        ],
+        'problems' => [
+            ['q' => 'Someone says their code is always rejected.', 'a' => 'Ask them to set their phone’s date and time to automatic. A wrong clock is the most common cause. If it still fails, reset their two-step sign-in.'],
+            ['q' => 'An administrator is locked out and no other administrator can reset them.', 'a' => 'MIS can run the break-glass command on the server: php artisan mfa:reset <email> --reason="…". It is recorded in the audit log.'],
+        ],
+        'related' => ['users-and-roles'],
+        'routes'  => ['admin.mfa-policy.*'],
+        'page_tasks' => [
+            'admin.mfa-policy.index' => 'set-date',
+        ],
+        'updated' => '2026-11-17',
+    ],
 ];
