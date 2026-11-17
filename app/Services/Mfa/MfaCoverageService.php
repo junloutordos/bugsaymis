@@ -10,6 +10,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Services\AuditLogPresenter;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Cache;
 
 /** Read-only numbers for the Watchtower MFA tab: who has set up two-step sign-in and who hasn't. */
 class MfaCoverageService
@@ -64,13 +65,25 @@ class MfaCoverageService
         return $summary;
     }
 
+    public const STATUSES = ['not_enrolled', 'enrolled', 'exempt', 'all'];
+
     /**
-     * @param  array{search?:string,division_id?:int|string,role?:string}  $filters
+     * People for the Watchtower list. `status`: not_enrolled (default; includes exempt people, as the tab always did),
+     * enrolled, exempt, or all.
+     *
+     * @param  array{search?:string,division_id?:int|string,role?:string,status?:string}  $filters
      * @return array<int,array<string,mixed>>
      */
-    public function notEnrolled(array $filters = []): array
+    public function people(array $filters = []): array
     {
-        $query = $this->employees()->whereNull('two_factor_confirmed_at')->with(['roles:id,name']);
+        $status = in_array($filters['status'] ?? null, self::STATUSES, true) ? $filters['status'] : 'not_enrolled';
+        $query = $this->employees()->with(['roles:id,name']);
+
+        if ($status === 'enrolled') {
+            $query->whereNotNull('two_factor_confirmed_at');
+        } elseif ($status !== 'all') {
+            $query->whereNull('two_factor_confirmed_at');
+        }
 
         if (filled($filters['search'] ?? null)) {
             $term = trim($filters['search']);
@@ -84,23 +97,44 @@ class MfaCoverageService
         }
 
         $users = $query->orderBy('name')->limit(1000)->get();
-        $divisions = Division::pluck('division_name', 'id');
-        $lastLogin = AuditLog::where('action', 'login')->where('auditable_type', User::class)
-            ->whereIn('auditable_id', $users->pluck('id'))
-            ->selectRaw('auditable_id, MAX(created_at) as last_at')->groupBy('auditable_id')->pluck('last_at', 'auditable_id');
 
-        return $users->map(fn (User $u) => [
-            'id' => $u->id,
-            'name' => $u->name,
-            'email' => $u->email,
-            'division' => $u->division_id ? ($divisions[$u->division_id] ?? null) : null,
-            'role' => $u->roles->first()?->name,
-            'last_login_at' => isset($lastLogin[$u->id]) ? \Carbon\Carbon::parse($lastLogin[$u->id])->toIso8601String() : null,
-            'last_reminded_at' => $u->mfa_last_reminded_at?->toIso8601String(),
-            'status' => $this->policy->isExempt($u) ? 'exempt' : 'not_started',
-            'exempt_until' => $this->policy->isExempt($u) ? $u->mfa_exempt_until->toDateString() : null,
-            'can_exempt' => $this->policy->canBeExempted($u),
-        ])->values()->all();
+        if ($status === 'exempt') {
+            $users = $users->filter(fn (User $u) => $this->policy->isExempt($u))->values();
+        }
+
+        $divisions = Division::pluck('division_name', 'id');
+        $ids = $users->pluck('id');
+        $lastLogin = Cache::remember('atlas.mfa.last_login.'.md5($ids->implode(',')), 60, fn () => AuditLog::where('action', 'login')
+            ->where('auditable_type', User::class)
+            ->whereIn('auditable_id', $ids)
+            ->selectRaw('auditable_id, MAX(created_at) as last_at')->groupBy('auditable_id')->pluck('last_at', 'auditable_id')->all());
+        $withPasskey = MfaPasskey::whereIn('user_id', $ids)->distinct()->pluck('user_id')->flip();
+
+        return $users->map(function (User $u) use ($divisions, $lastLogin, $withPasskey) {
+            $enrolled = $u->two_factor_confirmed_at !== null;
+            $exempt = ! $enrolled && $this->policy->isExempt($u);
+
+            return [
+                'id' => $u->id,
+                'name' => $u->name,
+                'email' => $u->email,
+                'division' => $u->division_id ? ($divisions[$u->division_id] ?? null) : null,
+                'role' => $u->roles->first()?->name,
+                'last_login_at' => isset($lastLogin[$u->id]) ? \Carbon\Carbon::parse($lastLogin[$u->id])->toIso8601String() : null,
+                'last_reminded_at' => $u->mfa_last_reminded_at?->toIso8601String(),
+                'status' => $enrolled ? 'enrolled' : ($exempt ? 'exempt' : 'not_started'),
+                'enrolled_at' => $enrolled ? $u->two_factor_confirmed_at->toIso8601String() : null,
+                'has_passkey' => isset($withPasskey[$u->id]),
+                'exempt_until' => $exempt ? $u->mfa_exempt_until->toDateString() : null,
+                'can_exempt' => ! $enrolled && $this->policy->canBeExempted($u),
+            ];
+        })->values()->all();
+    }
+
+    /** @deprecated use people() */
+    public function notEnrolled(array $filters = []): array
+    {
+        return $this->people(['status' => 'not_enrolled'] + $filters);
     }
 
     /** @return array{divisions:array<int,array{id:int,name:string}>,roles:array<int,string>} */

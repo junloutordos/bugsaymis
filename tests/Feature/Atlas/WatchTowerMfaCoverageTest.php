@@ -191,6 +191,71 @@ class WatchTowerMfaCoverageTest extends TestCase
         $this->assertStringContainsString('Csv One', implode("\n", $lines));
     }
 
+    public function test_status_filter_splits_set_up_exempt_and_not_started_people(): void
+    {
+        $viewer = $this->viewer();
+        $on = $this->enrolled(['name' => 'Done Dora']);
+        $ex = $this->emp(['name' => 'Exempt Eve', 'mfa_exempt_until' => now()->addDays(10)]);
+        $off = $this->emp(['name' => 'Todo Tom']);
+
+        $names = fn (string $status) => collect($this->acting($viewer)->getJson(route('atlas.watchtower.mfa', ['status' => $status]))->assertOk()->json('rows'))->pluck('name')->all();
+
+        $this->assertSame(['Done Dora'], array_values(array_intersect($names('enrolled'), ['Done Dora', 'Exempt Eve', 'Todo Tom'])));
+        $this->assertSame(['Exempt Eve'], $names('exempt'));
+        $notEnrolled = $names('not_enrolled');
+        $this->assertContains('Todo Tom', $notEnrolled);
+        $this->assertContains('Exempt Eve', $notEnrolled);
+        $this->assertNotContains('Done Dora', $notEnrolled);
+        $this->assertEqualsCanonicalizing(
+            array_merge($names('enrolled'), $notEnrolled),
+            $names('all')
+        );
+        $this->assertContains('Todo Tom', $names('missing-status')); // unknown value falls back to the default
+    }
+
+    public function test_set_up_rows_carry_the_date_and_cannot_be_exempted(): void
+    {
+        $viewer = $this->viewer();
+        $this->enrolled(['name' => 'Done Dora']);
+
+        $row = collect($this->acting($viewer)->getJson(route('atlas.watchtower.mfa', ['status' => 'enrolled']))->json('rows'))->firstWhere('name', 'Done Dora');
+
+        $this->assertSame('enrolled', $row['status']);
+        $this->assertNotNull($row['enrolled_at']);
+        $this->assertFalse($row['can_exempt']);
+        $this->assertFalse($row['has_passkey']);
+    }
+
+    public function test_status_filter_combines_with_division_and_the_csv_follows_it(): void
+    {
+        $viewer = $this->viewer();
+        $d = Division::factory()->create();
+        $this->enrolled(['name' => 'Csv Done', 'division_id' => $d->id]);
+        $this->enrolled(['name' => 'Csv Elsewhere']);
+        $this->emp(['name' => 'Csv Todo', 'division_id' => $d->id]);
+
+        $rows = $this->acting($viewer)->getJson(route('atlas.watchtower.mfa', ['status' => 'enrolled', 'division_id' => $d->id]))->json('rows');
+        $this->assertSame(['Csv Done'], collect($rows)->pluck('name')->all());
+
+        $csv = $this->acting($viewer)->get(route('atlas.watchtower.mfa', ['export' => 'csv', 'status' => 'enrolled']))->streamedContent();
+        $this->assertStringContainsString('Csv Done', $csv);
+        $this->assertStringNotContainsString('Csv Todo', $csv);
+        $this->assertStringContainsString('Set up on', $csv);
+    }
+
+    public function test_the_list_is_cheap_on_a_second_call(): void
+    {
+        $viewer = $this->viewer();
+        $this->emp(['name' => 'Cache Carl']);
+        $this->acting($viewer)->getJson(route('atlas.watchtower.mfa'))->assertOk();
+
+        \DB::enableQueryLog();
+        $this->acting($viewer)->getJson(route('atlas.watchtower.mfa'))->assertOk();
+        $loginQueries = collect(\DB::getQueryLog())->filter(fn ($q) => str_contains($q['query'], 'MAX(created_at)'))->count();
+
+        $this->assertSame(0, $loginQueries);
+    }
+
     public function test_overview_page_carries_the_coverage_summary_for_its_card(): void
     {
         $viewer = $this->viewer();
