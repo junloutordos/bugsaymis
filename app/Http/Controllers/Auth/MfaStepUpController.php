@@ -28,7 +28,6 @@ class MfaStepUpController extends Controller
 
         return Inertia::render('Auth/MfaChallenge', [
             'email' => $request->user()->email,
-            'trustDays' => (int) config('mfa.trust_days'),
             'stepUp' => true,
             'passkeys' => [
                 'enabled' => $this->passkeys->enabled(),

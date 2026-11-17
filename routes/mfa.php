@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\MfaPolicyController;
 use App\Http\Controllers\Auth\MfaChallengeController;
 use App\Http\Controllers\Auth\MfaSetupController;
 use App\Http\Controllers\Auth\MfaStepUpController;
+use App\Http\Controllers\Auth\MfaTrustController;
 use App\Http\Controllers\Auth\PasskeyController;
 use App\Http\Controllers\MfaGuideController;
 use Illuminate\Support\Facades\Route;
@@ -34,6 +35,11 @@ Route::middleware('auth')->prefix('mfa')->name('mfa.')->group(function () {
             Route::delete('/passkeys/{passkey}', [PasskeyController::class, 'destroy'])->whereNumber('passkey')->name('passkeys.destroy');
         });
     });
+
+    // "Trust this browser?" after a correct code. Normal EnsureMfa gate applies: the session must already be verified.
+    Route::get('/trust', [MfaTrustController::class, 'show'])->name('trust');
+    Route::post('/trust', [MfaTrustController::class, 'store'])->middleware('throttle:30,1')->name('trust.store');
+    Route::post('/trust/skip', [MfaTrustController::class, 'skip'])->middleware('throttle:30,1')->name('trust.skip');
 
     Route::get('/guide', [MfaGuideController::class, 'show'])->name('guide');
 

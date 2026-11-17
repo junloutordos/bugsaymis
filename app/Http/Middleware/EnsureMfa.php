@@ -64,7 +64,7 @@ class EnsureMfa
     private function passkeyGate(Request $request, User $user, Closure $next): Response
     {
         $name = (string) $request->route()?->getName();
-        $wayOut = str_starts_with($name, 'mfa.passkeys.') || str_starts_with($name, 'mfa.step-up');
+        $wayOut = str_starts_with($name, 'mfa.passkeys.') || str_starts_with($name, 'mfa.step-up') || str_starts_with($name, 'mfa.trust');
 
         if (! $wayOut && $this->policy->mustRegisterPasskey($user)) {
             return $this->deny($request, 'mfa.setup');
