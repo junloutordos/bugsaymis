@@ -26,6 +26,7 @@ class MfaReminderMail extends Mailable
                 'dateLabel' => $at && $at->isFuture() ? $at->format('F j, Y') : null,
                 'setupUrl' => route('mfa.setup'),
                 'guideUrl' => route('mfa.guide'),
+                'videoUrl' => config('mfa.video_url'),
             ]);
     }
 }

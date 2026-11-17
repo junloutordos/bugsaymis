@@ -19,6 +19,9 @@ return [
 
     'issuer' => 'Atlas PSHS-CRC',
 
+    // Unlisted YouTube tutorial shown on the setup guide and in reminder emails. Set MFA_VIDEO_URL to change it; blank hides it.
+    'video_url' => env('MFA_VIDEO_URL', 'https://youtu.be/gvLjbx1CBjc') ?: null,
+
     /*
     | Passkeys (WebAuthn) as an additional second factor. Off by default: with the flag off every passkey
     | route answers 404 and no passkey UI is shown.

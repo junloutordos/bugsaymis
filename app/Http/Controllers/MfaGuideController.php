@@ -15,6 +15,7 @@ class MfaGuideController extends Controller
             'enforceAt' => $policy->enforceAt()?->toIso8601String(),
             'state' => $policy->state(),
             'trustDays' => (int) config('mfa.trust_days'),
+            'videoUrl' => config('mfa.video_url'),
             'passkeysEnabled' => (bool) config('mfa.passkeys.enabled'),
         ]);
     }

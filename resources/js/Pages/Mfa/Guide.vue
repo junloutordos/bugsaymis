@@ -2,12 +2,13 @@
 /* "How to set up two-step sign-in" — standalone page so it also works for people who are still pending MFA. */
 import { computed } from 'vue'
 import { Head, router } from '@inertiajs/vue3'
-import { ArrowLeftIcon, PrinterIcon } from '@heroicons/vue/24/outline'
+import { ArrowLeftIcon, PrinterIcon, PlayIcon } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
   enforceAt: { type: String, default: null },
   state: { type: String, default: 'voluntary' },
   trustDays: { type: Number, default: 30 },
+  videoUrl: { type: String, default: null },
   passkeysEnabled: { type: Boolean, default: false },
 })
 
@@ -63,6 +64,15 @@ function back() {
         <template v-else>Atlas can ask for a 6-digit code from your phone after you sign in with Google.</template>
         Setting it up takes about a minute, and you only do it once.
       </p>
+
+      <a v-if="videoUrl" :href="videoUrl" target="_blank" rel="noopener noreferrer"
+        class="no-print mt-7 flex items-center gap-4 rounded-xl border border-slate-200 bg-white p-4 transition hover:border-indigo-300 hover:shadow-sm sm:p-5">
+        <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-white" aria-hidden="true"><PlayIcon class="h-6 w-6" /></span>
+        <span class="min-w-0">
+          <span class="block text-[15px] font-semibold text-slate-900">Watch the 2-minute video guide</span>
+          <span class="mt-0.5 block text-sm leading-relaxed">See every step on screen. Opens in a new tab.</span>
+        </span>
+      </a>
 
       <ol class="mt-9 space-y-3">
         <li v-for="(s, i) in steps" :key="s.t" class="flex gap-4 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
