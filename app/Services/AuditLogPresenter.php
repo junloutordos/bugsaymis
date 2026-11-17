@@ -156,6 +156,7 @@ class AuditLogPresenter
         'teacher_eval.report.own_packet' => 'Viewed their own evaluation packet',
         'teacher_eval.comment.hide' => 'Hid a student comment',
         'teacher_eval.comment.unhide' => 'Showed a hidden student comment',
+        'class_record.character.signed' => 'Signed a character rating sheet',
         'scm.packet.signoff' => 'Signed an SCM packet',
         'scm.packet.lock_override' => 'Locked an SCM packet without every sign-off',
         'scm.adjustments.attendance' => 'Adjusted attendance in a student conduct record',

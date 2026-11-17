@@ -11,12 +11,14 @@ use App\Models\User;
 use App\Services\ClassRecord\QuarterApprovalService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Feature\ClassRecord\Concerns\BuildsClassRecordWorld;
+use Tests\Feature\ClassRecord\Concerns\ReadiesSigner;
 use Tests\TestCase;
 
 /** SWR-2026-0006 — CIM 4.6 Character Rating entered by subject teachers in the class record. */
 class CharacterRatingTest extends TestCase
 {
     use BuildsClassRecordWorld;
+    use ReadiesSigner;
     use RefreshDatabase;
 
     private User $teacher;
@@ -30,6 +32,7 @@ class CharacterRatingTest extends TestCase
         parent::setUp();
         $this->setUpWorld();
         $this->teacher = User::factory()->create();
+        $this->readyToSign($this->teacher);
         $this->record = $this->makeRecord($this->teacher);
         $this->quarter = $this->makeQuarter($this->record, 1);
         foreach ([['ALPHA', 'Al'], ['BRAVO', 'Bo']] as $i => [$f, $g]) {
@@ -93,17 +96,17 @@ class CharacterRatingTest extends TestCase
     public function test_complete_requires_every_trait_of_every_student(): void
     {
         $this->actingAs($this->teacher)->postJson($this->url('store'), ['class_record_student_id' => $this->students[0]->id, 'ratings' => ['A' => 'E']])->assertOk();
-        $this->actingAs($this->teacher)->postJson($this->url('complete'))->assertStatus(422);
+        $this->actingAs($this->teacher)->postJson($this->url('complete'), ['pin' => '123456'])->assertStatus(422);
 
         $this->rateAll($this->teacher);
-        $this->actingAs($this->teacher)->postJson($this->url('complete'))->assertOk()->assertJsonPath('status', 'complete');
+        $this->actingAs($this->teacher)->postJson($this->url('complete'), ['pin' => '123456'])->assertOk()->assertJsonPath('status', 'complete');
         $this->assertTrue(ClassRecordCharacterSubmission::where('rater_id', $this->teacher->id)->first()->isComplete());
     }
 
     public function test_editing_a_completed_sheet_sends_it_back_to_draft(): void
     {
         $this->rateAll($this->teacher);
-        $this->actingAs($this->teacher)->postJson($this->url('complete'))->assertOk();
+        $this->actingAs($this->teacher)->postJson($this->url('complete'), ['pin' => '123456'])->assertOk();
 
         $this->actingAs($this->teacher)->postJson($this->url('store'), ['class_record_student_id' => $this->students[1]->id, 'ratings' => ['C' => 'NI']])->assertOk();
 
@@ -136,7 +139,6 @@ class CharacterRatingTest extends TestCase
     public function test_quarter_submission_is_refused_until_every_teacher_completes(): void
     {
         $svc = app(QuarterApprovalService::class);
-        $this->teacher->forceFill(['signature_pin' => '123456'])->save();
         $this->unitHeadFor($this->teacher);
 
         try {
@@ -151,7 +153,7 @@ class CharacterRatingTest extends TestCase
         $this->assertSame([$this->teacher->name], $svc->quarterStats($this->record, 1)['character_pending']);
 
         $this->rateAll($this->teacher);
-        $this->actingAs($this->teacher)->postJson($this->url('complete'))->assertOk();
+        $this->actingAs($this->teacher)->postJson($this->url('complete'), ['pin' => '123456'])->assertOk();
 
         $svc->submit($this->record, 1, $this->teacher->fresh(), '123456');
         $this->assertTrue((bool) $this->quarter->fresh()->is_locked);

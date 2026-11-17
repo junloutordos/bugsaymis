@@ -6,12 +6,17 @@ use App\Http\Controllers\Controller;
 use App\Models\ClassRecord\ClassRecord;
 use App\Models\ClassRecord\ClassRecordCharacterRating as Rating;
 use App\Models\ClassRecord\ClassRecordQuarter;
+use App\Services\AuditLogger;
+use App\Services\ClassRecord\CharacterRatingPdfService;
 use App\Services\ClassRecord\CharacterRatingService;
+use App\Services\ClassRecord\CharacterSheetSigningService;
 use App\Services\ClassRecord\ClassRecordMonitorScopeService;
 use App\Services\FacultyLoading\AdvisoryScheduleScopeService;
 use App\Services\SCM\Documents\BehaviorDocuments;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Illuminate\Validation\Rule;
 
 /**
@@ -25,6 +30,8 @@ class ClassRecordCharacterRatingController extends Controller
         private readonly CharacterRatingService $ratings,
         private readonly ClassRecordMonitorScopeService $monitorScope,
         private readonly AdvisoryScheduleScopeService $advisoryScope,
+        private readonly CharacterSheetSigningService $signing,
+        private readonly CharacterRatingPdfService $pdf,
     ) {}
 
     // GET /class-records/{cr}/quarters/{q}/character-rating
@@ -49,6 +56,7 @@ class ClassRecordCharacterRatingController extends Controller
             'completed_at' => $submission?->completed_at?->toIso8601String(),
             'locked' => (bool) $quarter->is_locked || ! $classRecord->isCurrentSchoolYear(),
             'board' => $this->ratings->board($classRecord, $quarter),
+            'signing' => $isRater ? $this->signing->readiness($user) + ['signed_at' => $this->signing->current($submission)?->signed_at?->toIso8601String()] : null,
         ]);
     }
 
@@ -87,7 +95,26 @@ class ClassRecordCharacterRatingController extends Controller
     public function complete(Request $request, ClassRecord $classRecord, int $q): JsonResponse
     {
         $quarter = $this->writableQuarter($request, $classRecord, $q);
-        $sub = $this->ratings->complete($quarter, $this->raterId($request, $classRecord));
+        $request->validate(['pin' => ['nullable', 'string', 'max:12']]);
+        $signer = $request->user();
+        $raterId = $this->raterId($request, $classRecord);
+
+        // PIN + signature image are checked BEFORE anything changes.
+        $this->signing->assertReadyToSign($signer, $request->input('pin'));
+
+        $sub = DB::transaction(function () use ($quarter, $raterId, $signer) {
+            $sub = $this->ratings->complete($quarter, $raterId);
+            if ($this->signing->current($sub) === null) {
+                $sig = $this->signing->sign($quarter, $sub, $signer);
+                AuditLogger::log([
+                    'user_id' => $signer->id, 'action' => 'class_record.character.signed',
+                    'auditable_type' => $sub::class, 'auditable_id' => $sub->id,
+                    'new_values' => ['quarter' => $quarter->quarter, 'rater_id' => $raterId, 'cycle' => $sub->signature_cycle, 'token' => $sig->verification_token],
+                ]);
+            }
+
+            return $sub;
+        });
 
         return response()->json(['ok' => true, 'status' => $sub->status, ...$this->progress($classRecord, $quarter, $request)]);
     }
@@ -99,6 +126,41 @@ class ClassRecordCharacterRatingController extends Controller
         $this->ratings->reopen($quarter, $this->raterId($request, $classRecord));
 
         return response()->json(['ok' => true, 'status' => 'draft', ...$this->progress($classRecord, $quarter, $request)]);
+    }
+
+    // GET …/character-rating/pdf — the signing teacher's own sheet, inline (browser print works from there)
+    public function pdf(Request $request, ClassRecord $classRecord, int $q): StreamedResponse
+    {
+        [$quarter, $raterId] = $this->printTarget($request, $classRecord, $q);
+        $bytes = $this->pdf->pdf($classRecord, $quarter, $raterId);
+
+        return new StreamedResponse(fn () => print($bytes), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="'.$this->pdf->filename($classRecord, $quarter, 'pdf').'"',
+            'Content-Length' => strlen($bytes),
+        ]);
+    }
+
+    // GET …/character-rating/export — same sheet as .xlsx
+    public function export(Request $request, ClassRecord $classRecord, int $q): StreamedResponse
+    {
+        [$quarter, $raterId] = $this->printTarget($request, $classRecord, $q);
+        $bytes = $this->pdf->xlsx($classRecord, $quarter, $raterId);
+
+        return new StreamedResponse(fn () => print($bytes), 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="'.$this->pdf->filename($classRecord, $quarter, 'xlsx').'"',
+            'Content-Length' => strlen($bytes),
+        ]);
+    }
+
+    /** Only a teacher on the record (or their delegate) prints a sheet — it is their own ratings. */
+    private function printTarget(Request $request, ClassRecord $record, int $q): array
+    {
+        $raterId = $this->raterId($request, $record);
+        abort_unless($raterId !== null, 403, 'Only a teacher on this class record can print their character rating sheet.');
+
+        return [$this->quarter($record, $q), $raterId];
     }
 
     private function progress(ClassRecord $record, ClassRecordQuarter $quarter, Request $request): array

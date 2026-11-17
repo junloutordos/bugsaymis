@@ -137,8 +137,10 @@ class CharacterRatingService
     public function reopen(ClassRecordQuarter $quarter, int $raterId): void
     {
         $this->assertWritable($quarter);
+        // A fresh signing round starts; the old signature stays as history and no longer prints.
         Submission::where('class_record_quarter_id', $quarter->id)->where('rater_id', $raterId)
-            ->update(['status' => Submission::STATUS_DRAFT, 'reopened_at' => now()]);
+            ->where('status', Submission::STATUS_COMPLETE)
+            ->update(['status' => Submission::STATUS_DRAFT, 'reopened_at' => now(), 'signature_cycle' => DB::raw('signature_cycle + 1')]);
     }
 
     /**
@@ -211,6 +213,7 @@ class CharacterRatingService
         } elseif ($sub->isComplete()) {
             $sub->status = Submission::STATUS_DRAFT;
             $sub->reopened_at = now();
+            $sub->signature_cycle = (int) $sub->signature_cycle + 1;
         }
         $sub->save();
     }
