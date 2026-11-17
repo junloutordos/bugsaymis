@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Middleware\EnsureMfa;
 use App\Services\Mfa\MfaPolicy;
 use App\Services\Mfa\MfaService;
+use App\Services\Mfa\PasskeyService;
 use App\Services\Mfa\TrustedDeviceService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -32,6 +33,7 @@ class MfaSetupController extends Controller
         return Inertia::render('Auth/MfaSetup', [
             'forced' => $this->policy->mustEnroll($user),
             'enforceAt' => $this->policy->enforceAt()?->toIso8601String(),
+            'passkeysEnabled' => app(PasskeyService::class)->enabled(),
         ]);
     }
 

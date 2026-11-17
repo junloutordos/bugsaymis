@@ -6,10 +6,13 @@ import { ArrowLeftIcon, ClipboardDocumentIcon, CheckIcon, ExclamationTriangleIco
 import MfaAuthShell from '@/Components/Mfa/MfaAuthShell.vue'
 import CodeInput from '@/Components/Mfa/CodeInput.vue'
 import RecoveryCodesPanel from '@/Components/Mfa/RecoveryCodesPanel.vue'
+import PasskeyList from '@/Components/Mfa/PasskeyList.vue'
+import { passkeysSupported } from '@/Composables/usePasskeys'
 
 const props = defineProps({
   forced: { type: Boolean, default: false },
   enforceAt: { type: String, default: null },
+  passkeysEnabled: { type: Boolean, default: false },
 })
 
 const steps = ['Get the app', 'Scan', 'Confirm', 'Back-up codes']
@@ -149,6 +152,7 @@ const primary = 'inline-flex h-11 w-full items-center justify-center gap-2 round
         <span>Keep them where only you can reach them, not in a shared folder.</span>
       </div>
       <div class="mt-5"><RecoveryCodesPanel :codes="recoveryCodes" @acknowledged="saved = $event" /></div>
+      <div v-if="passkeysEnabled && passkeysSupported()" class="mt-6"><PasskeyList mode="offer" /></div>
       <button type="button" :class="[primary, 'mt-7']" :disabled="!saved" @click="finish">Finish and continue to Atlas</button>
     </section>
   </MfaAuthShell>

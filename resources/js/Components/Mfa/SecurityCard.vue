@@ -13,6 +13,7 @@ import AppButton from '@/Components/AppButton.vue'
 import AppModal from '@/Components/AppModal.vue'
 import CodeInput from '@/Components/Mfa/CodeInput.vue'
 import RecoveryCodesPanel from '@/Components/Mfa/RecoveryCodesPanel.vue'
+import PasskeyList from '@/Components/Mfa/PasskeyList.vue'
 import { confirmAction, notifySuccess, notifyError, errorMessage } from '@/Composables/useConfirm'
 
 const props = defineProps({ mfa: { type: Object, required: true } })
@@ -123,6 +124,8 @@ const deviceIcon = (label) => /Android|iOS/.test(label) ? DevicePhoneMobileIcon 
         </div>
         <AppButton variant="secondary" size="sm" class="justify-center" @click="openRegen">Get new codes</AppButton>
       </div>
+
+      <div v-if="mfa.passkeys" class="mt-5"><PasskeyList :items="mfa.passkeys.items" /></div>
 
       <div class="mt-5">
         <div class="flex items-center justify-between gap-3">
