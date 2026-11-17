@@ -46,7 +46,7 @@ class PasskeyRegistrationTest extends TestCase
         return $this->passkeys->register($user, $auth->createCredential($options, $origin), $name);
     }
 
-    private function fails(callable $fn, string $reason = null): PasskeyException
+    private function fails(callable $fn, ?string $reason = null): PasskeyException
     {
         try {
             $fn();
