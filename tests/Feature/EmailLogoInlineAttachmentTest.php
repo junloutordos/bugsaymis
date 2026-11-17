@@ -2,7 +2,8 @@
 
 namespace Tests\Feature;
 
-use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Notifications\Notification as BaseNotification;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use App\Models\User;
@@ -47,7 +48,12 @@ class EmailLogoInlineAttachmentTest extends TestCase
         config(['mail.default' => 'array']);
 
         $user = User::factory()->make(['email' => 'dev@example.test']);
-        Notification::sendNow($user, new ResetPassword('token'), ['mail']);
+        Notification::sendNow($user, new class extends BaseNotification {
+            public function toMail($notifiable): MailMessage
+            {
+                return (new MailMessage)->subject('Hello')->line('A plain Laravel notification.')->action('Open Atlas', 'https://example.test');
+            }
+        }, ['mail']);
 
         [$sentHtml] = $this->lastSentHtml();
         $this->assertStringNotContainsString('/images/atlas-logo-compact.png', $sentHtml);
