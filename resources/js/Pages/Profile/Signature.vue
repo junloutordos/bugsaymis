@@ -1,16 +1,23 @@
 <script setup>
-import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { Head, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppCard from '@/Components/AppCard.vue'
 import AppButton from '@/Components/AppButton.vue'
 import AppInput from '@/Components/AppInput.vue'
 import AppTabs from '@/Components/AppTabs.vue'
+import SignatureProofModal from './Partials/SignatureProofModal.vue'
+import SignatureActivity from './Partials/SignatureActivity.vue'
+import { confirmThen, notifySuccess, notifyError, errorMessage } from '@/Composables/useConfirm'
 import {
     PencilSquareIcon,
     ArrowUpTrayIcon,
     KeyIcon,
     CheckCircleIcon,
+    ExclamationTriangleIcon,
+    LockClosedIcon,
+    ShieldCheckIcon,
+    ClockIcon,
     TrashIcon,
 } from '@heroicons/vue/24/outline'
 import axios from 'axios'
@@ -19,7 +26,68 @@ const props = defineProps({
     hasSignature: Boolean,
     hasPin: Boolean,
     signatureUri: { type: String, default: null },
+    proofKind: { type: String, default: 'email' },
+    locked: Boolean,
+    lockedAt: { type: String, default: null },
+    changedAt: { type: String, default: null },
+    activity: { type: Array, default: () => [] },
 })
+
+const fmt = (iso) => new Date(iso).toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' })
+const reload = () => router.reload({ only: ['hasSignature', 'hasPin', 'signatureUri', 'locked', 'lockedAt', 'changedAt', 'activity'] })
+
+// ── Proof of identity ────────────────────────────────────────────────────────
+// Authenticator users: the global step-up modal handles 428 and replays the request.
+// Everyone else: a 409 opens the emailed-code modal, then the request is repeated once.
+const proofOpen = ref(false)
+let proofWaiter = null
+
+function askEmailProof() {
+    return new Promise((resolve, reject) => {
+        proofWaiter = { resolve, reject }
+        proofOpen.value = true
+    })
+}
+function proofVerified() { proofOpen.value = false; proofWaiter?.resolve(); proofWaiter = null }
+function proofClosed()   { proofOpen.value = false; proofWaiter?.reject({ cancelled: true }); proofWaiter = null }
+
+async function withProof(fn) {
+    try {
+        return await fn()
+    } catch (e) {
+        if (e.response?.status === 409 && e.response.data?.proof_required === 'email') {
+            await askEmailProof()
+            return await fn()
+        }
+        throw e
+    }
+}
+
+/** Maps a failed call onto the right inline error; returns the field errors for the caller. */
+function fieldErrors(e) {
+    if (e?.cancelled) return {}
+    if (e.response?.status === 423) { reload(); return { _: 'Your signing is locked. Unlock it first.' } }
+    const errs = e.response?.data?.errors ?? {}
+    const out = {}
+    for (const k in errs) out[k] = errs[k][0]
+    if (!Object.keys(out).length) out._ = e.response?.data?.message ?? 'Something went wrong. Please try again.'
+    return out
+}
+
+// ── Unlock ───────────────────────────────────────────────────────────────────
+const unlocking = ref(false)
+async function unlock() {
+    unlocking.value = true
+    try {
+        await withProof(() => axios.post(route('profile.signature.unlock')))
+        notifySuccess('Signing unlocked')
+        reload()
+    } catch (e) {
+        if (!e?.cancelled) notifyError(errorMessage(e))
+    } finally {
+        unlocking.value = false
+    }
+}
 
 // ── Tab ──────────────────────────────────────────────────────────────────────
 const activeTab = ref('draw')
@@ -100,69 +168,93 @@ const fileInputRef  = ref(null)
 function onFileChange(e) {
     const file = e.target.files[0]
     if (!file) return
+    sigErrors.value = {}
+    if (file.type !== 'image/png' || file.size > 500 * 1024) {
+        uploadPreview.value = null
+        e.target.value = ''
+        sigErrors.value = { _: 'Use a PNG image under 500 KB.' }
+        return
+    }
     const reader = new FileReader()
     reader.onload = ev => { uploadPreview.value = ev.target.result }
     reader.readAsDataURL(file)
 }
 
-// ── Save signature ────────────────────────────────────────────────────────────
-const saving        = ref(false)
-const saveError     = ref('')
-const saveSuccess   = ref('')
+// ── Replace signature ─────────────────────────────────────────────────────────
+const saving      = ref(false)
+const sigErrors   = ref({})
+const sigPin      = ref('')
 
 async function saveSignature() {
-    saveError.value = ''
-    saveSuccess.value = ''
-
+    sigErrors.value = {}
     let base64 = null
-
     if (activeTab.value === 'draw') {
-        if (!hasDraw.value) { saveError.value = 'Please draw your signature first.'; return }
+        if (!hasDraw.value) { sigErrors.value = { _: 'Please draw your signature first.' }; return }
         base64 = canvasRef.value.toDataURL('image/png')
     } else {
-        if (!uploadPreview.value) { saveError.value = 'Please select an image file.'; return }
+        if (!uploadPreview.value) { sigErrors.value = { _: 'Please select a PNG image.' }; return }
         base64 = uploadPreview.value
     }
+    if (props.hasPin && !/^\d{6}$/.test(sigPin.value)) { sigErrors.value = { current_pin: 'Enter your current 6-digit PIN.' }; return }
 
     saving.value = true
     try {
-        await axios.post(route('profile.signature.save'), { signature_base64: base64 })
-        saveSuccess.value = 'Signature saved successfully.'
-        router.reload({ only: ['hasSignature', 'signatureUri'] })
-    } catch (err) {
-        saveError.value = err.response?.data?.message ?? 'Failed to save signature.'
+        await withProof(() => axios.post(route('profile.signature.save'), { signature_base64: base64, current_pin: sigPin.value || null }))
+        notifySuccess(props.hasSignature ? 'Signature replaced' : 'Signature saved')
+        sigPin.value = ''
+        uploadPreview.value = null
+        clearCanvas()
+        reload()
+    } catch (e) {
+        sigErrors.value = fieldErrors(e)
     } finally {
         saving.value = false
     }
 }
 
-// ── PIN setup ─────────────────────────────────────────────────────────────────
+async function removeSignature() {
+    if (props.hasPin && !/^\d{6}$/.test(sigPin.value)) { sigErrors.value = { current_pin: 'Enter your current 6-digit PIN to remove it.' }; return }
+    await confirmThen({ title: 'Remove signature image?', text: 'Documents you sign will have no image until you add a new one.', confirmText: 'Remove', destructive: true }, async () => {
+        try {
+            await withProof(() => axios.delete(route('profile.signature.remove'), { data: { current_pin: sigPin.value || null } }))
+            sigPin.value = ''
+            notifySuccess('Signature removed')
+            reload()
+        } catch (e) {
+            sigErrors.value = fieldErrors(e)
+        }
+    })
+}
+
+// ── PIN ───────────────────────────────────────────────────────────────────────
+const currentPin      = ref('')
 const pin             = ref('')
 const pinConfirmation = ref('')
-const pinError        = ref('')
-const pinSuccess      = ref('')
+const forgot          = ref(false)
+const pinErrors       = ref({})
 const savingPin       = ref(false)
 const showPin         = ref(false)
 
 async function savePin() {
-    pinError.value   = ''
-    pinSuccess.value = ''
-
-    if (!/^\d{6}$/.test(pin.value))              { pinError.value = 'PIN must be exactly 6 digits.'; return }
-    if (pin.value !== pinConfirmation.value)      { pinError.value = 'PINs do not match.'; return }
+    pinErrors.value = {}
+    if (props.hasPin && !forgot.value && !/^\d{6}$/.test(currentPin.value)) { pinErrors.value = { current_pin: 'Enter your current 6-digit PIN.' }; return }
+    if (!/^\d{6}$/.test(pin.value))         { pinErrors.value = { pin: 'PIN must be exactly 6 digits.' }; return }
+    if (pin.value !== pinConfirmation.value) { pinErrors.value = { pin: 'PINs do not match.' }; return }
 
     savingPin.value = true
     try {
-        await axios.post(route('profile.signature.pin'), {
-            pin:              pin.value,
+        await withProof(() => axios.post(route('profile.signature.pin'), {
+            pin: pin.value,
             pin_confirmation: pinConfirmation.value,
-        })
-        pinSuccess.value = 'Signature PIN set successfully.'
-        pin.value = ''
-        pinConfirmation.value = ''
-        router.reload({ only: ['hasPin'] })
-    } catch (err) {
-        pinError.value = err.response?.data?.errors?.pin?.[0] ?? 'Failed to set PIN.'
+            current_pin: forgot.value ? null : (currentPin.value || null),
+            forgot: forgot.value,
+        }))
+        notifySuccess(props.hasPin ? 'PIN changed' : 'PIN set')
+        currentPin.value = pin.value = pinConfirmation.value = ''
+        forgot.value = false
+        reload()
+    } catch (e) {
+        pinErrors.value = fieldErrors(e)
     } finally {
         savingPin.value = false
     }
@@ -174,77 +266,111 @@ async function savePin() {
     <AdminLayout title="Digital Signature">
         <div class="max-w-2xl mx-auto space-y-6">
 
-            <!-- Status Banner -->
-            <div class="flex gap-4">
-                <div class="flex-1 rounded-xl border px-4 py-3 flex items-center gap-3"
-                     :class="props.hasSignature ? 'border-success-100 bg-success-50' : 'border-warning-100 bg-warning-50'">
-                    <CheckCircleIcon v-if="props.hasSignature" class="w-5 h-5 text-success-600 shrink-0" />
-                    <span v-if="props.hasSignature" class="text-sm text-success-700 font-medium">Signature image saved</span>
-                    <span v-else class="text-sm text-warning-700 font-medium">No signature image yet</span>
+            <!-- Locked banner -->
+            <div v-if="locked" class="rounded-xl border border-danger-100 bg-danger-50 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-start gap-3">
+                    <LockClosedIcon class="w-5 h-5 text-danger-600 shrink-0 mt-0.5" />
+                    <div>
+                        <p class="text-sm font-semibold text-danger-700">Your digital signing is locked</p>
+                        <p class="text-xs text-danger-600">Nothing can be signed with your name{{ lockedAt ? ` (locked ${fmt(lockedAt)})` : '' }}. Verify it's you to unlock it.</p>
+                    </div>
                 </div>
-                <div class="flex-1 rounded-xl border px-4 py-3 flex items-center gap-3"
-                     :class="props.hasPin ? 'border-success-100 bg-success-50' : 'border-warning-100 bg-warning-50'">
-                    <CheckCircleIcon v-if="props.hasPin" class="w-5 h-5 text-success-600 shrink-0" />
-                    <span v-if="props.hasPin" class="text-sm text-success-700 font-medium">Signature PIN set</span>
-                    <span v-else class="text-sm text-warning-700 font-medium">No PIN set yet</span>
+                <AppButton variant="danger" size="sm" :loading="unlocking" @click="unlock">Verify and unlock</AppButton>
+            </div>
+
+            <!-- Status tiles -->
+            <div class="grid grid-cols-2 gap-3">
+                <div class="rounded-xl border px-4 py-3 flex items-center gap-3"
+                     :class="hasSignature ? 'border-success-100 bg-success-50' : 'border-warning-100 bg-warning-50'">
+                    <CheckCircleIcon v-if="hasSignature" class="w-5 h-5 text-success-600 shrink-0" />
+                    <ExclamationTriangleIcon v-else class="w-5 h-5 text-warning-600 shrink-0" />
+                    <span class="text-sm font-medium" :class="hasSignature ? 'text-success-700' : 'text-warning-700'">{{ hasSignature ? 'Signature image saved' : 'No signature image yet' }}</span>
+                </div>
+                <div class="rounded-xl border px-4 py-3 flex items-center gap-3"
+                     :class="hasPin ? 'border-success-100 bg-success-50' : 'border-warning-100 bg-warning-50'">
+                    <CheckCircleIcon v-if="hasPin" class="w-5 h-5 text-success-600 shrink-0" />
+                    <ExclamationTriangleIcon v-else class="w-5 h-5 text-warning-600 shrink-0" />
+                    <span class="text-sm font-medium" :class="hasPin ? 'text-success-700' : 'text-warning-700'">{{ hasPin ? 'Signature PIN set' : 'No PIN set yet' }}</span>
+                </div>
+                <div class="rounded-xl border border-slate-200 bg-white px-4 py-3 flex items-center gap-3">
+                    <ClockIcon class="w-5 h-5 text-slate-400 shrink-0" />
+                    <span class="text-sm text-slate-700">{{ changedAt ? `Last changed ${fmt(changedAt)}` : 'Never changed' }}</span>
+                </div>
+                <div class="rounded-xl border border-slate-200 bg-white px-4 py-3 flex items-center gap-3">
+                    <ShieldCheckIcon class="w-5 h-5 text-indigo-600 shrink-0" />
+                    <span class="text-sm text-slate-700">Changes verified by {{ proofKind === 'mfa' ? 'authenticator app' : 'emailed code' }}</span>
                 </div>
             </div>
 
             <!-- Current Signature Preview -->
-            <AppCard v-if="props.signatureUri">
+            <AppCard v-if="signatureUri">
                 <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-3">Current Signature</p>
                 <div class="bg-slate-50 rounded-lg border border-slate-200 p-4 flex items-center justify-center min-h-[80px]">
-                    <img :src="props.signatureUri" alt="Your signature" class="max-h-20 max-w-xs object-contain" />
+                    <img :src="signatureUri" alt="Your signature" class="max-h-20 max-w-xs object-contain" />
                 </div>
-                <div v-if="!props.hasPin" class="mt-3 rounded-lg bg-indigo-50 border border-indigo-200 px-4 py-3 text-sm text-indigo-800">
-                    Your existing signature is loaded. <strong>Just set your 6-digit PIN below</strong> to activate digital signing — no need to re-upload your signature.
-                </div>
-                <div v-else class="mt-3 rounded-lg bg-success-50 border border-success-100 px-4 py-3 text-sm text-success-700">
-                    Your signature is active. You can update the image anytime using the form below.
+                <div v-if="!hasPin" class="mt-3 rounded-lg bg-indigo-50 border border-indigo-200 px-4 py-3 text-sm text-indigo-800">
+                    Your existing signature is loaded. <strong>Just set your 6-digit PIN below</strong> to activate digital signing.
                 </div>
             </AppCard>
 
-            <!-- Signature Setup Card -->
+            <!-- Change PIN -->
             <AppCard>
-                <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-4">
-                    {{ props.hasSignature ? 'Update Signature' : 'Set Up Signature' }}
+                <div class="flex items-center gap-2 mb-4">
+                    <KeyIcon class="w-4 h-4 text-slate-500" />
+                    <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">{{ hasPin ? 'Change Signature PIN' : 'Set Signature PIN' }}</p>
+                </div>
+                <p class="text-sm text-slate-600 mb-4">
+                    Your 6-digit PIN is asked every time you sign. It is separate from your login password.
+                    <template v-if="hasPin"> We will verify it's you before changing it.</template>
                 </p>
+                <div class="space-y-4">
+                    <AppInput v-if="hasPin && !forgot" v-model="currentPin" :type="showPin ? 'text' : 'password'" maxlength="6" inputmode="numeric"
+                              label="Current PIN" placeholder="6 digits" :error="pinErrors.current_pin" class="tracking-widest" />
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <AppInput v-model="pin" :type="showPin ? 'text' : 'password'" maxlength="6" inputmode="numeric"
+                                  label="New PIN" placeholder="6 digits" :error="pinErrors.pin" class="tracking-widest" />
+                        <AppInput v-model="pinConfirmation" :type="showPin ? 'text' : 'password'" maxlength="6" inputmode="numeric"
+                                  label="Confirm PIN" placeholder="6 digits" class="tracking-widest" />
+                    </div>
+                </div>
+                <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
+                    <label class="flex items-center gap-2 cursor-pointer select-none">
+                        <input type="checkbox" v-model="showPin" class="rounded" />
+                        <span class="text-xs text-slate-500">Show PIN</span>
+                    </label>
+                    <button v-if="hasPin" type="button" class="text-xs font-medium text-indigo-600 hover:text-indigo-700" @click="forgot = !forgot; pinErrors = {}">
+                        {{ forgot ? 'I remember my PIN' : 'I forgot my PIN' }}
+                    </button>
+                </div>
+                <p v-if="forgot" class="mt-2 text-xs text-slate-500">We'll verify it's you by {{ proofKind === 'mfa' ? 'your authenticator app' : 'an emailed code' }} instead of the current PIN.</p>
+                <p v-if="pinErrors._" class="mt-2 text-sm text-danger-600">{{ pinErrors._ }}</p>
+                <div class="mt-4 flex justify-end">
+                    <AppButton @click="savePin" :loading="savingPin" :disabled="savingPin || locked">{{ savingPin ? 'Saving…' : (hasPin ? 'Change PIN' : 'Set PIN') }}</AppButton>
+                </div>
+            </AppCard>
 
-                <!-- Tabs -->
+            <!-- Replace signature -->
+            <AppCard>
+                <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-4">{{ hasSignature ? 'Replace Signature' : 'Set Up Signature' }}</p>
                 <AppTabs :tabs="tabs" :model-value="activeTab" @update:modelValue="selectTab" />
 
                 <div class="pt-4">
-                    <!-- Draw Tab -->
                     <div v-if="activeTab === 'draw'">
                         <p class="text-xs text-slate-500 mb-2">Draw your signature in the box below using your mouse or finger.</p>
                         <div class="border-2 border-dashed border-slate-300 rounded-lg bg-slate-50 relative">
-                            <canvas
-                                ref="canvasRef"
-                                width="560"
-                                height="160"
-                                class="w-full touch-none cursor-crosshair rounded-lg"
-                                @mousedown="startDraw"
-                                @mousemove="draw"
-                                @mouseup="stopDraw"
-                                @mouseleave="stopDraw"
-                                @touchstart="startDraw"
-                                @touchmove="draw"
-                                @touchend="stopDraw"
-                            />
-                            <button v-if="hasDraw"
-                                    @click="clearCanvas"
-                                    class="absolute top-2 right-2 text-slate-400 hover:text-danger-500 transition-colors"
-                                    title="Clear">
+                            <canvas ref="canvasRef" width="560" height="160" class="w-full touch-none cursor-crosshair rounded-lg"
+                                    @mousedown="startDraw" @mousemove="draw" @mouseup="stopDraw" @mouseleave="stopDraw"
+                                    @touchstart="startDraw" @touchmove="draw" @touchend="stopDraw" />
+                            <button v-if="hasDraw" @click="clearCanvas" class="absolute top-2 right-2 text-slate-400 hover:text-danger-500 transition-colors" title="Clear">
                                 <TrashIcon class="w-4 h-4" />
                             </button>
                         </div>
                         <p v-if="!hasDraw" class="text-xs text-slate-400 mt-1 text-center">Sign above</p>
                     </div>
 
-                    <!-- Upload Tab -->
                     <div v-if="activeTab === 'upload'">
-                        <p class="text-xs text-slate-500 mb-2">Upload a PNG image of your signature (transparent background recommended).</p>
-                        <input ref="fileInputRef" type="file" accept="image/png,image/jpeg"
+                        <p class="text-xs text-slate-500 mb-2">Upload a PNG image of your signature, under 500 KB (transparent background recommended).</p>
+                        <input ref="fileInputRef" type="file" accept="image/png"
                                class="block w-full text-sm text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-sm file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100"
                                @change="onFileChange" />
                         <div v-if="uploadPreview" class="mt-3 border border-slate-200 rounded-lg bg-slate-50 p-4 flex items-center justify-center min-h-[80px]">
@@ -253,61 +379,22 @@ async function savePin() {
                     </div>
                 </div>
 
-                <!-- Feedback -->
-                <p v-if="saveError"   class="mt-3 text-sm text-danger-600">{{ saveError }}</p>
-                <p v-if="saveSuccess" class="mt-3 text-sm text-success-600">{{ saveSuccess }}</p>
+                <div v-if="hasPin" class="mt-4 max-w-[12rem]">
+                    <AppInput v-model="sigPin" type="password" maxlength="6" inputmode="numeric" label="Current PIN" placeholder="6 digits"
+                              :error="sigErrors.current_pin" class="tracking-widest" />
+                </div>
+                <p v-if="sigErrors._ || sigErrors.signature_base64" class="mt-3 text-sm text-danger-600">{{ sigErrors._ || sigErrors.signature_base64 }}</p>
 
-                <div class="mt-4 flex justify-end">
-                    <AppButton @click="saveSignature" :loading="saving" :disabled="saving">
-                        {{ saving ? 'Saving…' : 'Save Signature' }}
-                    </AppButton>
+                <div class="mt-4 flex flex-wrap items-center justify-between gap-2">
+                    <button v-if="hasSignature" type="button" class="text-sm font-medium text-danger-600 hover:text-danger-700" @click="removeSignature">Remove image</button>
+                    <span v-else />
+                    <AppButton @click="saveSignature" :loading="saving" :disabled="saving || locked">{{ saving ? 'Saving…' : (hasSignature ? 'Replace Signature' : 'Save Signature') }}</AppButton>
                 </div>
             </AppCard>
 
-            <!-- PIN Setup Card -->
-            <AppCard>
-                <div class="flex items-center gap-2 mb-4">
-                    <KeyIcon class="w-4 h-4 text-slate-500" />
-                    <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                        {{ props.hasPin ? 'Change Signature PIN' : 'Set Signature PIN' }}
-                    </p>
-                </div>
-                <p class="text-sm text-slate-600 mb-4">
-                    Your 6-digit PIN is required each time you digitally sign a document. It is separate from your login password.
-                </p>
-                <div class="grid grid-cols-2 gap-4">
-                    <AppInput v-model="pin"
-                           :type="showPin ? 'text' : 'password'"
-                           maxlength="6"
-                           inputmode="numeric"
-                           pattern="\d*"
-                           placeholder="6 digits"
-                           label="New PIN"
-                           class="tracking-widest" />
-                    <AppInput v-model="pinConfirmation"
-                           :type="showPin ? 'text' : 'password'"
-                           maxlength="6"
-                           inputmode="numeric"
-                           pattern="\d*"
-                           placeholder="6 digits"
-                           label="Confirm PIN"
-                           class="tracking-widest" />
-                </div>
-                <label class="flex items-center gap-2 mt-2 cursor-pointer select-none">
-                    <input type="checkbox" v-model="showPin" class="rounded" />
-                    <span class="text-xs text-slate-500">Show PIN</span>
-                </label>
-
-                <p v-if="pinError"   class="mt-2 text-sm text-danger-600">{{ pinError }}</p>
-                <p v-if="pinSuccess" class="mt-2 text-sm text-success-600">{{ pinSuccess }}</p>
-
-                <div class="mt-4 flex justify-end">
-                    <AppButton @click="savePin" :loading="savingPin" :disabled="savingPin">
-                        {{ savingPin ? 'Saving…' : (props.hasPin ? 'Update PIN' : 'Set PIN') }}
-                    </AppButton>
-                </div>
-            </AppCard>
-
+            <SignatureActivity :activity="activity" />
         </div>
+
+        <SignatureProofModal :show="proofOpen" @close="proofClosed" @verified="proofVerified" />
     </AdminLayout>
 </template>
