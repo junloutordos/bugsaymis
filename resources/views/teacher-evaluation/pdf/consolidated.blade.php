@@ -33,19 +33,3 @@
   @endforeach
 </table>
 <p class="note">Shaded GWA: below {{ number_format(config('teacher_evaluation.low_rating_threshold'), 2) }}. S1–S{{ $n }} are the rating sections of the CID-17 form.</p>
-
-@if (! empty($d['annex']))
-  <pagebreak />
-  <div class="title">ANNEX — STUDENT COMMENTS</div>
-  <div class="subtitle">{{ $d['period']['name'] }}@if($d['period']['school_year']) · SY {{ $d['period']['school_year'] }}@endif · anonymous, in random order</div>
-  @foreach ($d['annex'] as $u)
-    <table class="grid" style="margin-top:8pt;"><tr class="band"><td>{{ strtoupper($u['name']) }}</td></tr></table>
-    @foreach ($u['rows'] as $r)
-      <div style="margin-top:8pt;">
-        <div class="teacher-head">{{ $r['teacher'] }} — {{ $r['subject'] }}</div>
-        <p class="muted small" style="margin-bottom:5pt;">Grade {{ $r['grade_level'] }} · {{ $r['respondents'] }} respondents</p>
-        @include('teacher-evaluation.pdf.partials.comments', ['comments' => $r['comments'], 'withheld' => $r['withheld']])
-      </div>
-    @endforeach
-  @endforeach
-@endif
