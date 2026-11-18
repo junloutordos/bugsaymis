@@ -12,6 +12,7 @@ use App\Models\HomeroomAttendance\AdmissionSlipRequest;
 use App\Models\HomeroomAttendance\AdmissionSlip;
 use App\Models\HomeroomAttendance\AttendanceCutExemption;
 use App\Models\HomeroomAttendance\AttendanceRecord;
+use App\Models\HomeroomAttendance\ActivityRecord;
 use App\Models\HomeroomAttendance\FlagAttendanceRecord;
 use App\Models\Registrar\StudentEnrollment;
 use App\Models\Student;
@@ -200,6 +201,7 @@ class AdmissionSlipService
             ->concat($this->pendingSuspectedCuttingInstances($scope, $studentId))
             ->concat($this->pendingSubjectOnly($scope, $studentId))
             ->concat($this->pendingFlag($sectionIds, $studentId, $homeroom))
+            ->concat($this->pendingActivity($sectionIds, $studentId, $homeroom))
             ->sortByDesc('date')
             ->values();
     }
@@ -284,6 +286,77 @@ class AdmissionSlipService
     }
 
     /**
+     * Activity absences not yet resolved — one item per student and date (an adviser's second activity the same
+     * day rides on the same slip). Only activities from AdmissionSlip::ACTIVITY_SLIPS_FROM onward, and only a
+     * student who was ON the activity's roster (a record exists) yet missed a session the activity actually held.
+     * A whole-day homeroom absence the same day covers it (AdmissionSlip::wholeDayCoversActivity).
+     *
+     * @param array<int> $sectionIds
+     * @param Collection<int, array> $homeroom the whole-day homeroom items already pending
+     */
+    private function pendingActivity(array $sectionIds, ?int $studentId, Collection $homeroom): Collection
+    {
+        $coveringTypes = $homeroom->groupBy(fn ($h) => $h['student_id'].'|'.$h['date'])
+            ->map(fn (Collection $g) => $g->pluck('infraction_type')->all());
+
+        return ActivityRecord::query()
+            ->where('excused_status', 'n_a')
+            ->where(fn ($q) => $q->where('am_status', 'absent')->orWhere('pm_status', 'absent'))
+            ->when($studentId, fn ($q) => $q->where('student_id', $studentId))
+            ->whereHas('activityLog', fn ($q) => $q
+                ->whereIn('section_id', $sectionIds)
+                ->where('activity_date', '>=', AdmissionSlip::ACTIVITY_SLIPS_FROM))
+            ->with(['activityLog', 'student'])
+            ->get()
+            ->filter(fn (ActivityRecord $r) => $r->missedSessions() > 0)
+            ->reject(function (ActivityRecord $r) use ($coveringTypes) {
+                $date = $r->activityLog->activity_date->toDateString();
+
+                return collect($coveringTypes->get($r->student_id.'|'.$date, []))
+                    ->contains(fn ($type) => AdmissionSlip::wholeDayCoversActivity($type));
+            })
+            ->groupBy(fn (ActivityRecord $r) => $r->student_id.'|'.$r->activityLog->activity_date->toDateString().'|'.$r->activityLog->section_id)
+            ->map(function (Collection $group) {
+                $first = $group->sortBy('id')->first();
+
+                return [
+                    'item_key' => 'activity:'.$first->id,
+                    'type' => 'activity',
+                    'reference_id' => $first->id,
+                    'student_id' => $first->student_id,
+                    'section_id' => (int) $first->activityLog->section_id,
+                    'student_name' => $this->studentName($first->student),
+                    'date' => $first->activityLog->activity_date->toDateString(),
+                    'infraction_type' => 'activity_absence',
+                    'subjects' => $group->map(fn ($r) => 'Activity: '.$r->activityLog->title)->unique()->values()->all(),
+                ];
+            })
+            ->values();
+    }
+
+    /**
+     * An Activity record saved AFTER the same day's covering slip was issued (a whole-day absence slip, or an
+     * activity slip for another activity that day): stamp it with that slip, so it neither reappears in the queue
+     * nor needs a second slip.
+     */
+    public function linkActivityToExistingSlip(ActivityRecord $record, string $date): void
+    {
+        if ($record->excused_status !== 'n_a' || $record->missedSessions($record->activityLog) === 0) {
+            return;
+        }
+
+        $slip = AdmissionSlip::where('student_id', $record->student_id)
+            ->where('infraction_date', $date)
+            ->whereIn('infraction_type', ['absence', 'activity_absence'])
+            ->latest('id')
+            ->first();
+
+        if ($slip) {
+            $record->update(['excused_status' => $slip->excused_status, 'admission_slip_id' => $slip->id]);
+        }
+    }
+
+    /**
      * A Flag record saved AFTER the same day's covering whole-day slip was issued: stamp it with that slip
      * (same Excused/Unexcused), so it neither reappears in the queue nor needs a second slip.
      */
@@ -335,7 +408,7 @@ class AdmissionSlipService
             ->select('car.id as class_record_attendance_record_id', 'crs.student_id', 'cad.date', 'cr.subject_name', 'had.section_id as source_section_id')
             ->distinct();
 
-        $rows = AttendanceCutExemption::excludeFrom($rows)->get();
+        $rows = ActivityRecord::excludeAttended(AttendanceCutExemption::excludeFrom($rows))->get();
 
         return $this->mapCuttingRows($rows, 'cutting_suspected', $scope);
     }
@@ -455,6 +528,17 @@ class AdmissionSlipService
             return collect();
         }
 
+        if ($type === 'activity_absence') {
+            $records = $this->activityAbsenceRecords($data['student_id'], $data['section_id'], $data['infraction_date']);
+
+            abort_if($records->isEmpty(), 422, 'This activity absence has already been resolved.');
+
+            ActivityRecord::whereIn('id', $records->pluck('id'))->update($stamp);
+
+            // Activity attendance has no subject teachers: the slip is signed by the office heads and the adviser only.
+            return collect();
+        }
+
         if (in_array($type, ['cut_class', 'cutting_suspected', 'subject_absence', 'subject_tardy'], true)) {
             $subjectStatus = match ($type) {
                 'cut_class' => 'cut_class',
@@ -513,7 +597,32 @@ class AdmissionSlipService
                 ->whereIn('event_type', $coveredEvents))
             ->update($stamp);
 
+        // A whole-day absence also covers the same day's activity absences (see wholeDayCoversActivity).
+        if (AdmissionSlip::wholeDayCoversActivity($type)) {
+            $covered = $this->activityAbsenceRecords($data['student_id'], $data['section_id'], $data['infraction_date']);
+            if ($covered->isNotEmpty()) {
+                ActivityRecord::whereIn('id', $covered->pluck('id'))->update($stamp);
+            }
+        }
+
         return $rows;
+    }
+
+    /**
+     * The unresolved activity records for one student on one date that actually missed a held session.
+     *
+     * @return Collection<int, ActivityRecord>
+     */
+    private function activityAbsenceRecords(int $studentId, int $sectionId, string $date): Collection
+    {
+        return ActivityRecord::query()
+            ->where('student_id', $studentId)
+            ->where('excused_status', 'n_a')
+            ->whereHas('activityLog', fn ($q) => $q->where('section_id', $sectionId)->where('activity_date', $date))
+            ->with('activityLog')
+            ->get()
+            ->filter(fn (ActivityRecord $r) => $r->missedSessions() > 0)
+            ->values();
     }
 
     // ── Close without issuing a slip ───────────────────────────────────────────
@@ -610,7 +719,7 @@ class AdmissionSlipService
             $locked = AdmissionSlipClosure::lockForUpdate()->findOrFail($closure->id);
             abort_if($locked->reopened_at !== null, 422, 'This closure was already reopened.');
 
-            foreach ([AttendanceRecord::class, FlagAttendanceRecord::class, ClassRecordAttendanceRecord::class] as $model) {
+            foreach ([AttendanceRecord::class, FlagAttendanceRecord::class, ActivityRecord::class, ClassRecordAttendanceRecord::class] as $model) {
                 $model::where('admission_slip_closure_id', $locked->id)
                     ->whereNull('admission_slip_id')
                     ->update(['excused_status' => 'n_a', 'admission_slip_closure_id' => null]);
@@ -674,6 +783,10 @@ class AdmissionSlipService
             if (empty($data['offense_count'])) {
                 if ($data['infraction_type'] === 'flag_ceremony_absence' || $data['infraction_type'] === 'flag_retreat_absence') {
                     $slip->update(['offense_count' => 1]);
+                } elseif ($data['infraction_type'] === 'activity_absence') {
+                    // One count per missed AM/PM session across the day's activities.
+                    $slip->update(['offense_count' => max(1, ActivityRecord::where('admission_slip_id', $slip->id)->with('activityLog')->get()
+                        ->sum(fn (ActivityRecord $r) => $r->missedSessions()))]);
                 } elseif (in_array($data['infraction_type'], ['cut_class', 'cutting_suspected', 'subject_absence'], true)) {
                     // One slip covers every subject of the incident, so the default count is the number of classes.
                     $slip->update(['offense_count' => $rows->pluck('subject_name')->unique()->count()]);
@@ -770,7 +883,7 @@ class AdmissionSlipService
     /** @return array<int, class-string> the attendance models an issued slip stamps */
     private function stampedModels(): array
     {
-        return [AttendanceRecord::class, FlagAttendanceRecord::class, ClassRecordAttendanceRecord::class];
+        return [AttendanceRecord::class, FlagAttendanceRecord::class, ActivityRecord::class, ClassRecordAttendanceRecord::class];
     }
 
     /**

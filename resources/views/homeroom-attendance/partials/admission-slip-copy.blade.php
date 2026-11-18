@@ -71,13 +71,13 @@
       </td>
       <td class="col-subjects">
         <div class="box-label">Subject/s:</div>
-        @if ($slip->flag_event_label)
-          <div class="offense-row">{{ $slip->flag_event_label }}</div>
+        @if ($slip->event_label)
+          <div class="offense-row">{{ $slip->event_label }}</div>
         @endif
         @forelse ($subjects->pluck('subject_name')->unique() as $name)
           <div class="offense-row">{{ $name }}</div>
         @empty
-          @unless ($slip->flag_event_label)
+          @unless ($slip->event_label)
             <div class="offense-row">—</div>
           @endunless
         @endforelse

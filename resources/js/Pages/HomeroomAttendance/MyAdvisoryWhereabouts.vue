@@ -108,6 +108,11 @@ const counts = computed(() => {
               <td class="px-4 py-3">
                 <span v-if="s.homeroom" class="inline-flex rounded-full px-2 py-0.5 text-xs ring-1" :class="chip(s.homeroom.status)">{{ label(s.homeroom.status) }}</span>
                 <span v-else class="text-slate-400">Not logged</span>
+                <div v-if="s.events?.length" class="mt-1 flex flex-wrap gap-1">
+                  <span v-for="(e, i) in s.events" :key="i" class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] ring-1" :class="chip(e.status)">
+                    {{ e.label }} · {{ label(e.status) }}<span v-if="e.detail" class="opacity-70">&nbsp;({{ e.detail }})</span>
+                  </span>
+                </div>
               </td>
               <td class="px-4 py-3">
                 <div class="flex flex-wrap gap-1.5">

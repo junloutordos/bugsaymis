@@ -17,6 +17,7 @@ class ActivityLog extends Model
         'title',
         'activity_date',
         'is_off_campus',
+        'ams_activity_id',
         'session',
         'created_by',
         'updated_by',

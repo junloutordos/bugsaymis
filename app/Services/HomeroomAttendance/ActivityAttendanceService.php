@@ -16,8 +16,12 @@ class ActivityAttendanceService
 {
     private const MIRROR_REMARK = 'Auto-derived from activity: ';
 
-    public function __construct(private RosterService $roster, private QuarterService $quarters)
-    {
+    public function __construct(
+        private RosterService $roster,
+        private QuarterService $quarters,
+        private AdmissionSlipService $slips,
+        private SubjectAttendanceSyncService $subjectSync,
+    ) {
     }
 
     /**
@@ -56,6 +60,7 @@ class ActivityAttendanceService
                     'am'      => $log->heldSession('am') ? $record->am_status : null,
                     'pm'      => $log->heldSession('pm') ? $record->pm_status : null,
                     'remarks' => $record->remarks,
+                    'excused' => $record->excused_status,
                 ] : null;
                 if ($record) {
                     foreach (['am', 'pm'] as $half) {
@@ -99,9 +104,16 @@ class ActivityAttendanceService
         int $userId,
         array $rows,
         string $session = 'whole',
+        ?int $amsActivityId = null,
     ): ActivityLog {
-        return DB::transaction(function () use ($sectionId, $schoolYearId, $title, $activityDate, $isOffCampus, $userId, $rows, $session) {
+        return DB::transaction(function () use ($sectionId, $schoolYearId, $title, $activityDate, $isOffCampus, $userId, $rows, $session, $amsActivityId) {
             $this->assertMonthOpen($sectionId, $activityDate);
+
+            abort_if(
+                $amsActivityId && ActivityLog::where('section_id', $sectionId)->where('activity_date', $activityDate)->where('ams_activity_id', $amsActivityId)->exists(),
+                422,
+                'This AMS activity is already logged for that section and day.',
+            );
 
             $log = ActivityLog::create([
                 'section_id'    => $sectionId,
@@ -109,11 +121,13 @@ class ActivityAttendanceService
                 'activity_date' => $activityDate,
                 'is_off_campus' => $isOffCampus,
                 'session'       => $session,
+                'ams_activity_id' => $amsActivityId,
                 'created_by'    => $userId,
             ]);
 
             $this->writeRecords($log, $rows);
             $this->mirrorToDaily($log->load('records'), $schoolYearId, $userId);
+            $this->linkToExistingSlips($log->load('records'));
 
             return $log->load('records.student');
         });
@@ -142,6 +156,9 @@ class ActivityAttendanceService
             $this->assertMonthOpen($log->section_id, $oldDate);
             $this->assertMonthOpen($log->section_id, $activityDate);
 
+            $keep = collect($rows)->filter(fn ($r) => $r['included'] ?? true);
+            $this->assertResolvedUntouched($log, $keep, $activityDate, $session);
+
             $this->removeMirror($log->section_id, $oldDate, $oldTitle);
 
             $log->update([
@@ -152,7 +169,6 @@ class ActivityAttendanceService
                 'updated_by'    => $userId,
             ]);
 
-            $keep = collect($rows)->filter(fn ($r) => $r['included'] ?? true);
             $log->records()->whereNotIn('student_id', $keep->pluck('student_id'))->delete();
             foreach ($keep as $row) {
                 ActivityRecord::updateOrCreate(
@@ -166,6 +182,7 @@ class ActivityAttendanceService
             }
 
             $this->mirrorToDaily($log->load('records'), $schoolYearId, $userId);
+            $this->linkToExistingSlips($log->load('records'));
 
             return $log->load('records.student');
         });
@@ -176,6 +193,11 @@ class ActivityAttendanceService
         DB::transaction(function () use ($log) {
             $date = $log->activity_date->toDateString();
             $this->assertMonthOpen($log->section_id, $date);
+            abort_if(
+                $log->records()->where('excused_status', '!=', 'n_a')->exists(),
+                422,
+                'A Class Admission Slip was already issued for a student in this activity, so it can no longer be deleted.',
+            );
             $this->removeMirror($log->section_id, $date, $log->title);
             $log->delete();   // records cascade
         });
@@ -195,18 +217,24 @@ class ActivityAttendanceService
     }
 
     /**
-     * A whole-day activity is the operative record for that date when no
-     * regular Daily Attendance was taken (e.g. an all-day/off-campus event) —
-     * mirror each student's derived whole-day status into
-     * homeroom_attendance_records so the monthly report sees it, without
-     * overwriting a Daily entry that already exists for that day. Half-day
-     * activities never mirror: students are still expected in class for the
-     * other half, so Daily Attendance is taken as normal.
+     * A whole-day activity that covers the WHOLE section is the operative record for that date when no regular
+     * Daily Attendance was taken (e.g. an all-day/off-campus event) — mirror each student's derived whole-day
+     * status into homeroom_attendance_records so the monthly report sees it, and push it into the subject Class
+     * Records like any other Daily save, without overwriting a Daily entry that already exists for that day.
+     *
+     * Half-day activities never mirror (students are still expected in class for the other half), and neither
+     * does an activity that only some of the section joined: the rest were in class, so the adviser takes Daily
+     * Attendance as normal instead of finding the day pre-filled with students nobody counted.
      */
     private function mirrorToDaily(ActivityLog $log, int $schoolYearId, int $userId): void
     {
         $date = $log->activity_date->toDateString();
         if ($log->session !== 'whole' || AttendanceDate::where('section_id', $log->section_id)->where('date', $date)->exists()) {
+            return;
+        }
+
+        $rosterIds = $this->roster->studentsForSection($log->section_id, $schoolYearId)->pluck('id');
+        if ($rosterIds->isEmpty() || $rosterIds->diff($log->records->pluck('student_id'))->isNotEmpty()) {
             return;
         }
 
@@ -224,7 +252,48 @@ class ActivityAttendanceService
                 'status'                      => $record->whole_day_status,
                 'remarks'                     => self::MIRROR_REMARK.$log->title,
             ]);
+
+            $this->subjectSync->syncForStudent($record->student_id, $date, $record->whole_day_status);
         }
+    }
+
+    /**
+     * An absence logged AFTER the same day's covering slip was issued rides on that slip (same Excused/Unexcused),
+     * so it never needs a second one.
+     */
+    private function linkToExistingSlips(ActivityLog $log): void
+    {
+        $date = $log->activity_date->toDateString();
+        foreach ($log->records as $record) {
+            $record->setRelation('activityLog', $log);
+            $this->slips->linkActivityToExistingSlip($record, $date);
+        }
+    }
+
+    /**
+     * A record a Class Admission Slip already resolved is read-only: changing its sessions, moving the activity
+     * to another day/session, or dropping the student would leave the slip pointing at an absence that no longer
+     * exists. Void the slip first.
+     *
+     * @param  \Illuminate\Support\Collection<int, array>  $keep  the rows that stay on the activity
+     */
+    private function assertResolvedUntouched(ActivityLog $log, $keep, string $newDate, string $newSession): void
+    {
+        $resolved = $log->records()->where('excused_status', '!=', 'n_a')->get();
+        if ($resolved->isEmpty()) {
+            return;
+        }
+
+        $kept = $keep->keyBy(fn ($r) => (int) $r['student_id']);
+        $blocked = $newDate !== $log->activity_date->toDateString()
+            || $newSession !== $log->session
+            || $resolved->contains(function ($record) use ($kept) {
+                $row = $kept->get($record->student_id);
+
+                return ! $row || $row['am_status'] !== $record->am_status || $row['pm_status'] !== $record->pm_status;
+            });
+
+        abort_if($blocked, 422, 'A Class Admission Slip was already issued for a student in this activity, so that student\'s attendance, the date and the session can no longer be changed. Void the slip first.');
     }
 
     /**

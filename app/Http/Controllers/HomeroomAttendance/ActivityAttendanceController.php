@@ -5,7 +5,9 @@ namespace App\Http\Controllers\HomeroomAttendance;
 use App\Http\Controllers\Controller;
 use App\Models\FacultyLoading\Section;
 use App\Models\HomeroomAttendance\ActivityLog;
+use App\Models\AMS\Activity as AmsActivity;
 use App\Services\HomeroomAttendance\ActivityAttendanceService;
+use App\Services\HomeroomAttendance\ActivitySourceService;
 use App\Services\HomeroomAttendance\RosterService;
 use App\Http\Controllers\HomeroomAttendance\Concerns\ResolvesGridContext;
 use App\Services\HomeroomAttendance\QuarterAttendancePdfService;
@@ -24,6 +26,7 @@ class ActivityAttendanceController extends Controller
     public function __construct(
         private RosterService $roster,
         private ActivityAttendanceService $activity,
+        private ActivitySourceService $sources,
         private QuarterAttendancePdfService $pdf,
     ) {
     }
@@ -128,6 +131,36 @@ class ActivityAttendanceController extends Controller
         ]);
     }
 
+    // ── GET /homeroom-attendance/activities/sources ────────────────────────────
+
+    /** AMS activities and published day adjustments the adviser can start this day's log from. */
+    public function sources(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'section' => ['required', 'integer'],
+            'date'    => ['required', 'date'],
+        ]);
+        [, $sy, $section] = $this->sectionContext((int) $data['section']);
+
+        return response()->json($this->sources->options($section, $sy->id, Carbon::parse($data['date'])->toDateString()));
+    }
+
+    // ── GET /homeroom-attendance/activities/prefill ────────────────────────────
+
+    public function prefill(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'section'         => ['required', 'integer'],
+            'date'            => ['required', 'date'],
+            'ams_activity_id' => ['required', 'integer', 'exists:ams_activities,id'],
+        ]);
+        [, $sy, $section] = $this->sectionContext((int) $data['section']);
+
+        return response()->json($this->sources->prefillFromAms(
+            $section, $sy->id, AmsActivity::findOrFail($data['ams_activity_id']), Carbon::parse($data['date'])->toDateString(),
+        ));
+    }
+
     // ── POST /homeroom-attendance/activities ───────────────────────────────────
 
     public function store(Request $request)
@@ -142,8 +175,10 @@ class ActivityAttendanceController extends Controller
             'activity_date'            => ['required', 'date'],
             'is_off_campus'            => ['sometimes', 'boolean'],
             'session'                  => ['sometimes', 'in:whole,am,pm'],
+            'ams_activity_id'          => ['nullable', 'integer', 'exists:ams_activities,id'],
             'rows'                      => ['required', 'array', 'min:1'],
             'rows.*.student_id'        => ['required', 'integer'],
+            'rows.*.included'          => ['sometimes', 'boolean'],
             'rows.*.am_status'         => ['required', 'in:present,absent'],
             'rows.*.pm_status'         => ['required', 'in:present,absent'],
             'rows.*.remarks'           => ['nullable', 'string', 'max:255'],
@@ -155,6 +190,10 @@ class ActivityAttendanceController extends Controller
             'You do not have access to that section.',
         );
 
+        // A student unticked on the form (e.g. not on the AMS Special Order) was in class: no record for them.
+        $rows = array_values(array_filter($data['rows'], fn ($r) => $r['included'] ?? true));
+        abort_if($rows === [], 422, 'Mark at least one student for this activity.');
+
         $this->activity->record(
             (int) $data['section_id'],
             $sy->id,
@@ -162,8 +201,9 @@ class ActivityAttendanceController extends Controller
             $data['activity_date'],
             $data['is_off_campus'] ?? false,
             $user->id,
-            $this->rosterRows($data['rows'], (int) $data['section_id'], $sy->id),
+            $this->rosterRows($rows, (int) $data['section_id'], $sy->id),
             $data['session'] ?? 'whole',
+            $data['ams_activity_id'] ?? null,
         );
 
         return redirect()

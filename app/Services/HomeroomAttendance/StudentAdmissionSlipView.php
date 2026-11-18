@@ -20,6 +20,7 @@ class StudentAdmissionSlipView
         'flag_ceremony_tardy' => 'Tardy to Flag Ceremony',
         'flag_retreat_absence' => 'Absent from Flag Retreat',
         'flag_retreat_tardy' => 'Tardy to Flag Retreat',
+        'activity_absence' => 'Absent from an activity',
     ];
 
     public function __construct(private AdmissionSlipService $slips)

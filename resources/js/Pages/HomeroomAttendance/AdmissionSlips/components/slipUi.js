@@ -30,7 +30,7 @@ export function initials(name) {
 
 // Tailwind classes per infraction type (kept literal so they survive purging).
 export function typeClasses(type) {
-  if (String(type).startsWith('flag_')) return 'bg-blue-50 text-blue-700 ring-blue-600/15'
+  if (String(type).startsWith('flag_') || type === 'activity_absence') return 'bg-blue-50 text-blue-700 ring-blue-600/15'
   return ({
     absence: 'bg-red-50 text-red-700 ring-red-600/15',
     subject_absence: 'bg-red-50 text-red-700 ring-red-600/15',
@@ -48,6 +48,7 @@ export function sourceHint(item) {
   if (item.infraction_type === 'cutting_suspected') return 'Detected: absent in class, present in homeroom'
   if (item.type === 'subject_only') return 'Subject teacher mark, no homeroom record'
   if (item.type === 'flag') return 'Marked by the adviser on Flag attendance'
+  if (item.type === 'activity') return 'Marked by the adviser on Activity attendance'
   return null
 }
 
