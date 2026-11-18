@@ -19,6 +19,7 @@ class TeacherEvaluationReleaseController extends Controller
             'all' => 'sometimes|boolean',
             'result_ids' => 'required_without:all|array|min:1',
             'result_ids.*' => 'integer',
+            'pin' => 'required|string',
         ]);
 
         $ids = $request->boolean('all')
@@ -26,7 +27,7 @@ class TeacherEvaluationReleaseController extends Controller
             : $data['result_ids'];
 
         try {
-            return response()->json($this->release->release($period, $ids, $request->user()));
+            return response()->json($this->release->release($period, $ids, $request->user(), $data['pin']));
         } catch (\DomainException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }

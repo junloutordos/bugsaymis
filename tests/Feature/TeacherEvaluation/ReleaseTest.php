@@ -50,9 +50,9 @@ class ReleaseTest extends TestCase
         Bus::fake();
         $ganzon = $this->resultOf('Mary Ann Ganzon');
         $ganzon->update(['remarks_positive' => 'Clear.', 'remarks_status' => 'approved']);
-        $by = $this->by();
+        [$by, $pin] = $this->readyChief();
 
-        $out = app(ReleaseService::class)->release($this->period, Result::pluck('id')->all(), $by);
+        $out = app(ReleaseService::class)->release($this->period, Result::pluck('id')->all(), $by, $pin);
 
         $this->assertSame(2, $out['released']);
         $this->assertSame([], $out['blocked']);
@@ -67,20 +67,20 @@ class ReleaseTest extends TestCase
         $svc = app(ReleaseService::class);
         $ganzon = $this->resultOf('Mary Ann Ganzon');
 
-        $out = $svc->release($this->period, [$ganzon->id], $this->by());
+        $out = $this->releaseSigned($this->period, [$ganzon->id]);
         $this->assertSame(0, $out['released']);
         $this->assertArrayHasKey($ganzon->id, $out['blocked']);
         $this->assertNull($ganzon->fresh()->released_at);
 
         $ganzon->update(['remarks_positive' => 'Clear.', 'remarks_status' => 'approved']);
-        $this->assertSame(1, $svc->release($this->period, [$ganzon->id], $this->by())['released']);
+        $this->assertSame(1, $this->releaseSigned($this->period, [$ganzon->id])['released']);
     }
 
     public function test_a_result_with_no_visible_comments_needs_no_remarks(): void
     {
         Bus::fake();
 
-        $out = app(ReleaseService::class)->release($this->period, [$this->resultOf('Darrell Abando')->id], $this->by());
+        $out = $this->releaseSigned($this->period, [$this->resultOf('Darrell Abando')->id]);
 
         $this->assertSame(1, $out['released']);
     }
@@ -90,7 +90,7 @@ class ReleaseTest extends TestCase
         $this->period->update(['status' => 'closed']);
 
         $this->expectException(\DomainException::class);
-        app(ReleaseService::class)->release($this->period, [$this->resultOf('Darrell Abando')->id], $this->by());
+        $this->releaseSigned($this->period, [$this->resultOf('Darrell Abando')->id]);
     }
 
     public function test_results_of_another_period_cannot_be_released_through_this_one(): void
@@ -101,7 +101,7 @@ class ReleaseTest extends TestCase
             'name' => 'Other', 'status' => 'finalized',
         ]);
 
-        $out = app(ReleaseService::class)->release($other, [$this->resultOf('Darrell Abando')->id], $this->by());
+        $out = $this->releaseSigned($other, [$this->resultOf('Darrell Abando')->id]);
 
         $this->assertSame(0, $out['released']);
     }
@@ -112,8 +112,8 @@ class ReleaseTest extends TestCase
         $abando = $this->resultOf('Darrell Abando');
         $svc = app(ReleaseService::class);
 
-        $svc->release($this->period, [$abando->id], $this->by());
-        $svc->release($this->period, [$abando->id], $this->by());
+        $this->releaseSigned($this->period, [$abando->id]);
+        $this->releaseSigned($this->period, [$abando->id]);
 
         $this->assertSame(2, $abando->fresh()->release_version);
         Bus::assertDispatchedTimes(SendTeacherEvaluationRelease::class, 2);
@@ -159,15 +159,16 @@ class ReleaseTest extends TestCase
     public function test_release_endpoint_requires_permission_audits_and_reports_blocked_results(): void
     {
         Bus::fake();
-        $cid = $this->viewerWith(['cid.teacher-eval.manage']);
+        [$cid, $pin] = $this->readyChief();
         $ganzon = $this->resultOf('Mary Ann Ganzon');
         $url = route('cid.teacher-evaluations.release', $this->period);
 
         $this->actingAs($this->viewerWith([]))->postJson($url, ['all' => true])->assertForbidden();
 
-        $this->actingAs($cid)->postJson($url, ['all' => true])
+        $this->actingAs($cid)->postJson($url, ['all' => true, 'pin' => $pin])
             ->assertOk()->assertJsonPath('released', 1)->assertJsonPath("blocked.{$ganzon->id}", fn ($v) => is_string($v));
         $this->assertTrue(AuditLog::where('action', 'teacher_eval.release')->exists());
+        $this->assertTrue(AuditLog::where('action', 'teacher_eval.release.signed')->exists());
     }
 
     public function test_release_endpoint_validates_the_selection(): void

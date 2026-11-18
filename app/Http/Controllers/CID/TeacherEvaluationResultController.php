@@ -26,7 +26,7 @@ class TeacherEvaluationResultController extends Controller
         private RemarksService $remarks,
     ) {}
 
-    public function index(Period $period): JsonResponse
+    public function index(Request $request, Period $period): JsonResponse
     {
         $low = (float) config('teacher_evaluation.low_rating_threshold');
         $min = (int) config('teacher_evaluation.min_respondents_for_comments');
@@ -52,7 +52,13 @@ class TeacherEvaluationResultController extends Controller
                 'release_version' => (int) $r->release_version,
             ])->all();
 
-        return response()->json(['results' => $results]);
+        $signing = app(\App\Services\TeacherEvaluation\ReleaseSigningService::class);
+
+        return response()->json([
+            'results' => $results,
+            'signing' => $signing->readiness($request->user()),
+            'can_release' => $signing->canSign($request->user()),
+        ]);
     }
 
     public function show(Period $period, Result $result): JsonResponse

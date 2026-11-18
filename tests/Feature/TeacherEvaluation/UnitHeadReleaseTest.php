@@ -126,7 +126,7 @@ class UnitHeadReleaseTest extends TestCase
         Bus::fake();
         [$period, , $headA, $headB] = $this->twoUnits();
 
-        app(ReleaseService::class)->release($period, Result::pluck('id')->all(), $this->employee());
+        $this->releaseSigned($period, Result::pluck('id')->all());
 
         Bus::assertDispatchedTimes(SendUnitHeadEvaluationRelease::class, 2);
         Bus::assertDispatched(SendUnitHeadEvaluationRelease::class, fn ($j) => $j->headId === $headA->id);
@@ -279,8 +279,8 @@ class UnitHeadReleaseTest extends TestCase
         [$period, [$t1, $t2], $headA] = $this->twoUnits();
         $svc = app(ReleaseService::class);
 
-        $svc->release($period, [Result::where('teacher_id', $t1->id)->value('id')], $this->employee());
-        $svc->release($period, [Result::where('teacher_id', $t2->id)->value('id')], $this->employee());
+        $this->releaseSigned($period, [Result::where('teacher_id', $t1->id)->value('id')]);
+        $this->releaseSigned($period, [Result::where('teacher_id', $t2->id)->value('id')]);
 
         $rows = Delivery::where('recipient_id', $headA->id)->where('kind', 'unit_head')->orderBy('version')->get();
         $this->assertSame([1, 2], $rows->pluck('version')->all());

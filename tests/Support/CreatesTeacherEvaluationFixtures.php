@@ -22,6 +22,7 @@ use App\Services\TeacherEvaluation\FollowUpService;
 use App\Services\TeacherEvaluation\PeriodService;
 use App\Services\TeacherEvaluation\StudentEvaluationService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 trait CreatesTeacherEvaluationFixtures
 {
@@ -197,5 +198,26 @@ trait CreatesTeacherEvaluationFixtures
         }
 
         return [$period, $teachers, $auh];
+    }
+
+    /** A CID Chief with a signature PIN and image (fake S3), the only user who may sign a release. Returns [user, pin]. */
+    protected function readyChief(): array
+    {
+        Storage::fake('s3');
+        $chief = $this->userWithRole('CID Chief', ['cid.teacher-eval.manage']);
+        $path = 'signatures/'.$chief->id.'.png';
+        Storage::disk('s3')->put($path, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='));
+        app(\App\Services\DigitalSignatureService::class)->setPin($chief, '123456');
+        $chief->forceFill(['electronic_signature' => $path])->save();
+
+        return [$chief, '123456'];
+    }
+
+    /** Release results the way production does: signed with the CID Chief's PIN. */
+    protected function releaseSigned(Period $period, array $ids, ?User $by = null): array
+    {
+        [$chief, $pin] = $this->readyChief();
+
+        return app(\App\Services\TeacherEvaluation\ReleaseService::class)->release($period, $ids, $by ?? $chief, $pin);
     }
 }

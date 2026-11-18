@@ -45,7 +45,7 @@ class ReviewFixesTest extends TestCase
     private function releaseAll(): void
     {
         Bus::fake();
-        app(ReleaseService::class)->release($this->period, Result::pluck('id')->all(), $this->employee());
+        $this->releaseSigned($this->period, Result::pluck('id')->all());
     }
 
     public function test_a_small_class_with_comments_is_releasable_without_remarks_and_never_drafts(): void
@@ -123,7 +123,7 @@ class ReviewFixesTest extends TestCase
 
         // A re-release publishes the edits.
         $remarks->approve($ganzon->fresh());
-        app(ReleaseService::class)->release($this->period, [$ganzon->id], $this->employee());
+        $this->releaseSigned($this->period, [$ganzon->id]);
         $again = $svc->resultSheetData($ganzon->fresh(), true);
         $this->assertNotContains('Funny', $again['comments']['strengths']);
         $this->assertSame('Remarks v2', $again['remarks']['positive']);

@@ -33,13 +33,13 @@ class ConferenceTest extends TestCase
         $this->finalizePeriod($period);
         $svc = app(ReleaseService::class);
 
-        $svc->release($period, Result::pluck('id')->all(), $this->employee());
+        $this->releaseSigned($period, Result::pluck('id')->all());
         $this->assertSame(1, Conference::count());
         $this->assertSame(1, ImprovementPlan::count());
         $this->assertSame('to_schedule', Conference::first()->status);
 
         Conference::first()->update(['status' => 'scheduled', 'venue' => 'CID Office']);
-        $svc->release($period, Result::pluck('id')->all(), $this->employee());
+        $this->releaseSigned($period, Result::pluck('id')->all());
 
         $this->assertSame(1, Conference::count());
         $this->assertSame('scheduled', Conference::first()->status);

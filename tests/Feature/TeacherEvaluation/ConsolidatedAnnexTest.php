@@ -88,7 +88,7 @@ class ConsolidatedAnnexTest extends TestCase
         Queue::fake();
         $result = $this->resultOf('Mary Ann Ganzon');
         $result->update(['remarks_status' => 'approved', 'remarks_positive' => 'Clear.', 'remarks_suggestions' => 'Icebreakers.']);
-        app(ReleaseService::class)->release($this->period, [$result->id], $this->employee());
+        $this->releaseSigned($this->period, [$result->id]);
 
         $mod = app(ModerationService::class);
         $handle = collect($mod->comments($result->fresh())['strengths'])->firstWhere('text', 'Helpful')['handle'];
@@ -110,7 +110,7 @@ class ConsolidatedAnnexTest extends TestCase
 
         $result = $this->resultOf('Mary Ann Ganzon');
         $result->update(['remarks_status' => 'approved', 'remarks_positive' => 'Clear.', 'remarks_suggestions' => 'Icebreakers.']);
-        app(ReleaseService::class)->release($this->period, [$result->id], $this->employee());
+        $this->releaseSigned($this->period, [$result->id]);
 
         $filing = $svc->filingConsolidatedData($this->period);
         $this->assertSame(['Mary Ann Ganzon'], collect($filing['annex'])->flatMap(fn ($u) => $u['rows'])->pluck('teacher')->all());
@@ -199,7 +199,7 @@ class ConsolidatedAnnexTest extends TestCase
         Queue::fake();
         $result = $this->resultOf('Mary Ann Ganzon');
         $result->update(['remarks_status' => 'approved', 'remarks_positive' => 'Clear.', 'remarks_suggestions' => 'Icebreakers.']);
-        app(ReleaseService::class)->release($this->period, [$result->id], $this->employee());
+        $this->releaseSigned($this->period, [$result->id]);
 
         $this->assertStringStartsWith('%PDF', app(ReportService::class)->filingPacketPdf($this->period));
     }

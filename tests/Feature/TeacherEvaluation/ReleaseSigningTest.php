@@ -5,7 +5,9 @@ namespace Tests\Feature\TeacherEvaluation;
 use App\Models\DigitalSignature;
 use App\Models\TeacherEvaluation\Period;
 use App\Models\TeacherEvaluation\Result;
+use App\Services\TeacherEvaluation\ReleaseService;
 use App\Services\TeacherEvaluation\ReleaseSigningService;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
@@ -20,13 +22,17 @@ class ReleaseSigningTest extends TestCase
 
     protected Period $period;
     protected $chief;
+    protected $ganzon;
+    protected $abando;
 
     protected function setUp(): void
     {
         parent::setUp();
-        [$ganzon, $g] = $this->classFor('Mary Ann Ganzon', 'STEM Research 1', 5);
+        [$this->ganzon, $g] = $this->classFor('Mary Ann Ganzon', 'STEM Research 1', 5);
+        [$this->abando, $a] = $this->classFor('Darrell Abando', 'Biology 1', 2);
         $this->period = $this->openedPeriod();
-        $this->respondAll($g, 5);
+        $this->respondAll($g, 5, [['Funny', null], ['Clear', null]]); // visible comments => remarks must be approved first
+        $this->respondAll($a, 3);
         $this->finalizePeriod($this->period);
         $this->chief = $this->userWithRole('CID Chief', ['cid.teacher-eval.manage']);
     }
@@ -110,5 +116,136 @@ class ReleaseSigningTest extends TestCase
 
         $this->assertTrue($r['has_pin']);
         $this->assertStringStartsWith('data:image/png;base64,', $r['signature_uri']);
+    }
+
+    private function release(array $ids, $by = null, string $pin = '123456'): array
+    {
+        return app(ReleaseService::class)->release($this->period, $ids, $by ?? $this->chief, $pin);
+    }
+
+    private function allIds(): array
+    {
+        return Result::pluck('id')->all();
+    }
+
+    private function approveGanzon(): void
+    {
+        Result::where('teacher_id', $this->ganzon->id)->update(['remarks_positive' => 'Clear.', 'remarks_status' => 'approved']);
+    }
+
+    public function test_wrong_pin_releases_nothing(): void
+    {
+        Bus::fake();
+        $this->readyToSign($this->chief);
+        $this->approveGanzon();
+
+        try {
+            $this->release($this->allIds(), null, '000000');
+            $this->fail('expected a validation error');
+        } catch (ValidationException) {
+        }
+
+        $this->assertSame(0, Result::whereNotNull('released_at')->count());
+        $this->assertSame(0, DigitalSignature::count());
+        Bus::assertNothingDispatched();
+    }
+
+    public function test_chief_release_signs_once_and_links_every_released_result(): void
+    {
+        Bus::fake();
+        $this->readyToSign($this->chief);
+        $this->approveGanzon();
+
+        $out = $this->release($this->allIds());
+
+        $this->assertSame(2, $out['released']);
+        $this->assertSame(1, DigitalSignature::count());
+        $sig = DigitalSignature::first();
+        $this->assertSame([$sig->id], Result::pluck('release_signature_id')->unique()->all());
+    }
+
+    public function test_blocked_results_are_not_linked_and_no_signature_when_none_released(): void
+    {
+        Bus::fake();
+        $this->readyToSign($this->chief);
+        $ganzon = Result::where('teacher_id', $this->ganzon->id)->first();
+        $abando = Result::where('teacher_id', $this->abando->id)->first();
+
+        $out = $this->release([$ganzon->id, $abando->id]);
+        $this->assertSame(1, $out['released']);
+        $this->assertNull($ganzon->fresh()->release_signature_id);
+        $this->assertNotNull($abando->fresh()->release_signature_id);
+
+        DigitalSignature::query()->delete();
+        $out = $this->release([$ganzon->id]);
+        $this->assertSame(0, $out['released']);
+        $this->assertSame(0, DigitalSignature::count());
+    }
+
+    public function test_secretary_release_endpoint_is_403_and_releases_nothing(): void
+    {
+        Bus::fake();
+        $sec = $this->userWithRole('CID Secretary', ['cid.teacher-eval.manage']);
+        $pin = $this->readyToSign($sec);
+
+        $this->actingAs($sec)->postJson(route('cid.teacher-evaluations.release', $this->period->id), ['all' => true, 'pin' => $pin])->assertForbidden();
+
+        $this->assertSame(0, Result::whereNotNull('released_at')->count());
+        Bus::assertNothingDispatched();
+    }
+
+    public function test_release_endpoint_requires_a_pin(): void
+    {
+        $this->readyToSign($this->chief);
+
+        $this->actingAs($this->chief)->postJson(route('cid.teacher-evaluations.release', $this->period->id), ['all' => true])
+            ->assertStatus(422)->assertJsonValidationErrors('pin');
+    }
+
+    public function test_re_release_creates_a_new_signature_and_keeps_the_old_one(): void
+    {
+        Bus::fake();
+        $this->readyToSign($this->chief);
+        $abando = Result::where('teacher_id', $this->abando->id)->first();
+
+        $this->release([$abando->id]);
+        $first = $abando->fresh()->release_signature_id;
+        $this->release([$abando->id]);
+
+        $this->assertSame(2, DigitalSignature::count());
+        $this->assertNotSame($first, $abando->fresh()->release_signature_id);
+        $this->assertTrue(DigitalSignature::whereKey($first)->exists());
+    }
+
+    public function test_results_index_exposes_signing_readiness_and_can_release(): void
+    {
+        $this->readyToSign($this->chief);
+        $sec = $this->userWithRole('CID Secretary', ['cid.teacher-eval.manage']);
+
+        $this->actingAs($this->chief)->getJson(route('cid.teacher-evaluations.results', $this->period->id))
+            ->assertOk()->assertJsonPath('signing.can_sign', true)->assertJsonPath('signing.has_pin', true)->assertJsonPath('can_release', true);
+        $this->actingAs($sec)->getJson(route('cid.teacher-evaluations.results', $this->period->id))
+            ->assertJsonPath('can_release', false)->assertJsonPath('signing.can_sign', false);
+    }
+
+    public function test_sixth_wrong_pin_is_locked_out_and_releases_nothing(): void
+    {
+        Bus::fake();
+        $pin = $this->readyToSign($this->chief);
+        $this->approveGanzon();
+
+        foreach (range(1, 6) as $i) {
+            try {
+                $this->release($this->allIds(), null, '000000');
+            } catch (ValidationException) {
+            }
+        }
+        try {
+            $this->release($this->allIds(), null, $pin); // even the right PIN is refused while locked
+            $this->fail('expected a lockout');
+        } catch (ValidationException) {
+        }
+
+        $this->assertSame(0, Result::whereNotNull('released_at')->count());
     }
 }
