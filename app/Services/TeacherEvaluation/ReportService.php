@@ -12,7 +12,11 @@ use Mpdf\Config\ConfigVariables;
 use Mpdf\Config\FontVariables;
 use Mpdf\HTMLParserMode;
 use Mpdf\Mpdf;
+use App\Models\DigitalSignature;
+use App\Services\DigitalSignatureService;
+use App\Services\PersonNameFormatter;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use SimpleSoftwareIO\QrCode\Facades\QrCode;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class ReportService
@@ -26,6 +30,39 @@ class ReportService
     ) {}
 
     // ── Data ────────────────────────────────────────────────────────────────
+
+    // ── Release signature ───────────────────────────────────────────────────
+
+    /**
+     * What the CID Chief's release signature prints as: image, name, title, date and a QR to /verify/{token}.
+     *
+     * @return array{name:string, title:string, signed_at:?string, signature_uri:?string, qr_svg_base64:string, verify_url:string}|null
+     */
+    public function releaseSignatureBlock(?DigitalSignature $sig): ?array
+    {
+        if (! $sig) {
+            return null;
+        }
+        $sig->loadMissing('signer');
+        $url = route('document.verify', $sig->verification_token);
+
+        return [
+            'name' => $sig->signer ? app(PersonNameFormatter::class)->formal($sig->signer) : '',
+            'title' => 'Chief, Curriculum and Instruction Division',
+            'signed_at' => DigitalSignatureService::formatSignedAt($sig->signed_at),
+            'signature_uri' => $sig->signer ? app(DigitalSignatureService::class)->getSignatureDataUri($sig->signer) : null,
+            'qr_svg_base64' => base64_encode(QrCode::format('svg')->size(90)->margin(1)->generate($url)),
+            'verify_url' => $url,
+        ];
+    }
+
+    /** The most recent release signature among these results (the highest signature id), or null for pre-signing releases. */
+    private function latestReleaseSignature($results): ?DigitalSignature
+    {
+        $id = collect($results)->pluck('release_signature_id')->filter()->max();
+
+        return $id ? DigitalSignature::with('signer')->find($id) : null;
+    }
 
     public function dateRange(Period $period): string
     {
@@ -61,6 +98,7 @@ class ReportService
             'comments' => $comments,
             'comments_withheld' => $forTeacher && ! $result->comments_visible_to_teacher,
             'remarks' => $remarks,
+            'release_signature' => $this->releaseSignatureBlock($result->releaseSignature),
         ];
     }
 
@@ -77,6 +115,7 @@ class ReportService
                 'subject' => $r->subject?->name, 'grade_level' => (int) $r->grade_level,
                 'respondents' => (int) $r->respondent_count, 'gwa' => $this->scoring->round($r->gwa),
             ])->all(),
+            'release_signature' => $this->releaseSignatureBlock($this->latestReleaseSignature($results)),
             'overall' => $this->scoring->round($this->results->rollup($results)['overall']),
             'remarks' => $results->map(function ($r) use ($releasedOnly) {
                 $rem = $releasedOnly ? $this->teacherFacing($r)[1] : $this->approvedRemarks($r);
@@ -126,6 +165,7 @@ class ReportService
             'period' => ['name' => $period->name, 'range' => $this->dateRange($period), 'school_year' => $period->schoolYear?->name],
             'sections' => $sections->map(fn ($s) => ['id' => $s->id, 'number' => $s->number, 'title' => $s->title])->all(),
             'units' => $units,
+            'release_signature' => $this->releaseSignatureBlock($this->latestReleaseSignature($results)),
         ];
         if ($withComments) {
             $data['annex'] = $this->commentsAnnex($results, $releasedOnly);
@@ -253,7 +293,11 @@ class ReportService
             ];
         })->values()->all();
 
-        return ['period' => ['name' => $period->name, 'range' => $this->dateRange($period), 'school_year' => $period->schoolYear?->name], 'rows' => $rows];
+        return [
+            'period' => ['name' => $period->name, 'range' => $this->dateRange($period), 'school_year' => $period->schoolYear?->name],
+            'rows' => $rows,
+            'release_signature' => $this->releaseSignatureBlock($this->latestReleaseSignature(Result::where('period_id', $period->id)->whereNotNull('release_signature_id')->get(['id', 'release_signature_id']))),
+        ];
     }
 
     /** The consolidated report as HR receives it: released results only, remarks from the release snapshot. */

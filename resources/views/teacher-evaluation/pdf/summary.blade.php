@@ -17,3 +17,4 @@
   @if ($m['positive'])<p class="remark"><b>Strengths.</b> {{ $m['positive'] }}</p>@endif
   @if ($m['suggestions'])<p class="remark"><b>Suggestions.</b> {{ $m['suggestions'] }}</p>@endif
 @endforeach
+@include('teacher-evaluation.pdf.partials.release_signature', ['sig' => $d['release_signature'] ?? null])

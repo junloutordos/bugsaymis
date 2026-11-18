@@ -24,6 +24,8 @@
   @if ($d['remarks']['suggestions'])<p class="remark"><b>Suggestions.</b> {{ $d['remarks']['suggestions'] }}</p>@endif
 @endif
 
+@include('teacher-evaluation.pdf.partials.release_signature', ['sig' => $d['release_signature'] ?? null])
+
 <pagebreak />
 <div class="teacher-head">{{ $d['teacher'] }} — {{ $d['subject'] }}</div>
 <p class="muted small" style="margin-bottom:8pt;">Grade {{ $d['grade_level'] }} · {{ $d['respondents'] }} respondents · {{ $d['period']['name'] }}</p>

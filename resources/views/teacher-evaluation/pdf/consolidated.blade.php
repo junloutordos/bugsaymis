@@ -33,3 +33,4 @@
   @endforeach
 </table>
 <p class="note">Shaded GWA: below {{ number_format(config('teacher_evaluation.low_rating_threshold'), 2) }}. S1–S{{ $n }} are the rating sections of the CID-17 form.</p>
+@include('teacher-evaluation.pdf.partials.release_signature', ['sig' => $d['release_signature'] ?? null])
