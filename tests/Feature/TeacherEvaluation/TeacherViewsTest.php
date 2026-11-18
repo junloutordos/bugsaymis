@@ -193,7 +193,7 @@ class TeacherViewsTest extends TestCase
 
         $this->asTeacher($this->ganzon)->get(route('my-evaluations.show', $this->period))
             ->assertInertia(fn ($p) => $p->whereType('release_signature.name', 'string')->has('release_signature.signed_at')
-                ->missing('release_signature.qr_svg_base64')->missing('summary.release_signature'));
+                ->missing('release_signature.qr_svg_base64')->missing('summary.release_signature')->missing('summary.release_signatures')->missing('sheets.0.release_signature'));
     }
 
     public function test_unsigned_release_has_null_signature_prop(): void
@@ -212,6 +212,6 @@ class TeacherViewsTest extends TestCase
         $auh = $this->grantTo($this->auh, ['cid.teacher-eval.view-unit']);
 
         $this->actingAs($auh)->get(route('unit-evaluations.show', $this->period))
-            ->assertInertia(fn ($p) => $p->whereType('release_signature.name', 'string')->missing('data.release_signature'));
+            ->assertInertia(fn ($p) => $p->whereType('release_signature.name', 'string')->missing('data.release_signature')->missing('data.release_signatures'));
     }
 }

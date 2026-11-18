@@ -8,6 +8,8 @@ use App\Models\User;
 use App\Services\DigitalSignatureService;
 use App\Services\Impersonation\ImpersonationService;
 use Illuminate\Auth\Access\AuthorizationException;
+use App\Services\PersonNameFormatter;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -55,13 +57,29 @@ class ReleaseSigningService
     /** @param iterable<\App\Models\TeacherEvaluation\Result> $results the results released in this action */
     public function sign(Period $period, iterable $results, User $signer): DigitalSignature
     {
-        $rows = collect($results)->map(fn ($r) => [$r->id, (int) $r->release_version, $r->released_snapshot])->values();
+        // The hash covers the scores as well as the frozen comments/remarks: the QR proves what the sheet shows.
+        $rows = collect($results)->map(fn ($r) => [
+            $r->id, (int) $r->release_version, $r->released_snapshot,
+            $r->gwa, $r->respondent_count, $r->item_scores, $r->section_scores,
+        ])->values();
 
-        return $this->signatures->sign(
+        $sig = $this->signatures->sign(
             $signer, Period::class, $period->id,
             'Teacher Evaluation Results Release — '.$period->name,
             json_encode([$period->id, $rows->all()]),
             ['stage' => 'release', 'result_ids' => $rows->pluck(0)->all()],
         );
+
+        // Freeze what prints later: a replaced signature image or a changed name must never alter an old release.
+        $meta = ['signer_name' => app(PersonNameFormatter::class)->formal($signer)];
+        $uri = $this->signatures->getSignatureDataUri($signer);
+        if ($uri && ($comma = strpos($uri, ',')) !== false) {
+            $key = "teacher-evaluations/release-signatures/{$sig->id}.png";
+            Storage::disk('s3')->put($key, base64_decode(substr($uri, $comma + 1)), ['ContentType' => 'image/png']);
+            $meta['signature_image_key'] = $key;
+        }
+        $sig->update(['metadata' => array_merge($sig->metadata ?? [], $meta)]);
+
+        return $sig;
     }
 }

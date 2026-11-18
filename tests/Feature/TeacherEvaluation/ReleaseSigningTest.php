@@ -248,4 +248,16 @@ class ReleaseSigningTest extends TestCase
 
         $this->assertSame(0, Result::whereNotNull('released_at')->count());
     }
+
+    public function test_the_signature_covers_the_scores_not_just_the_snapshot(): void
+    {
+        $this->readyToSign($this->chief);
+        Result::query()->update(['released_at' => now(), 'release_version' => 1, 'released_snapshot' => ['gwa' => 5]]);
+        $one = $this->svc()->sign($this->period, Result::all(), $this->chief);
+
+        Result::query()->update(['gwa' => 1.0]);
+        $two = $this->svc()->sign($this->period, Result::all(), $this->chief);
+
+        $this->assertNotSame($one->document_hash, $two->document_hash);
+    }
 }

@@ -47,27 +47,44 @@ class ReportService
         $url = route('document.verify', $sig->verification_token);
 
         return [
-            'name' => $sig->signer ? app(PersonNameFormatter::class)->formal($sig->signer) : '',
+            'name' => $sig->metadata['signer_name'] ?? ($sig->signer ? app(PersonNameFormatter::class)->formal($sig->signer) : ''),
             'title' => 'Chief, Curriculum and Instruction Division',
             'signed_at' => DigitalSignatureService::formatSignedAt($sig->signed_at),
-            'signature_uri' => $sig->signer ? app(DigitalSignatureService::class)->getSignatureDataUri($sig->signer) : null,
+            // The image copied at signing time; the signer's current image only for signatures made before freezing existed.
+            'signature_uri' => isset($sig->metadata['signature_image_key'])
+                ? app(DigitalSignatureService::class)->getImageDataUriFromPath($sig->metadata['signature_image_key'])
+                : ($sig->signer ? app(DigitalSignatureService::class)->getSignatureDataUri($sig->signer) : null),
             'qr_svg_base64' => base64_encode(QrCode::format('svg')->size(90)->margin(1)->generate($url)),
             'verify_url' => $url,
         ];
     }
 
-    /** Just the name and date, for Inertia props (the full block carries a QR and a signature image). */
-    public function signatureLine(?array $block): ?array
+    /**
+     * One block per DISTINCT release signature among these results (oldest first), each with the number of results it
+     * covers, so a partial re-release never credits one signer's signature to another's results.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function releaseSignatureBlocks($results): array
     {
-        return $block ? ['name' => $block['name'], 'signed_at' => $block['signed_at']] : null;
+        $counts = collect($results)->pluck('release_signature_id')->filter()->countBy();
+        if ($counts->isEmpty()) {
+            return [];
+        }
+
+        return DigitalSignature::with('signer')->whereIn('id', $counts->keys())->orderBy('id')->get()
+            ->map(fn (DigitalSignature $sig) => $this->releaseSignatureBlock($sig) + ['count' => (int) $counts[$sig->id]])
+            ->values()->all();
     }
 
-    /** The most recent release signature among these results (the highest signature id), or null for pre-signing releases. */
-    private function latestReleaseSignature($results): ?DigitalSignature
+    /** Just the names and latest date, for Inertia props and emails (a block carries a QR and a signature image: PDF only). */
+    public function signatureLine(array $blocks): ?array
     {
-        $id = collect($results)->pluck('release_signature_id')->filter()->max();
+        if (! $blocks) {
+            return null;
+        }
 
-        return $id ? DigitalSignature::with('signer')->find($id) : null;
+        return ['name' => collect($blocks)->pluck('name')->unique()->implode(' & '), 'signed_at' => collect($blocks)->last()['signed_at']];
     }
 
     public function dateRange(Period $period): string
@@ -104,7 +121,7 @@ class ReportService
             'comments' => $comments,
             'comments_withheld' => $forTeacher && ! $result->comments_visible_to_teacher,
             'remarks' => $remarks,
-            'release_signature' => $this->releaseSignatureBlock($result->releaseSignature),
+            'release_signature' => $forTeacher ? $this->releaseSignatureBlock($result->releaseSignature) : null,
         ];
     }
 
@@ -121,7 +138,7 @@ class ReportService
                 'subject' => $r->subject?->name, 'grade_level' => (int) $r->grade_level,
                 'respondents' => (int) $r->respondent_count, 'gwa' => $this->scoring->round($r->gwa),
             ])->all(),
-            'release_signature' => $this->releaseSignatureBlock($this->latestReleaseSignature($results)),
+            'release_signatures' => $releasedOnly ? $this->releaseSignatureBlocks($results) : [],
             'overall' => $this->scoring->round($this->results->rollup($results)['overall']),
             'remarks' => $results->map(function ($r) use ($releasedOnly) {
                 $rem = $releasedOnly ? $this->teacherFacing($r)[1] : $this->approvedRemarks($r);
@@ -171,7 +188,7 @@ class ReportService
             'period' => ['name' => $period->name, 'range' => $this->dateRange($period), 'school_year' => $period->schoolYear?->name],
             'sections' => $sections->map(fn ($s) => ['id' => $s->id, 'number' => $s->number, 'title' => $s->title])->all(),
             'units' => $units,
-            'release_signature' => $this->releaseSignatureBlock($this->latestReleaseSignature($results)),
+            'release_signatures' => $releasedOnly ? $this->releaseSignatureBlocks($results) : [],
         ];
         if ($withComments) {
             $data['annex'] = $this->commentsAnnex($results, $releasedOnly);
@@ -200,8 +217,8 @@ class ReportService
                 $rows->filter(fn ($r) => $r['gwa'] !== null)->map(fn ($r) => ['mean' => $r['gwa'], 'weight' => $r['respondents']])->all()
             )),
             'below_threshold' => $rows->where('low', true)->count(),
-            'signed_by' => $data['release_signature']['name'] ?? null,
-            'signed_at' => $data['release_signature']['signed_at'] ?? null,
+            'signed_by' => $this->signatureLine($data['release_signatures'])['name'] ?? null,
+            'signed_at' => $this->signatureLine($data['release_signatures'])['signed_at'] ?? null,
         ];
     }
 
@@ -305,7 +322,7 @@ class ReportService
         return [
             'period' => ['name' => $period->name, 'range' => $this->dateRange($period), 'school_year' => $period->schoolYear?->name],
             'rows' => $rows,
-            'release_signature' => $this->releaseSignatureBlock($this->latestReleaseSignature(Result::where('period_id', $period->id)->whereNotNull('release_signature_id')->get(['id', 'release_signature_id']))),
+            'release_signatures' => $this->releaseSignatureBlocks(Result::where('period_id', $period->id)->whereNotNull('release_signature_id')->get(['id', 'release_signature_id'])),
         ];
     }
 

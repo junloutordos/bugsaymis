@@ -12,4 +12,4 @@
     </tr>
   @endforeach
 </table>
-@include('teacher-evaluation.pdf.partials.release_signature', ['sig' => $d['release_signature'] ?? null])
+@include('teacher-evaluation.pdf.partials.release_signature', ['sigs' => $d['release_signatures'] ?? []])
