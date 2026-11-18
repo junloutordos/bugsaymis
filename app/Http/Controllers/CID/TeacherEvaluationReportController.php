@@ -8,6 +8,7 @@ use App\Models\TeacherEvaluation\Result;
 use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\TeacherEvaluation\ReportService;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Str;
 
@@ -29,11 +30,11 @@ class TeacherEvaluationReportController extends Controller
         return $this->pdf('summary', $period, $this->reports->teacherPacketPdf($period, $teacher, false), 'evaluation-'.Str::slug($teacher->name));
     }
 
-    public function consolidated(Period $period, string $format): Response
+    public function consolidated(Request $request, Period $period, string $format): Response
     {
         return $format === 'xlsx'
             ? $this->xlsx('consolidated', $period, $this->reports->consolidatedXlsx($period, null, false), 'consolidated-evaluation')
-            : $this->pdf('consolidated', $period, $this->reports->consolidatedPdf($period, null, false), 'consolidated-evaluation');
+            : $this->pdf('consolidated', $period, $this->reports->consolidatedPdf($period, null, false, $request->boolean('comments')), 'consolidated-evaluation');
     }
 
     public function summaryXlsx(Period $period): Response

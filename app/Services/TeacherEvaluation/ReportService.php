@@ -8,6 +8,9 @@ use App\Models\TeacherEvaluation\Period;
 use App\Models\TeacherEvaluation\Result;
 use App\Models\User;
 use Illuminate\Support\Carbon;
+use Mpdf\Config\ConfigVariables;
+use Mpdf\Config\FontVariables;
+use Mpdf\HTMLParserMode;
 use Mpdf\Mpdf;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
@@ -83,7 +86,12 @@ class ReportService
         ];
     }
 
-    public function consolidatedData(Period $period, ?User $head, bool $releasedOnly): array
+    /**
+     * @param  bool  $withComments  add the anonymous individual student comments as an annex. Same rule everywhere:
+     *                              hidden comments are dropped, a class under the respondent minimum is "withheld",
+     *                              and a released result reads from its frozen release snapshot.
+     */
+    public function consolidatedData(Period $period, ?User $head, bool $releasedOnly, bool $withComments = false): array
     {
         $low = (float) config('teacher_evaluation.low_rating_threshold');
         $sections = $period->form->sections()->get(['id', 'number', 'title']);
@@ -112,11 +120,43 @@ class ReportService
                 ])->all(),
             ])->sortBy(fn ($u) => $u['name'] === 'Unassigned' ? 'zzz' : $u['name'])->values()->all();
 
-        return [
+        $data = [
             'period' => ['name' => $period->name, 'range' => $this->dateRange($period), 'school_year' => $period->schoolYear?->name],
             'sections' => $sections->map(fn ($s) => ['id' => $s->id, 'number' => $s->number, 'title' => $s->title])->all(),
             'units' => $units,
         ];
+        if ($withComments) {
+            $data['annex'] = $this->commentsAnnex($results, $releasedOnly);
+        }
+
+        return $data;
+    }
+
+    /**
+     * One block per teacher/subject, grouped and ordered exactly like the consolidated table, so the annex reads
+     * straight after it.
+     *
+     * @param  \Illuminate\Support\Collection<int, Result>  $results
+     * @return list<array{name:string, rows:list<array<string,mixed>>}>
+     */
+    private function commentsAnnex($results, bool $releasedOnly): array
+    {
+        return $results->groupBy(fn ($r) => $this->units->unitFor($r->teacher)?->name ?? 'Unassigned')
+            ->map(fn ($group, $name) => [
+                'name' => $name,
+                'rows' => $group->sortBy(fn ($r) => $r->teacher->name.'|'.$r->subject?->name)->values()->map(function ($r) use ($releasedOnly) {
+                    $comments = $releasedOnly ? $this->teacherFacing($r)[0] : $this->moderation->teacherComments($r);
+
+                    return [
+                        'teacher' => $r->teacher->name,
+                        'subject' => $r->subject?->name,
+                        'grade_level' => (int) $r->grade_level,
+                        'respondents' => (int) $r->respondent_count,
+                        'withheld' => ! $r->comments_visible_to_teacher,
+                        'comments' => ['strengths' => $comments['strengths'] ?? [], 'suggestions' => $comments['suggestions'] ?? []],
+                    ];
+                })->all(),
+            ])->sortBy(fn ($u) => $u['name'] === 'Unassigned' ? 'zzz' : $u['name'])->values()->all();
     }
 
     public function completionData(Period $period): array
@@ -195,7 +235,7 @@ class ReportService
     /** The consolidated report as HR receives it: released results only, remarks from the release snapshot. */
     public function filingConsolidatedData(Period $period): array
     {
-        return $this->consolidatedData($period, null, true);
+        return $this->consolidatedData($period, null, true, true);   // HR receives the comments annex too (released snapshot only)
     }
 
     /** The R-13-CID-206 packet: cover, consolidated report, then per-teacher conference record and approved plan. Landscape. */
@@ -233,10 +273,10 @@ class ReportService
         return $this->pdf($pages);
     }
 
-    public function consolidatedPdf(Period $period, ?User $head, bool $releasedOnly): string
+    public function consolidatedPdf(Period $period, ?User $head, bool $releasedOnly, bool $withComments = false): string
     {
         return $this->pdf([view('teacher-evaluation.pdf.consolidated', [
-            'd' => $this->consolidatedData($period, $head, $releasedOnly),
+            'd' => $this->consolidatedData($period, $head, $releasedOnly, $withComments),
         ])->render()], 'L');
     }
 
@@ -258,18 +298,29 @@ class ReportService
         $mpdf = new Mpdf([
             'mode' => 'utf-8', 'format' => 'A4', 'orientation' => $orientation,
             'tempDir' => sys_get_temp_dir(),
-            'margin_left' => 10, 'margin_right' => 10,
-            'margin_top' => $hInfo ? round(($hInfo[1] / $hInfo[0]) * $width) + 3 : 35,
-            'margin_bottom' => $fInfo ? round(($fInfo[1] / $fInfo[0]) * $width) + 3 : 25,
+            'margin_left' => 12, 'margin_right' => 12,
+            'margin_top' => $hInfo ? round(($hInfo[1] / $hInfo[0]) * $width) + 5 : 35,
+            'margin_bottom' => $fInfo ? round(($fInfo[1] / $fInfo[0]) * $width) + 5 : 25,
             'margin_header' => 0, 'margin_footer' => 0,
+            // One typeface across every evaluation PDF. Inter is ADDED to mPDF's own font tables: replacing
+            // them would change the fallback fonts for any character Inter lacks.
+            'fontDir' => array_merge((new ConfigVariables)->getDefaults()['fontDir'], [storage_path('fonts')]),
+            'fontdata' => (new FontVariables)->getDefaults()['fontdata'] + [
+                'inter' => ['R' => 'Inter-Regular.ttf', 'B' => 'Inter-Bold.ttf', 'I' => 'Inter-Italic.ttf', 'BI' => 'Inter-BoldItalic.ttf'],
+            ],
+            'default_font' => 'inter', 'default_font_size' => 9,
         ]);
+        // mPDF's table auto-shrink silently shrinks a wide table's font, which made one page's text smaller than
+        // the next. Column widths are fixed in the templates instead, so type stays one size throughout.
+        $mpdf->shrink_tables_to_fit = 0;
         if ($hInfo) {
             $mpdf->SetHTMLHeader('<img src="'.$header.'" style="width:100%;display:block;">');
         }
         if ($fInfo) {
             $mpdf->SetHTMLFooter('<img src="'.$footer.'" style="width:100%;display:block;">');
         }
-        $mpdf->WriteHTML(implode('<pagebreak />', $pages));
+        $mpdf->WriteHTML(view('teacher-evaluation.pdf.style')->render(), HTMLParserMode::HEADER_CSS);
+        $mpdf->WriteHTML(implode('<pagebreak />', $pages), HTMLParserMode::HTML_BODY);
 
         return $mpdf->Output('', 'S');
     }
@@ -278,7 +329,7 @@ class ReportService
 
     public function consolidatedXlsx(Period $period, ?User $head, bool $releasedOnly): string
     {
-        $d = $this->consolidatedData($period, $head, $releasedOnly);
+        $d = $this->consolidatedData($period, $head, $releasedOnly, true);
         $headers = array_merge(['Unit', 'Teacher', 'Grade', 'Subject', 'Respondents'],
             array_map(fn ($s) => 'Section '.$s['number'], $d['sections']), ['GWA', 'Positive remarks', 'Suggestions']);
         $rows = [];
@@ -288,7 +339,22 @@ class ReportService
             }
         }
 
-        return $this->xlsx('Consolidated', $headers, $rows);
+        $comments = [];
+        foreach ($d['annex'] as $u) {
+            foreach ($u['rows'] as $r) {
+                if ($r['withheld']) {
+                    $comments[] = [$u['name'], $r['teacher'], $r['grade_level'], $r['subject'], 'Withheld', "Fewer than ".config('teacher_evaluation.min_respondents_for_comments')." respondents"];
+                    continue;
+                }
+                foreach (['strengths' => 'Strength', 'suggestions' => 'Suggestion'] as $key => $label) {
+                    foreach ($r['comments'][$key] as $text) {
+                        $comments[] = [$u['name'], $r['teacher'], $r['grade_level'], $r['subject'], $label, $text];
+                    }
+                }
+            }
+        }
+
+        return $this->xlsx('Consolidated', $headers, $rows, ['Comments', ['Unit', 'Teacher', 'Grade', 'Subject', 'Type', 'Comment'], $comments]);
     }
 
     public function summaryXlsx(Period $period, ?User $head, bool $releasedOnly): string
@@ -311,20 +377,15 @@ class ReportService
         return $this->xlsx('Completion', ['Teacher', 'Subject', 'Section', 'Grade', 'Total', 'Submitted', 'Excused', 'Pending'], $rows);
     }
 
-    private function xlsx(string $title, array $headers, array $rows): string
+    /** @param array{0:string,1:array,2:array}|null $second optional extra sheet: [title, headers, rows] */
+    private function xlsx(string $title, array $headers, array $rows, ?array $second = null): string
     {
         $book = new Spreadsheet();
-        $ws = $book->getActiveSheet();
-        $ws->setTitle(mb_substr($title, 0, 31));
-        $ws->fromArray($headers, null, 'A1');
-        if ($rows) {
-            $ws->fromArray($rows, null, 'A2');
+        $this->fillSheet($book->getActiveSheet(), $title, $headers, $rows);
+        if ($second) {
+            $this->fillSheet($book->createSheet(), $second[0], $second[1], $second[2], wrapLast: true);
         }
-        $last = $ws->getHighestColumn();
-        $ws->getStyle("A1:{$last}1")->getFont()->setBold(true);
-        foreach (range('A', $last) as $col) {
-            $ws->getColumnDimension($col)->setAutoSize(true);
-        }
+        $book->setActiveSheetIndex(0);
 
         $path = tempnam(sys_get_temp_dir(), 'tev');
         (new Xlsx($book))->save($path);
@@ -332,5 +393,33 @@ class ReportService
         @unlink($path);
 
         return $bytes;
+    }
+
+    private function fillSheet($ws, string $title, array $headers, array $rows, bool $wrapLast = false): void
+    {
+        $ws->setTitle(mb_substr($title, 0, 31));
+        // Every text cell is written as an explicit string. The default binder turns a value that starts with
+        // "=", "+", "-" or "@" into a formula, and student comments (and AI remarks) are free text, so a comment
+        // like =HYPERLINK(...) would otherwise run when CID opens the file.
+        foreach (array_merge([$headers], $rows) as $r => $row) {
+            foreach (array_values($row) as $c => $value) {
+                $coord = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($c + 1).($r + 1);
+                if (is_string($value)) {
+                    $ws->setCellValueExplicit($coord, $value, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+                } else {
+                    $ws->setCellValue($coord, $value);
+                }
+            }
+        }
+        $last = $ws->getHighestColumn();
+        $ws->getStyle("A1:{$last}1")->getFont()->setBold(true);
+        foreach (range('A', $last) as $col) {
+            $ws->getColumnDimension($col)->setAutoSize(true);
+        }
+        if ($wrapLast) {
+            // A long comment column would auto-size to thousands of pixels: cap it and wrap.
+            $ws->getColumnDimension($last)->setAutoSize(false)->setWidth(90);
+            $ws->getStyle($last.'2:'.$last.max(2, $ws->getHighestRow()))->getAlignment()->setWrapText(true)->setVertical('top');
+        }
     }
 }

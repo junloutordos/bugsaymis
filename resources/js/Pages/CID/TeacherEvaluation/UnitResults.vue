@@ -32,7 +32,10 @@ const choose = (e) => e.target.value && router.get(route('unit-evaluations.show'
       <template v-else>
         <div class="flex items-center justify-between rounded-xl ring-1 ring-slate-200/70 bg-white p-4 shadow-sm">
           <div><div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Unit mean</div><div class="text-2xl font-semibold text-slate-900">{{ fmt(unit_mean) }}</div></div>
-          <a :href="route('unit-evaluations.consolidated', selected.id)" target="_blank" class="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"><ArrowDownTrayIcon class="h-4 w-4" /> Unit summary PDF</a>
+          <div class="flex flex-wrap gap-2">
+            <a :href="route('unit-evaluations.consolidated', selected.id)" target="_blank" class="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"><ArrowDownTrayIcon class="h-4 w-4" /> Unit summary PDF</a>
+            <a :href="route('unit-evaluations.consolidated', selected.id) + '?comments=1'" target="_blank" class="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"><ArrowDownTrayIcon class="h-4 w-4" /> Unit summary + comments</a>
+          </div>
         </div>
 
         <div v-for="u in data.units" :key="u.name" class="overflow-hidden rounded-xl ring-1 ring-slate-200/70 bg-white shadow-sm">

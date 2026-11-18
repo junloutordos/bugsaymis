@@ -1,20 +1,19 @@
-<div style="font-family: Arial, Helvetica, sans-serif; font-size: 10pt; color: #111;">
-  <div style="font-weight:bold; font-size:11pt;">SUMMARY RESULT OF TEACHER’S PERFORMANCE RATING SCALE</div>
-  <p style="margin:4px 0;"><b>RATING PERIOD:</b> {{ $d['period']['name'] }} @if($d['period']['range']) ({{ $d['period']['range'] }}) @endif</p>
-  <p style="margin:4px 0;"><b>TEACHER:</b> {{ $d['teacher'] }}</p>
-  <p style="margin:4px 0 10px 0;"><b>SUBJECTS HANDLED:</b> {{ collect($d['rows'])->map(fn ($r) => $r['subject'])->implode(', ') }}</p>
+<div class="org">Philippine Science High School System · Caraga Region Campus in Butuan City</div>
+<div class="title">SUMMARY RESULT OF TEACHER’S PERFORMANCE RATING SCALE</div>
+<div class="rule"></div>
+<table class="meta">
+  <tr><td class="k">Teacher</td><td class="v">{{ $d['teacher'] }}</td><td class="k">Rating period</td><td class="v">{{ $d['period']['name'] }}@if($d['period']['range']) ({{ $d['period']['range'] }})@endif</td></tr>
+  <tr><td class="k">Subjects</td><td class="v" colspan="3">{{ collect($d['rows'])->map(fn ($r) => $r['subject'])->implode(', ') }}</td></tr>
+</table>
+<table class="grid">
+  <tr><th style="width:54%;">Subject</th><th class="num" style="width:14%;">Grade</th><th class="num" style="width:16%;">Respondents</th><th class="num" style="width:16%;">Mean</th></tr>
   @foreach ($d['rows'] as $r)
-    <table width="100%" cellspacing="0" cellpadding="5" style="border-collapse:collapse; margin-bottom:8px;">
-      <tr><td colspan="2" style="border-bottom:2px solid #333;"><b>{{ $r['subject'] }}</b> (Grade {{ $r['grade_level'] }}, {{ $r['respondents'] }} respondents)</td></tr>
-      <tr><td style="border:1px solid #333; background:#f3f3f3;" align="right"><b>MEAN TOTAL</b></td><td width="120" style="border:1px solid #333; background:#f3f3f3;" align="center"><b>{{ number_format($r['gwa'] ?? 0, 2) }}</b></td></tr>
-    </table>
+    <tr><td>{{ $r['subject'] }}</td><td class="num">{{ $r['grade_level'] }}</td><td class="num">{{ $r['respondents'] }}</td><td class="num"><b>{{ number_format($r['gwa'] ?? 0, 2) }}</b></td></tr>
   @endforeach
-  <table width="100%" cellspacing="0" cellpadding="6" style="border-collapse:collapse; margin-top:14px;">
-    <tr><td style="border:2px solid #333; background:#f3f3f3;" align="center"><b>OVERALL MEAN</b></td><td width="120" style="border:2px solid #333; background:#f3f3f3;" align="center"><b>{{ number_format($d['overall'] ?? 0, 2) }}</b></td></tr>
-  </table>
-  @foreach ($d['remarks'] as $m)
-    <p style="margin:12px 0 2px 0;"><b>{{ $m['subject'] }} — remarks</b></p>
-    @if ($m['positive'])<p style="margin:0 0 3px 0;"><b>Strengths:</b> {{ $m['positive'] }}</p>@endif
-    @if ($m['suggestions'])<p style="margin:0;"><b>Suggestions:</b> {{ $m['suggestions'] }}</p>@endif
-  @endforeach
-</div>
+  <tr class="total"><td colspan="3">Overall mean</td><td class="num">{{ number_format($d['overall'] ?? 0, 2) }}</td></tr>
+</table>
+@foreach ($d['remarks'] as $m)
+  <p class="block-title">{{ $m['subject'] }} — remarks</p>
+  @if ($m['positive'])<p class="remark"><b>Strengths.</b> {{ $m['positive'] }}</p>@endif
+  @if ($m['suggestions'])<p class="remark"><b>Suggestions.</b> {{ $m['suggestions'] }}</p>@endif
+@endforeach

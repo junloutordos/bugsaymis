@@ -1,23 +1,22 @@
-<div style="font-family: Arial, Helvetica, sans-serif; font-size: 9pt; color: #111;">
-  <div style="text-align:center; font-weight:bold; font-size:10pt;">TEACHER EVALUATION — COMPLETION REPORT</div>
-  <div style="text-align:center; margin-bottom:8px;">{{ $d['period']['name'] }} @if($d['period']['range']) · {{ $d['period']['range'] }} @endif</div>
-  <table width="100%" cellspacing="0" cellpadding="3" style="border-collapse:collapse; margin-bottom:10px;">
-    <tr style="background:#eee;"><td style="border:1px solid #333;"><b>Grade level</b></td><td style="border:1px solid #333;" align="center"><b>Done</b></td><td style="border:1px solid #333;" align="center"><b>Total</b></td></tr>
-    @foreach ($d['overview']['by_grade'] as $g)
-      <tr><td style="border:1px solid #333;">Grade {{ $g['grade_level'] }}</td><td style="border:1px solid #333;" align="center">{{ $g['done'] }}</td><td style="border:1px solid #333;" align="center">{{ $g['total'] }}</td></tr>
-    @endforeach
-  </table>
-  <table width="100%" cellspacing="0" cellpadding="3" style="border-collapse:collapse;">
-    <tr style="background:#eee;">
-      <td style="border:1px solid #333;"><b>Teacher</b></td><td style="border:1px solid #333;"><b>Subject</b></td><td style="border:1px solid #333;"><b>Section</b></td>
-      <td style="border:1px solid #333;" align="center"><b>Submitted</b></td><td style="border:1px solid #333;" align="center"><b>Excused</b></td><td style="border:1px solid #333;" align="center"><b>Pending</b></td><td style="border:1px solid #333;" align="center"><b>Total</b></td>
+<div class="org">Philippine Science High School System · Caraga Region Campus in Butuan City</div>
+<div class="title">TEACHER EVALUATION — COMPLETION REPORT</div>
+<div class="subtitle">{{ $d['period']['name'] }}@if($d['period']['range']) · {{ $d['period']['range'] }}@endif</div>
+<table class="grid" style="margin-bottom:10pt;">
+  <tr><th style="width:50%;">Grade level</th><th class="num" style="width:25%;">Done</th><th class="num" style="width:25%;">Total</th></tr>
+  @foreach ($d['overview']['by_grade'] as $g)
+    <tr><td>Grade {{ $g['grade_level'] }}</td><td class="num">{{ $g['done'] }}</td><td class="num">{{ $g['total'] }}</td></tr>
+  @endforeach
+</table>
+<table class="grid">
+  <tr>
+    <th style="width:26%;">Teacher</th><th style="width:24%;">Subject</th><th style="width:16%;">Section</th>
+    <th class="num" style="width:9%;">Submitted</th><th class="num" style="width:9%;">Excused</th><th class="num" style="width:8%;">Pending</th><th class="num" style="width:8%;">Total</th>
+  </tr>
+  @foreach ($d['matrix'] as $r)
+    <tr>
+      <td>{{ $r['teacher'] }}</td><td>{{ $r['subject'] }}</td><td>G{{ $r['grade_level'] }} {{ $r['section'] }}</td>
+      <td class="num">{{ $r['submitted'] }}</td><td class="num">{{ $r['excused'] }}</td>
+      <td class="num {{ $r['pending'] > 0 ? 'warn' : '' }}">{{ $r['pending'] }}</td><td class="num">{{ $r['total'] }}</td>
     </tr>
-    @foreach ($d['matrix'] as $r)
-      <tr>
-        <td style="border:1px solid #333;">{{ $r['teacher'] }}</td><td style="border:1px solid #333;">{{ $r['subject'] }}</td><td style="border:1px solid #333;">G{{ $r['grade_level'] }} {{ $r['section'] }}</td>
-        <td style="border:1px solid #333;" align="center">{{ $r['submitted'] }}</td><td style="border:1px solid #333;" align="center">{{ $r['excused'] }}</td>
-        <td style="border:1px solid #333; @if($r['pending'] > 0) background:#fdf2d6; @endif" align="center">{{ $r['pending'] }}</td><td style="border:1px solid #333;" align="center">{{ $r['total'] }}</td>
-      </tr>
-    @endforeach
-  </table>
-</div>
+  @endforeach
+</table>

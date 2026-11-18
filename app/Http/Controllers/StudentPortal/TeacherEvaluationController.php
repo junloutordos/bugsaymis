@@ -25,7 +25,7 @@ class TeacherEvaluationController extends Controller
     public function index(Request $request)
     {
         $studentId = $this->studentId();
-        $period = $this->service->openPeriod();
+        $period = $this->service->periodFor($studentId);
 
         return Inertia::render('StudentPortal/TeacherEvaluation/Index', [
             'campus_blocked' => ! $this->campus->allows($request, $period),
@@ -43,7 +43,7 @@ class TeacherEvaluationController extends Controller
 
     public function briefing(Request $request)
     {
-        $period = $this->service->openPeriod();
+        $period = $this->service->periodFor($this->studentId());
         if (! $period) {
             return redirect()->route('student-portal.teacher-evaluations.index');
         }
@@ -64,7 +64,7 @@ class TeacherEvaluationController extends Controller
     {
         $request->validate(['agree' => 'accepted', 'task' => 'nullable|integer']);
 
-        $period = $this->service->openPeriod();
+        $period = $this->service->periodFor($this->studentId());
         abort_unless($period, 404);
         $this->service->acknowledge($this->studentId(), $period);
 
@@ -85,7 +85,7 @@ class TeacherEvaluationController extends Controller
         if (! $this->service->acknowledged($studentId, $model->period)) {
             return redirect()->route('student-portal.teacher-evaluations.briefing', ['task' => $model->id]);
         }
-        if ($model->period->status !== 'open' || $model->isDone()) {
+        if (! $this->service->isWorkable($model->period, $studentId) || $model->isDone()) {
             return redirect()->route('student-portal.teacher-evaluations.index');
         }
 

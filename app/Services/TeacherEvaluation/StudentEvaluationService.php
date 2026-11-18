@@ -9,6 +9,7 @@ use App\Models\TeacherEvaluation\Response;
 use App\Models\TeacherEvaluation\ResponseItem;
 use App\Models\TeacherEvaluation\Section;
 use App\Models\TeacherEvaluation\Task;
+use App\Services\AuditLogger;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -16,9 +17,24 @@ class StudentEvaluationService
 {
     private const MAX_COMMENT = 2000;
 
+    public function __construct(private LateGrantService $late, private ResultService $results) {}
+
     public function openPeriod(): ?Period
     {
         return Period::where('status', 'open')->first();
+    }
+
+    /** The period this student works in: the open one, else a finalized one they hold an active late window for. */
+    public function periodFor(int $studentId): ?Period
+    {
+        return $this->openPeriod() ?? $this->late->periodForStudent($studentId);
+    }
+
+    /** May this student still write evaluations in $period right now? */
+    public function isWorkable(Period $period, int $studentId): bool
+    {
+        return $period->status === 'open'
+            || ($period->status === 'finalized' && $this->late->activeFor($period->id, $studentId) !== null);
     }
 
     public function acknowledged(int $studentId, Period $period): bool
@@ -111,13 +127,22 @@ class StudentEvaluationService
             ])->values()->all());
 
             $locked->update(['status' => 'submitted', 'draft' => null, 'submitted_on' => now()->toDateString()]);
+
+            // A late evaluation in a finalized period: refresh just this teacher's result (the rest stay as finalized).
+            if ($period->status === 'finalized') {
+                $this->results->recomputeGroup($period, (int) $locked->teacher_id, (int) $locked->subject_id, (int) $locked->grade_level);
+                AuditLogger::log([
+                    'action' => 'teacher_eval.late_submit', 'auditable_type' => Period::class, 'auditable_id' => $period->id,
+                    'new_values' => ['task_id' => $locked->id],
+                ]);
+            }
         });
     }
 
     /** @return array{period:string, pending:int, total:int}|null */
     public function dashboardCard(int $studentId): ?array
     {
-        $period = $this->openPeriod();
+        $period = $this->periodFor($studentId);
         if (! $period) {
             return null;
         }
@@ -135,7 +160,7 @@ class StudentEvaluationService
 
     private function assertWritable(Task $task, Period $period): void
     {
-        abort_unless($period->status === 'open', 403, 'This evaluation period is closed.');
+        abort_unless($period->status === 'open' || $this->late->canWrite($task, $period), 403, 'This evaluation period is closed.');
         abort_if(in_array($task->status, ['submitted', 'excused'], true), 409, 'This evaluation is already complete.');
     }
 
