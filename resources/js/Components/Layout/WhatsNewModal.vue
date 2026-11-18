@@ -69,7 +69,7 @@ function dismiss() {
     size="xl"
     :show-close-button="false"
     body-class=""
-    panel-class="overflow-hidden"
+    panel-class="overflow-hidden max-sm:bg-[linear-gradient(#0088F0_0_3rem,#fff_3rem)]"
     @close="dismiss"
   >
     <!-- Hero: Atlas Blue with the login page's dot grid. The scene is a gift box
@@ -125,8 +125,8 @@ function dismiss() {
         </g>
       </svg>
 
-      <button type="button" class="wn-close" aria-label="Close" title="Close" @click="dismiss">
-        <XMarkIcon class="h-4 w-4" />
+      <button type="button" class="wn-close absolute" aria-label="Close" title="Close" @click="dismiss">
+        <XMarkIcon class="h-5 w-5" />
       </button>
 
       <div class="wn-hero-text">
@@ -148,8 +148,8 @@ function dismiss() {
       </div>
     </div>
 
-    <div class="px-6 py-5">
-      <p class="text-base font-medium leading-relaxed text-slate-800">{{ entry?.remarks }}</p>
+    <div class="min-w-0 bg-white px-4 py-5 sm:px-6">
+      <p class="break-words text-[15px] font-medium leading-relaxed text-slate-800 sm:text-base">{{ entry?.remarks }}</p>
 
       <PreviewNotice class="mt-4" :preview="entry?.changes?.preview" />
 
@@ -158,16 +158,16 @@ function dismiss() {
           <component :is="g.icon" class="h-3.5 w-3.5" /> {{ g.label }}
         </p>
         <ul class="mt-2 space-y-1.5">
-          <li v-for="(item, i) in g.items" :key="i" class="flex items-start gap-2 text-sm text-slate-600">
+          <li v-for="(item, i) in g.items" :key="i" class="flex min-w-0 items-start gap-2 text-sm leading-relaxed text-slate-600">
             <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full" :class="g.dot" />
-            <span>{{ item }}</span>
+            <span class="min-w-0 break-words">{{ item }}</span>
           </li>
         </ul>
       </div>
     </div>
 
     <template #footer>
-      <AppButton variant="secondary" @click="dismiss">Maybe later</AppButton>
+      <AppButton variant="ghost" @click="dismiss">Maybe later</AppButton>
       <AppButton as="link" :href="detailsHref" @click="dismiss">See full changelog</AppButton>
     </template>
   </AppModal>
@@ -302,12 +302,12 @@ function dismiss() {
 
 .wn-close {
   position: absolute;
-  top: 12px;
-  right: 12px;
+  top: 8px;
+  right: 8px;
   z-index: 2;
   display: inline-flex;
-  height: 28px;
-  width: 28px;
+  height: 44px;
+  width: 44px;
   align-items: center;
   justify-content: center;
   border-radius: 8px;
@@ -377,9 +377,16 @@ function dismiss() {
   border: 1px solid rgba(255, 255, 255, .4);
 }
 
-@media (max-width: 480px) {
-  .wn-hero { padding-top: 130px; }
-  .wn-scene { height: 130px; }
+/* Phones: the gift-box scene is decoration that costs ~40% of the screen and
+   gets cropped by the sheet — drop it and let the release notes lead. */
+@media (max-width: 639px) {
+  .wn-hero { min-height: 0; padding: 28px 56px 18px 20px; text-align: left; }
+  .wn-scene { display: none; }
+  .wn-version { font-size: 28px; }
+  .wn-chips { justify-content: flex-start; margin-top: 12px; gap: 6px; }
+  .wn-chip { padding: 3px 9px; }
+  .wn-in { animation-delay: calc(var(--d, 0s) - 1.1s); }
+  .wn-rise { animation-delay: calc(var(--d, 0s) - 1.5s); }
 }
 
 @media (prefers-reduced-motion: reduce) {

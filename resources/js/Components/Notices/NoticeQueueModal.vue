@@ -7,6 +7,8 @@ const pending = ref({ emergency_alerts: [], announcements: [] })
 const loaded = ref(false)
 const fullscreenImage = ref(null)
 
+const fmtDate = (d) => new Date(d).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' })
+
 function openFullscreen(src) {
   fullscreenImage.value = src
 }
@@ -71,42 +73,54 @@ onMounted(() => {
 </script>
 
 <template>
-  <div v-if="loaded && current" class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 p-4">
+  <div v-if="loaded && current" class="fixed inset-0 z-[100] flex items-end justify-center bg-slate-900/60 backdrop-blur-sm sm:items-center sm:p-4">
     <div
-      class="flex w-full max-w-2xl max-h-[90vh] flex-col rounded-xl bg-white p-6 shadow-2xl"
-      :class="current.kind === 'emergency-alert' ? 'border-4 border-red-600' : ''"
+      class="notice-panel flex max-h-[92vh] max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl ring-1 ring-slate-200/60 sm:max-h-[90vh] sm:rounded-2xl"
+      :class="current.kind === 'emergency-alert' ? 'border-t-4 border-red-600 sm:border-4' : ''"
+      role="dialog" aria-modal="true" :aria-label="current.title"
     >
-      <p v-if="queue.length > 1" class="mb-2 shrink-0 text-xs font-medium text-slate-400">
-        {{ currentIndex + 1 }} of {{ queue.length }}
-      </p>
+      <div class="flex shrink-0 justify-center pt-2 sm:hidden" aria-hidden="true">
+        <span class="h-1 w-10 rounded-full bg-slate-300" />
+      </div>
 
-      <span
-        v-if="current.kind === 'emergency-alert'"
-        class="mb-2 inline-block w-fit shrink-0 rounded-full bg-red-600 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-white"
-      >
-        Emergency Alert{{ current.severity ? ` — ${current.severity}` : '' }}
-      </span>
-
-      <h2 class="font-heading shrink-0 text-lg font-semibold text-slate-900">{{ current.title }}</h2>
-
-      <div class="mt-2 min-h-0 flex-1 overflow-y-auto">
-        <p class="whitespace-pre-line text-sm text-slate-600">{{ current.body || current.message }}</p>
+      <div class="min-h-0 flex-1 overflow-y-auto">
         <img
           v-if="current.poster_path"
           :src="storageUrl(current.poster_path)"
           :alt="current.title"
-          class="mt-3 max-h-64 w-full cursor-zoom-in rounded-lg object-contain"
+          class="max-h-64 w-full cursor-zoom-in border-b border-slate-100 bg-slate-50 object-contain sm:max-h-80"
           @click="openFullscreen(storageUrl(current.poster_path))"
         />
+
+        <div class="px-4 pb-2 pt-4 sm:px-6 sm:pt-5">
+          <div class="mb-2 flex flex-wrap items-center gap-2">
+            <span
+              v-if="current.kind === 'emergency-alert'"
+              class="inline-block rounded-full bg-red-600 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-white"
+            >
+              Emergency alert{{ current.severity ? ` — ${current.severity}` : '' }}
+            </span>
+            <span v-else class="text-[11px] font-semibold uppercase tracking-wider text-indigo-600">Announcement</span>
+            <span v-if="queue.length > 1" class="ml-auto text-xs font-medium tabular-nums text-slate-400">
+              {{ currentIndex + 1 }} of {{ queue.length }}
+            </span>
+          </div>
+
+          <h2 class="font-heading break-words text-lg font-semibold leading-snug text-slate-900 sm:text-xl">{{ current.title }}</h2>
+          <p v-if="current.published_at" class="mt-0.5 text-xs text-slate-400">{{ fmtDate(current.published_at) }}</p>
+          <p class="mt-3 whitespace-pre-line break-words text-sm leading-relaxed text-slate-600">{{ current.body || current.message }}</p>
+        </div>
       </div>
 
-      <button
-        class="mt-5 w-full shrink-0 rounded-lg px-4 py-2 text-sm font-medium text-white"
-        :class="current.kind === 'emergency-alert' ? 'bg-red-600 hover:bg-red-700' : 'bg-indigo-600 hover:bg-indigo-700'"
-        @click="acknowledge"
-      >
-        {{ current.kind === 'emergency-alert' ? 'Acknowledge' : 'Mark as Read' }}
-      </button>
+      <div class="shrink-0 border-t border-slate-100 bg-slate-50/60 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-4">
+        <button
+          class="min-h-11 w-full rounded-lg px-4 py-2 text-sm font-medium text-white transition-colors"
+          :class="current.kind === 'emergency-alert' ? 'bg-red-600 hover:bg-red-700' : 'bg-indigo-600 hover:bg-indigo-700'"
+          @click="acknowledge"
+        >
+          {{ current.kind === 'emergency-alert' ? 'Acknowledge' : 'Mark as read' }}
+        </button>
+      </div>
     </div>
 
     <div
@@ -132,3 +146,16 @@ onMounted(() => {
     </div>
   </div>
 </template>
+
+<style scoped>
+@media (max-width: 639px) {
+  .notice-panel { animation: notice-sheet 220ms cubic-bezier(0.22, 1, 0.36, 1); }
+}
+@keyframes notice-sheet {
+  from { transform: translateY(100%); }
+  to   { transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .notice-panel { animation: none; }
+}
+</style>

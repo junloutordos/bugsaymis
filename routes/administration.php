@@ -18,11 +18,14 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth'])->group(function () {
     Route::get('/announcements', [AnnouncementController::class, 'index'])->name('announcements.index');
+    Route::get('/announcements/{announcement}', [AnnouncementController::class, 'show'])->whereNumber('announcement')->name('announcements.show');
 
     Route::middleware('permission:announcements.manage')->group(function () {
         Route::post('/announcements',                            [AnnouncementController::class, 'store'])->name('announcements.store');
         Route::put('/announcements/{announcement}',              [AnnouncementController::class, 'update'])->name('announcements.update');
         Route::post('/announcements/{announcement}/publish',     [AnnouncementController::class, 'publish'])->name('announcements.publish');
+        Route::post('/announcements/{announcement}/recipients/resend-bulk', [AnnouncementController::class, 'resendBulk'])->name('announcements.recipients.resendBulk');
+        Route::post('/announcements/{announcement}/recipients/{recipient}/resend', [AnnouncementController::class, 'resendRecipient'])->name('announcements.recipients.resend');
         Route::delete('/announcements/{announcement}',           [AnnouncementController::class, 'destroy'])->name('announcements.destroy');
     });
 

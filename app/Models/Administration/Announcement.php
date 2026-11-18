@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Announcement extends Model
 {
@@ -34,6 +35,11 @@ class Announcement extends Model
     public function targets(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'announcement_user');
+    }
+
+    public function recipients(): HasMany
+    {
+        return $this->hasMany(AnnouncementRecipient::class);
     }
 
     public function createdBy(): BelongsTo
