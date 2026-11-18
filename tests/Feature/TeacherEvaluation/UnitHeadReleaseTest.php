@@ -2,11 +2,22 @@
 
 namespace Tests\Feature\TeacherEvaluation;
 
+use App\Jobs\SendTeacherEvaluationRelease;
+use App\Jobs\SendUnitHeadEvaluationRelease;
+use App\Mail\TeacherEvaluationReleasedMail;
+use App\Mail\TeacherEvaluationUnitReleasedMail;
 use App\Models\FacultyLoading\AcademicUnit;
+use App\Models\TeacherEvaluation\Delivery;
+use App\Models\TeacherEvaluation\Result;
+use App\Services\TeacherEvaluation\ReleaseService;
+use App\Services\TeacherEvaluation\ReportService;
 use App\Models\User;
 use App\Services\TeacherEvaluation\UnitResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Tests\Support\CreatesReportViewers;
 use Tests\Support\CreatesTeacherEvaluationFixtures;
 use Tests\TestCase;
@@ -84,5 +95,181 @@ class UnitHeadReleaseTest extends TestCase
 
         $this->assertCount(1, $map);
         $this->assertEqualsCanonicalizing([$t1->id, $t2->id], $map[$head->id]);
+    }
+
+    /** Two units, two teachers each side; everything finalized but NOT released. */
+    private function twoUnits(): array
+    {
+        [$t1, $s1] = $this->classFor('Teacher One', 'Subject One', 3);
+        [$t2, $s2] = $this->classFor('Teacher Two', 'Subject Two', 3);
+        [$t3, $s3] = $this->classFor('Teacher Three', 'Subject Three', 3);
+        $period = $this->openedPeriod();
+        foreach ([$s1, $s2, $s3] as $ids) {
+            $this->respondAll($ids, 4);
+        }
+        $this->finalizePeriod($period);
+        $headA = $this->userWithRole('AUH', [], ['name' => 'Head A']);
+        $headB = $this->userWithRole('AUH', [], ['name' => 'Head B']);
+        $this->place([$t1, $t2], $this->unit($headA, 'Unit A'));
+        $this->place([$t3], $this->unit($headB, 'Unit B'));
+
+        return [$period, [$t1, $t2, $t3], $headA, $headB];
+    }
+
+    private function releaseAll($period): void
+    {
+        Result::where('period_id', $period->id)->update(['released_at' => now(), 'release_version' => 1]);
+    }
+
+    public function test_release_queues_one_unit_head_job_per_head(): void
+    {
+        Bus::fake();
+        [$period, , $headA, $headB] = $this->twoUnits();
+
+        app(ReleaseService::class)->release($period, Result::pluck('id')->all(), $this->employee());
+
+        Bus::assertDispatchedTimes(SendUnitHeadEvaluationRelease::class, 2);
+        Bus::assertDispatched(SendUnitHeadEvaluationRelease::class, fn ($j) => $j->headId === $headA->id);
+        Bus::assertDispatched(SendUnitHeadEvaluationRelease::class, fn ($j) => $j->headId === $headB->id);
+        Bus::assertDispatchedTimes(SendTeacherEvaluationRelease::class, 3);
+    }
+
+    public function test_unit_job_notifies_in_app_and_emails_with_a_pdf_scoped_to_the_unit(): void
+    {
+        Mail::fake();
+        Storage::fake('s3');
+        [$period, , $headA] = $this->twoUnits();
+        $this->releaseAll($period);
+
+        (new SendUnitHeadEvaluationRelease($period->id, $headA->id))->handle(app(ReportService::class));
+
+        Storage::disk('s3')->assertExists("teacher-evaluations/{$period->id}/unit/{$headA->id}/unit-summary-v1.pdf");
+        Mail::assertSent(TeacherEvaluationUnitReleasedMail::class, fn ($m) => $m->hasTo($headA->email)
+            && $m->stats['teachers'] === 2 && $m->stats['results'] === 2 && $m->stats['unit_names'] === ['Unit A']);
+        $this->assertSame(1, $headA->notifications()->count());
+        $this->assertStringContainsString("/unit-evaluations/{$period->id}", $headA->notifications()->first()->data['url']);
+    }
+
+    public function test_unit_mail_attaches_a_pdf_and_marks_updates_in_the_subject(): void
+    {
+        [$period, , $headA] = $this->twoUnits();
+        $stats = ['unit_names' => ['Unit A'], 'teachers' => 2, 'results' => 2, 'mean' => 4.0, 'below_threshold' => 0];
+
+        $v1 = (new TeacherEvaluationUnitReleasedMail($period, $headA, '%PDF-fake', 1, $stats))->build();
+        $v2 = (new TeacherEvaluationUnitReleasedMail($period, $headA, '%PDF-fake', 2, $stats))->build();
+
+        $this->assertStringStartsWith('%PDF', $v1->rawAttachments[0]['data']);
+        $this->assertStringNotContainsString('Updated', $v1->subject);
+        $this->assertStringContainsString('Updated – version 2', $v2->subject);
+    }
+
+    public function test_unit_job_logs_a_sent_delivery(): void
+    {
+        Mail::fake();
+        Storage::fake('s3');
+        [$period, , $headA] = $this->twoUnits();
+        $this->releaseAll($period);
+
+        (new SendUnitHeadEvaluationRelease($period->id, $headA->id))->handle(app(ReportService::class));
+
+        $row = Delivery::where('recipient_id', $headA->id)->firstOrFail();
+        $this->assertSame('unit_head', $row->kind);
+        $this->assertSame('sent', $row->email_status);
+        $this->assertSame(1, $row->version);
+    }
+
+    public function test_an_email_failure_is_logged_as_failed_and_does_not_throw(): void
+    {
+        Storage::fake('s3');
+        [$period, , $headA] = $this->twoUnits();
+        $this->releaseAll($period);
+        Mail::extend('failing', fn () => new class extends \Symfony\Component\Mailer\Transport\AbstractTransport {
+            protected function doSend(\Symfony\Component\Mailer\SentMessage $message): void
+            {
+                throw new \RuntimeException('smtp down');
+            }
+
+            public function __toString(): string
+            {
+                return 'failing://';
+            }
+        });
+        config(['mail.mailers.failing' => ['transport' => 'failing'], 'mail.default' => 'failing']);
+
+        (new SendUnitHeadEvaluationRelease($period->id, $headA->id))->handle(app(ReportService::class));
+
+        $this->assertSame(1, $headA->notifications()->count());
+        $row = Delivery::where('recipient_id', $headA->id)->firstOrFail();
+        $this->assertSame('failed', $row->email_status);
+        $this->assertStringContainsString('smtp down', $row->error);
+    }
+
+    public function test_a_head_without_an_email_is_skipped_but_still_notified_in_app(): void
+    {
+        Mail::fake();
+        Storage::fake('s3');
+        [$period, , $headA] = $this->twoUnits();
+        $this->releaseAll($period);
+        DB::table('users')->where('id', $headA->id)->update(['email' => '']);
+
+        (new SendUnitHeadEvaluationRelease($period->id, $headA->id))->handle(app(ReportService::class));
+
+        Mail::assertNothingSent();
+        $this->assertSame(1, $headA->notifications()->count());
+        $this->assertSame('skipped', Delivery::where('recipient_id', $headA->id)->value('email_status'));
+    }
+
+    public function test_a_second_release_stores_a_new_version_and_logs_it_separately(): void
+    {
+        Mail::fake();
+        Storage::fake('s3');
+        [$period, , $headA] = $this->twoUnits();
+        $this->releaseAll($period);
+        $job = new SendUnitHeadEvaluationRelease($period->id, $headA->id);
+        $job->handle(app(ReportService::class));
+        Result::where('period_id', $period->id)->update(['release_version' => 2]);
+
+        $job->handle(app(ReportService::class));
+
+        Storage::disk('s3')->assertExists("teacher-evaluations/{$period->id}/unit/{$headA->id}/unit-summary-v2.pdf");
+        $this->assertSame([1, 2], Delivery::where('recipient_id', $headA->id)->orderBy('version')->pluck('version')->all());
+    }
+
+    public function test_a_head_who_is_also_a_teacher_gets_both_messages(): void
+    {
+        Mail::fake();
+        Storage::fake('s3');
+        [$head, $hs] = $this->classFor('Head Teacher', 'Subject H', 3);
+        [$other, $os] = $this->classFor('Other Teacher', 'Subject O', 3);
+        $period = $this->openedPeriod();
+        $this->respondAll($hs, 4);
+        $this->respondAll($os, 4);
+        $this->finalizePeriod($period);
+        $this->place([$head, $other], $this->unit($head, 'Head Unit'));
+        $this->releaseAll($period);
+
+        (new SendTeacherEvaluationRelease($period->id, $head->id))->handle(app(ReportService::class));
+        (new SendUnitHeadEvaluationRelease($period->id, $head->id))->handle(app(ReportService::class));
+
+        Mail::assertSent(TeacherEvaluationReleasedMail::class, 1);
+        Mail::assertSent(TeacherEvaluationUnitReleasedMail::class, fn ($m) => $m->stats['teachers'] === 2);
+        $this->assertSame(2, $head->notifications()->count());
+    }
+
+    public function test_the_unit_job_never_asks_for_the_comments_annex(): void
+    {
+        Storage::fake('s3');
+        Mail::fake();
+        [$period, , $headA] = $this->twoUnits();
+        $this->releaseAll($period);
+        $reports = \Mockery::mock(ReportService::class, [
+            app(\App\Services\TeacherEvaluation\ResultService::class), app(\App\Services\TeacherEvaluation\ModerationService::class),
+            app(\App\Services\TeacherEvaluation\ScoringService::class), app(UnitResolver::class), app(\App\Services\TeacherEvaluation\MonitoringService::class),
+        ])->makePartial();
+        $reports->shouldReceive('consolidatedPdf')->once()->with(\Mockery::any(), null, true, false, \Mockery::type('array'))->andReturn('%PDF-x');
+
+        (new SendUnitHeadEvaluationRelease($period->id, $headA->id))->handle($reports);
+
+        $this->addToAssertionCount(1);
     }
 }
