@@ -14,6 +14,8 @@ class TeacherEvaluationReleasedMail extends Mailable
         public User $teacher,
         public string $pdf,
         public int $version,
+        /** @var array{overall:?float, subjects:list<string>} */
+        public array $summary = ['overall' => null, 'subjects' => []],
     ) {}
 
     public function build(): static
@@ -25,6 +27,7 @@ class TeacherEvaluationReleasedMail extends Mailable
                 'teacher' => $this->teacher,
                 'period' => $this->period,
                 'version' => $this->version,
+                'summary' => $this->summary,
                 'url' => url("/my-evaluations/{$this->period->id}"),
             ])
             ->attachData($this->pdf, 'Teaching-Performance-Evaluation-'.Str::slug($this->teacher->name).'.pdf', ['mime' => 'application/pdf']);

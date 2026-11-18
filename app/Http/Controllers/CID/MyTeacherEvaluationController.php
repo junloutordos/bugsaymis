@@ -23,8 +23,11 @@ class MyTeacherEvaluationController extends Controller
             ->orderByDesc('id')->get()
             ->map(function (Period $p) use ($user) {
                 $summary = $this->reports->teacherSummaryData($p, $user, true);
+                $released = Result::where('period_id', $p->id)->where('teacher_id', $user->id)->whereNotNull('released_at');
 
                 return [
+                    'version' => (int) (clone $released)->max('release_version'),
+                    'is_new' => (clone $released)->where('released_at', '>=', now()->subDays(14))->exists(),
                     'id' => $p->id, 'name' => $p->name, 'range' => $this->reports->dateRange($p),
                     'overall' => $summary['overall'], 'subjects' => count($summary['rows']),
                 ];

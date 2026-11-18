@@ -24,7 +24,7 @@ class UnitTeacherEvaluationController extends Controller
     public function index()
     {
         return Inertia::render('CID/TeacherEvaluation/UnitResults', [
-            'periods' => $this->periods(), 'selected' => null, 'data' => null, 'unit_mean' => null,
+            'periods' => $this->periods(), 'selected' => null, 'data' => null, 'unit_mean' => null, 'stats' => null,
         ]);
     }
 
@@ -44,6 +44,10 @@ class UnitTeacherEvaluationController extends Controller
                 'conference_status' => $conferenceStatus[$id] ?? null,
                 'plan_status' => $planStatus[$id] ?? null,
             ]]),
+            'stats' => $this->reports->unitReleaseStats($period, array_map('intval', $teacherIds)) + [
+                'followup_held' => $conferenceStatus->filter(fn ($st) => $st === 'held')->count(),
+                'followup_total' => count($teacherIds),
+            ],
             'unit_mean' => $this->scoring->round($this->scoring->weightedOverall(
                 $rows->filter(fn ($r) => $r['gwa'] !== null)->map(fn ($r) => ['mean' => $r['gwa'], 'weight' => $r['respondents']])->all()
             )),

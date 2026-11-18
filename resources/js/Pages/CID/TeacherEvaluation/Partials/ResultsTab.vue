@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import axios from 'axios'
 import ResultDrawer from './ResultDrawer.vue'
+import DeliveriesPanel from './DeliveriesPanel.vue'
 import { confirmAction } from '@/Composables/useConfirm.js'
 
 const props = defineProps({ period: Object })
@@ -13,6 +14,7 @@ const search = ref('')
 const unit = ref('')
 const page = ref(1)
 const selected = ref(null)
+const deliveries = ref(null)
 
 async function load() {
   loading.value = true
@@ -54,6 +56,7 @@ async function release() {
     selectedIds.value = []
     confirmRelease.value = false
     await load()
+    deliveries.value?.load()
   } catch (e) {
     notice.value = { kind: 'warn', text: e.response?.data?.message ?? 'Release failed.' }
     confirmRelease.value = false
@@ -88,7 +91,7 @@ async function release() {
       <div v-if="confirmRelease" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4" @click.self="confirmRelease = false">
         <div class="w-full max-w-md space-y-4 rounded-xl bg-white p-6 shadow-xl">
           <h2 class="text-lg font-semibold text-slate-900">Release {{ selectedIds.length }} result(s)?</h2>
-          <p class="text-sm text-slate-600">Each teacher is notified in Atlas and receives an email with their PDF. Their Academic Unit Head can then see the results. You can release again after changing comments or remarks; teachers get a new version.</p>
+          <p class="text-sm text-slate-600">Each teacher is notified in Atlas and receives an email with their PDF. Each Academic Unit Head is also notified and emailed the consolidated summary for their unit (without student comments). You can release again after changing comments or remarks; teachers get a new version.</p>
           <div class="flex justify-end gap-2">
             <button class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100" @click="confirmRelease = false">Cancel</button>
             <button :disabled="releasing" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60" @click="release">Release</button>
@@ -118,6 +121,8 @@ async function release() {
         </table></div>
         <p v-if="!loading && !filtered.length" class="p-6 text-center text-sm text-slate-500">No results.</p>
       </div>
+
+      <DeliveriesPanel ref="deliveries" :period-id="period.id" />
 
       <PaginationControl class="rounded-xl ring-1 ring-slate-200/70 shadow-sm" :current-page="page" :total-pages="totalPages" :total="filtered.length" :per-page="PER_PAGE" @prev="page--" @next="page++" @page="page = $event" :page-sizes="[10, 15, 25, 50, 100]" @per-page="PER_PAGE = $event; page = 1" />
     </template>

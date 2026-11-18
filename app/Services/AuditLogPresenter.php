@@ -152,6 +152,7 @@ class AuditLogPresenter
         'issuance_unarchived' => 'Restored an official issuance from the archive',
         'issuance_recipients_added' => 'Added recipients to an official issuance',
         'teacher_eval.release' => 'Released teacher evaluation results',
+        'teacher_eval.delivery.resend' => 'Resent an evaluation release notice',
         'teacher_eval.period.campus_only' => 'Changed the campus-only rule of an evaluation period',
         'teacher_eval.remarks.approve' => 'Approved evaluation remarks',
         'teacher_eval.filing.file' => 'Filed an evaluation packet',

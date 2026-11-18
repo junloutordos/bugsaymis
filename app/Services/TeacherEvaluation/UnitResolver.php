@@ -46,4 +46,43 @@ class UnitResolver
 
         return $unit !== null && (int) $unit->head_user_id === (int) $head->id;
     }
+
+    /**
+     * Who must hear about these teachers' released results: headUserId => [teacherIds]. A teacher with no unit, or
+     * whose head account is inactive, goes to every active CID Chief so nothing is dropped silently.
+     *
+     * @param  iterable<int>  $teacherIds
+     * @return array<int, list<int>>
+     */
+    public function headsFor(iterable $teacherIds): array
+    {
+        $map = [];
+        $chiefs = null;
+        foreach ($teacherIds as $teacherId) {
+            $teacher = User::find($teacherId);
+            if (! $teacher) {
+                continue;
+            }
+            $headId = $this->unitFor($teacher)?->head_user_id;
+            if ($headId && User::where('id', $headId)->where('status', 'active')->exists()) {
+                $map[(int) $headId][] = (int) $teacherId;
+                continue;
+            }
+            // Resolved lazily: FollowUpService itself depends on this class.
+            $chiefs ??= app(FollowUpService::class)->chiefs()->pluck('id');
+            foreach ($chiefs as $chiefId) {
+                $map[(int) $chiefId][] = (int) $teacherId;
+            }
+        }
+
+        return $map;
+    }
+
+    /** True when this user heads an active academic unit this school year (a CID Chief fallback recipient does not). */
+    public function isUnitHead(User $user): bool
+    {
+        $syId = SchoolYear::where('is_current', true)->value('id');
+
+        return AcademicUnit::active()->where('school_year_id', $syId)->where('head_user_id', $user->id)->exists();
+    }
 }

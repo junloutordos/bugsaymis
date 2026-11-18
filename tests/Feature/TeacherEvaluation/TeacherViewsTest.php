@@ -158,4 +158,30 @@ class TeacherViewsTest extends TestCase
     {
         $this->actingAs($this->viewerWith([]))->get(route('unit-evaluations.index'))->assertForbidden();
     }
+
+    public function test_unit_results_show_exposes_stats_scoped_to_the_head(): void
+    {
+        $this->release('Mary Ann Ganzon');
+        $this->release('Darrell Abando'); // other unit: must not count
+        $auh = $this->grantTo($this->auh, ['cid.teacher-eval.view-unit']);
+
+        $this->actingAs($auh)->get(route('unit-evaluations.show', $this->period))
+            ->assertInertia(fn ($p) => $p->where('stats.teachers', 1)->where('stats.results', 1)
+                ->where('stats.mean', 5)->where('stats.below_threshold', 0)
+                ->where('stats.unit_names', ['Research Unit'])
+                ->where('stats.followup_held', 0)->where('stats.followup_total', 1));
+    }
+
+    public function test_my_evaluations_rows_carry_version_and_new_flag(): void
+    {
+        $this->release('Mary Ann Ganzon');
+        $this->resultOf('Mary Ann Ganzon')->update(['release_version' => 2]);
+
+        $this->asTeacher($this->ganzon)->get(route('my-evaluations.index'))
+            ->assertInertia(fn ($p) => $p->where('periods.0.version', 2)->where('periods.0.is_new', true));
+
+        $this->resultOf('Mary Ann Ganzon')->update(['released_at' => now()->subDays(30)]);
+        $this->asTeacher($this->ganzon)->get(route('my-evaluations.index'))
+            ->assertInertia(fn ($p) => $p->where('periods.0.is_new', false));
+    }
 }

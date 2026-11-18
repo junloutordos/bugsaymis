@@ -91,14 +91,16 @@ class ReportService
      *                              hidden comments are dropped, a class under the respondent minimum is "withheld",
      *                              and a released result reads from its frozen release snapshot.
      */
-    public function consolidatedData(Period $period, ?User $head, bool $releasedOnly, bool $withComments = false): array
+    public function consolidatedData(Period $period, ?User $head, bool $releasedOnly, bool $withComments = false, ?array $onlyTeacherIds = null): array
     {
         $low = (float) config('teacher_evaluation.low_rating_threshold');
         $sections = $period->form->sections()->get(['id', 'number', 'title']);
 
         $results = Result::with(['teacher:id,name', 'subject:id,name'])->where('period_id', $period->id)
             ->when($releasedOnly, fn ($q) => $q->whereNotNull('released_at'))->get()
-            ->filter(fn ($r) => $r->teacher && (! $head || $this->units->isInUnitOf($head, $r->teacher)));
+            ->filter(fn ($r) => $r->teacher
+                && ($onlyTeacherIds === null || in_array((int) $r->teacher_id, $onlyTeacherIds, true))
+                && (! $head || $this->units->isInUnitOf($head, $r->teacher)));
 
         $remarks = fn ($r) => $releasedOnly ? $this->teacherFacing($r)[1] : $this->approvedRemarks($r);
 
@@ -130,6 +132,28 @@ class ReportService
         }
 
         return $data;
+    }
+
+    /**
+     * Headline figures for a unit head's release email, for exactly the teachers resolved to them.
+     *
+     * @param  list<int>  $teacherIds
+     * @return array{unit_names:list<string>, teachers:int, results:int, mean:?float, below_threshold:int}
+     */
+    public function unitReleaseStats(Period $period, array $teacherIds): array
+    {
+        $units = collect($this->consolidatedData($period, null, true, false, $teacherIds)['units']);
+        $rows = $units->flatMap(fn ($u) => $u['rows']);
+
+        return [
+            'unit_names' => $units->pluck('name')->values()->all(),
+            'teachers' => $rows->pluck('teacher_id')->unique()->count(),
+            'results' => $rows->count(),
+            'mean' => $this->scoring->round($this->scoring->weightedOverall(
+                $rows->filter(fn ($r) => $r['gwa'] !== null)->map(fn ($r) => ['mean' => $r['gwa'], 'weight' => $r['respondents']])->all()
+            )),
+            'below_threshold' => $rows->where('low', true)->count(),
+        ];
     }
 
     /**
@@ -275,9 +299,9 @@ class ReportService
         return $this->pdf($pages);
     }
 
-    public function consolidatedPdf(Period $period, ?User $head, bool $releasedOnly, bool $withComments = false): string
+    public function consolidatedPdf(Period $period, ?User $head, bool $releasedOnly, bool $withComments = false, ?array $onlyTeacherIds = null): string
     {
-        return $this->writePdf($this->consolidatedChunks($this->consolidatedData($period, $head, $releasedOnly, $withComments)), 'L');
+        return $this->writePdf($this->consolidatedChunks($this->consolidatedData($period, $head, $releasedOnly, $withComments, $onlyTeacherIds)), 'L');
     }
 
     /**

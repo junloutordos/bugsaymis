@@ -3,6 +3,7 @@
 namespace App\Services\TeacherEvaluation;
 
 use App\Jobs\SendTeacherEvaluationRelease;
+use App\Jobs\SendUnitHeadEvaluationRelease;
 use App\Models\TeacherEvaluation\Period;
 use App\Models\TeacherEvaluation\Result;
 use App\Models\User;
@@ -10,7 +11,7 @@ use App\Services\AuditLogger;
 
 class ReleaseService
 {
-    public function __construct(private ModerationService $moderation, private FollowUpService $followUp) {}
+    public function __construct(private ModerationService $moderation, private FollowUpService $followUp, private UnitResolver $units, private DeliveryLog $deliveries) {}
 
     /** @return array{released:int, blocked:array<int,string>} */
     public function release(Period $period, array $resultIds, User $by): array
@@ -33,9 +34,18 @@ class ReleaseService
             $released[] = $result;
         }
 
-        foreach (collect($released)->pluck('teacher_id')->unique() as $teacherId) {
-            $this->followUp->ensureRows($period, (int) $teacherId);
-            dispatch(new SendTeacherEvaluationRelease($period->id, (int) $teacherId));
+        $teacherIds = collect($released)->pluck('teacher_id')->unique()->map(fn ($id) => (int) $id);
+        foreach ($teacherIds as $teacherId) {
+            $this->followUp->ensureRows($period, $teacherId);
+            $row = $this->deliveries->queue($period->id, $teacherId, 'teacher');
+            dispatch(new SendTeacherEvaluationRelease($period->id, $teacherId, $row->version));
+        }
+
+        // One unit summary per head; the job re-resolves the head's full released scope, so a partial re-release
+        // still gives the head a complete, current summary.
+        foreach (array_keys($this->units->headsFor($teacherIds->all())) as $headId) {
+            $row = $this->deliveries->queue($period->id, (int) $headId, 'unit_head');
+            dispatch(new SendUnitHeadEvaluationRelease($period->id, (int) $headId, $row->version));
         }
 
         if ($released) {
