@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\Administration\Announcement;
+use App\Services\AnnouncementDelivery;
 use App\Services\NoticeAudienceResolver;
 use App\Services\NotificationService;
 use App\Services\StudentAttendance\FcmService;
@@ -36,6 +37,12 @@ class NotifyAnnouncementJob implements ShouldQueue
             return;
         }
 
+        // Email: one queued job per snapshotted recipient (rows are written at publish;
+        // snapshot() is idempotent so a manual re-run of this job is safe).
+        app(AnnouncementDelivery::class)->snapshot($announcement);
+        $announcement->recipients()->where('email_status', 'pending')->pluck('id')
+            ->each(fn ($id) => SendAnnouncementEmail::dispatch($announcement->id, $id));
+
         if ($announcement->audience === 'specific') {
             $users = $announcement->targets()->where('status', '<>', 'inactive')->get();
             $students = collect();
@@ -57,7 +64,9 @@ class NotifyAnnouncementJob implements ShouldQueue
                     'Announcement',
                     '#' . $announcement->id,
                     $announcement->title,
-                    route('announcements.index'),
+                    route('announcements.show', $announcement->id),
+                    null,
+                    'announcements',
                 );
                 $sent++;
             } catch (\Throwable $e) {

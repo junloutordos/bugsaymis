@@ -41,6 +41,16 @@ class NoticeAudienceResolver
         };
     }
 
+    /** Head-counts per audience group, without hydrating every model. @return array{employees:int,students:int,parents:int} */
+    public function counts(): array
+    {
+        return [
+            'employees' => User::employees()->where('status', '<>', 'inactive')->count(),
+            'students'  => Student::where(fn ($q) => $q->whereHas('credential')->orWhereHas('deviceToken'))->count(),
+            'parents'   => ParentContact::where('status', 'active')->count(),
+        ];
+    }
+
     private function employees(): Collection
     {
         return User::employees()->where('status', '<>', 'inactive')->get();
