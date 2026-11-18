@@ -2047,8 +2047,13 @@ Route::middleware('auth')->get('/library/statistics/report', [\App\Http\Controll
 
     // Digital Signature — profile setup
     Route::get('/profile/signature', [\App\Http\Controllers\UserSignatureController::class, 'show'])->name('profile.signature');
-    Route::post('/profile/signature', [\App\Http\Controllers\UserSignatureController::class, 'saveSignature'])->name('profile.signature.save');
-    Route::post('/profile/signature/pin', [\App\Http\Controllers\UserSignatureController::class, 'setPin'])->name('profile.signature.pin');
+    Route::post('/profile/signature', [\App\Http\Controllers\UserSignatureController::class, 'saveSignature'])->middleware('throttle:6,1')->name('profile.signature.save');
+    Route::delete('/profile/signature', [\App\Http\Controllers\UserSignatureController::class, 'removeSignature'])->middleware('throttle:6,1')->name('profile.signature.remove');
+    Route::post('/profile/signature/pin', [\App\Http\Controllers\UserSignatureController::class, 'setPin'])->middleware('throttle:6,1')->name('profile.signature.pin');
+    Route::post('/profile/signature/code', [\App\Http\Controllers\UserSignatureController::class, 'sendCode'])->middleware('throttle:6,1')->name('profile.signature.code');
+    Route::post('/profile/signature/code/verify', [\App\Http\Controllers\UserSignatureController::class, 'verifyCode'])->middleware('throttle:10,1')->name('profile.signature.code.verify');
+    Route::post('/profile/signature/unlock', [\App\Http\Controllers\UserSignatureController::class, 'unlock'])->middleware('throttle:6,1')->name('profile.signature.unlock');
+    Route::post('/admin/users/{user}/signature/reset', [\App\Http\Controllers\UserSignatureController::class, 'adminReset'])->middleware(['throttle:10,1', 'mfa.fresh'])->whereNumber('user')->name('admin.signature.reset');
     Route::post('/profile/signature/verify-pin', [\App\Http\Controllers\UserSignatureController::class, 'verifyPin'])->name('profile.signature.verify-pin');
 
     /*
@@ -3328,6 +3333,9 @@ Route::get('/verify/employee/{token}', [\App\Http\Controllers\DocumentVerificati
     ->name('employee.verify')
     ->middleware('throttle:30,1')
     ->where('token', '[A-Za-z0-9]{48}');
+
+// "This wasn't me" link from the signature-change alert email: signed + expiring, works signed out.
+Route::get('/signature/lock/{user}', [\App\Http\Controllers\UserSignatureController::class, 'lockViaLink'])->middleware('throttle:10,1')->whereNumber('user')->name('signature.lock');
 
 Route::get('/verify/{token}', [\App\Http\Controllers\DocumentVerificationController::class, 'show'])
     ->name('document.verify')

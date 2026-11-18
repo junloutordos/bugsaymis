@@ -28,6 +28,10 @@ class DigitalSignatureService
             return $impersonation->enterRehearsal();
         }
 
+        if ($user->signature_locked_at !== null) {
+            return false; // locked from the "This wasn't me" link: nothing is signed until the owner unlocks it
+        }
+
         if (empty($user->signature_pin)) {
             return false;
         }
@@ -69,6 +73,12 @@ class DigitalSignatureService
 
             throw ValidationException::withMessages([
                 'pin' => 'Signing is not available while viewing as another user outside a rehearsal.',
+            ]);
+        }
+
+        if ($user->signature_locked_at !== null) {
+            throw ValidationException::withMessages([
+                'pin' => 'Your digital signing is locked. Unlock it in Profile → Digital Signature after verifying it is you.',
             ]);
         }
 
@@ -123,15 +133,7 @@ class DigitalSignatureService
 
         $s3Key = "signatures/user_{$user->id}_" . time() . '.png';
 
-        // Delete old signature — check both disks since old uploads used disk('public')
-        $old = $user->electronic_signature;
-        if ($old && $old !== '0') {
-            if (Storage::disk('s3')->exists($old)) {
-                Storage::disk('s3')->delete($old);
-            } elseif (Storage::disk('public')->exists($old)) {
-                Storage::disk('public')->delete($old);
-            }
-        }
+        // The previous image is kept: documents signed earlier may still reference it, and it is evidence if a change is disputed.
 
         Storage::disk('s3')->put($s3Key, $imageData, ['ContentType' => 'image/png']);
 

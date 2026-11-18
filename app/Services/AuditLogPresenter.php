@@ -33,6 +33,13 @@ class AuditLogPresenter
 
     /** Plain phrases for action codes that do not read well when auto-humanised. */
     public const PHRASES = [
+        'signature.pin_set' => 'Set a digital signature PIN',
+        'signature.pin_changed' => 'Changed their digital signature PIN',
+        'signature.image_replaced' => 'Replaced their digital signature image',
+        'signature.image_removed' => 'Removed their digital signature image',
+        'signature.locked' => 'Locked their digital signing',
+        'signature.unlocked' => 'Unlocked their digital signing',
+        'signature.admin_reset' => 'Reset digital signature credentials (administrator)',
         'mfa.enrolled' => 'Set up multi-factor sign-in',
         'mfa.challenge_passed' => 'Entered a sign-in code',
         'mfa.challenge_failed' => 'Entered a wrong sign-in code',

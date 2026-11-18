@@ -53,6 +53,7 @@ return [
     ],
 
     'request_types' => [
+        'Signature Security' => 'security',
         'Document Tracking' => 'documents',
         'Class Record' => 'academic',
         'Weekly Assessment Tracker' => 'academic',
