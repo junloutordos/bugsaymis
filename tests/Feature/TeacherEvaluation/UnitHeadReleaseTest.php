@@ -272,4 +272,76 @@ class UnitHeadReleaseTest extends TestCase
 
         $this->addToAssertionCount(1);
     }
+
+    public function test_each_release_allocates_a_new_notice_version_and_a_queued_row(): void
+    {
+        Bus::fake();
+        [$period, [$t1, $t2], $headA] = $this->twoUnits();
+        $svc = app(ReleaseService::class);
+
+        $svc->release($period, [Result::where('teacher_id', $t1->id)->value('id')], $this->employee());
+        $svc->release($period, [Result::where('teacher_id', $t2->id)->value('id')], $this->employee());
+
+        $rows = Delivery::where('recipient_id', $headA->id)->where('kind', 'unit_head')->orderBy('version')->get();
+        $this->assertSame([1, 2], $rows->pluck('version')->all());
+        $this->assertSame(['queued', 'queued'], $rows->pluck('email_status')->all());
+        Bus::assertDispatched(SendUnitHeadEvaluationRelease::class, fn ($j) => $j->headId === $headA->id && $j->version === 2);
+    }
+
+    public function test_a_job_that_dies_marks_its_row_failed(): void
+    {
+        [$period, , $headA] = $this->twoUnits();
+        app(\App\Services\TeacherEvaluation\DeliveryLog::class)->record($period->id, $headA->id, 'unit_head', 1, 'queued');
+
+        (new SendUnitHeadEvaluationRelease($period->id, $headA->id, 1))->failed(new \RuntimeException('s3 down'));
+
+        $row = Delivery::where('recipient_id', $headA->id)->firstOrFail();
+        $this->assertSame('failed', $row->email_status);
+        $this->assertStringContainsString('s3 down', $row->error);
+    }
+
+    public function test_a_retry_after_a_successful_send_does_nothing_twice(): void
+    {
+        Mail::fake();
+        Storage::fake('s3');
+        [$period, , $headA] = $this->twoUnits();
+        $this->releaseAll($period);
+        $job = new SendUnitHeadEvaluationRelease($period->id, $headA->id, 1);
+
+        $job->handle(app(ReportService::class));
+        $job->handle(app(ReportService::class));
+
+        Mail::assertSent(TeacherEvaluationUnitReleasedMail::class, 1);
+        $this->assertSame(1, $headA->notifications()->count());
+    }
+
+    public function test_the_cid_chief_fallback_notice_links_to_the_cid_results_not_the_empty_unit_page(): void
+    {
+        Mail::fake();
+        Storage::fake('s3');
+        $this->sy();
+        $chief = $this->userWithRole('CID Chief', [], ['name' => 'Chief']);
+        [$loner, $ids] = $this->classFor('Loner Teacher', 'Subject L', 3);
+        $period = $this->openedPeriod();
+        $this->respondAll($ids, 4);
+        $this->finalizePeriod($period);
+        $this->releaseAll($period);
+
+        (new SendUnitHeadEvaluationRelease($period->id, $chief->id))->handle(app(ReportService::class));
+
+        $this->assertStringContainsString("/cid/teacher-evaluations/{$period->id}", $chief->notifications()->first()->data['url']);
+        Mail::assertSent(TeacherEvaluationUnitReleasedMail::class, fn ($m) => str_contains($m->build()->viewData['url'], '/cid/teacher-evaluations/'));
+    }
+
+    public function test_a_job_with_nothing_to_send_marks_its_row_skipped(): void
+    {
+        Mail::fake();
+        [$period, , $headA] = $this->twoUnits(); // nothing released
+        app(\App\Services\TeacherEvaluation\DeliveryLog::class)->record($period->id, $headA->id, 'unit_head', 1, 'queued');
+
+        (new SendUnitHeadEvaluationRelease($period->id, $headA->id, 1))->handle(app(ReportService::class));
+
+        $this->assertSame('skipped', Delivery::where('recipient_id', $headA->id)->value('email_status'));
+        Mail::assertNothingSent();
+    }
 }

@@ -33,7 +33,7 @@
     <tr><td class="lbl">Version</td><td class="val">{{ $version }}</td></tr>
 </table>
 
-<x-email.button :href="$url">Open Unit Results</x-email.button>
+<x-email.button :href="$url">{{ str_contains($url, '/cid/') ? 'Open Evaluation Results' : 'Open Unit Results' }}</x-email.button>
 
 <div class="callout callout-blue">
     <div class="callout-title">Confidential</div>

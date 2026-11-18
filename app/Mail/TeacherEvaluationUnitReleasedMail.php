@@ -16,6 +16,7 @@ class TeacherEvaluationUnitReleasedMail extends Mailable
         public string $pdf,
         public int $version,
         public array $stats,
+        public ?string $url = null,
     ) {}
 
     public function build(): static
@@ -33,7 +34,7 @@ class TeacherEvaluationUnitReleasedMail extends Mailable
                 'period' => $this->period,
                 'version' => $this->version,
                 'stats' => $this->stats,
-                'url' => url("/unit-evaluations/{$this->period->id}"),
+                'url' => $this->url ?? url("/unit-evaluations/{$this->period->id}"),
             ])
             ->attachData($this->pdf, 'Unit-Evaluation-Summary-'.Str::slug($this->period->name).'.pdf', ['mime' => 'application/pdf']);
     }

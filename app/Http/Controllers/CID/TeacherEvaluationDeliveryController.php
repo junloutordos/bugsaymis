@@ -32,10 +32,11 @@ class TeacherEvaluationDeliveryController extends Controller
     {
         abort_unless($delivery->period_id === $period->id, 404);
 
-        dispatch($delivery->kind === 'unit_head'
-            ? new SendUnitHeadEvaluationRelease($period->id, (int) $delivery->recipient_id)
-            : new SendTeacherEvaluationRelease($period->id, (int) $delivery->recipient_id));
+        // Mark it queued BEFORE dispatching: a fast or synchronous worker must be able to overwrite it with the outcome.
         $delivery->update(['email_status' => 'queued', 'error' => null]);
+        dispatch($delivery->kind === 'unit_head'
+            ? new SendUnitHeadEvaluationRelease($period->id, (int) $delivery->recipient_id, $delivery->version)
+            : new SendTeacherEvaluationRelease($period->id, (int) $delivery->recipient_id, $delivery->version));
 
         AuditLogger::log([
             'action' => 'teacher_eval.delivery.resend', 'auditable_type' => Period::class, 'auditable_id' => $period->id,

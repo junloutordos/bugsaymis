@@ -70,7 +70,7 @@ const when = (iso) => (iso ? new Date(iso).toLocaleString('en-PH', { month: 'sho
           </div>
           <span class="rounded-full px-2 py-0.5 text-xs font-medium capitalize" :class="CHIP[r.email_status] ?? CHIP.queued">{{ r.email_status }}</span>
           <button
-            :disabled="busy === r.id || r.email_status === 'queued'"
+            :disabled="busy === r.id"
             class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
             @click="resend(r)"
           >Resend</button>

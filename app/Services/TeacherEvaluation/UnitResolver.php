@@ -77,4 +77,12 @@ class UnitResolver
 
         return $map;
     }
+
+    /** True when this user heads an active academic unit this school year (a CID Chief fallback recipient does not). */
+    public function isUnitHead(User $user): bool
+    {
+        $syId = SchoolYear::where('is_current', true)->value('id');
+
+        return AcademicUnit::active()->where('school_year_id', $syId)->where('head_user_id', $user->id)->exists();
+    }
 }

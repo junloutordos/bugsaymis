@@ -94,4 +94,14 @@ class DeliveryResendTest extends TestCase
 
         $this->assertTrue(AuditLog::where('action', 'teacher_eval.delivery.resend')->exists());
     }
+
+    public function test_resend_reuses_the_rows_own_version(): void
+    {
+        Bus::fake();
+        $row = app(DeliveryLog::class)->record($this->period->id, $this->auh->id, 'unit_head', 3, 'failed', 'x');
+
+        $this->actingAs($this->cid)->postJson(route('cid.teacher-evaluations.deliveries.resend', [$this->period->id, $row->id]))->assertOk();
+
+        Bus::assertDispatched(SendUnitHeadEvaluationRelease::class, fn ($j) => $j->version === 3);
+    }
 }
