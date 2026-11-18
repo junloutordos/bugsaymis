@@ -64,7 +64,7 @@ class UnitTeacherEvaluationController extends Controller
     {
         $this->audit('unit_consolidated', $period);
 
-        return $this->pdf($this->reports->consolidatedPdf($period, $request->user(), true), 'unit-evaluation-summary');
+        return $this->pdf($this->reports->consolidatedPdf($period, $request->user(), true, $request->boolean('comments')), 'unit-evaluation-summary');
     }
 
     private function periods()

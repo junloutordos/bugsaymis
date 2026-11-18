@@ -91,6 +91,7 @@ async function act(name, payload = {}) {
         <a :href="route('cid.teacher-evaluations.reports.completion', [period.id, 'xlsx'])" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-slate-700 hover:bg-slate-50">Completion Excel</a>
         <template v-if="period.status === 'finalized'">
           <a :href="route('cid.teacher-evaluations.reports.consolidated', [period.id, 'pdf'])" target="_blank" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-slate-700 hover:bg-slate-50">Consolidated PDF</a>
+          <a :href="route('cid.teacher-evaluations.reports.consolidated', [period.id, 'pdf']) + '?comments=1'" target="_blank" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-slate-700 hover:bg-slate-50">Consolidated PDF + comments</a>
           <a :href="route('cid.teacher-evaluations.reports.consolidated', [period.id, 'xlsx'])" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-slate-700 hover:bg-slate-50">Consolidated Excel</a>
           <a :href="route('cid.teacher-evaluations.reports.summary-xlsx', period.id)" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-slate-700 hover:bg-slate-50">Summary Excel</a>
         </template>

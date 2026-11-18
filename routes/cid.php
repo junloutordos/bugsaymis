@@ -75,6 +75,8 @@ Route::middleware(['auth', 'permission:cid.teacher-eval.manage'])
         Route::post('/{period}/tasks/{task}/excuse',            [TeacherEvaluationMonitoringController::class, 'excuse'])->name('tasks.excuse')->whereNumber(['period', 'task']);
         Route::post('/{period}/tasks/{task}/unexcuse',          [TeacherEvaluationMonitoringController::class, 'unexcuse'])->name('tasks.unexcuse')->whereNumber(['period', 'task']);
         Route::post('/{period}/students/{student}/excuse',      [TeacherEvaluationMonitoringController::class, 'excuseStudent'])->name('students.excuse')->whereNumber(['period', 'student']);
+        Route::post('/{period}/students/{student}/late-grant',  [TeacherEvaluationMonitoringController::class, 'grantLate'])->name('students.late-grant')->whereNumber(['period', 'student']);
+        Route::post('/{period}/late-grants/{grant}/revoke',     [TeacherEvaluationMonitoringController::class, 'revokeLate'])->name('late-grants.revoke')->whereNumber(['period', 'grant']);
         Route::post('/{period}/finalize', [TeacherEvaluationPeriodController::class, 'finalize'])->name('finalize')->whereNumber('period');
         Route::get('/{period}/results',   [TeacherEvaluationResultController::class, 'index'])->name('results')->whereNumber('period');
         Route::post('/{period}/release', [TeacherEvaluationReleaseController::class, 'store'])->name('release')->whereNumber('period');
