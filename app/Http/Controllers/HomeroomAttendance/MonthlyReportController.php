@@ -243,6 +243,8 @@ class MonthlyReportController extends Controller
 
     private function present(MonthlyReport $report): array
     {
+        $events = $this->reports->eventTotals($report->section_id, (int) $report->year, (int) $report->month);
+
         return [
             'id'                  => $report->id,
             'status'              => $report->status,
@@ -264,6 +266,9 @@ class MonthlyReportController extends Controller
                 'inc_uniform_count'     => $line->inc_uniform_count,
                 'remarks'               => $line->remarks,
                 'is_perfect_attendance' => $line->is_perfect_attendance,
+                'flag_absent'           => $events[$line->student_id]['flag_absent'] ?? 0,
+                'flag_tardy'            => $events[$line->student_id]['flag_tardy'] ?? 0,
+                'activity_absent'       => $events[$line->student_id]['activity_absent'] ?? 0,
             ])->values(),
         ];
     }

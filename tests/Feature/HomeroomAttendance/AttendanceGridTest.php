@@ -471,7 +471,7 @@ class AttendanceGridTest extends TestCase
 
         $this->assertSame(['Intramurals'], array_column($json['activities'], 'title'));
         $juan = collect($json['students'])->firstWhere('student_id', $this->juan->id);
-        $this->assertSame(['am' => 'present', 'pm' => 'absent', 'remarks' => null], $juan['cells'][$q1->id]);
+        $this->assertSame(['am' => 'present', 'pm' => 'absent', 'remarks' => null, 'excused' => 'n_a'], $juan['cells'][$q1->id]);
         $this->assertSame(['attended' => 1, 'missed' => 1], $juan['totals']);
         $ana = collect($json['students'])->firstWhere('student_id', $this->ana->id);
         $this->assertNull($ana['cells'][$q1->id]);

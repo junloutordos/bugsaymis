@@ -4,9 +4,11 @@ namespace App\Services\HomeroomAttendance;
 
 use App\Models\FacultyLoading\SchoolYear;
 use App\Models\FacultyLoading\Section;
+use App\Models\HomeroomAttendance\ActivityRecord;
 use App\Models\HomeroomAttendance\AttendanceDate;
 use App\Models\HomeroomAttendance\AttendanceRecord;
 use App\Models\HomeroomAttendance\AttendanceSetting;
+use App\Models\HomeroomAttendance\FlagAttendanceRecord;
 use App\Models\HomeroomAttendance\MonthlyReport;
 use App\Services\SchoolCalendarService;
 use Carbon\Carbon;
@@ -83,6 +85,7 @@ class DailyGridService
         $columnDates = $columns->pluck('date')->all();
         $suggestions = $this->suggestions($section, $sy, $columns->where('saved', false)->pluck('date')->all());
         $cutClass = $this->cutClassMarks($section, $columnDates);
+        $events = $this->eventMarks($section, $columnDates);
 
         $incidents = $this->reports->cuttingIncidents(
             $section->id,
@@ -96,7 +99,7 @@ class DailyGridService
         $recordsByDate = $savedInQuarter->mapWithKeys(fn ($d) => [$d->date->toDateString() => $d->records->keyBy('student_id')]);
         $deductions = AttendanceSetting::deductionPoints();
 
-        $rows = $students->map(function ($student) use ($columns, $recordsByDate, $suggestions, $cutClass, $cuttingInQuarter, $savedInQuarter, $deductions) {
+        $rows = $students->map(function ($student) use ($columns, $recordsByDate, $suggestions, $cutClass, $events, $cuttingInQuarter, $savedInQuarter, $deductions) {
             $cells = [];
             foreach ($columns as $col) {
                 $record = $col['saved'] ? $recordsByDate->get($col['date'])?->get($student->id) : null;
@@ -110,6 +113,9 @@ class DailyGridService
                     'explicit'  => $record !== null,
                     'cc'        => $cc,
                 ];
+                if ($ev = $events[$student->id][$col['date']] ?? null) {
+                    $cells[$col['date']]['events'] = $ev;   // key only on days with something to show
+                }
             }
 
             $studentRecords = $savedInQuarter
@@ -204,6 +210,57 @@ class DailyGridService
         foreach ($rows as $row) {
             $out[$row->student_id][Carbon::parse($row->date)->toDateString()] =
                 ((int) $row->total > 0 && (int) $row->absent === (int) $row->total) ? 'absent' : 'present';
+        }
+
+        return $out;
+    }
+
+    /**
+     * Read-only Flag Ceremony / Retreat and Activity markers for the day — context beside the whole-day status,
+     * never part of it (these events cover only part of the day, so they stay out of the RAP formula).
+     * Only non-present marks are returned: [{code:'FC'|'FR'|'ACT', status:'absent'|'tardy', label:string}].
+     *
+     * @param  array<int, string>  $dates
+     * @return array<int, array<string, list<array{code:string,status:string,label:string}>>>  student_id => date => marks
+     */
+    private function eventMarks(Section $section, array $dates): array
+    {
+        if ($dates === []) {
+            return [];
+        }
+
+        $out = [];
+
+        $flags = FlagAttendanceRecord::query()
+            ->whereIn('status', ['absent', 'tardy'])
+            ->whereHas('attendanceDate', fn ($q) => $q->where('section_id', $section->id)->whereIn('date', $dates))
+            ->with('attendanceDate:id,date,event_type')
+            ->get();
+        foreach ($flags as $r) {
+            $isCeremony = $r->attendanceDate->event_type === 'flag_ceremony';
+            $out[$r->student_id][$r->attendanceDate->date->toDateString()][] = [
+                'code'   => $isCeremony ? 'FC' : 'FR',
+                'status' => $r->status,
+                'label'  => ($isCeremony ? 'Flag Ceremony' : 'Flag Retreat').' — '.ucfirst($r->status),
+            ];
+        }
+
+        $activities = ActivityRecord::query()
+            ->where(fn ($q) => $q->where('am_status', 'absent')->orWhere('pm_status', 'absent'))
+            ->whereHas('activityLog', fn ($q) => $q->where('section_id', $section->id)->whereIn('activity_date', $dates))
+            ->with('activityLog')
+            ->get();
+        foreach ($activities as $r) {
+            $missed = collect(['am' => 'AM', 'pm' => 'PM'])
+                ->filter(fn ($label, $half) => $r->activityLog->heldSession($half) && $r->{$half.'_status'} === 'absent');
+            if ($missed->isEmpty()) {
+                continue;
+            }
+            $out[$r->student_id][$r->activityLog->activity_date->toDateString()][] = [
+                'code'   => 'ACT',
+                'status' => 'absent',
+                'label'  => $r->activityLog->title.' — absent '.$missed->implode(' + '),
+            ];
         }
 
         return $out;

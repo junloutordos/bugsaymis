@@ -279,7 +279,7 @@ class AdmissionSlipController extends Controller
         return back()->with('success', 'Reopened. The item is back in the pending list.');
     }
 
-    private const CLOSABLE_TYPES = 'absence,tardy,cut_class,cutting_suspected,subject_absence,subject_tardy,flag_ceremony_absence,flag_ceremony_tardy,flag_retreat_absence,flag_retreat_tardy';
+    private const CLOSABLE_TYPES = 'absence,tardy,cut_class,cutting_suspected,subject_absence,subject_tardy,flag_ceremony_absence,flag_ceremony_tardy,flag_retreat_absence,flag_retreat_tardy,activity_absence';
 
     private function closeRules(): array
     {
@@ -309,7 +309,7 @@ class AdmissionSlipController extends Controller
             'student_id'            => ['required', 'integer'],
             'section_id'            => ['required', 'integer'],
             'infraction_date'       => ['required', 'date'],
-            'infraction_type'       => ['required', 'in:absence,tardy,cut_class,cutting_suspected,subject_absence,subject_tardy,flag_ceremony_absence,flag_ceremony_tardy,flag_retreat_absence,flag_retreat_tardy'],
+            'infraction_type'       => ['required', 'in:absence,tardy,cut_class,cutting_suspected,subject_absence,subject_tardy,flag_ceremony_absence,flag_ceremony_tardy,flag_retreat_absence,flag_retreat_tardy,activity_absence'],
             'excused_status'        => ['required', 'in:excused,unexcused'],
             'unexcused_reason'      => ['required_if:excused_status,unexcused', 'nullable', 'in:late_filing,no_attachment,personal_reason,others'],
             'unexcused_reason_other' => ['required_if:unexcused_reason,others', 'nullable', 'string', 'max:255'],

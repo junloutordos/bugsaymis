@@ -53,6 +53,13 @@ function printQuarter() {
 }
 
 const shortDate = d => new Date(d + 'T00:00:00').toLocaleDateString('en-PH', { month: 'short', day: 'numeric' })
+// Hover text for an activity cell: the adviser's remark plus where the Class Admission Slip stands.
+const slipText = c => {
+  if (!c) return ''
+  const missed = c.am === 'absent' || c.pm === 'absent'
+  const slip = !missed ? '' : c.excused === 'excused' ? 'Excused (slip issued)' : c.excused === 'unexcused' ? 'Unexcused (slip issued)' : 'Needs a Class Admission Slip from the Registrar'
+  return [c.remarks, slip].filter(Boolean).join(' — ')
+}
 const SESSION = {
   present: { code: 'P', cls: 'bg-emerald-100 text-emerald-700' },
   absent: { code: 'A', cls: 'bg-red-100 text-red-700' },
@@ -135,12 +142,12 @@ const SESSION = {
                   <template v-for="a in activities" :key="`c${a.id}`">
                     <template v-if="s.cells[a.id]">
                       <td class="px-0.5 py-1.5 text-center border-r border-slate-100">
-                        <span v-if="s.cells[a.id].am" class="inline-block min-w-[26px] rounded-md px-1 py-0.5 text-[11px] font-bold" :class="SESSION[s.cells[a.id].am].cls">{{ SESSION[s.cells[a.id].am].code }}</span>
+                        <span v-if="s.cells[a.id].am" class="inline-block min-w-[26px] rounded-md px-1 py-0.5 text-[11px] font-bold" :class="SESSION[s.cells[a.id].am].cls" :title="slipText(s.cells[a.id])">{{ SESSION[s.cells[a.id].am].code }}</span>
                         <span v-else class="text-slate-300" title="Not part of this activity">–</span>
                       </td>
                       <td class="px-0.5 py-1.5 text-center border-r border-slate-200">
                         <span v-if="s.cells[a.id].pm" class="inline-block min-w-[26px] rounded-md px-1 py-0.5 text-[11px] font-bold" :class="SESSION[s.cells[a.id].pm].cls"
-                          :title="s.cells[a.id].remarks || ''">{{ SESSION[s.cells[a.id].pm].code }}</span>
+                          :title="slipText(s.cells[a.id])">{{ SESSION[s.cells[a.id].pm].code }}</span>
                         <span v-else class="text-slate-300" title="Not part of this activity">–</span>
                       </td>
                     </template>

@@ -2,9 +2,11 @@
 
 namespace App\Services\HomeroomAttendance;
 
+use App\Models\HomeroomAttendance\ActivityRecord;
 use App\Models\HomeroomAttendance\AttendanceDate;
 use App\Models\HomeroomAttendance\AttendanceRecord;
 use App\Models\HomeroomAttendance\AttendanceSetting;
+use App\Models\HomeroomAttendance\FlagAttendanceRecord;
 use App\Models\HomeroomAttendance\MonthlyReport;
 use App\Models\HomeroomAttendance\MonthlyReportLine;
 use Carbon\Carbon;
@@ -187,6 +189,7 @@ class MonthlyReportService
             ->whereIn('har.status', ['present', 'tardy'])
             ->whereBetween('cad.date', [$start->toDateString(), $end->toDateString()])
             ->select('car.id as car_id', 'crs.student_id', 'cad.date as date');
+        ActivityRecord::excludeAttended($suspectedRows);
 
         return DB::query()
             ->fromSub($assertedRows->union($suspectedRows), 'cutting_rows')
@@ -194,6 +197,41 @@ class MonthlyReportService
             ->get()
             ->unique('car_id')
             ->values();
+    }
+
+    /**
+     * Informational Flag Ceremony / Retreat and Activity counts for the month, shown beside the report on screen.
+     * Deliberately NOT stored and NOT part of the RAP formula or the printed QMS form: these events cover only
+     * part of the day, so they never change days present or any deduction.
+     *
+     * @return array<int, array{flag_absent:int, flag_tardy:int, activity_absent:int}>  student_id => counts
+     */
+    public function eventTotals(int $sectionId, int $year, int $month): array
+    {
+        $start = Carbon::create($year, $month, 1)->startOfMonth()->toDateString();
+        $end = Carbon::create($year, $month, 1)->endOfMonth()->toDateString();
+        $out = [];
+        $bump = function (int $studentId, string $key, int $by) use (&$out) {
+            $out[$studentId] ??= ['flag_absent' => 0, 'flag_tardy' => 0, 'activity_absent' => 0];
+            $out[$studentId][$key] += $by;
+        };
+
+        FlagAttendanceRecord::whereIn('status', ['absent', 'tardy'])
+            ->whereHas('attendanceDate', fn ($q) => $q->where('section_id', $sectionId)->whereBetween('date', [$start, $end]))
+            ->get(['student_id', 'status'])
+            ->each(fn ($r) => $bump((int) $r->student_id, 'flag_'.$r->status, 1));
+
+        ActivityRecord::where(fn ($q) => $q->where('am_status', 'absent')->orWhere('pm_status', 'absent'))
+            ->whereHas('activityLog', fn ($q) => $q->where('section_id', $sectionId)->whereBetween('activity_date', [$start, $end]))
+            ->with('activityLog')
+            ->get()
+            ->each(function (ActivityRecord $r) use ($bump) {
+                if (($missed = $r->missedSessions()) > 0) {
+                    $bump((int) $r->student_id, 'activity_absent', $missed);
+                }
+            });
+
+        return $out;
     }
 
     public function submit(MonthlyReport $report, int $userId): MonthlyReport

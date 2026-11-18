@@ -126,6 +126,7 @@ class ScmAttendanceSource
             ->whereBetween('cad.date', [$start, $end])
             ->selectRaw('car.id as car_id, crs.student_id, cad.date, 0 as excused');
         AttendanceCutExemption::excludeFrom($suspected);
+        \App\Models\HomeroomAttendance\ActivityRecord::excludeAttended($suspected);
 
         return DB::query()->fromSub($asserted->union($suspected), 'cut_rows')
             ->groupBy('car_id', 'student_id', 'date', 'excused')

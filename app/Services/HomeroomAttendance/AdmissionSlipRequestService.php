@@ -270,6 +270,10 @@ class AdmissionSlipRequestService
 
             return $event ? $sameDay->first(fn ($p) => $p['type'] === 'homeroom' && AdmissionSlip::wholeDayCoversFlag($p['infraction_type'], $event)) : null;
         }
+        if ($item['type'] === 'activity') {
+            // An activity item the adviser's whole-day homeroom absence has since taken under its wing.
+            return $sameDay->first(fn ($p) => $p['type'] === 'homeroom' && AdmissionSlip::wholeDayCoversActivity($p['infraction_type']));
+        }
         if (! in_array($item['type'], ['subject_only', 'subject_cutting'], true)) {
             return $sameDay->first(fn ($p) => $p['type'] === 'homeroom' && $p['infraction_type'] === $item['infraction_type']);
         }

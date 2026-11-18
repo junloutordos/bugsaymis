@@ -514,6 +514,14 @@ const rangeLabel = tab => {
                     {{ cell(student.student_id, col.date).cc === 'ecc' ? 'ECC' : 'CC' }}
                   </span>
                 </div>
+                <div v-if="isDaily && cell(student.student_id, col.date).events" class="mt-0.5 flex flex-wrap justify-center gap-0.5">
+                  <span v-for="(ev, i) in cell(student.student_id, col.date).events" :key="i"
+                    class="rounded-md px-1 text-[10px] font-bold"
+                    :class="ev.status === 'tardy' ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700'"
+                    :title="ev.label + ' (read-only, not part of the whole-day count)'">
+                    {{ ev.code }}
+                  </span>
+                </div>
                 <button v-if="isException(student.student_id, col.date) && !isResolved(student.student_id, col.date)" type="button"
                   class="mx-auto mt-0.5 flex items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors"
                   :class="cell(student.student_id, col.date).remarks ? 'text-indigo-600' : 'text-slate-400 hover:text-indigo-600'"

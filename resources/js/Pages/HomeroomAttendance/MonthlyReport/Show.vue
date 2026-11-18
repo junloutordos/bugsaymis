@@ -157,13 +157,15 @@ const statusVariant = { draft: 'slate', submitted: 'amber', approved: 'green' }
               <th class="px-3 py-2.5 text-center text-xs font-semibold text-slate-500 uppercase tracking-wide">Cutting</th>
               <th class="px-3 py-2.5 text-center text-xs font-semibold text-slate-500 uppercase tracking-wide">Tardy</th>
               <th class="px-3 py-2.5 text-center text-xs font-semibold text-slate-500 uppercase tracking-wide">Inc. Uniform</th>
+              <th class="px-3 py-2.5 text-center text-xs font-semibold text-slate-500 uppercase tracking-wide" title="Flag Ceremony / Retreat absences and tardies this month. For information only: not counted in days present.">Flag Abs./Tardy</th>
+              <th class="px-3 py-2.5 text-center text-xs font-semibold text-slate-500 uppercase tracking-wide" title="Activity sessions missed this month. For information only: not counted in days present.">Activity Abs.</th>
               <th class="px-3 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Remarks</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
             <template v-for="(group, label) in { BOYS: boys, GIRLS: girls }" :key="label">
               <tr class="bg-slate-50/70">
-                <td colspan="8" class="px-3 py-1.5 text-xs font-semibold text-slate-500 uppercase tracking-wide">{{ label }}</td>
+                <td colspan="10" class="px-3 py-1.5 text-xs font-semibold text-slate-500 uppercase tracking-wide">{{ label }}</td>
               </tr>
               <tr v-for="line in group" :key="line.student_id">
                 <td class="px-3 py-2 text-slate-700">{{ line.student_name }}</td>
@@ -173,6 +175,8 @@ const statusVariant = { draft: 'slate', submitted: 'amber', approved: 'green' }
                 <td class="px-3 py-2 text-center">{{ line.cutting_count || '—' }}</td>
                 <td class="px-3 py-2 text-center">{{ line.tardy_count || '—' }}</td>
                 <td class="px-3 py-2 text-center">{{ line.inc_uniform_count || '—' }}</td>
+                <td class="px-3 py-2 text-center">{{ line.flag_absent || line.flag_tardy ? `${line.flag_absent} / ${line.flag_tardy}` : '—' }}</td>
+                <td class="px-3 py-2 text-center">{{ line.activity_absent || '—' }}</td>
                 <td class="px-3 py-2 text-slate-500">{{ line.remarks }}</td>
               </tr>
             </template>

@@ -5,7 +5,9 @@ namespace App\Services\HomeroomAttendance;
 use App\Models\Consultation;
 use App\Models\FacultyLoading\ClassSchedule;
 use App\Models\GuidanceConsultation;
+use App\Models\HomeroomAttendance\ActivityRecord;
 use App\Models\HomeroomAttendance\AdmissionSlip;
+use App\Models\HomeroomAttendance\FlagAttendanceRecord;
 use App\Models\StudentAttendance\StudentAttendanceLog;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
@@ -43,16 +45,19 @@ class StudentWhereaboutsService
         $clinic = $this->clinic($ids, $date);
         $guidance = $this->guidance($ids, $date);
         $slips = $this->slips($ids, $date);
+        $events = $this->events($ids, $sectionId, $date);
 
-        return $students->map(function ($student) use ($gate, $homeroom, $periods, $clinic, $guidance, $slips) {
+        return $students->map(function ($student) use ($gate, $homeroom, $periods, $clinic, $guidance, $slips, $events) {
             $id = (int) $student->id;
             $rows = $periods[$id] ?? [];
             $alerts = [];
             $hr = $homeroom[$id] ?? null;
 
             // Present at homeroom but absent/cut in a period is the signal an adviser most needs.
+            // A student present at an activity that day is expected to miss the classes that clashed with it.
+            $atActivity = collect($events[$id] ?? [])->contains(fn ($e) => $e['kind'] === 'activity' && $e['attended']);
             foreach ($rows as $r) {
-                if (in_array($r['status'], ['absent', 'cut_class'], true) && $hr && in_array($hr['status'], ['present', 'tardy'], true)) {
+                if (! $atActivity && in_array($r['status'], ['absent', 'cut_class'], true) && $hr && in_array($hr['status'], ['present', 'tardy'], true)) {
                     $alerts[] = "{$r['subject']}: {$r['status_label']} though present at homeroom";
                 }
             }
@@ -66,6 +71,7 @@ class StudentWhereaboutsService
                 'sex' => $student->sex,
                 'gate' => $gate[$id] ?? ['in' => null, 'out' => null, 'scans' => []],
                 'homeroom' => $hr,
+                'events' => $events[$id] ?? [],
                 'periods' => $rows,
                 'clinic' => $clinic[$id] ?? [],
                 'guidance' => $guidance[$id] ?? [],
@@ -105,6 +111,49 @@ class StudentWhereaboutsService
             ->mapWithKeys(fn ($r) => [(int) $r->student_id => [
                 'status' => $r->status, 'excused' => $r->excused_status, 'remarks' => $r->remarks,
             ]])->all();
+    }
+
+    /**
+     * Flag Ceremony / Retreat and Activity attendance for the day, per student. Context only: these cover part of
+     * the day and never replace the adviser's whole-day homeroom status.
+     *
+     * @return array<int, list<array{kind:string,label:string,status:string,detail:?string,attended:bool}>>
+     */
+    private function events(array $ids, int $sectionId, string $date): array
+    {
+        $out = [];
+
+        $flags = FlagAttendanceRecord::whereIn('student_id', $ids)
+            ->whereHas('attendanceDate', fn ($q) => $q->where('section_id', $sectionId)->where('date', $date))
+            ->with('attendanceDate:id,event_type')
+            ->get();
+        foreach ($flags as $r) {
+            $out[(int) $r->student_id][] = [
+                'kind' => 'flag',
+                'label' => AdmissionSlip::FLAG_EVENT_LABELS[$r->attendanceDate->event_type] ?? 'Flag',
+                'status' => $r->status,
+                'detail' => $r->admission_slip_id !== null || $r->admission_slip_closure_id !== null ? 'slip issued' : null,
+                'attended' => $r->status !== 'absent',
+            ];
+        }
+
+        $activities = ActivityRecord::whereIn('student_id', $ids)
+            ->whereHas('activityLog', fn ($q) => $q->where('section_id', $sectionId)->where('activity_date', $date))
+            ->with('activityLog')
+            ->get();
+        foreach ($activities as $r) {
+            $held = collect(['am' => 'AM', 'pm' => 'PM'])->filter(fn ($l, $half) => $r->activityLog->heldSession($half));
+            $missed = $held->filter(fn ($l, $half) => $r->{$half.'_status'} === 'absent');
+            $out[(int) $r->student_id][] = [
+                'kind' => 'activity',
+                'label' => $r->activityLog->title,
+                'status' => $missed->isNotEmpty() ? 'absent' : 'present',
+                'detail' => $missed->isNotEmpty() ? 'absent '.$missed->implode(' + ') : ($r->activityLog->is_off_campus ? 'off campus' : null),
+                'attended' => $missed->count() < $held->count(),
+            ];
+        }
+
+        return $out;
     }
 
     /** One row per subject period the teacher recorded for the student that day, with the scheduled time when known. */

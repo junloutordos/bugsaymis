@@ -53,6 +53,8 @@ Route::middleware(['auth', 'permission:homeroom-attendance.log'])
         Route::get('/activities', [ActivityAttendanceController::class, 'index'])->name('activities.index');
         Route::get('/activities/grid', [ActivityAttendanceController::class, 'gridData'])->name('activities.grid');
         Route::get('/activities/print', [ActivityAttendanceController::class, 'print'])->name('activities.print');
+        Route::get('/activities/sources', [ActivityAttendanceController::class, 'sources'])->name('activities.sources');
+        Route::get('/activities/prefill', [ActivityAttendanceController::class, 'prefill'])->name('activities.prefill');
         Route::get('/activities/create', [ActivityAttendanceController::class, 'create'])->name('activities.create');
         Route::post('/activities', [ActivityAttendanceController::class, 'store'])->name('activities.store');
         Route::get('/activities/{log}/edit', [ActivityAttendanceController::class, 'edit'])->whereNumber('log')->name('activities.edit');

@@ -142,13 +142,17 @@ class ActivityAttendanceEditTest extends TestCase
         ];
     }
 
-    private function logActivity(string $date = '2025-10-06', string $session = 'whole'): ActivityLog
+    /** $wholeSection: also log Ana, so the activity covers the full roster (only then does it mirror into Daily). */
+    private function logActivity(string $date = '2025-10-06', string $session = 'whole', bool $wholeSection = false): ActivityLog
     {
+        $rows = [['student_id' => $this->juan->id, 'am_status' => 'present', 'pm_status' => 'absent']];
+        if ($wholeSection) {
+            $rows[] = ['student_id' => $this->ana->id, 'am_status' => 'present', 'pm_status' => 'present'];
+        }
+
         $this->actingAs($this->adviser)->post(route('homeroom-attendance.activities.store'), [
             'section_id' => $this->section->id, 'title' => 'Intramurals', 'activity_date' => $date, 'session' => $session,
-            'rows' => [
-                ['student_id' => $this->juan->id, 'am_status' => 'present', 'pm_status' => 'absent'],
-            ],
+            'rows' => $rows,
         ])->assertSessionHasNoErrors();
 
         return ActivityLog::latest('id')->first();
@@ -207,7 +211,7 @@ class ActivityAttendanceEditTest extends TestCase
         ]))->assertOk()->json();
 
         $juan = collect($json['students'])->firstWhere('student_id', $this->juan->id);
-        $this->assertSame(['am' => 'present', 'pm' => null, 'remarks' => null], $juan['cells'][$log->id]);
+        $this->assertSame(['am' => 'present', 'pm' => null, 'remarks' => null, 'excused' => 'n_a'], $juan['cells'][$log->id]);
         $this->assertSame(['attended' => 1, 'missed' => 0], $juan['totals']);
         $this->assertSame('am', $json['activities'][0]['session']);
     }
@@ -222,14 +226,17 @@ class ActivityAttendanceEditTest extends TestCase
 
     public function test_whole_day_activity_mirrors_to_daily_and_edit_resyncs_it(): void
     {
-        $log = $this->logActivity('2025-10-06');   // Juan AM present, PM absent -> present
+        $log = $this->logActivity('2025-10-06', 'whole', true);   // Juan AM present, PM absent -> present
         $day = AttendanceDate::where('section_id', $this->section->id)->where('date', '2025-10-06')->first();
         $this->assertNotNull($day);
 
         // Move to another date, both sessions absent.
         $this->actingAs($this->adviser)->put(route('homeroom-attendance.activities.update', $log), $this->payload($log, [
             'activity_date' => '2025-10-07',
-            'rows' => [['student_id' => $this->juan->id, 'included' => true, 'am_status' => 'absent', 'pm_status' => 'absent']],
+            'rows' => [
+                ['student_id' => $this->juan->id, 'included' => true, 'am_status' => 'absent', 'pm_status' => 'absent'],
+                ['student_id' => $this->ana->id, 'included' => true, 'am_status' => 'present', 'pm_status' => 'present'],
+            ],
         ]))->assertRedirect();
 
         $this->assertNull(AttendanceDate::where('section_id', $this->section->id)->where('date', '2025-10-06')->first());
@@ -246,7 +253,7 @@ class ActivityAttendanceEditTest extends TestCase
 
     public function test_changing_a_whole_day_activity_to_half_day_removes_its_mirror(): void
     {
-        $log = $this->logActivity('2025-10-06');
+        $log = $this->logActivity('2025-10-06', 'whole', true);
         $this->assertSame(1, AttendanceDate::where('section_id', $this->section->id)->count());
 
         $this->actingAs($this->adviser)->put(route('homeroom-attendance.activities.update', $log), $this->payload($log, ['session' => 'am']))

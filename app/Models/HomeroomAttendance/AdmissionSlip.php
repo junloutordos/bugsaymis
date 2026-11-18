@@ -81,7 +81,14 @@ class AdmissionSlip extends Model
         'flag_ceremony_tardy'   => 'Tardy (Flag Ceremony)',
         'flag_retreat_absence'  => 'Absence (Flag Retreat)',
         'flag_retreat_tardy'    => 'Tardy (Flag Retreat)',
+        'activity_absence'      => 'Absence (Activity)',
     ];
+
+    /**
+     * Activity absences only count from this date: earlier activity logs were handled outside the slip queue,
+     * so they must not resurface as pending items when the link went live.
+     */
+    public const ACTIVITY_SLIPS_FROM = '2026-11-18';
 
     /**
      * Flag Ceremony / Retreat infractions: slip type => [flag event_type, attendance status].
@@ -123,6 +130,12 @@ class AdmissionSlip extends Model
         };
     }
 
+    /** A whole-day absence covers the same day's activity absences; a whole-day tardy does not. */
+    public static function wholeDayCoversActivity(string $wholeDayType): bool
+    {
+        return $wholeDayType === 'absence';
+    }
+
     /** The QMS form's offense-count unit per infraction type ("2 day/s", "15 min/s", "1 class/es"). */
     public const OFFENSE_UNIT_LABELS = [
         'absence'           => 'day/s',
@@ -136,6 +149,7 @@ class AdmissionSlip extends Model
         'flag_ceremony_tardy'   => 'min/s',
         'flag_retreat_absence'  => 'time/s',
         'flag_retreat_tardy'    => 'min/s',
+        'activity_absence'      => 'session/s',
     ];
 
     public const ATTACHMENT_TYPE_LABELS = [
@@ -178,6 +192,29 @@ class AdmissionSlip extends Model
         $event = self::FLAG_INFRACTIONS[$this->infraction_type][0] ?? null;
 
         return $event ? self::FLAG_EVENT_LABELS[$event] : null;
+    }
+
+    /** The activity's title for an activity slip, null otherwise — printed in the Subject/s box. */
+    public function getActivityTitleAttribute(): ?string
+    {
+        if ($this->infraction_type !== 'activity_absence') {
+            return null;
+        }
+
+        return once(fn () => ActivityRecord::query()
+            ->where('admission_slip_id', $this->id)
+            ->with('activityLog:id,title')
+            ->first()?->activityLog?->title);
+    }
+
+    /** What a Flag or Activity slip is about ("Flag Ceremony", "Activity: Intramurals"), printed in the Subject/s box. */
+    public function getEventLabelAttribute(): ?string
+    {
+        if ($flag = $this->flag_event_label) {
+            return $flag;
+        }
+
+        return ($title = $this->activity_title) ? 'Activity: '.$title : null;
     }
 
     public function getAttachmentTypeLabelAttribute(): ?string
