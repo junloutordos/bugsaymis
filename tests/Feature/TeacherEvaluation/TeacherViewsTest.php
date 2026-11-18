@@ -184,4 +184,34 @@ class TeacherViewsTest extends TestCase
         $this->asTeacher($this->ganzon)->get(route('my-evaluations.index'))
             ->assertInertia(fn ($p) => $p->where('periods.0.is_new', false));
     }
+
+    public function test_my_evaluation_show_exposes_release_signature_without_heavy_assets(): void
+    {
+        \Illuminate\Support\Facades\Bus::fake();
+        $this->resultOf('Mary Ann Ganzon')->update(['remarks_positive' => 'Clear.', 'remarks_status' => 'approved']);
+        $this->releaseSigned($this->period, [$this->resultOf('Mary Ann Ganzon')->id]);
+
+        $this->asTeacher($this->ganzon)->get(route('my-evaluations.show', $this->period))
+            ->assertInertia(fn ($p) => $p->whereType('release_signature.name', 'string')->has('release_signature.signed_at')
+                ->missing('release_signature.qr_svg_base64')->missing('summary.release_signature'));
+    }
+
+    public function test_unsigned_release_has_null_signature_prop(): void
+    {
+        $this->release('Mary Ann Ganzon');
+
+        $this->asTeacher($this->ganzon)->get(route('my-evaluations.show', $this->period))
+            ->assertInertia(fn ($p) => $p->where('release_signature', null));
+    }
+
+    public function test_unit_results_show_exposes_the_release_signature(): void
+    {
+        \Illuminate\Support\Facades\Bus::fake();
+        $this->resultOf('Mary Ann Ganzon')->update(['remarks_positive' => 'Clear.', 'remarks_status' => 'approved']);
+        $this->releaseSigned($this->period, [$this->resultOf('Mary Ann Ganzon')->id]);
+        $auh = $this->grantTo($this->auh, ['cid.teacher-eval.view-unit']);
+
+        $this->actingAs($auh)->get(route('unit-evaluations.show', $this->period))
+            ->assertInertia(fn ($p) => $p->whereType('release_signature.name', 'string')->missing('data.release_signature'));
+    }
 }

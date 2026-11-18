@@ -344,4 +344,28 @@ class UnitHeadReleaseTest extends TestCase
         $this->assertSame('skipped', Delivery::where('recipient_id', $headA->id)->value('email_status'));
         Mail::assertNothingSent();
     }
+
+    public function test_unit_email_says_who_signed(): void
+    {
+        [$period, , $headA] = $this->twoUnits();
+        $stats = ['unit_names' => ['Unit A'], 'teachers' => 2, 'results' => 2, 'mean' => 4.0, 'below_threshold' => 0,
+            'signed_by' => 'Ana R. Cruz', 'signed_at' => 'Nov 18, 2026 · 9:00 AM'];
+
+        $html = (new TeacherEvaluationUnitReleasedMail($period, $headA, '%PDF-x', 1, $stats))->render();
+
+        $this->assertStringContainsString('Signed by', $html);
+        $this->assertStringContainsString('Ana R. Cruz', $html);
+    }
+
+    public function test_unit_stats_carry_the_signer_of_the_release(): void
+    {
+        Bus::fake();
+        [$period, [$t1], $headA] = $this->twoUnits();
+        $this->releaseSigned($period, Result::pluck('id')->all());
+
+        $stats = app(ReportService::class)->unitReleaseStats($period, [$t1->id]);
+
+        $this->assertNotEmpty($stats['signed_by']);
+        $this->assertNotEmpty($stats['signed_at']);
+    }
 }

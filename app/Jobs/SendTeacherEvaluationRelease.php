@@ -59,7 +59,8 @@ class SendTeacherEvaluationRelease implements ShouldQueue
         $error = null;
         try {
             $data = $reports->teacherSummaryData($period, $teacher, true);
-            $summary = ['overall' => $data['overall'], 'subjects' => collect($data['rows'])->pluck('subject')->filter()->values()->all()];
+            $summary = ['overall' => $data['overall'], 'subjects' => collect($data['rows'])->pluck('subject')->filter()->values()->all(),
+                'signed_by' => $data['release_signature']['name'] ?? null, 'signed_at' => $data['release_signature']['signed_at'] ?? null];
             Mail::to($teacher->email)->send(new TeacherEvaluationReleasedMail($period, $teacher, $pdf, $version, $summary));
         } catch (\Throwable $e) {
             logger()->error('Teacher evaluation email failed', ['teacher_id' => $teacher->id, 'error' => $e->getMessage()]);

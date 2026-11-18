@@ -5,7 +5,7 @@ import axios from 'axios'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import { ArrowLeftIcon, ArrowDownTrayIcon } from '@heroicons/vue/24/outline'
 
-const props = defineProps({ period: Object, summary: Object, sheets: Array, followup: Object })
+const props = defineProps({ period: Object, summary: Object, sheets: Array, followup: Object, release_signature: Object })
 const fmt = (n) => (n == null ? '—' : Number(n).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
 
 const busy = ref('')
@@ -39,6 +39,7 @@ const progress = (a, status) => call('progress', () => axios.put(route('my-evalu
         <div>
           <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">{{ period.name }}</h1>
           <p class="text-sm text-slate-500">{{ period.range }}</p>
+          <p v-if="release_signature" class="mt-0.5 text-xs text-slate-500">Released and signed by {{ release_signature.name }} · {{ release_signature.signed_at }}</p>
         </div>
         <div class="flex items-center gap-4">
           <div class="text-right"><div class="text-xs uppercase tracking-wide text-slate-500">Overall mean</div><div class="text-3xl font-semibold text-slate-900">{{ fmt(summary.overall) }}</div></div>

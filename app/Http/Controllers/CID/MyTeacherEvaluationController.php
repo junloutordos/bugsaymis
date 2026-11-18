@@ -40,10 +40,14 @@ class MyTeacherEvaluationController extends Controller
     {
         $user = $request->user();
         $results = $this->released($period, $user->id);
+        $summary = $this->reports->teacherSummaryData($period, $user, true);
+        $signature = $this->reports->signatureLine($summary['release_signature']);
+        unset($summary['release_signature']); // the full block carries a QR and a signature image: PDF only
 
         return Inertia::render('CID/TeacherEvaluation/MyEvaluation', [
             'period' => ['id' => $period->id, 'name' => $period->name, 'range' => $this->reports->dateRange($period)],
-            'summary' => $this->reports->teacherSummaryData($period, $user, true),
+            'summary' => $summary,
+            'release_signature' => $signature,
             'sheets' => $results->map(fn ($r) => $this->reports->resultSheetData($r, true))->values(),
             'followup' => $this->presenter->detail($period, $user, $user),
         ]);

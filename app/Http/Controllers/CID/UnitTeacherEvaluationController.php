@@ -24,13 +24,15 @@ class UnitTeacherEvaluationController extends Controller
     public function index()
     {
         return Inertia::render('CID/TeacherEvaluation/UnitResults', [
-            'periods' => $this->periods(), 'selected' => null, 'data' => null, 'unit_mean' => null, 'stats' => null,
+            'periods' => $this->periods(), 'selected' => null, 'data' => null, 'unit_mean' => null, 'stats' => null, 'release_signature' => null,
         ]);
     }
 
     public function show(Request $request, Period $period)
     {
         $data = $this->reports->consolidatedData($period, $request->user(), true);
+        $signature = $this->reports->signatureLine($data['release_signature']);
+        unset($data['release_signature']); // the full block carries a QR and a signature image: PDF only
         $rows = collect($data['units'])->flatMap(fn ($u) => $u['rows']);
         $teacherIds = $rows->pluck('teacher_id')->unique()->all();
         $conferenceStatus = \App\Models\TeacherEvaluation\Conference::where('period_id', $period->id)->whereIn('teacher_id', $teacherIds)->pluck('status', 'teacher_id');
@@ -40,6 +42,7 @@ class UnitTeacherEvaluationController extends Controller
             'periods' => $this->periods(),
             'selected' => ['id' => $period->id, 'name' => $period->name],
             'data' => $data,
+            'release_signature' => $signature,
             'followups' => collect($teacherIds)->mapWithKeys(fn ($id) => [$id => [
                 'conference_status' => $conferenceStatus[$id] ?? null,
                 'plan_status' => $planStatus[$id] ?? null,

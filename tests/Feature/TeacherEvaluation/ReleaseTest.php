@@ -252,4 +252,28 @@ class ReleaseTest extends TestCase
         Mail::assertNothingSent();
         $this->assertSame('skipped', \App\Models\TeacherEvaluation\Delivery::where('recipient_id', $this->abando->id)->value('email_status'));
     }
+
+    public function test_teacher_email_says_who_signed(): void
+    {
+        $mail = new TeacherEvaluationReleasedMail($this->period, $this->abando, '%PDF-x', 1, [
+            'overall' => 4.0, 'subjects' => ['Biology 1'], 'signed_by' => 'Ana R. Cruz', 'signed_at' => 'Nov 18, 2026 · 9:00 AM',
+        ]);
+
+        $html = $mail->render();
+
+        $this->assertStringContainsString('Signed by', $html);
+        $this->assertStringContainsString('Ana R. Cruz', $html);
+    }
+
+    public function test_teacher_job_passes_the_signer_to_the_email(): void
+    {
+        Mail::fake();
+        Storage::fake('s3');
+        $this->releaseSigned($this->period, [$this->resultOf('Darrell Abando')->id]);
+        Storage::fake('s3');
+
+        (new SendTeacherEvaluationRelease($this->period->id, $this->abando->id))->handle(app(\App\Services\TeacherEvaluation\ReportService::class));
+
+        Mail::assertSent(TeacherEvaluationReleasedMail::class, fn ($m) => ! empty($m->summary['signed_by']) && ! empty($m->summary['signed_at']));
+    }
 }

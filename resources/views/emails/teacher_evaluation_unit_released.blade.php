@@ -31,6 +31,9 @@
     <tr><td class="lbl">{{ count($stats['unit_names']) > 1 ? 'Units' : 'Unit' }}</td><td class="val">{{ implode(', ', $stats['unit_names']) }}</td></tr>
     <tr><td class="lbl">Evaluation period</td><td class="val">{{ $period->name }}</td></tr>
     <tr><td class="lbl">Version</td><td class="val">{{ $version }}</td></tr>
+    @if (!empty($stats['signed_by']))
+    <tr><td class="lbl">Signed by</td><td class="val">{{ $stats['signed_by'] }}@if (!empty($stats['signed_at'])) · {{ $stats['signed_at'] }}@endif</td></tr>
+    @endif
 </table>
 
 <x-email.button :href="$url">{{ str_contains($url, '/cid/') ? 'Open Evaluation Results' : 'Open Unit Results' }}</x-email.button>

@@ -56,6 +56,12 @@ class ReportService
         ];
     }
 
+    /** Just the name and date, for Inertia props (the full block carries a QR and a signature image). */
+    public function signatureLine(?array $block): ?array
+    {
+        return $block ? ['name' => $block['name'], 'signed_at' => $block['signed_at']] : null;
+    }
+
     /** The most recent release signature among these results (the highest signature id), or null for pre-signing releases. */
     private function latestReleaseSignature($results): ?DigitalSignature
     {
@@ -178,11 +184,12 @@ class ReportService
      * Headline figures for a unit head's release email, for exactly the teachers resolved to them.
      *
      * @param  list<int>  $teacherIds
-     * @return array{unit_names:list<string>, teachers:int, results:int, mean:?float, below_threshold:int}
+     * @return array{unit_names:list<string>, teachers:int, results:int, mean:?float, below_threshold:int, signed_by:?string, signed_at:?string}
      */
     public function unitReleaseStats(Period $period, array $teacherIds): array
     {
-        $units = collect($this->consolidatedData($period, null, true, false, $teacherIds)['units']);
+        $data = $this->consolidatedData($period, null, true, false, $teacherIds);
+        $units = collect($data['units']);
         $rows = $units->flatMap(fn ($u) => $u['rows']);
 
         return [
@@ -193,6 +200,8 @@ class ReportService
                 $rows->filter(fn ($r) => $r['gwa'] !== null)->map(fn ($r) => ['mean' => $r['gwa'], 'weight' => $r['respondents']])->all()
             )),
             'below_threshold' => $rows->where('low', true)->count(),
+            'signed_by' => $data['release_signature']['name'] ?? null,
+            'signed_at' => $data['release_signature']['signed_at'] ?? null,
         ];
     }
 

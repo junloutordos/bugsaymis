@@ -25,6 +25,9 @@
 <table class="details" role="presentation">
     <tr><td class="lbl">Evaluation period</td><td class="val">{{ $period->name }}</td></tr>
     <tr><td class="lbl">Version</td><td class="val">{{ $version }}</td></tr>
+    @if (!empty($summary['signed_by']))
+    <tr><td class="lbl">Signed by</td><td class="val">{{ $summary['signed_by'] }}@if (!empty($summary['signed_at'])) · {{ $summary['signed_at'] }}@endif</td></tr>
+    @endif
 </table>
 
 <x-email.button :href="$url">View in Atlas</x-email.button>

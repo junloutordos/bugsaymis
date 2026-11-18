@@ -5,7 +5,7 @@ import AdminLayout from '@/Layouts/AdminLayout.vue'
 import { ArrowDownTrayIcon } from '@heroicons/vue/24/outline'
 import UnitFollowUpPanel from './Partials/UnitFollowUpPanel.vue'
 
-const props = defineProps({ periods: Array, selected: Object, data: Object, unit_mean: Number, stats: Object, followups: Object })
+const props = defineProps({ periods: Array, selected: Object, data: Object, unit_mean: Number, stats: Object, release_signature: Object, followups: Object })
 const panel = ref(null)
 const fmt = (n) => (n == null ? '—' : Number(n).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
 const choose = (e) => e.target.value && router.get(route('unit-evaluations.show', e.target.value))
@@ -32,6 +32,7 @@ const confChip = (s) => (s === 'held' ? 'bg-emerald-50 text-emerald-700' : s ===
       <p v-if="!selected" class="rounded-xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500">Choose an evaluation period to see your unit's released results.</p>
 
       <template v-else>
+        <p v-if="release_signature" class="text-xs text-slate-500">Released and signed by {{ release_signature.name }} · {{ release_signature.signed_at }}</p>
         <div v-if="stats" class="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <div class="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
             <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Unit mean</div>
