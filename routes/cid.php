@@ -7,6 +7,7 @@ use App\Http\Controllers\CID\TeacherEvaluationFollowUpController;
 use App\Http\Controllers\CID\UnitFollowUpController;
 use App\Http\Controllers\CID\TeacherEvaluationFormController;
 use App\Http\Controllers\CID\TeacherEvaluationMonitoringController;
+use App\Http\Controllers\CID\TeacherEvaluationDeliveryController;
 use App\Http\Controllers\CID\UnitTeacherEvaluationController;
 use App\Http\Controllers\CID\TeacherEvaluationPeriodController;
 use App\Http\Controllers\CID\TeacherEvaluationReleaseController;
@@ -80,6 +81,8 @@ Route::middleware(['auth', 'permission:cid.teacher-eval.manage'])
         Route::post('/{period}/finalize', [TeacherEvaluationPeriodController::class, 'finalize'])->name('finalize')->whereNumber('period');
         Route::get('/{period}/results',   [TeacherEvaluationResultController::class, 'index'])->name('results')->whereNumber('period');
         Route::post('/{period}/release', [TeacherEvaluationReleaseController::class, 'store'])->name('release')->whereNumber('period');
+        Route::get('/{period}/deliveries',  [TeacherEvaluationDeliveryController::class, 'index'])->name('deliveries')->whereNumber('period');
+        Route::post('/{period}/deliveries/{delivery}/resend', [TeacherEvaluationDeliveryController::class, 'resend'])->name('deliveries.resend')->whereNumber(['period', 'delivery']);
         Route::get('/{period}/results/{result}',                      [TeacherEvaluationResultController::class, 'show'])->name('results.show')->whereNumber(['period', 'result']);
         Route::post('/{period}/results/{result}/comments/{handle}', [TeacherEvaluationResultController::class, 'moderate'])->name('results.comments')->whereNumber(['period', 'result'])->where('handle', '[A-Za-z0-9]+');
         Route::post('/{period}/results/{result}/remarks/draft',       [TeacherEvaluationResultController::class, 'draftRemarks'])->name('results.remarks.draft')->whereNumber(['period', 'result']);
