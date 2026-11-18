@@ -1,0 +1,35 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    /**
+     * Signature credential security: a "wasn't me" lock that blocks all signing, and when the PIN/image last changed.
+     * Additive (nullable columns only).
+     */
+    public function up(): void
+    {
+        Schema::table('users', function (Blueprint $t) {
+            if (! Schema::hasColumn('users', 'signature_locked_at')) {
+                $t->timestamp('signature_locked_at')->nullable()->after('signature_pin');
+            }
+            if (! Schema::hasColumn('users', 'signature_credentials_changed_at')) {
+                $t->timestamp('signature_credentials_changed_at')->nullable()->after('signature_locked_at');
+            }
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::table('users', function (Blueprint $t) {
+            foreach (['signature_credentials_changed_at', 'signature_locked_at'] as $col) {
+                if (Schema::hasColumn('users', $col)) {
+                    $t->dropColumn($col);
+                }
+            }
+        });
+    }
+};
