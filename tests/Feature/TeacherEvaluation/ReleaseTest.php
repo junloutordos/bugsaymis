@@ -137,7 +137,7 @@ class ReleaseTest extends TestCase
     public function test_a_mail_failure_does_not_stop_the_in_app_notification(): void
     {
         Storage::fake('s3');
-        Mail::shouldReceive('to')->andThrow(new \RuntimeException('smtp down'));
+        $this->failMail();
         $this->resultOf('Darrell Abando')->update(['released_at' => now(), 'release_version' => 1]);
 
         (new SendTeacherEvaluationRelease($this->period->id, $this->abando->id))->handle(app(\App\Services\TeacherEvaluation\ReportService::class));
@@ -175,5 +175,80 @@ class ReleaseTest extends TestCase
         $this->actingAs($this->viewerWith(['cid.teacher-eval.manage']))
             ->postJson(route('cid.teacher-evaluations.release', $this->period), [])
             ->assertStatus(422);
+    }
+
+    private function failMail(): void
+    {
+        Mail::extend('failing', fn () => new class extends \Symfony\Component\Mailer\Transport\AbstractTransport {
+            protected function doSend(\Symfony\Component\Mailer\SentMessage $message): void
+            {
+                throw new \RuntimeException('smtp down');
+            }
+
+            public function __toString(): string
+            {
+                return 'failing://';
+            }
+        });
+        config(['mail.mailers.failing' => ['transport' => 'failing'], 'mail.default' => 'failing']);
+    }
+
+    private function runTeacherJob(string $name): void
+    {
+        $this->resultOf($name)->update(['released_at' => now(), 'release_version' => 1]);
+        $teacher = $name === 'Darrell Abando' ? $this->abando : $this->ganzon;
+        (new SendTeacherEvaluationRelease($this->period->id, $teacher->id))->handle(app(\App\Services\TeacherEvaluation\ReportService::class));
+    }
+
+    public function test_teacher_job_logs_a_sent_delivery(): void
+    {
+        Mail::fake();
+        Storage::fake('s3');
+
+        $this->runTeacherJob('Darrell Abando');
+
+        $row = \App\Models\TeacherEvaluation\Delivery::where('recipient_id', $this->abando->id)->firstOrFail();
+        $this->assertSame(['teacher', 'sent', 1], [$row->kind, $row->email_status, $row->version]);
+    }
+
+    public function test_teacher_email_failure_logs_failed(): void
+    {
+        Storage::fake('s3');
+        $this->failMail();
+
+        $this->runTeacherJob('Darrell Abando');
+
+        $row = \App\Models\TeacherEvaluation\Delivery::where('recipient_id', $this->abando->id)->firstOrFail();
+        $this->assertSame('failed', $row->email_status);
+        $this->assertStringContainsString('smtp down', $row->error);
+    }
+
+    public function test_teacher_email_mentions_the_academic_unit_head(): void
+    {
+        $mail = new TeacherEvaluationReleasedMail($this->period, $this->abando, '%PDF-x', 1, ['overall' => 3.0, 'subjects' => ['Biology 1']]);
+
+        $this->assertStringContainsString('Academic Unit Head also receives', $mail->render());
+    }
+
+    public function test_teacher_email_shows_overall_mean_and_subjects(): void
+    {
+        $mail = new TeacherEvaluationReleasedMail($this->period, $this->abando, '%PDF-x', 1, ['overall' => 4.256, 'subjects' => ['Biology 1', 'Chemistry 2']]);
+        $html = $mail->render();
+
+        $this->assertStringContainsString('4.26', $html);
+        $this->assertStringContainsString('Biology 1', $html);
+        $this->assertStringContainsString('Chemistry 2', $html);
+    }
+
+    public function test_teacher_email_without_an_address_is_skipped(): void
+    {
+        Mail::fake();
+        Storage::fake('s3');
+        \DB::table('users')->where('id', $this->abando->id)->update(['email' => '']);
+
+        $this->runTeacherJob('Darrell Abando');
+
+        Mail::assertNothingSent();
+        $this->assertSame('skipped', \App\Models\TeacherEvaluation\Delivery::where('recipient_id', $this->abando->id)->value('email_status'));
     }
 }

@@ -7,6 +7,7 @@ use App\Models\TeacherEvaluation\Period;
 use App\Models\TeacherEvaluation\Result;
 use App\Models\User;
 use App\Services\NotificationService;
+use App\Services\TeacherEvaluation\DeliveryLog;
 use App\Services\TeacherEvaluation\ReportService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -41,12 +42,21 @@ class SendTeacherEvaluationRelease implements ShouldQueue
             url("/my-evaluations/{$period->id}"),
         );
 
-        if ($teacher->email) {
-            try {
-                Mail::to($teacher->email)->send(new TeacherEvaluationReleasedMail($period, $teacher, $pdf, $version));
-            } catch (\Throwable $e) {
-                logger()->error('Teacher evaluation email failed', ['teacher_id' => $teacher->id, 'error' => $e->getMessage()]);
-            }
+        $log = app(DeliveryLog::class);
+        if (! $teacher->email) {
+            $log->record($period->id, $teacher->id, 'teacher', $version, 'skipped');
+
+            return;
+        }
+
+        try {
+            $data = $reports->teacherSummaryData($period, $teacher, true);
+            $summary = ['overall' => $data['overall'], 'subjects' => collect($data['rows'])->pluck('subject')->filter()->values()->all()];
+            Mail::to($teacher->email)->send(new TeacherEvaluationReleasedMail($period, $teacher, $pdf, $version, $summary));
+            $log->record($period->id, $teacher->id, 'teacher', $version, 'sent');
+        } catch (\Throwable $e) {
+            logger()->error('Teacher evaluation email failed', ['teacher_id' => $teacher->id, 'error' => $e->getMessage()]);
+            $log->record($period->id, $teacher->id, 'teacher', $version, 'failed', $e->getMessage());
         }
     }
 }
