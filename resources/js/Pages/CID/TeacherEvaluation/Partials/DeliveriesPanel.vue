@@ -54,7 +54,7 @@ const when = (iso) => (iso ? new Date(iso).toLocaleString('en-PH', { month: 'sho
       <EnvelopeIcon class="h-5 w-5 text-slate-400" />
       <span class="min-w-0 flex-1">
         <span class="block text-sm font-semibold text-slate-900">Release notices</span>
-        <span class="block text-xs text-slate-500">{{ rows.length }} sent to teachers and unit heads<template v-if="failed"> · <span class="font-medium text-rose-600">{{ failed }} failed</span></template></span>
+        <span class="block text-xs text-slate-500">{{ rows.length }} notice{{ rows.length === 1 ? '' : 's' }} to teachers and unit heads<template v-if="failed"> · <span class="font-medium text-rose-600">{{ failed }} failed</span></template></span>
       </span>
       <ChevronDownIcon class="h-5 w-5 text-slate-400 transition-transform" :class="open ? 'rotate-180' : ''" />
     </button>
