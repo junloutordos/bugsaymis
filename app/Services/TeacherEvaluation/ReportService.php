@@ -242,15 +242,17 @@ class ReportService
     public function filingPacketPdf(Period $period): string
     {
         $data = $this->followUpData($period);
-        $pages = [
+        $chunks = [
             view('teacher-evaluation.pdf.filing_cover', ['d' => $data + ['file_code' => 'R-13-CID-206', 'filed_on' => now()->format('F j, Y')]])->render(),
-            view('teacher-evaluation.pdf.consolidated', ['d' => $this->filingConsolidatedData($period)])->render(),
+            self::PAGE_BREAK,
+            ...$this->consolidatedChunks($this->filingConsolidatedData($period)),
         ];
         foreach ($data['rows'] as $row) {
-            $pages[] = view('teacher-evaluation.pdf.filing_teacher', ['d' => $row])->render();
+            $chunks[] = self::PAGE_BREAK;
+            $chunks[] = view('teacher-evaluation.pdf.filing_teacher', ['d' => $row])->render();
         }
 
-        return $this->pdf($pages, 'L');
+        return $this->writePdf($chunks, 'L');
     }
 
     // ── PDF ─────────────────────────────────────────────────────────────────
@@ -275,9 +277,33 @@ class ReportService
 
     public function consolidatedPdf(Period $period, ?User $head, bool $releasedOnly, bool $withComments = false): string
     {
-        return $this->pdf([view('teacher-evaluation.pdf.consolidated', [
-            'd' => $this->consolidatedData($period, $head, $releasedOnly, $withComments),
-        ])->render()], 'L');
+        return $this->writePdf($this->consolidatedChunks($this->consolidatedData($period, $head, $releasedOnly, $withComments)), 'L');
+    }
+
+    /**
+     * The consolidated report as separate HTML pieces: the summary table, then (when comments are included) the
+     * annex with one piece per teacher. mPDF refuses any single string over pcre.backtrack_limit (1 MB); a period
+     * with thousands of student comments is far past that, so the annex can never be one string.
+     *
+     * @return list<string>
+     */
+    private function consolidatedChunks(array $d): array
+    {
+        $chunks = [view('teacher-evaluation.pdf.consolidated', ['d' => $d])->render()];
+        if (empty($d['annex'])) {
+            return $chunks;
+        }
+
+        $chunks[] = self::PAGE_BREAK;
+        $chunks[] = view('teacher-evaluation.pdf.partials.annex_head', ['d' => $d])->render();
+        foreach ($d['annex'] as $unit) {
+            $chunks[] = view('teacher-evaluation.pdf.partials.annex_unit', ['name' => $unit['name']])->render();
+            foreach ($unit['rows'] as $row) {
+                $chunks[] = view('teacher-evaluation.pdf.partials.annex_teacher', ['r' => $row])->render();
+            }
+        }
+
+        return $chunks;
     }
 
     public function completionPdf(Period $period): string
@@ -285,8 +311,27 @@ class ReportService
         return $this->pdf([view('teacher-evaluation.pdf.completion', ['d' => $this->completionData($period)])->render()]);
     }
 
-    /** @param string[] $pages */
+    private const PAGE_BREAK = '<pagebreak />';
+
+    /** mPDF's own ceiling per WriteHTML() call is pcre.backtrack_limit (1,000,000); stay clear of it. */
+    private const MAX_CHUNK_BYTES = 900000;
+
+    /** @param string[] $pages one string per page; a page break is added between them */
     private function pdf(array $pages, string $orientation = 'P'): string
+    {
+        $chunks = [];
+        foreach (array_values($pages) as $i => $page) {
+            if ($i > 0) {
+                $chunks[] = self::PAGE_BREAK;
+            }
+            $chunks[] = $page;
+        }
+
+        return $this->writePdf($chunks, $orientation);
+    }
+
+    /** @param string[] $chunks self-contained HTML pieces (or PAGE_BREAK), written to mPDF one at a time */
+    private function writePdf(array $chunks, string $orientation = 'P'): string
     {
         $landscape = $orientation === 'L';
         $width = $landscape ? 297 : 210;
@@ -320,7 +365,12 @@ class ReportService
             $mpdf->SetHTMLFooter('<img src="'.$footer.'" style="width:100%;display:block;">');
         }
         $mpdf->WriteHTML(view('teacher-evaluation.pdf.style')->render(), HTMLParserMode::HEADER_CSS);
-        $mpdf->WriteHTML(implode('<pagebreak />', $pages), HTMLParserMode::HTML_BODY);
+        foreach ($chunks as $chunk) {
+            if (strlen($chunk) > self::MAX_CHUNK_BYTES) {
+                throw new \RuntimeException('A single report section is too large to render ('.strlen($chunk).' bytes).');
+            }
+            $mpdf->WriteHTML($chunk, HTMLParserMode::HTML_BODY);
+        }
 
         return $mpdf->Output('', 'S');
     }

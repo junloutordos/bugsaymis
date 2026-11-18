@@ -162,4 +162,45 @@ class ConsolidatedAnnexTest extends TestCase
             }
         }
     }
+
+    /** An annex far past mPDF's 1 MB single-string limit (a real period has thousands of comments) must still render. */
+    public function test_an_annex_larger_than_the_mpdf_html_limit_renders_in_pieces(): void
+    {
+        $svc = app(ReportService::class);
+        $comment = str_repeat('Sir explains the lessons very well and is patient with us. ', 5);   // ~300 chars
+        $row = fn ($i) => [
+            'teacher' => "Teacher $i", 'subject' => 'Biology', 'grade_level' => 11, 'respondents' => 80, 'withheld' => false,
+            'comments' => ['strengths' => array_fill(0, 60, $comment), 'suggestions' => array_fill(0, 40, $comment)],
+        ];
+        $d = [
+            'period' => ['name' => 'Sem 1', 'range' => '', 'school_year' => '2026-2027'], 'sections' => [], 'units' => [],
+            'annex' => [['name' => 'Science', 'rows' => array_map($row, range(1, 60))]],
+        ];
+
+        $chunks = (new \ReflectionMethod($svc, 'consolidatedChunks'))->invoke($svc, $d);
+        $this->assertGreaterThan(1000000, array_sum(array_map('strlen', $chunks)), 'the fixture must exceed the mPDF limit');
+        $this->assertLessThan(900000, max(array_map('strlen', $chunks)), 'but no single piece may');
+
+        $pdf = (new \ReflectionMethod($svc, 'writePdf'))->invoke($svc, $chunks, 'L');
+        $this->assertStringStartsWith('%PDF', $pdf);
+    }
+
+    public function test_a_single_oversized_section_fails_with_a_clear_message_not_an_mpdf_error(): void
+    {
+        $svc = app(ReportService::class);
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('too large to render');
+        (new \ReflectionMethod($svc, 'writePdf'))->invoke($svc, ['<p>'.str_repeat('x', 950000).'</p>'], 'P');
+    }
+
+    public function test_the_hr_filing_packet_renders_with_the_annex(): void
+    {
+        Queue::fake();
+        $result = $this->resultOf('Mary Ann Ganzon');
+        $result->update(['remarks_status' => 'approved', 'remarks_positive' => 'Clear.', 'remarks_suggestions' => 'Icebreakers.']);
+        app(ReleaseService::class)->release($this->period, [$result->id], $this->employee());
+
+        $this->assertStringStartsWith('%PDF', app(ReportService::class)->filingPacketPdf($this->period));
+    }
 }
