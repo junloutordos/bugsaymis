@@ -29,7 +29,8 @@ import AppPageHeader from "@/Components/AppPageHeader.vue"
 import AppSelect from "@/Components/AppSelect.vue"
 import PaginationControl from "@/Components/PaginationControl.vue"
 import { TH, TH_C, TD, TD_MONO, TD_END, TR } from "@/Composables/useTableClasses.js"
-import { notifyError } from '@/Composables/useConfirm'
+import { notifyError, notifySuccess, confirmThen, errorMessage } from '@/Composables/useConfirm'
+import axios from 'axios'
 
 const props = defineProps({
   users:        Array,
@@ -132,6 +133,16 @@ const formStep = ref('profile')
 watch(showModal, (open) => { if (open) formStep.value = 'profile' })
 const userRole = page.props.auth?.user?.role?.name ?? null
 const canViewAs = computed(() => !!page.props.canImpersonate)
+const isAdministrator = computed(() => !!page.props.auth?.user?.roles?.some(r => r.name === 'Administrator'))
+const resetSignature = (u) => confirmThen(
+  { title: 'Reset signature credentials?', text: `This clears ${u.name}'s signature PIN and image. They are emailed and must set them up again. This cannot be undone and is logged.`, confirmText: 'Reset credentials', destructive: true },
+  async () => {
+    try {
+      await axios.post(route('admin.signature.reset', u.id))
+      notifySuccess('Signature credentials reset')
+    } catch (e) { notifyError(errorMessage(e)) }
+  },
+)
 const canViewAsUser = (u) => canViewAs.value && u.status !== 'inactive' && !u.roles?.some(r => r.name === 'Administrator')
 
 const rolesMap     = computed(() => Object.fromEntries(rolesList.value.map(r => [String(r.id), r.name])))
@@ -785,6 +796,14 @@ function formatSg(user) {
                   <AppButton type="button" variant="secondary" @click="openPhotoModal(selectedUser)">
                     <ArrowUpOnSquareIcon class="h-4 w-4" /> Change Photo
                   </AppButton>
+                </div>
+              </div>
+
+              <div v-if="modalMode === 'edit' && isAdministrator" class="sm:col-span-2">
+                <label class="app-label">Signature security</label>
+                <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-4">
+                  <p class="text-xs text-slate-500 max-w-md">Clears this person's signature PIN and image if they are locked out or it was misused. They are emailed and must set both up again after verifying their email. Logged.</p>
+                  <AppButton type="button" variant="danger" size="sm" @click="resetSignature(selectedUser)">Reset credentials</AppButton>
                 </div>
               </div>
 

@@ -60,6 +60,8 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password'          => 'hashed',
             'signature_pin'     => 'hashed',
+            'signature_locked_at' => 'datetime',
+            'signature_credentials_changed_at' => 'datetime',
             'on_study_leave'    => 'boolean',
             'two_factor_secret' => 'encrypted',
             'two_factor_recovery_codes' => 'encrypted:array',
