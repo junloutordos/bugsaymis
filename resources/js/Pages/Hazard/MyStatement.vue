@@ -116,10 +116,10 @@ const HIGH = [['Below 8 days', '15%'], ['8 to 14.5 days', '23%'], ['15 days or m
           The feedback window for this period is closed. You can still read your statement and the conversation below.
         </div>
 
-        <StatementHero :row="statement.row" :deadline="statement.deadline" :open="open" />
+        <div data-help="hazard-summary"><StatementHero :row="statement.row" :deadline="statement.deadline" :open="open" /></div>
 
         <!-- Calendar + day detail -->
-        <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="cal-h">
+        <section data-help="hazard-calendar" class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="cal-h">
           <h2 id="cal-h" class="text-sm font-semibold text-slate-900">Day by day</h2>
           <p class="mt-0.5 text-xs text-slate-500">Tap a day to see the details.</p>
           <div class="mt-4 grid gap-6 md:grid-cols-[minmax(0,320px)_1fr]">
@@ -151,7 +151,7 @@ const HIGH = [['Below 8 days', '15%'], ['8 to 14.5 days', '23%'], ['15 days or m
         </section>
 
         <!-- How it is computed -->
-        <details class="group rounded-xl border border-slate-200 bg-white shadow-sm">
+        <details data-help="hazard-computed" class="group rounded-xl border border-slate-200 bg-white shadow-sm">
           <summary class="cursor-pointer list-none px-5 py-4 text-sm font-semibold text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
             How this was computed
             <span class="ml-1 text-xs font-normal text-slate-400 group-open:hidden">Show</span>
@@ -175,7 +175,7 @@ const HIGH = [['Below 8 days', '15%'], ['8 to 14.5 days', '23%'], ['15 days or m
         </details>
 
         <!-- Conversation -->
-        <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="conv-h">
+        <section data-help="hazard-thread" class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="conv-h">
           <h2 id="conv-h" class="flex items-center gap-2 text-sm font-semibold text-slate-900">
             <ChatBubbleLeftRightIcon class="h-4 w-4 text-slate-400" />Conversation with HR
           </h2>
@@ -190,6 +190,7 @@ const HIGH = [['Below 8 days', '15%'], ['8 to 14.5 days', '23%'], ['15 days or m
 
     <!-- Sticky action bar (bottom sheet on phones) -->
     <div v-if="statement && open"
+      data-help="hazard-actions"
       class="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur sm:static sm:z-auto sm:mx-auto sm:max-w-4xl sm:border-0 sm:bg-transparent sm:px-0 sm:py-0 sm:backdrop-blur-none">
       <div class="mx-auto flex max-w-4xl gap-2 sm:justify-end">
         <AppButton variant="secondary" class="flex-1 sm:flex-none" @click="openConcern()">Raise a concern</AppButton>

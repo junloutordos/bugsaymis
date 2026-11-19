@@ -334,6 +334,37 @@ class HazardStatementServiceTest extends TestCase
         $this->assertSame($newDeadline->toDateString(), $review->fresh()->feedback_deadline->toDateString());
     }
 
+    public function test_republish_skips_an_employee_who_left_the_roster_after_publishing(): void
+    {
+        [$review, $hr, $a, $statement] = $this->published();
+        $a->update(['status' => 'inactive']);
+
+        $count = $this->service()->republish($review->fresh(), $hr, [$a->id]);
+
+        $this->assertSame(0, $count);
+        $this->assertSame(1, $statement->fresh()->revision);
+    }
+
+    public function test_resend_email_for_an_employee_without_an_email_address_is_refused(): void
+    {
+        [, , $a, $statement] = $this->published();
+        $a->update(['email' => '']);
+
+        $this->expectException(DomainException::class);
+        $this->service()->resendEmail($statement->fresh());
+    }
+
+    public function test_confirm_is_allowed_again_after_hr_resolves_a_concern(): void
+    {
+        [, $hr, $a, $statement] = $this->published();
+        $this->service()->raiseConcern($statement, $a, 'I was in campus all day on this date.', ['2026-07-01']);
+        $this->service()->decide($statement->fresh(), $hr, HazardStatementMessage::ADJUSTED, 'Adjusted the remark.');
+
+        $this->service()->confirm($statement->fresh(), $a);
+
+        $this->assertSame(HazardEmployeeStatement::CONFIRMED, $statement->fresh()->status);
+    }
+
     private function linkCommittee(): void
     {
         $chair = $this->user(['name' => 'Chair Person']);
