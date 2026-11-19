@@ -1,0 +1,271 @@
+<?php
+
+namespace App\Services\HR;
+
+use App\Models\HR\HazardEmployeeStatement;
+use App\Models\HR\HazardPeriodReview;
+use App\Models\HR\HazardStatementMessage;
+use App\Models\User;
+use App\Services\AuditLogger;
+use App\Services\NotificationService;
+use Carbon\Carbon;
+use DomainException;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+
+/**
+ * Employee review of the Hazard Pay report, before it goes to the committee.
+ * Each roster employee gets a frozen statement (their report row + day-by-day
+ * basis); they confirm it or raise a concern, HR resolves concerns, and the
+ * window closes into the committee submission.
+ */
+class HazardStatementService
+{
+    private const EVIDENCE_MAX_BYTES = 5 * 1024 * 1024;
+
+    private const EVIDENCE_TYPES = [
+        'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'application/pdf' => 'pdf',
+    ];
+
+    public function __construct(
+        private HazardReportService $report,
+        private HazardReviewService $reviews,
+        private DtrSubmissionService $dtr,
+    ) {}
+
+    public function windowOpen(HazardPeriodReview $review): bool
+    {
+        return $review->status === HazardPeriodReview::EMPLOYEE_REVIEW && $review->employee_review_closed_at === null;
+    }
+
+    /** Snapshot a statement for every roster employee and open the feedback window. */
+    public function publish(User $by, string $from, string $to, ?Carbon $deadline = null): HazardPeriodReview
+    {
+        if ($this->reviews->isPeriodFrozen($from, $to)) {
+            throw new DomainException('This period is already with the committee.');
+        }
+
+        $existing = HazardPeriodReview::where('period_from', $from)->where('period_to', $to)->first();
+        if ($existing && $existing->statements()->exists()) {
+            throw new DomainException('Statements for this period were already published.');
+        }
+
+        $sections = $this->report->generate($from, $to, withDaily: true);
+        $rows     = $sections['non_teaching']->concat($sections['teaching'])->values();
+        if ($rows->isEmpty()) {
+            throw new DomainException('There are no roster employees to send statements to.');
+        }
+
+        $deadline ??= $this->dtr->addWorkingDays(Carbon::today(), 3);
+
+        $review = DB::transaction(function () use ($existing, $by, $from, $to, $rows, $deadline) {
+            $review = $existing ?? new HazardPeriodReview(['period_from' => $from, 'period_to' => $to]);
+            $review->fill([
+                'status'                    => HazardPeriodReview::EMPLOYEE_REVIEW,
+                'prepared_by'               => $by->id,
+                'employee_review_opened_at' => now(),
+                'feedback_deadline'         => $deadline->toDateString(),
+                'employee_review_closed_at' => null,
+            ])->save();
+
+            foreach ($rows as $row) {
+                $review->statements()->create([
+                    'user_id'  => $row['user_id'],
+                    'revision' => 1,
+                    'status'   => HazardEmployeeStatement::SENT,
+                    'snapshot' => $row + ['period_from' => $from, 'period_to' => $to],
+                ]);
+            }
+
+            return $review;
+        });
+
+        AuditLogger::log([
+            'action' => 'hazard_statements_published', 'auditable_type' => HazardPeriodReview::class, 'auditable_id' => $review->id,
+            'new_values' => ['period' => "$from to $to", 'employees' => $rows->count(), 'deadline' => $deadline->toDateString()],
+        ]);
+
+        foreach ($review->statements()->with('user')->get() as $statement) {
+            $this->notifyPublished($statement);
+        }
+
+        return $review->load('statements');
+    }
+
+    public function markViewed(HazardEmployeeStatement $statement, User $viewer, bool $isProxy): void
+    {
+        if ($isProxy || $viewer->id !== $statement->user_id) {
+            return;
+        }
+
+        $updates = [];
+        if ($statement->status === HazardEmployeeStatement::SENT) {
+            $updates['status'] = HazardEmployeeStatement::VIEWED;
+        }
+        if ($statement->viewed_at === null) {
+            $updates['viewed_at'] = now();
+        }
+        if ($updates) {
+            $statement->update($updates);
+        }
+    }
+
+    public function confirm(HazardEmployeeStatement $statement, User $by): HazardEmployeeStatement
+    {
+        $this->assertCanRespond($statement, $by);
+
+        DB::transaction(function () use ($statement, $by) {
+            $locked = HazardEmployeeStatement::lockForUpdate()->findOrFail($statement->id);
+            if ($locked->status === HazardEmployeeStatement::CONFIRMED) {
+                return;
+            }
+            $locked->update(['status' => HazardEmployeeStatement::CONFIRMED, 'responded_at' => now()]);
+            $this->message($locked, $by, HazardStatementMessage::CONFIRM);
+        });
+
+        $statement->refresh();
+        AuditLogger::log([
+            'action' => 'hazard_statement_confirmed', 'auditable_type' => HazardEmployeeStatement::class, 'auditable_id' => $statement->id,
+            'new_values' => ['revision' => $statement->revision],
+        ]);
+
+        return $statement;
+    }
+
+    /** @param  list<string>  $days  Y-m-d dates inside the period */
+    public function raiseConcern(HazardEmployeeStatement $statement, User $by, string $body, array $days, ?string $evidenceDataUri = null): HazardEmployeeStatement
+    {
+        $this->assertCanRespond($statement, $by);
+
+        $body = trim($body);
+        if (mb_strlen($body) < 10) {
+            throw new DomainException('Tell us what looks wrong (at least 10 characters).');
+        }
+        $days = $this->validDays($statement, $days);
+        $evidence = $evidenceDataUri ? $this->decodeEvidence($evidenceDataUri) : null;
+
+        $evidenceKey = null;
+        if ($evidence) {
+            $evidenceKey = "hazard/statements/{$statement->review_id}/{$statement->user_id}/".Str::uuid().'.'.$evidence['ext'];
+            Storage::disk('s3')->put($evidenceKey, $evidence['bytes']);
+        }
+
+        $this->message($statement, $by, HazardStatementMessage::CONCERN, $body, ['days' => $days, 'evidence_key' => $evidenceKey]);
+        $statement->update(['status' => HazardEmployeeStatement::CONCERN, 'responded_at' => now()]);
+
+        AuditLogger::log([
+            'action' => 'hazard_statement_concern', 'auditable_type' => HazardEmployeeStatement::class, 'auditable_id' => $statement->id,
+            'new_values' => ['days' => $days, 'has_evidence' => (bool) $evidenceKey],
+        ]);
+
+        $this->notifyManagers($statement, 'Concern raised on a Hazard Pay statement');
+
+        return $statement->refresh();
+    }
+
+    // ── internals ───────────────────────────────────────────────────────────
+
+    private function assertCanRespond(HazardEmployeeStatement $statement, User $by): void
+    {
+        if ($statement->user_id !== $by->id) {
+            throw new DomainException('Not your statement.');
+        }
+        if (! $this->windowOpen($statement->review()->first())) {
+            throw new DomainException('The feedback window for this period is closed.');
+        }
+    }
+
+    /** @return list<string> */
+    private function validDays(HazardEmployeeStatement $statement, array $days): array
+    {
+        $from = $statement->snapshot['period_from'];
+        $to   = $statement->snapshot['period_to'];
+
+        $clean = collect($days)->map(function ($d) use ($from, $to) {
+            try {
+                $date = Carbon::createFromFormat('!Y-m-d', (string) $d);
+            } catch (\Throwable) {
+                $date = false;
+            }
+            if (! $date || $date->format('Y-m-d') !== (string) $d || $d < $from || $d > $to) {
+                throw new DomainException('Pick days that fall inside the period.');
+            }
+
+            return (string) $d;
+        })->unique()->sort()->values();
+
+        if ($clean->isEmpty()) {
+            throw new DomainException('Pick at least one day your concern is about.');
+        }
+
+        return $clean->all();
+    }
+
+    /** @return array{bytes: string, ext: string} */
+    private function decodeEvidence(string $dataUri): array
+    {
+        if (! preg_match('#^data:([\w/+.-]+);base64,(.+)$#s', $dataUri, $m) || ! isset(self::EVIDENCE_TYPES[$m[1]])) {
+            throw new DomainException('Evidence must be a JPG, PNG, WebP or PDF file.');
+        }
+        $bytes = base64_decode($m[2], true);
+        if ($bytes === false || $bytes === '') {
+            throw new DomainException('The evidence file could not be read.');
+        }
+        if (strlen($bytes) > self::EVIDENCE_MAX_BYTES) {
+            throw new DomainException('Evidence must be 5 MB or smaller.');
+        }
+
+        return ['bytes' => $bytes, 'ext' => self::EVIDENCE_TYPES[$m[1]]];
+    }
+
+    private function message(HazardEmployeeStatement $statement, User $by, string $kind, ?string $body = null, array $extra = []): HazardStatementMessage
+    {
+        return $statement->messages()->create(array_merge([
+            'revision'  => $statement->revision,
+            'author_id' => $by->id,
+            'kind'      => $kind,
+            'body'      => $body,
+        ], $extra));
+    }
+
+    private function reference(HazardPeriodReview $review): string
+    {
+        return 'Hazard Pay '.$review->period_from->format('M j').' – '.$review->period_to->format('M j, Y');
+    }
+
+    public function notifyPublished(HazardEmployeeStatement $statement): void
+    {
+        $user = $statement->user ?? User::find($statement->user_id);
+        if (! $user) {
+            return;
+        }
+
+        NotificationService::notifyUser(
+            $user, 'Hazard Pay Statement', $this->reference($statement->review),
+            'Your hazard pay computation is ready for your review',
+            url('/my-hazard/'.$statement->id)
+        );
+    }
+
+    /** HR side: the period's preparer plus everyone holding hazard.manage. */
+    private function managerIds(HazardPeriodReview $review): Collection
+    {
+        return User::where('status', 'active')
+            ->whereHas('roles.permissions', fn ($q) => $q->where('name', 'hazard.manage'))
+            ->pluck('id')
+            ->push($review->prepared_by)->filter()->unique()->values();
+    }
+
+    private function notifyManagers(HazardEmployeeStatement $statement, string $message): void
+    {
+        $review = $statement->review()->first();
+        foreach (User::whereIn('id', $this->managerIds($review))->get() as $manager) {
+            NotificationService::notifyUser(
+                $manager, 'Hazard Pay Feedback', $this->reference($review), $message,
+                route('hazard.review', ['date_from' => $review->period_from->toDateString(), 'date_to' => $review->period_to->toDateString()])
+            );
+        }
+    }
+}
