@@ -122,6 +122,9 @@ class HazardStatementService
             if ($locked->status === HazardEmployeeStatement::CONFIRMED) {
                 return;
             }
+            if ($locked->status === HazardEmployeeStatement::CONCERN) {
+                throw new DomainException('You have an open concern. HR will reply in the conversation below.');
+            }
             $locked->update(['status' => HazardEmployeeStatement::CONFIRMED, 'responded_at' => now()]);
             $this->message($locked, $by, HazardStatementMessage::CONFIRM);
         });
@@ -261,7 +264,7 @@ class HazardStatementService
         if (! $this->windowOpen($review)) {
             throw new DomainException('The feedback window is not open.');
         }
-        if (! $force && $review->statements()->where('status', HazardEmployeeStatement::CONCERN)->exists()) {
+        if (! $force && $review->statements()->where('status', HazardEmployeeStatement::CONCERN)->whereHas('user', fn ($q) => $q->where('status', 'active'))->exists()) {
             throw new DomainException('Some concerns are still unanswered. Resolve them first or close anyway.');
         }
 
@@ -291,11 +294,19 @@ class HazardStatementService
             throw new DomainException('The deadline cannot be in the past.');
         }
 
-        $review->update([
-            'status'                    => HazardPeriodReview::EMPLOYEE_REVIEW,
-            'employee_review_closed_at' => null,
-            'feedback_deadline'         => $deadline->toDateString(),
-        ]);
+        DB::transaction(function () use ($review, $deadline) {
+            if ($review->employee_review_closed_at !== null) {
+                // Whoever was marked "No response" when the window closed gets another chance.
+                $review->statements()->where('status', HazardEmployeeStatement::NO_RESPONSE)->whereNotNull('viewed_at')->update(['status' => HazardEmployeeStatement::VIEWED]);
+                $review->statements()->where('status', HazardEmployeeStatement::NO_RESPONSE)->whereNull('viewed_at')->update(['status' => HazardEmployeeStatement::SENT]);
+            }
+
+            $review->update([
+                'status'                    => HazardPeriodReview::EMPLOYEE_REVIEW,
+                'employee_review_closed_at' => null,
+                'feedback_deadline'         => $deadline->toDateString(),
+            ]);
+        });
 
         AuditLogger::log([
             'action' => 'hazard_window_extended', 'auditable_type' => HazardPeriodReview::class, 'auditable_id' => $review->id,
@@ -311,6 +322,7 @@ class HazardStatementService
         }
 
         $pending = $review->statements()->with('user')
+            ->whereHas('user', fn ($q) => $q->where('status', 'active'))
             ->whereIn('status', [HazardEmployeeStatement::SENT, HazardEmployeeStatement::VIEWED])->get();
 
         foreach ($pending as $statement) {

@@ -194,7 +194,7 @@ const HIGH = [['Below 8 days', '15%'], ['8 to 14.5 days', '23%'], ['15 days or m
       class="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur sm:static sm:z-auto sm:mx-auto sm:max-w-4xl sm:border-0 sm:bg-transparent sm:px-0 sm:py-0 sm:backdrop-blur-none">
       <div class="mx-auto flex max-w-4xl gap-2 sm:justify-end">
         <AppButton variant="secondary" class="flex-1 sm:flex-none" @click="openConcern()">Raise a concern</AppButton>
-        <AppButton v-if="statement.status !== 'confirmed'" class="flex-1 sm:flex-none" :loading="confirming" @click="confirmStatement">Confirm statement</AppButton>
+        <AppButton v-if="!(['confirmed', 'concern'].includes(statement.status))" class="flex-1 sm:flex-none" :loading="confirming" @click="confirmStatement">Confirm statement</AppButton>
       </div>
     </div>
 

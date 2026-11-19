@@ -365,6 +365,58 @@ class HazardStatementServiceTest extends TestCase
         $this->assertSame(HazardEmployeeStatement::CONFIRMED, $statement->fresh()->status);
     }
 
+    public function test_close_ignores_open_concerns_of_deactivated_employees(): void
+    {
+        [$review, $hr, $a, $statement] = $this->published();
+        $this->service()->raiseConcern($statement, $a, 'I was in campus all day on this date.', ['2026-07-01']);
+        $a->update(['status' => 'inactive']);
+
+        $this->service()->closeWindow($review->fresh(), $hr);
+
+        $this->assertNotNull($review->fresh()->employee_review_closed_at);
+    }
+
+    public function test_confirm_is_refused_while_a_concern_is_open(): void
+    {
+        [, , $a, $statement] = $this->published();
+        $this->service()->raiseConcern($statement, $a, 'I was in campus all day on this date.', ['2026-07-01']);
+
+        try {
+            $this->service()->confirm($statement->fresh(), $a);
+            $this->fail('Expected DomainException: confirming would withdraw the concern.');
+        } catch (DomainException) {
+            // expected
+        }
+
+        $this->assertSame(HazardEmployeeStatement::CONCERN, $statement->fresh()->status);
+        $this->assertSame(0, $statement->messages()->where('kind', HazardStatementMessage::CONFIRM)->count());
+    }
+
+    public function test_remind_skips_deactivated_employees(): void
+    {
+        [$review, $hr, $a, , $b] = $this->published();
+        $a->update(['status' => 'inactive']);
+
+        $reminded = $this->service()->remind($review->fresh(), $hr);
+
+        $this->assertSame(1, $reminded);
+        $this->assertSame(1, $a->notifications()->count()); // only the original publish notice
+        $this->assertSame(2, $b->notifications()->count());
+    }
+
+    public function test_reopening_the_window_returns_no_response_statements_to_sent_or_viewed(): void
+    {
+        [$review, $hr, $a, $statementA, $b] = $this->published();
+        $this->service()->markViewed($statementA, $a, isProxy: false);
+        $this->service()->closeWindow($review->fresh(), $hr);
+        $this->assertSame(2, $review->statements()->where('status', HazardEmployeeStatement::NO_RESPONSE)->count());
+
+        $this->service()->extendWindow($review->fresh(), $hr, now()->addDays(5));
+
+        $this->assertSame(HazardEmployeeStatement::VIEWED, $statementA->fresh()->status);
+        $this->assertSame(HazardEmployeeStatement::SENT, $review->statements()->where('user_id', $b->id)->first()->status);
+    }
+
     private function linkCommittee(): void
     {
         $chair = $this->user(['name' => 'Chair Person']);

@@ -150,4 +150,18 @@ class HazardStatementMailTest extends TestCase
         $this->assertStringContainsString('/my-hazard/'.$s->id, $html);
         $this->assertStringNotContainsString('₱', $html);
     }
+
+    public function test_job_does_not_email_an_employee_who_has_since_been_deactivated(): void
+    {
+        Queue::fake([SendHazardStatementEmail::class]);
+        Mail::fake();
+        $u = $this->employee();
+        $this->publish();
+        $s = $this->statementFor($u);
+        $u->update(['status' => 'inactive']);
+
+        (new SendHazardStatementEmail($s->id, force: true))->handle();
+
+        Mail::assertNothingSent();
+    }
 }

@@ -142,7 +142,7 @@ class HazardFeedbackAdminTest extends TestCase
         [$hr, $a, , $review] = $this->published();
         app(HazardStatementService::class)->raiseConcern($review->statements()->where('user_id', $a->id)->first(), $a, 'I was in campus all day on this date.', ['2026-07-01']);
 
-        $this->actingAs($hr)->post(route('hazard.statements.close', $review))->assertSessionHas('error');
+        $this->actingAs($hr)->post(route('hazard.statements.close', $review))->assertSessionHasErrors('_error');
         $this->assertNull($review->fresh()->employee_review_closed_at);
 
         $this->actingAs($hr)->post(route('hazard.statements.close', $review), ['force' => true])->assertSessionHas('success');

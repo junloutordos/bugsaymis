@@ -165,7 +165,7 @@ class HazardFeedbackController extends Controller
         try {
             $action();
         } catch (DomainException $e) {
-            return back()->with('error', $e->getMessage());
+            return back()->withErrors(['_error' => $e->getMessage()]);
         }
 
         return back()->with('success', $success);

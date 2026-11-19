@@ -151,4 +151,21 @@ class MyHazardControllerTest extends TestCase
         $this->actingAs($a)->get(route('my-hazard.show', $sa))->assertInertia(fn ($p) => $p->where('hasHazardStatement', true));
         $this->actingAs($other)->get(route('my-hazard.index'))->assertInertia(fn ($p) => $p->where('hasHazardStatement', false)->where('statement', null));
     }
+
+    public function test_refused_confirm_returns_the_message_in_the_global_error_bag(): void
+    {
+        [$a, , $sa] = $this->setUpPublished();
+        $sa->review->update(['employee_review_closed_at' => now(), 'status' => 'draft']);
+
+        $this->actingAs($a)->post(route('my-hazard.confirm', $sa))->assertSessionHasErrors('_error');
+        $this->assertSame(HazardEmployeeStatement::SENT, $sa->fresh()->status);
+    }
+
+    public function test_confirm_concern_and_reply_are_blocked_while_viewing_as_someone(): void
+    {
+        foreach (['my-hazard.confirm', 'my-hazard.concern', 'my-hazard.reply'] as $name) {
+            $this->assertContains($name, config('impersonation.blocked_routes'), "$name must not run while viewing as someone");
+            $this->assertTrue(\Illuminate\Support\Facades\Route::has($name));
+        }
+    }
 }

@@ -32,6 +32,10 @@ return [
         'mfa.passkeys.update',
         'mfa.passkeys.destroy',
         'impersonate.student.start',
+        // An employee's attestation on their own hazard pay basis is theirs alone.
+        'my-hazard.confirm',
+        'my-hazard.concern',
+        'my-hazard.reply',
         // Irreversible or real-world actions a student's portal can trigger.
         'student-portal.sos.trigger',
         'student-portal.teacher-evaluations.accept',

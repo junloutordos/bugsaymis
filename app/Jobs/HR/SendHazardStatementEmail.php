@@ -34,7 +34,7 @@ class SendHazardStatementEmail implements ShouldQueue
         $statement = HazardEmployeeStatement::with(['user', 'review'])->find($this->statementId);
         $user = $statement?->user;
 
-        if (! $statement || ! $user || trim((string) $user->email) === '') {
+        if (! $statement || ! $user || $user->status !== 'active' || trim((string) $user->email) === '') {
             return;
         }
         // A retry (or double dispatch) must never re-email someone who already got it.

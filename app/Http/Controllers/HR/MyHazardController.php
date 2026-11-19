@@ -148,7 +148,7 @@ class MyHazardController extends Controller
         } catch (DomainException $e) {
             return $request->wantsJson()
                 ? response()->json(['message' => $e->getMessage()], 422)
-                : back()->withErrors(['statement' => $e->getMessage()]);
+                : back()->withErrors(['_error' => $e->getMessage()]);
         }
 
         return $request->wantsJson() ? response()->json(['ok' => true, 'message' => $success]) : back()->with('success', $success);
