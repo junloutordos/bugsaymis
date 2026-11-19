@@ -104,14 +104,15 @@ class SigningPasskeyGrantTest extends TestCase
 
         $this->assertFalse($this->sig->verifyPin($b, 'passkey'));
 
-        session()->setId(str_repeat('b', 40));
+        session()->put('sigpk.bind', 'another-session');
         $this->assertFalse($this->sig->verifyPin($a, 'passkey'));
     }
 
     public function test_toggle_off_user_cannot_use_the_sentinel_even_with_a_forced_grant(): void
     {
         [$u] = $this->signer(false);
-        Cache::put('sigpk.grant.'.$u->id.'.'.session()->getId(), ['uses' => 5, 'exp' => now()->addMinute()->getTimestamp()], 90);
+        session()->put('sigpk.bind', 'forced');
+        Cache::put('sigpk.grant.'.$u->id.'.forced', ['uses' => 5, 'exp' => now()->addMinute()->getTimestamp()], 90);
 
         $this->assertFalse($this->sig->verifyPin($u, 'passkey'));
     }
@@ -180,5 +181,18 @@ class SigningPasskeyGrantTest extends TestCase
 
         $this->assertFalse($result->ok);
         $this->assertFalse($this->sig->verifyPin($u, 'passkey'));
+    }
+
+    public function test_cover_rest_of_request_lets_later_checks_through_without_spending(): void
+    {
+        [$u, $auth] = $this->signer();
+        $this->tap($u, $auth);
+        $this->assertTrue($this->sig->verifyPin($u, 'passkey'));
+        $this->assertFalse($this->sig->verifyPin($u, 'passkey'));
+
+        $this->signing->coverRestOfRequest($u);
+
+        $this->assertTrue($this->sig->verifyPin($u, 'passkey'));
+        $this->assertTrue($this->sig->verifyPin($u, 'passkey'));
     }
 }

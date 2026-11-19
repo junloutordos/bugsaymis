@@ -185,6 +185,7 @@ const open = (url) => window.open(url, '_blank')
       :signature-uri="signatureUri"
       :loading="signing"
       :server-error="pinError"
+      :uses="Math.ceil(pinIds.length / CHUNK)"
       :confirm-label="signing && pinIds.length > 1 ? `Signing ${progress} of ${pinIds.length}…` : pinIds.length > 1 ? `Sign all ${pinIds.length} slips` : 'Sign slip'"
       @confirm="confirm"
       @cancel="showPin = false"

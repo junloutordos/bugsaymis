@@ -29,9 +29,21 @@
             {{ s.label }}{{ s.value ? ` (${countByStatus(s.value)})` : '' }}
           </option>
         </select>
+        <label class="flex items-center gap-2 text-xs font-semibold text-slate-500">
+          <span>From</span>
+          <input v-model="dateFrom" type="date" :max="dateTo || undefined" aria-label="Gate pass date from"
+                 @keydown.enter.prevent="applyFilters"
+                 class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </label>
+        <label class="flex items-center gap-2 text-xs font-semibold text-slate-500">
+          <span>To</span>
+          <input v-model="dateTo" type="date" :min="dateFrom || undefined" aria-label="Gate pass date to"
+                 @keydown.enter.prevent="applyFilters"
+                 class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </label>
         <template #actions>
           <AppButton size="sm" @click="applyFilters">Search</AppButton>
-          <AppButton v-if="searchQuery || activeStatus" size="sm" variant="secondary" @click="clearFilters">Clear</AppButton>
+          <AppButton v-if="searchQuery || activeStatus || dateFrom || dateTo" size="sm" variant="secondary" @click="clearFilters">Clear</AppButton>
         </template>
       </AppFilterBar>
 
@@ -428,6 +440,10 @@ const activeStatus = ref('')
 const searchQuery  = ref('')
 const appliedStatus = ref('')
 const appliedSearch = ref('')
+const dateFrom = ref('')
+const dateTo = ref('')
+const appliedFrom = ref('')
+const appliedTo = ref('')
 const currentPage  = ref(1)
 const perPage = ref(10)
 
@@ -438,10 +454,18 @@ function countByStatus(status) {
 const filtered = computed(() => {
   let list = rows.value
   if (appliedStatus.value) list = list.filter(r => r.status === appliedStatus.value)
+  if (appliedFrom.value || appliedTo.value) {
+    // g.date is the server-parsed ISO date (legacy gatepass_date strings vary).
+    list = list.filter(r => {
+      const d = r.g?.date
+      if (!d) return false
+      return (!appliedFrom.value || d >= appliedFrom.value) && (!appliedTo.value || d <= appliedTo.value)
+    })
+  }
   const q = appliedSearch.value.trim().toLowerCase()
   if (q) {
     list = list.filter(r =>
-      [r.controlno, r.name, r.gatepass_type, r.destination, r.purpose, r.status]
+      [r.controlno, r.name, r.gatepass_type, r.destination, r.purpose, r.status, r.g?.date, r.g?.date_label, r.gatepass_date]
         .join(' ').toLowerCase().includes(q)
     )
   }
@@ -457,6 +481,8 @@ const paginated  = computed(() => {
 function applyFilters() {
   appliedSearch.value = searchQuery.value
   appliedStatus.value = activeStatus.value
+  appliedFrom.value = dateFrom.value
+  appliedTo.value = dateTo.value
   currentPage.value = 1
 }
 
@@ -465,6 +491,10 @@ function clearFilters() {
   activeStatus.value = ''
   appliedSearch.value = ''
   appliedStatus.value = ''
+  dateFrom.value = ''
+  dateTo.value = ''
+  appliedFrom.value = ''
+  appliedTo.value = ''
   currentPage.value = 1
 }
 
