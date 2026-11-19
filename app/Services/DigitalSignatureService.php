@@ -15,6 +15,9 @@ use SimpleSoftwareIO\QrCode\Facades\QrCode;
 
 class DigitalSignatureService
 {
+    /** Sent in place of the PIN when the signer approved with a passkey tap (see SigningPasskeyService). */
+    public const PASSKEY_SENTINEL = 'passkey';
+
     /**
      * Verify the user's signature PIN.
      */
@@ -30,6 +33,10 @@ class DigitalSignatureService
 
         if ($user->signature_locked_at !== null) {
             return false; // locked from the "This wasn't me" link: nothing is signed until the owner unlocks it
+        }
+
+        if ($pin === self::PASSKEY_SENTINEL) {
+            return app(SigningPasskeyService::class)->consume($user);
         }
 
         if (empty($user->signature_pin)) {
@@ -80,6 +87,16 @@ class DigitalSignatureService
             throw ValidationException::withMessages([
                 'pin' => 'Your digital signing is locked. Unlock it in Profile → Digital Signature after verifying it is you.',
             ]);
+        }
+
+        if ($pin === self::PASSKEY_SENTINEL) {
+            if (! app(SigningPasskeyService::class)->consume($user)) {
+                throw ValidationException::withMessages([
+                    'pin' => 'Passkey confirmation expired. Tap your passkey again or use your PIN.',
+                ]);
+            }
+
+            return;
         }
 
         if (empty($user->signature_pin)) {
