@@ -4,13 +4,13 @@ import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
 import {
   Squares2X2Icon, DocumentChartBarIcon, ClockIcon, ShieldExclamationIcon,
-  ClipboardDocumentCheckIcon, UserGroupIcon,
+  ClipboardDocumentCheckIcon, UserGroupIcon, ChatBubbleLeftRightIcon,
 } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
   title:    { type: String, required: true },
   subtitle: { type: String, default: null },
-  active:   { type: String, required: true }, // overview | report | dtr | risk | review | committee
+  active:   { type: String, required: true }, // overview | report | dtr | risk | feedback | review | committee
   // Period carried across the period-based tabs (overview / report / review).
   query:    { type: Object, default: () => ({}) },
 })
@@ -20,6 +20,7 @@ const tabs = [
   { key: 'report',    label: 'Report',      route: 'hazard.report',      icon: DocumentChartBarIcon, period: true },
   { key: 'dtr',       label: 'DTR Records', route: 'hazard.dtr.index',   icon: ClockIcon },
   { key: 'risk',      label: 'Risk Levels', route: 'hazard.risk-levels', icon: ShieldExclamationIcon },
+  { key: 'feedback',  label: 'Feedback',    route: 'hazard.feedback',    icon: ChatBubbleLeftRightIcon, period: true },
   { key: 'review',    label: 'Review',      route: 'hazard.review',      icon: ClipboardDocumentCheckIcon, period: true },
   { key: 'committee', label: 'Committee',   route: 'hazard.committee',   icon: UserGroupIcon },
 ]

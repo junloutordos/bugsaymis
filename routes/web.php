@@ -2498,6 +2498,7 @@ Route::middleware(['auth', 'verified', 'hazard.access:view'])->prefix('hazard')-
 
     Route::get('/review', [$c, 'reviews'])->name('review');
     Route::get('/committee', [$c, 'committee'])->name('committee');
+    Route::get('/feedback', [\App\Http\Controllers\HR\HazardFeedbackController::class, 'index'])->name('feedback');
 
     Route::middleware('hazard.access:manage')->group(function () use ($c) {
         Route::post('/report/note/{user}', [$c, 'upsertNote'])->name('note');
@@ -2505,6 +2506,17 @@ Route::middleware(['auth', 'verified', 'hazard.access:view'])->prefix('hazard')-
         Route::post('/review/submit', [$c, 'submitReview'])->name('review.submit');
         Route::post('/review/{review}/decide', [$c, 'decideReview'])->name('review.decide');
         Route::post('/review/{review}/reopen', [$c, 'reopenReview'])->name('review.reopen');
+
+        // Employee review of the generated statements (before committee submission).
+        $f = \App\Http\Controllers\HR\HazardFeedbackController::class;
+        Route::post('/statements/publish', [$f, 'publish'])->name('statements.publish');
+        Route::post('/statements/{review}/close', [$f, 'close'])->name('statements.close');
+        Route::post('/statements/{review}/extend', [$f, 'extend'])->name('statements.extend');
+        Route::post('/statements/{review}/remind', [$f, 'remind'])->name('statements.remind');
+        Route::post('/statements/{review}/republish', [$f, 'republish'])->name('statements.republish');
+        Route::post('/statements/{statement}/decide', [$f, 'decide'])->name('statements.decide');
+        Route::post('/statements/{statement}/reply', [$f, 'reply'])->name('statements.reply');
+        Route::post('/statements/{statement}/resend-email', [$f, 'resend'])->name('statements.resend');
     });
 
     Route::put('/committee/link', [$c, 'linkCommittee'])->middleware('hazard.access:link')->name('committee.link');

@@ -35,20 +35,24 @@ const setMonth = (e) => e.target.value && router.get(route('hazard.review'), { m
 
 const STATUS = {
   draft:        { label: 'Draft',                   color: 'slate' },
+  employee_review: { label: 'Employee review',      color: 'blue' },
   under_review: { label: 'Under committee review',  color: 'amber' },
   returned:     { label: 'Returned for correction', color: 'orange' },
   endorsed:     { label: 'Endorsed',                color: 'green' },
 }
 const status = computed(() => STATUS[props.review.status] ?? STATUS.draft)
-const stepIndex = computed(() => ({ draft: 0, returned: 0, under_review: 1, endorsed: 2 }[props.review.status] ?? 0))
-const steps = ['Prepared', 'Committee review', 'Endorsed']
+const windowDone = computed(() => !!props.review.feedback && !props.review.window_open)
+const stepIndex = computed(() => ({ draft: windowDone.value ? 1 : 0, returned: windowDone.value ? 1 : 0, employee_review: 1, under_review: 2, endorsed: 3 }[props.review.status] ?? 0))
+const steps = ['Prepared', 'Employee review', 'Committee review', 'Endorsed']
+const feedbackHref = computed(() => route('hazard.feedback', { month: month.value }))
+const deadlineText = computed(() => props.review.deadline ? short(props.review.deadline) : '')
 
 const stamp = (v) => (v ? new Date(v).toLocaleString('en-PH', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : null)
 const short = (v) => (v ? new Date(`${v}T00:00:00`).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }) : '')
 
 const canSubmit = computed(() => props.can_manage && ['draft', 'returned'].includes(props.review.status))
 const canDecide = computed(() => props.review.status === 'under_review' && props.review.my_decision === 'pending')
-const canReopen = computed(() => props.can_reopen && props.review.status !== 'draft' && props.review.id)
+const canReopen = computed(() => props.can_reopen && ['under_review', 'endorsed', 'returned'].includes(props.review.status) && props.review.id)
 const submitBlocked = computed(() => !props.committee.linked || props.committee.revoked || !props.committee.members)
 
 const endorsed = computed(() => props.review.signoffs.filter((s) => s.decision === 'endorsed').length)
@@ -107,16 +111,37 @@ const reportHref = computed(() => route('hazard.report', { date_from: props.date
         <Link :href="route('hazard.committee')" class="font-medium underline">Open Committee</Link>
       </p>
 
-      <ol class="mt-6 grid grid-cols-3 gap-2" aria-label="Progress">
+      <ol class="mt-6 grid grid-cols-4 gap-2" aria-label="Progress">
         <li v-for="(label, i) in steps" :key="label">
-          <div class="h-1.5 rounded-full" :class="i <= stepIndex && (review.status !== 'draft' || i === 0) ? (review.status === 'endorsed' ? 'bg-emerald-500' : 'bg-indigo-600') : 'bg-slate-200'"></div>
+          <div class="h-1.5 rounded-full" :class="i <= stepIndex && (review.status !== 'draft' || i === 0 || (i === 1 && windowDone)) ? (review.status === 'endorsed' ? 'bg-emerald-500' : 'bg-indigo-600') : 'bg-slate-200'"></div>
           <p class="mt-1.5 text-xs font-medium" :class="i <= stepIndex ? 'text-slate-800' : 'text-slate-400'">{{ label }}</p>
         </li>
       </ol>
       <p v-if="review.status === 'endorsed'" class="mt-3 text-sm text-emerald-700">Endorsed on {{ stamp(review.endorsed_at) }}. The report is frozen as endorsed.</p>
+      <p v-else-if="review.status === 'employee_review'" class="mt-3 text-sm text-slate-600">
+        Employees are reviewing their statements<span v-if="deadlineText"> until {{ deadlineText }}</span>. Close the window on the
+        <Link :href="feedbackHref" class="font-medium text-indigo-600 underline">Feedback tab</Link> before submitting to the committee.
+      </p>
       <p v-else-if="review.status === 'under_review'" class="mt-3 text-sm text-slate-600">The report is frozen at the figures submitted. {{ endorsed }} of {{ review.signoffs.length }} members have endorsed.</p>
       <p v-else-if="review.status === 'returned'" class="mt-3 text-sm text-orange-700">A member returned this period — see the remarks below. Fix the figures, then resubmit.</p>
-      <p v-else class="mt-3 text-sm text-slate-500">Check the Overview readiness list, then submit the period. Members are notified and the report is frozen while they review.</p>
+      <p v-else class="mt-3 text-sm text-slate-500">
+        Check the Overview readiness list, then submit the period. Members are notified and the report is frozen while they review.
+        <template v-if="!review.feedback">Want employees to check their own computation first? <Link :href="feedbackHref" class="font-medium text-indigo-600 underline">Send statements to employees</Link>.</template>
+      </p>
+    </section>
+
+    <section v-if="review.feedback" class="rounded-xl border border-slate-200 bg-white px-5 py-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-sm font-semibold text-slate-900">Employee feedback</h2>
+        <Link :href="feedbackHref" class="text-xs font-medium text-indigo-600 hover:text-indigo-700">Open feedback</Link>
+      </div>
+      <dl class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-5">
+        <div><dt class="text-xs text-slate-500">Employees</dt><dd class="text-lg font-semibold tabular-nums text-slate-900">{{ review.feedback.total }}</dd></div>
+        <div><dt class="text-xs text-slate-500">Confirmed</dt><dd class="text-lg font-semibold tabular-nums text-emerald-700">{{ review.feedback.confirmed }}</dd></div>
+        <div><dt class="text-xs text-slate-500">Concerns resolved</dt><dd class="text-lg font-semibold tabular-nums text-slate-900">{{ review.feedback.resolved }}</dd></div>
+        <div><dt class="text-xs text-slate-500">Open concerns</dt><dd class="text-lg font-semibold tabular-nums" :class="review.feedback.concern ? 'text-orange-600' : 'text-slate-900'">{{ review.feedback.concern }}</dd></div>
+        <div><dt class="text-xs text-slate-500">No response</dt><dd class="text-lg font-semibold tabular-nums text-slate-900">{{ review.feedback.no_response + review.feedback.sent + review.feedback.viewed }}</dd></div>
+      </dl>
     </section>
 
     <section v-if="review.signoffs.length" class="overflow-hidden rounded-xl border border-slate-200 bg-white">

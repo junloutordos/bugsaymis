@@ -502,6 +502,9 @@ class HazardController extends Controller
             'submitted_at' => $review?->submitted_at?->toIso8601String(),
             'endorsed_at'  => $review?->endorsed_at?->toIso8601String(),
             'frozen'       => (bool) $review?->isFrozen(),
+            'window_open'  => $review ? app(\App\Services\HR\HazardStatementService::class)->windowOpen($review) : false,
+            'deadline'     => $review?->feedback_deadline?->toDateString(),
+            'feedback'     => $review && $review->statements()->exists() ? app(\App\Services\HR\HazardStatementService::class)->summary($review) : null,
             'signoffs'     => $review ? $review->signoffs->map(fn ($s) => [
                 'user_id'    => $s->user_id,
                 'name'       => $s->user?->name,
