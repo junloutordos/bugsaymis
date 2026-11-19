@@ -202,6 +202,10 @@ class DigitalSignatureService
         string $contentToHash,
         array $metadata = []
     ): DigitalSignature {
+        if ($signer->signature_locked_at !== null) { // the lock holds on every signing path, PIN or not
+            throw ValidationException::withMessages(['pin' => 'Your digital signing is locked. Unlock it from Profile → Digital Signature first.']);
+        }
+
         $token        = (string) Str::uuid();
         $documentHash = hash('sha256', $contentToHash);
         $message      = $documentHash . '|' . $token . '|' . $signer->id;

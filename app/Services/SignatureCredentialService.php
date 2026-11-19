@@ -141,7 +141,7 @@ class SignatureCredentialService
         if ($user->email) {
             try {
                 Mail::to($user->email)->send(new SignatureCredentialChangedMail(
-                    $user, $label, $this->lockUrl($user), now()->timezone('Asia/Manila')->format('M j, Y · g:i A'),
+                    $user, $label, in_array($action, ['signature.locked', 'signature.unlocked'], true) ? null : $this->lockUrl($user), now()->timezone('Asia/Manila')->format('M j, Y · g:i A'),
                     request()->ip(), $actor && $actor->getKey() !== $user->getKey() ? $actor->name : null,
                 ));
             } catch (\Throwable $e) {

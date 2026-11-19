@@ -19,6 +19,7 @@
     @endif
 </table>
 
+@if ($lockUrl)
 <div class="callout callout-red">
     <div class="callout-title">This wasn't me</div>
     If you did not do this, lock your signing now. Nothing can be signed with your name until you unlock it in Atlas after verifying it is you.
@@ -26,4 +27,5 @@
 
 <x-email.button :href="$lockUrl" variant="danger">This wasn't me — lock my signing</x-email.button>
 <p class="muted" style="font-size:12px;">The link works for 7 days. Then also tell the ICT Unit.</p>
+@endif
 @endsection

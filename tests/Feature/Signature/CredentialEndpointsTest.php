@@ -192,6 +192,27 @@ class CredentialEndpointsTest extends TestCase
         }
     }
 
+    public function test_a_locked_user_cannot_create_a_signature_even_with_no_pin(): void
+    {
+        $noPin = $this->user(['signature_locked_at' => now()]);
+
+        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        app(DigitalSignatureService::class)->sign($noPin, \App\Models\User::class, $noPin->id, 'Doc', 'content');
+    }
+
+    public function test_lock_and_unlock_emails_carry_no_lock_link(): void
+    {
+        $u = $this->withPin($this->user());
+        $svc = app(\App\Services\SignatureCredentialService::class);
+
+        $svc->lock($u);
+        $svc->unlock($u->fresh());
+
+        Mail::assertSent(SignatureCredentialChangedMail::class, 2);
+        Mail::assertSent(SignatureCredentialChangedMail::class, fn ($m) => $m->what === 'Signing unlocked' && $m->lockUrl === null && ! str_contains($m->render(), 'signature/lock'));
+        Mail::assertSent(SignatureCredentialChangedMail::class, fn ($m) => $m->what === 'Signing locked' && $m->lockUrl === null);
+    }
+
     public function test_the_wasnt_me_link_locks_signing_and_rejects_tampering(): void
     {
         $u = $this->withPin($this->user());

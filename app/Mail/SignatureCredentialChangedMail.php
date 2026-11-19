@@ -10,7 +10,7 @@ class SignatureCredentialChangedMail extends Mailable
     public function __construct(
         public User $user,
         public string $what,
-        public string $lockUrl,
+        public ?string $lockUrl,
         public string $when,
         public ?string $ip = null,
         public ?string $by = null,
