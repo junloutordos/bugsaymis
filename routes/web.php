@@ -2463,6 +2463,18 @@ Route::prefix('kiosk/gantimpala-agad')->name('kiosk.gantimpala.')->group(functio
         ->name('store');
 });
 
+// ── My Hazard Pay (employee self-service; every action scoped to the owner) ───
+Route::middleware(['auth', 'verified'])->prefix('my-hazard')->name('my-hazard.')->group(function () {
+    $c = \App\Http\Controllers\HR\MyHazardController::class;
+
+    Route::get('/', [$c, 'index'])->name('index');
+    Route::get('/{statement}', [$c, 'show'])->name('show');
+    Route::post('/{statement}/confirm', [$c, 'confirm'])->name('confirm');
+    Route::post('/{statement}/concern', [$c, 'concern'])->name('concern');
+    Route::post('/{statement}/reply', [$c, 'reply'])->name('reply');
+    Route::get('/{statement}/evidence/{message}', [$c, 'evidence'])->name('evidence');
+});
+
 // ══════════════════════════════════════════════════════════════════════════════
 // HR Module Routes
 // ══════════════════════════════════════════════════════════════════════════════

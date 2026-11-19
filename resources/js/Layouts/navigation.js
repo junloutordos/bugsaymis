@@ -387,7 +387,7 @@ export const menuItems = [
     {
       label: "Human Resource",
       icon: UserGroupIcon,
-      roles: ["Administrator", "HR", "Faculty", "Staff", "DivisionChief", "OCD", "HazardMember"],
+      roles: ["Administrator", "HR", "Faculty", "Staff", "DivisionChief", "OCD", "HazardMember", "HazardStatement"],
       children: [
       {
         label: "HR Dashboard",
@@ -587,6 +587,14 @@ export const menuItems = [
         permissions: ["hazard.view", "hazard.manage"],
         // Committee members reach it through their seat, not a permission.
         orRoles: ["HazardMember"],
+      },
+      {
+        label: "My Hazard Pay",
+        routeName: "my-hazard.*",
+        href: route('my-hazard.index'),
+        icon: ShieldExclamationIcon,
+        // Only employees who were sent a statement.
+        roles: ["HazardStatement"],
       },
       {
         label: "Biometric Logs",
