@@ -2,6 +2,7 @@
 
 namespace App\Services\HR;
 
+use App\Jobs\HR\SendHazardStatementEmail;
 use App\Models\HR\HazardEmployeeStatement;
 use App\Models\HR\HazardPeriodReview;
 use App\Models\HR\HazardStatementMessage;
@@ -247,6 +248,29 @@ class HazardStatementService
             'Your hazard pay computation is ready for your review',
             url('/my-hazard/'.$statement->id)
         );
+
+        $this->queueEmail($statement, $user);
+    }
+
+    public function resendEmail(HazardEmployeeStatement $statement): void
+    {
+        $user = $statement->user ?? User::find($statement->user_id);
+        if (! $user || trim((string) $user->email) === '') {
+            throw new DomainException('This employee has no email address on file.');
+        }
+
+        $statement->update(['email_status' => 'queued', 'email_error' => null]);
+        SendHazardStatementEmail::dispatch($statement->id, true);
+    }
+
+    private function queueEmail(HazardEmployeeStatement $statement, User $user): void
+    {
+        if (trim((string) $user->email) === '') {
+            return;
+        }
+
+        $statement->update(['email_status' => 'queued']);
+        SendHazardStatementEmail::dispatch($statement->id);
     }
 
     /** HR side: the period's preparer plus everyone holding hazard.manage. */
