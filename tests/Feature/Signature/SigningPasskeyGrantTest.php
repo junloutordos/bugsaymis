@@ -9,6 +9,7 @@ use App\Services\Mfa\MfaService;
 use App\Services\Mfa\PasskeyService;
 use App\Services\SigningPasskeyService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\ValidationException;
 use PragmaRX\Google2FA\Google2FA;
@@ -47,18 +48,33 @@ class SigningPasskeyGrantTest extends TestCase
         return [$user->fresh(), $auth];
     }
 
+    /** A tap is good for ONE HTTP request (a controller may check the PIN twice inside it); simulate the next request. */
+    private function nextRequest(): void
+    {
+        app()->instance('request', Request::create('/'));
+    }
+
+    private function nextRequestThen(callable $f)
+    {
+        $this->nextRequest();
+
+        return $f();
+    }
+
     private function tap(User $user, VirtualAuthenticator $auth, int $uses = 1)
     {
         return $this->signing->verify($user, $auth->getAssertion($this->signing->options($user)), $uses);
     }
 
-    public function test_grant_is_single_use(): void
+    public function test_grant_is_single_use_per_request_and_repeat_checks_inside_it_pass(): void
     {
         [$u, $auth] = $this->signer();
         $this->assertTrue($this->tap($u, $auth)->ok);
 
         $this->assertTrue($this->sig->verifyPin($u, 'passkey'));
-        $this->assertFalse($this->sig->verifyPin($u, 'passkey'));
+        $this->assertTrue($this->sig->verifyPin($u, 'passkey'), 'controllers check twice (canSign + performSign) inside one request');
+        $this->nextRequest();
+        $this->assertFalse($this->sig->verifyPin($u, 'passkey'), 'the next request needs a new tap');
     }
 
     public function test_bulk_grant_allows_n_uses_then_fails_and_clamps_to_20(): void
@@ -66,13 +82,15 @@ class SigningPasskeyGrantTest extends TestCase
         [$u, $auth] = $this->signer();
         $this->tap($u, $auth, 3);
         foreach (range(1, 3) as $i) {
+            $this->nextRequest();
             $this->assertTrue($this->sig->verifyPin($u, 'passkey'), "use $i");
         }
+        $this->nextRequest();
         $this->assertFalse($this->sig->verifyPin($u, 'passkey'));
 
         $this->tap($u, $auth, 50);
         $granted = 0;
-        while ($this->sig->verifyPin($u, 'passkey')) {
+        while ($this->nextRequestThen(fn () => $this->sig->verifyPin($u, 'passkey'))) {
             $granted++;
         }
         $this->assertSame(20, $granted);
@@ -93,6 +111,7 @@ class SigningPasskeyGrantTest extends TestCase
         $this->travel(170)->seconds();
         $this->assertTrue($this->sig->verifyPin($u, 'passkey'));
         $this->travel(20)->seconds();
+        $this->nextRequest();
         $this->assertFalse($this->sig->verifyPin($u, 'passkey'));
     }
 
@@ -155,6 +174,7 @@ class SigningPasskeyGrantTest extends TestCase
         $this->assertTrue(true);
 
         $this->sig->assertSigningPin($u, '123456');
+        $this->nextRequest();
 
         try {
             $this->sig->assertSigningPin($u, 'passkey');
@@ -183,16 +203,32 @@ class SigningPasskeyGrantTest extends TestCase
         $this->assertFalse($this->sig->verifyPin($u, 'passkey'));
     }
 
-    public function test_cover_rest_of_request_lets_later_checks_through_without_spending(): void
+    public function test_a_user_without_a_pin_cannot_use_passkey_signing(): void
     {
         [$u, $auth] = $this->signer();
         $this->tap($u, $auth);
-        $this->assertTrue($this->sig->verifyPin($u, 'passkey'));
+        $u->forceFill(['signature_pin' => null])->save();
+
+        $this->assertFalse($this->sig->verifyPin($u->fresh(), 'passkey'), 'after an admin reset the PIN is gone: the passkey is not a substitute');
+    }
+
+    public function test_passkey_signing_needs_two_step_sign_in_to_still_be_on(): void
+    {
+        [$u, $auth] = $this->signer();
+        $this->tap($u, $auth);
+        $u->forceFill(['two_factor_confirmed_at' => null])->save();
+
+        $this->assertFalse($this->sig->verifyPin($u->fresh(), 'passkey'));
+    }
+
+    public function test_a_lock_timeout_refuses_instead_of_erroring(): void
+    {
+        [$u, $auth] = $this->signer();
+        $this->tap($u, $auth);
+        $lock = Cache::lock('sigpk.grant.'.$u->id.'.'.session('sigpk.bind').'.lock', 30);
+        $this->assertTrue($lock->get());
+        $this->nextRequest();
+
         $this->assertFalse($this->sig->verifyPin($u, 'passkey'));
-
-        $this->signing->coverRestOfRequest($u);
-
-        $this->assertTrue($this->sig->verifyPin($u, 'passkey'));
-        $this->assertTrue($this->sig->verifyPin($u, 'passkey'));
     }
 }

@@ -1,6 +1,6 @@
 {{--
   Messengerial Request — one A4 page = PSHS-00-F-RMU-04 (Request for Messengerial Services, top half) +
-  PSHS-00-F-RMU-05 (Transmittal Slip, bottom half). The page is printed twice: copy 1 and a duplicate copy.
+  PSHS-00-F-RMU-05 (Transmittal Slip, bottom half). One copy per page, printed once.
   Wording and field order follow the official QMS forms (Ver02-Rev0-10/18/20).
 --}}
 @php
@@ -54,7 +54,6 @@
 </head>
 
 <body onload="window.print()">
-@foreach ([1, 2] as $copy)
 <div class="sheet">
 
     {{-- ══ PSHS-00-F-RMU-04 · REQUEST FOR MESSENGERIAL SERVICES ══ --}}
@@ -159,7 +158,7 @@
 
         <div class="note"><span>Note:</span><span>"Date Delivered to Addressee" and signature in the "Received by" portions are applicable for hand-carried documents only. For delivery through courier service, photocopy of official receipt shall be attached to this form.</span></div>
 
-        <div class="code">PSHS-00-F-RMU-05-Ver02-Rev0-10/18/20 &nbsp;·&nbsp; {{ $copy === 1 ? 'Copy 1' : 'Duplicate copy' }}</div>
+        <div class="code">PSHS-00-F-RMU-05-Ver02-Rev0-10/18/20</div>
         @if(!empty($qrSvg) && $sigCount > 0)
         <div class="qr">
             <img src="data:image/svg+xml;base64,{{ $qrSvg }}" alt="Verification QR">
@@ -169,6 +168,5 @@
     </div>
 
 </div>
-@endforeach
 </body>
 </html>

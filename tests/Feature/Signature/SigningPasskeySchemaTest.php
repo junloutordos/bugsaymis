@@ -23,7 +23,7 @@ class SigningPasskeySchemaTest extends TestCase
     public function test_flag_defaults_false_and_helper_requires_flag_and_passkey(): void
     {
         config(['mfa.passkeys.enabled' => true]);
-        $user = User::factory()->create();
+        $user = User::factory()->create(['signature_pin' => '123456', 'two_factor_confirmed_at' => now()]);
         $this->assertFalse((bool) $user->fresh()->signature_passkey_enabled);
         $this->assertFalse($user->fresh()->usesSigningPasskey());
 
@@ -35,5 +35,9 @@ class SigningPasskeySchemaTest extends TestCase
 
         config(['mfa.passkeys.enabled' => false]);
         $this->assertFalse($user->fresh()->usesSigningPasskey(), 'passkeys flag off');
+
+        config(['mfa.passkeys.enabled' => true]);
+        $user->forceFill(['signature_pin' => null])->save();
+        $this->assertFalse($user->fresh()->usesSigningPasskey(), 'no PIN');
     }
 }

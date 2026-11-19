@@ -88,6 +88,8 @@ class User extends Authenticatable
     public function usesSigningPasskey(): bool
     {
         return (bool) $this->signature_passkey_enabled
+            && ! empty($this->signature_pin)        // the PIN is the fallback and the root secret: no PIN, no passkey signing
+            && $this->hasMfaEnabled()               // a passkey only verifies for someone with two-step sign-in on
             && (bool) config('mfa.passkeys.enabled')
             && $this->passkeys()->exists();
     }

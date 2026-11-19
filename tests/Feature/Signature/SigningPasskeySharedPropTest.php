@@ -20,7 +20,7 @@ class SigningPasskeySharedPropTest extends TestCase
 
     private function user(bool $toggle, bool $passkey): User
     {
-        $u = User::factory()->create(['account_type' => 'employee', 'status' => 'active', 'signature_passkey_enabled' => $toggle]);
+        $u = User::factory()->create(['account_type' => 'employee', 'status' => 'active', 'signature_passkey_enabled' => $toggle, 'signature_pin' => '123456', 'two_factor_confirmed_at' => now()]);
         if ($passkey) {
             MfaPasskey::create(['user_id' => $u->id, 'credential_id' => 'c'.uniqid(), 'source' => '{}', 'sign_count' => 0, 'name' => 'L',
                 'aaguid' => '00000000-0000-0000-0000-000000000000', 'transports' => ['internal'], 'backup_eligible' => true, 'backed_up' => false]);

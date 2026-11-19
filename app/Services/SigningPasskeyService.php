@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\User;
 use App\Services\Mfa\MfaResult;
 use App\Services\Mfa\PasskeyService;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
@@ -46,39 +47,45 @@ class SigningPasskeyService
     }
 
     /**
-     * A bulk endpoint verifies the signer once up front and then runs each item through handlers that re-check
-     * them. With a PIN that is free; with a passkey it would cost one use per item. Once the up-front check has
-     * passed, this lets the rest of THIS request's checks for this user through without spending more of the grant.
+     * Spend one use of the grant. One tap approves one HTTP request: controllers check the signer more than once
+     * inside a request (check before the state change, again when signing; bulk endpoints once per item), so after
+     * the first successful spend the rest of THIS request's checks for this user pass without spending more.
+     * False when there is no grant, it expired or is spent, the user is not in passkey mode, or the lock times out.
      */
-    public function coverRestOfRequest(User $user): void
-    {
-        request()->attributes->set('sigpk.covered.'.$user->getKey(), true); // lives on the request object, never outlives it
-    }
-
-    /** Spend one use of the grant. False when there is none, it expired, is spent, or the user is not in passkey mode. */
     public function consume(User $user): bool
     {
         if (! $user->usesSigningPasskey()) {
             return false;
         }
 
-        if (request()->attributes->get('sigpk.covered.'.$user->getKey())) {
-            return true;
+        $covered = 'sigpk.covered.'.$user->getKey();
+        if (request()->attributes->get($covered)) {
+            return true; // lives on the request object, so it never outlives the request
         }
 
-        return (bool) Cache::lock($this->key($user).'.lock', 5)->block(5, function () use ($user) {
-            $grant = Cache::get($this->key($user));
-            if (! is_array($grant) || ($grant['exp'] ?? 0) < now()->getTimestamp() || ($grant['uses'] ?? 0) < 1) {
-                Cache::forget($this->key($user));
+        try {
+            $spent = (bool) Cache::lock($this->key($user).'.lock', 5)->block(5, function () use ($user) {
+                $grant = Cache::get($this->key($user));
+                if (! is_array($grant) || ($grant['exp'] ?? 0) < now()->getTimestamp() || ($grant['uses'] ?? 0) < 1) {
+                    Cache::forget($this->key($user));
 
-                return false;
-            }
-            $grant['uses'] === 1
-                ? Cache::forget($this->key($user))
-                : Cache::put($this->key($user), ['uses' => $grant['uses'] - 1, 'exp' => $grant['exp']], max(1, $grant['exp'] - now()->getTimestamp()));
+                    return false;
+                }
+                $grant['uses'] === 1
+                    ? Cache::forget($this->key($user))
+                    : Cache::put($this->key($user), ['uses' => $grant['uses'] - 1, 'exp' => $grant['exp']], max(1, $grant['exp'] - now()->getTimestamp()));
 
-            return true;
-        });
+                return true;
+            });
+        } catch (LockTimeoutException) {
+            return false;
+        }
+
+        if ($spent) {
+            request()->attributes->set($covered, true);
+        }
+
+        return $spent;
     }
 
     private function key(User $user): string

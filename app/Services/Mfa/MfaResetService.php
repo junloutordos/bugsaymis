@@ -17,6 +17,7 @@ class MfaResetService
         $this->mfa->reset($target);
         $this->devices->revokeAll($target);
         $target->passkeys()->delete();
+        $target->forceFill(['signature_passkey_enabled' => false])->save(); // passkey signing needs a passkey; turning it back on needs a new test tap
         // Ends any "remember me" cookie, so a stolen one cannot walk the person into re-enrolling their own authenticator.
         $target->forceFill(['remember_token' => \Illuminate\Support\Str::random(60)])->save();
         $target->tokens()->delete();
