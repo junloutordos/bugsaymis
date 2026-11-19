@@ -25,7 +25,7 @@ const pin   = ref('')
 const error = ref('')
 
 // Passkey signing: opted in on the Digital Signature page. The PIN stays one click away.
-const passkeyMode = computed(() => !!usePage().props.signingPasskey && props.hasPin && !rehearsal.value && passkeysSupported())
+const passkeyMode = computed(() => !!usePage().props.signingPasskey && props.hasPin && !rehearsal.value && props.uses <= 20 && passkeysSupported())
 const showPinPad  = ref(false)
 const passkeyBusy = ref(false)
 const passkeyNote = ref('')
