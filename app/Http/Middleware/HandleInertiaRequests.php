@@ -159,6 +159,8 @@ class HandleInertiaRequests extends Middleware
                     'passkey' => ($passkeys = app(\App\Services\Mfa\PasskeyService::class))->enabled() && $passkeys->has($authUser),
                 ];
             },
+            // Signing modal: tap a passkey instead of typing the PIN (toggle on, passkeys feature on, a passkey registered).
+            'signingPasskey' => fn () => $authUser instanceof \App\Models\User && $authUser->usesSigningPasskey(),
             // In-page "i" guide: which Help Center article explains this page (null = none).
             'help' => fn () => app(\App\Services\HelpCenterService::class)
                 ->contextFor($request->route()?->getName(), $authUser),

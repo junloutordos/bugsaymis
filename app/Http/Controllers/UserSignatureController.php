@@ -5,7 +5,11 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Services\DigitalSignatureService;
 use App\Services\Impersonation\ImpersonationService;
+use App\Services\Mfa\PasskeyException;
+use App\Services\Mfa\MfaResult;
+use App\Services\Mfa\PasskeyService;
 use App\Services\SignatureCredentialService;
+use App\Services\SigningPasskeyService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -15,7 +19,12 @@ class UserSignatureController extends Controller
 {
     private const MAX_IMAGE_BYTES = 512000;
 
-    public function __construct(private DigitalSignatureService $svc, private SignatureCredentialService $creds) {}
+    public function __construct(
+        private DigitalSignatureService $svc,
+        private SignatureCredentialService $creds,
+        private SigningPasskeyService $signingPasskeys,
+        private PasskeyService $passkeys,
+    ) {}
 
     public function show(Request $request)
     {
@@ -30,6 +39,11 @@ class UserSignatureController extends Controller
             'lockedAt' => $user->signature_locked_at?->toIso8601String(),
             'changedAt' => $user->signature_credentials_changed_at?->toIso8601String(),
             'activity' => $this->creds->activityFor($user),
+            'passkey' => [
+                'available' => $this->passkeys->enabled() && $user->hasMfaEnabled(),
+                'enabled' => $user->usesSigningPasskey(),
+                'hasPasskey' => $this->passkeys->enabled() && $this->passkeys->has($user),
+            ],
         ]);
     }
 
@@ -154,6 +168,81 @@ class UserSignatureController extends Controller
     }
 
     /** Rehearsal -> 403, locked -> 423, missing proof -> 428 (authenticator) or 409 (emailed code). */
+    public function passkeyOptions(Request $request): JsonResponse
+    {
+        abort_if(app(ImpersonationService::class)->rehearsalApplies(), 403);
+        try {
+            return response()->json($this->signingPasskeys->options($request->user()));
+        } catch (PasskeyException $e) {
+            return response()->json(['message' => $e->getMessage(), 'reason' => $e->reason], 409);
+        }
+    }
+
+    /** A tap that approves signing: issues the one-time grant the signing modal then spends (`uses` > 1 only for bulk flows). */
+    public function passkeyVerify(Request $request): JsonResponse
+    {
+        abort_if(app(ImpersonationService::class)->rehearsalApplies(), 403);
+        $data = $request->validate(['credential' => ['required', 'array'], 'uses' => ['nullable', 'integer', 'min:1', 'max:'.SigningPasskeyService::MAX_USES]]);
+
+        return $this->passkeyResult($this->signingPasskeys->verify($request->user(), $data['credential'], (int) ($data['uses'] ?? 1)));
+    }
+
+    /** Turn passkey signing on. Needs fresh proof, a PIN (the fallback), a passkey, and one working test tap. */
+    public function passkeyEnable(Request $request): JsonResponse
+    {
+        if ($blocked = $this->guard($request)) {
+            return $blocked;
+        }
+        $user = $request->user();
+        if (empty($user->signature_pin)) {
+            return response()->json(['message' => 'Set your signature PIN first. It stays as your fallback.'], 422);
+        }
+        if (! $this->passkeys->has($user)) {
+            return response()->json(['message' => 'Add a passkey first.', 'reason' => 'none_registered'], 409);
+        }
+        $data = $request->validate(['credential' => ['required', 'array']]);
+
+        $result = $this->passkeys->assert($user, $data['credential']);
+        if (! $result->ok) {
+            return $this->passkeyResult($result);
+        }
+
+        $user->forceFill(['signature_passkey_enabled' => true])->save();
+        $this->creds->recordChange($user, 'signature.passkey_enabled');
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function passkeyDisable(Request $request): JsonResponse
+    {
+        if ($blocked = $this->guard($request)) {
+            return $blocked;
+        }
+        $user = $request->user();
+        $user->forceFill(['signature_passkey_enabled' => false])->save();
+        $this->creds->recordChange($user, 'signature.passkey_disabled');
+
+        return response()->json(['ok' => true]);
+    }
+
+    private function passkeyResult(MfaResult $result): JsonResponse
+    {
+        if ($result->ok) {
+            return response()->json(['ok' => true]);
+        }
+
+        return response()->json([
+            'ok' => false,
+            'reason' => $result->reason,
+            'message' => match ($result->reason) {
+                'locked' => 'Too many attempts. Try again in '.max(1, (int) ceil(($result->retryAfter ?? 60) / 60)).' minute(s).',
+                'expired' => 'That passkey request expired. Please try again.',
+                default => "That passkey didn't match. Try again or use your PIN.",
+            },
+            'retry_after' => $result->retryAfter,
+        ], $result->reason === 'locked' ? 429 : 422);
+    }
+
     private function guard(Request $request): ?JsonResponse
     {
         abort_if(app(ImpersonationService::class)->rehearsalApplies(), 403);

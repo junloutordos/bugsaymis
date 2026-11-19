@@ -1,6 +1,8 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { usePage } from '@inertiajs/vue3'
+import axios from 'axios'
+import { getPasskey, passkeysSupported } from '@/Composables/usePasskeys'
 import { FingerPrintIcon, ShieldCheckIcon } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
@@ -10,6 +12,8 @@ const props = defineProps({
     loading:       { type: Boolean, default: false },
     confirmLabel:  { type: String,  default: 'Confirm' },
     serverError:   { type: String,  default: '' },
+    // Bulk flows that sign several items off one tap pass how many (the server caps it).
+    uses:          { type: Number,  default: 1 },
 })
 
 const emit = defineEmits(['confirm', 'cancel'])
@@ -20,9 +24,33 @@ const rehearsal = computed(() => !!usePage().props.impersonating?.rehearsal_enab
 const pin   = ref('')
 const error = ref('')
 
+// Passkey signing: opted in on the Digital Signature page. The PIN stays one click away.
+const passkeyMode = computed(() => !!usePage().props.signingPasskey && props.hasPin && !rehearsal.value && passkeysSupported())
+const showPinPad  = ref(false)
+const passkeyBusy = ref(false)
+const passkeyNote = ref('')
+
 watch(() => props.show, (val) => {
-    if (!val) { pin.value = ''; error.value = '' }
+    if (!val) { pin.value = ''; error.value = ''; showPinPad.value = false; passkeyNote.value = '' }
 })
+
+async function signWithPasskey() {
+    if (passkeyBusy.value || props.loading) return
+    passkeyBusy.value = true
+    passkeyNote.value = ''
+    try {
+        const { data: options } = await axios.post(route('profile.signature.passkey.options'))
+        const result = await getPasskey(options)
+        if (result.status === 'cancelled') { passkeyNote.value = 'No passkey was used. Try again, or use your PIN.'; return }
+        if (result.status === 'error') { passkeyNote.value = result.message; return }
+        await axios.post(route('profile.signature.passkey.verify'), { credential: result.credential, uses: props.uses })
+        emit('confirm', 'passkey')
+    } catch (e) {
+        passkeyNote.value = e.response?.data?.message || 'The passkey could not be checked. Try again, or use your PIN.'
+    } finally {
+        passkeyBusy.value = false
+    }
+}
 
 function confirm() {
     error.value = ''
@@ -53,7 +81,7 @@ function cancel() {
                     <div>
                         <p class="font-semibold text-slate-800 text-sm">Digital Signature</p>
                         <p class="text-xs text-slate-500">
-                            {{ props.hasPin ? 'Enter your PIN to sign this document.' : 'Your signature image will be applied.' }}
+                            {{ props.hasPin ? (passkeyMode && !showPinPad ? 'Use your passkey to sign this document.' : 'Enter your PIN to sign this document.') : 'Your signature image will be applied.' }}
                         </p>
                     </div>
                 </div>
@@ -68,8 +96,19 @@ function cancel() {
                     No signature image set. Go to <strong>Digital Signature</strong> in your profile to set one up.
                 </div>
 
+                <!-- Passkey (opted in on the Digital Signature page) -->
+                <div v-if="passkeyMode && !showPinPad" class="space-y-2">
+                    <button @click="signWithPasskey" :disabled="passkeyBusy || props.loading"
+                            class="w-full flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white px-4 py-2.5 rounded-lg text-sm font-medium transition-colors">
+                        <FingerPrintIcon class="w-4 h-4" />
+                        {{ passkeyBusy ? 'Waiting for your passkey…' : (props.loading ? 'Processing…' : 'Sign with passkey') }}
+                    </button>
+                    <p v-if="passkeyNote || props.serverError" class="text-xs text-red-600">{{ passkeyNote || props.serverError }}</p>
+                    <button type="button" @click="showPinPad = true" class="text-xs text-slate-500 hover:text-slate-700 underline">Use PIN instead</button>
+                </div>
+
                 <!-- PIN input (only if user has PIN) -->
-                <div v-if="props.hasPin">
+                <div v-else-if="props.hasPin">
                     <label class="app-label">Signature PIN</label>
                     <input v-model="pin"
                            type="password"
@@ -81,6 +120,7 @@ function cancel() {
                            class="app-input tracking-[0.4em]" />
                     <p v-if="rehearsal" class="mt-1 text-xs text-amber-700">Rehearsal: leave the PIN empty. Nothing will be signed or saved.</p>
                     <p v-if="error || props.serverError" class="mt-1 text-xs text-red-600">{{ error || props.serverError }}</p>
+                    <button v-if="passkeyMode" type="button" @click="showPinPad = false" class="mt-2 text-xs text-slate-500 hover:text-slate-700 underline">Use passkey instead</button>
                 </div>
 
                 <!-- No PIN notice -->
@@ -95,7 +135,7 @@ function cancel() {
                             class="px-4 py-2 text-sm text-slate-600 hover:text-slate-800 disabled:opacity-50">
                         Cancel
                     </button>
-                    <button @click="confirm" :disabled="props.loading"
+                    <button v-if="!passkeyMode || showPinPad" @click="confirm" :disabled="props.loading"
                             class="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
                         {{ props.loading ? 'Processing…' : props.confirmLabel }}
                     </button>

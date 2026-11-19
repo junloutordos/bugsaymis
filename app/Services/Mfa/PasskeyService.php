@@ -154,6 +154,12 @@ class PasskeyService
         $name = $passkey->name;
         $passkey->delete();
         $this->audit('mfa.passkey_removed', $user, ['name' => $name]);
+
+        // Passkey signing needs a passkey: with none left, fall back to the PIN.
+        if ($user->signature_passkey_enabled && ! $user->passkeys()->exists()) {
+            $user->forceFill(['signature_passkey_enabled' => false])->save();
+            app(\App\Services\SignatureCredentialService::class)->recordChange($user, 'signature.passkey_disabled', ['reason' => 'last_passkey_removed']);
+        }
     }
 
     // ─── Sign-in / step-up ───────────────────────────────────────────────────

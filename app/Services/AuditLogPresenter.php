@@ -39,6 +39,8 @@ class AuditLogPresenter
         'signature.image_removed' => 'Removed their digital signature image',
         'signature.locked' => 'Locked their digital signing',
         'signature.unlocked' => 'Unlocked their digital signing',
+        'signature.passkey_enabled' => 'Turned on passkey signing',
+        'signature.passkey_disabled' => 'Turned off passkey signing',
         'signature.admin_reset' => 'Reset digital signature credentials (administrator)',
         'mfa.enrolled' => 'Set up multi-factor sign-in',
         'mfa.challenge_passed' => 'Entered a sign-in code',

@@ -112,10 +112,12 @@ class SignatureCredentialService
         'signature.locked' => 'Signing locked',
         'signature.unlocked' => 'Signing unlocked',
         'signature.admin_reset' => 'Credentials reset by an administrator',
+        'signature.passkey_enabled' => 'Passkey signing turned on',
+        'signature.passkey_disabled' => 'Passkey signing turned off',
     ];
 
     /** Actions that change the credentials themselves (stamp "last changed"). */
-    private const CHANGES = ['signature.pin_set', 'signature.pin_changed', 'signature.image_replaced', 'signature.image_removed', 'signature.admin_reset'];
+    private const CHANGES = ['signature.pin_set', 'signature.pin_changed', 'signature.image_replaced', 'signature.image_removed', 'signature.admin_reset', 'signature.passkey_enabled'];
 
     /**
      * Audit it, stamp "last changed", and tell the owner: a mandatory bell notice plus an email with a signed
