@@ -61,9 +61,12 @@ class HazardStatementServiceTest extends TestCase
         return [$review, $hr, $a, $review->statements()->where('user_id', $a->id)->first(), $b];
     }
 
-    private function dataUri(string $mime = 'image/png', int $bytes = 64): string
+    /** A real 1x1 PNG (optionally padded past the size cap); other mimes just relabel junk bytes. */
+    private function dataUri(string $mime = 'image/png', int $pad = 0): string
     {
-        return "data:$mime;base64,".base64_encode(str_repeat('x', $bytes));
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==');
+
+        return "data:$mime;base64,".base64_encode($png.str_repeat("\0", $pad));
     }
 
     public function test_statement_tables_and_review_columns_exist(): void
@@ -171,7 +174,7 @@ class HazardStatementServiceTest extends TestCase
         Storage::fake('s3');
         [, , $a, $statement] = $this->published();
 
-        foreach ([$this->dataUri('text/html'), $this->dataUri('image/png', 5 * 1024 * 1024 + 1), 'data:image/png;base64,@@@not-base64@@@'] as $bad) {
+        foreach (['data:text/html;base64,'.base64_encode('<html><body>x</body></html>'), $this->dataUri('image/png', 5 * 1024 * 1024 + 1), 'data:image/png;base64,@@@not-base64@@@', 'data:image/png;base64,'.base64_encode('<script>alert(1)</script>')] as $bad) {
             try {
                 $this->service()->raiseConcern($statement, $a, 'Gate pass was not used that day.', ['2026-07-01'], $bad);
                 $this->fail('Expected DomainException');

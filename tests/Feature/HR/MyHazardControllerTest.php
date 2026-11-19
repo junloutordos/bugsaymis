@@ -43,7 +43,7 @@ class MyHazardControllerTest extends TestCase
 
     private function dataUri(): string
     {
-        return 'data:image/png;base64,'.base64_encode(str_repeat('x', 64));
+        return 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
     }
 
     public function test_owner_sees_statement_and_it_is_marked_viewed(): void
@@ -118,7 +118,11 @@ class MyHazardControllerTest extends TestCase
         app(HazardStatementService::class)->raiseConcern($sa, $a, 'I was in campus all day on this date.', ['2026-07-01'], $this->dataUri());
         $message = $sa->messages()->first();
 
-        $this->actingAs($a)->get(route('my-hazard.evidence', [$sa, $message->id]))->assertOk();
+        $this->actingAs($a)->get(route('my-hazard.evidence', [$sa, $message->id]))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'image/png')
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('Content-Security-Policy', "sandbox; default-src 'none'");
 
         $role = Role::create(['name' => 'R_'.uniqid()]);
         $role->permissions()->attach(Permission::firstOrCreate(['name' => 'hazard.view'], ['module' => 'HR', 'description' => 'x'])->id);

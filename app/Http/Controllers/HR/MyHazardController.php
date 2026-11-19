@@ -118,8 +118,16 @@ class MyHazardController extends Controller
         $user = Auth::user();
         abort_unless($statement->user_id === $user->id || app(HazardAccess::class)->canView($user), 404);
 
-        return Storage::disk('s3')->response($message->evidence_key, null, [
-            'Content-Disposition' => 'inline', 'X-Content-Type-Options' => 'nosniff',
+        // Type comes from our own stored extension, never from the upload; sandboxed, and only raster images render inline.
+        $ext  = strtolower(pathinfo($message->evidence_key, PATHINFO_EXTENSION));
+        $mime = ['jpg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp', 'pdf' => 'application/pdf'][$ext] ?? null;
+        abort_unless($mime, 404);
+
+        return Storage::disk('s3')->response($message->evidence_key, 'evidence.'.$ext, [
+            'Content-Type'            => $mime,
+            'Content-Disposition'     => ($ext === 'pdf' ? 'attachment' : 'inline').'; filename="evidence.'.$ext.'"',
+            'X-Content-Type-Options'  => 'nosniff',
+            'Content-Security-Policy' => "sandbox; default-src 'none'",
         ]);
     }
 

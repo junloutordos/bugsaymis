@@ -150,7 +150,7 @@ class HazardStatementService
         $evidenceKey = null;
         if ($evidence) {
             $evidenceKey = "hazard/statements/{$statement->review_id}/{$statement->user_id}/".Str::uuid().'.'.$evidence['ext'];
-            Storage::disk('s3')->put($evidenceKey, $evidence['bytes']);
+            Storage::disk('s3')->put($evidenceKey, $evidence['bytes'], ['ContentType' => $evidence['mime']]);
         }
 
         $this->message($statement, $by, HazardStatementMessage::CONCERN, $body, ['days' => $days, 'evidence_key' => $evidenceKey]);
@@ -391,13 +391,18 @@ class HazardStatementService
         return $clean->all();
     }
 
-    /** @return array{bytes: string, ext: string} */
+    /**
+     * The client-declared data-URI type is never trusted: the real type is
+     * read from the decoded bytes and must be an allowed one.
+     *
+     * @return array{bytes: string, ext: string, mime: string}
+     */
     private function decodeEvidence(string $dataUri): array
     {
-        if (! preg_match('#^data:([\w/+.-]+);base64,(.+)$#s', $dataUri, $m) || ! isset(self::EVIDENCE_TYPES[$m[1]])) {
+        if (! preg_match('#^data:[\w/+.-]+;base64,(.+)$#s', $dataUri, $m)) {
             throw new DomainException('Evidence must be a JPG, PNG, WebP or PDF file.');
         }
-        $bytes = base64_decode($m[2], true);
+        $bytes = base64_decode($m[1], true);
         if ($bytes === false || $bytes === '') {
             throw new DomainException('The evidence file could not be read.');
         }
@@ -405,7 +410,12 @@ class HazardStatementService
             throw new DomainException('Evidence must be 5 MB or smaller.');
         }
 
-        return ['bytes' => $bytes, 'ext' => self::EVIDENCE_TYPES[$m[1]]];
+        $mime = (new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes);
+        if (! isset(self::EVIDENCE_TYPES[$mime])) {
+            throw new DomainException('Evidence must be a JPG, PNG, WebP or PDF file.');
+        }
+
+        return ['bytes' => $bytes, 'ext' => self::EVIDENCE_TYPES[$mime], 'mime' => $mime];
     }
 
     private function message(HazardEmployeeStatement $statement, User $by, string $kind, ?string $body = null, array $extra = []): HazardStatementMessage
