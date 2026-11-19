@@ -4,6 +4,7 @@ namespace App\Http\Controllers\StudentAttendance\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\ClassRecord\ClassRecordAssessment;
+use App\Services\ClassRecord\WatRuleService;
 use App\Models\FacultyLoading\ClassSchedule;
 use App\Models\FacultyLoading\SchoolYear;
 use App\Models\Registrar\StudentEnrollment;
@@ -313,17 +314,27 @@ class StudentSelfController extends Controller
 
         $rows = collect();
         if ($schoolYear) {
-            $rows = ClassRecordAssessment::schoolYearScopeQuery($schoolYear->id)
+            // One row per occurrence date (multi-date plots), the same query the
+            // Weekly Assessment Tracker uses; activity_date alone is only the
+            // earliest date.
+            $dateSql = WatRuleService::OCCURRENCE_DATE_SQL;
+            $rows = WatRuleService::assessmentOccurrencesQuery($schoolYear->id)
                 ->join('class_record_students as crs', 'crs.class_record_quarter_id', '=', 'crq.id')
                 ->where('crs.student_id', $studentId)
                 ->where('crs.is_active', true)
                 ->leftJoin('subjects as sub', 'sub.id', '=', 'cr.subject_id')
-                ->whereNotNull('class_record_assessments.activity_date')
-                ->whereBetween('class_record_assessments.activity_date', [$weekStart->toDateString(), $upcomingEnd->toDateString()])
-                ->orderBy('class_record_assessments.activity_date')
+                ->leftJoin('grading_categories as gc', 'gc.id', '=', 'class_record_assessments.grading_category_id')
+                ->whereRaw($dateSql.' BETWEEN ? AND ?', [$weekStart->toDateString(), $upcomingEnd->toDateString()])
+                ->orderByRaw($dateSql)
                 ->orderBy('class_record_assessments.assessment_number')
                 ->orderBy('class_record_assessments.id')
-                ->get(['class_record_assessments.*', 'cr.subject_name', 'sub.subject_type']);
+                ->get([
+                    'class_record_assessments.*',
+                    'cr.subject_name',
+                    'sub.subject_type',
+                    'gc.name as category_name',
+                    DB::raw($dateSql.' as occurrence_date'),
+                ]);
         }
 
         $items = $rows->map(fn ($a) => [
@@ -331,8 +342,8 @@ class StudentSelfController extends Controller
             'title'        => $a->title,
             'subject'      => $a->subject_name,
             'subject_type' => $a->subject_type,
-            'date'         => $a->activity_date->toDateString(),
-            'type'         => ClassRecordAssessment::TYPES[$a->assessment_type] ?? $a->assessment_type,
+            'date'         => Carbon::parse($a->occurrence_date)->toDateString(),
+            'type'         => ClassRecordAssessment::TYPES[$a->assessment_type] ?? $a->category_name,
             'is_graded'    => (bool) $a->is_graded,
             'is_major'     => (bool) $a->is_major,
             'max_score'    => $a->max_score !== null ? (float) $a->max_score : null,

@@ -106,12 +106,26 @@ class StudentAssessmentsApiTest extends TestCase
             ]);
         }
 
-        return ClassRecordAssessment::create([
+        $assessment = ClassRecordAssessment::create([
             'class_record_quarter_id' => $quarter->id, 'grading_category_id' => $this->category->id,
-            'assessment_type' => 'formative', 'is_graded' => true, 'is_major' => $opts['major'] ?? false,
+            'assessment_type' => array_key_exists('assessment_type', $opts) ? $opts['assessment_type'] : 'formative', 'is_graded' => true, 'is_major' => $opts['major'] ?? false,
             'assessment_number' => 1, 'title' => $title, 'activity_date' => $date,
             'max_score' => 40, 'sort_order' => 1,
         ]);
+
+        // Multi-date plots: activity_date mirrors the earliest date; every
+        // occurrence (primary included) has a class_record_assessment_dates row.
+        if (! empty($opts['dates'])) {
+            foreach ($opts['dates'] as $i => $d) {
+                DB::table('class_record_assessment_dates')->insert([
+                    'class_record_assessment_id' => $assessment->id,
+                    'activity_date' => $d, 'is_primary' => $i === 0,
+                    'created_at' => now(), 'updated_at' => now(),
+                ]);
+            }
+        }
+
+        return $assessment;
     }
 
     private function fetch(Student $student)
@@ -215,5 +229,31 @@ class StudentAssessmentsApiTest extends TestCase
         $this->withHeader('Authorization', "Bearer {$token}")
             ->getJson('/api/mobile/student/assessments')
             ->assertForbidden();
+    }
+
+    public function test_includes_every_occurrence_date_of_a_multi_date_assessment(): void
+    {
+        $student = $this->makeStudent();
+        // Primary date is last week; the second date falls this week.
+        $this->plot($student, '2026-12-03', 'Performance task', ['dates' => ['2026-12-03', '2026-12-08']]);
+        // Primary this week, second occurrence in the upcoming window.
+        $this->plot($student, '2026-12-07', 'Project', ['dates' => ['2026-12-07', '2026-12-14']]);
+
+        $res = $this->fetch($student)->assertOk();
+
+        $thisWeek = collect($res->json('this_week'))->map(fn ($i) => $i['title'].'@'.$i['date'])->all();
+        sort($thisWeek);
+        $this->assertSame(['Performance task@2026-12-08', 'Project@2026-12-07'], $thisWeek);
+        $this->assertSame(['Project@2026-12-14'], collect($res->json('upcoming'))->map(fn ($i) => $i['title'].'@'.$i['date'])->all());
+    }
+
+    public function test_type_falls_back_to_the_category_name_when_assessment_type_is_null(): void
+    {
+        $student = $this->makeStudent();
+        $this->plot($student, '2026-12-10', 'Campus category task', ['assessment_type' => null]);
+
+        $item = $this->fetch($student)->assertOk()->json('this_week.0');
+
+        $this->assertSame('Written Work', $item['type']);
     }
 }
