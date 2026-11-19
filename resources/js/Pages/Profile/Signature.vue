@@ -266,20 +266,25 @@ async function savePin() {
 // ── Passkey signing ───────────────────────────────────────────────────────────
 const passkeyBusy  = ref(false)
 const passkeyError = ref('')
+const passkeyPin   = ref('')
 
 async function enablePasskeySigning() {
     passkeyError.value = ''
+    if (!/^\d{6}$/.test(passkeyPin.value)) { passkeyError.value = 'Enter your current 6-digit PIN first.'; return }
     passkeyBusy.value = true
     try {
+        // Ask for the proof BEFORE the tap: a step-up done with a passkey would otherwise overwrite the pending challenge.
+        await withProof(() => axios.post(route('profile.signature.passkey.enable'), { preflight: true }))
         const { data: options } = await axios.post(route('profile.signature.passkey.options'))
         const result = await getPasskey(options)
         if (result.status === 'cancelled') { passkeyError.value = 'No passkey was used. Nothing changed.'; return }
         if (result.status === 'error') { passkeyError.value = result.message; return }
-        await withProof(() => axios.post(route('profile.signature.passkey.enable'), { credential: result.credential }))
+        await withProof(() => axios.post(route('profile.signature.passkey.enable'), { credential: result.credential, current_pin: passkeyPin.value }))
         notifySuccess('Passkey signing turned on')
+        passkeyPin.value = ''
         reload()
     } catch (e) {
-        if (!e?.cancelled) passkeyError.value = fieldErrors(e)._ ?? 'Something went wrong. Please try again.'
+        if (!e?.cancelled) { const f = fieldErrors(e); passkeyError.value = f.current_pin ?? f._ ?? 'Something went wrong. Please try again.' }
     } finally {
         passkeyBusy.value = false
     }
@@ -403,6 +408,10 @@ async function disablePasskeySigning() {
                                    :disabled="passkeyBusy || locked || !passkeysSupported()">{{ passkeyBusy ? 'Waiting for passkey…' : 'Turn on' }}</AppButton>
                         <AppButton v-else variant="secondary" @click="disablePasskeySigning" :disabled="locked">Turn off</AppButton>
                     </template>
+                </div>
+                <div v-if="passkey.hasPasskey && !passkey.enabled" class="mt-4 max-w-[12rem]">
+                    <AppInput v-model="passkeyPin" type="password" maxlength="6" inputmode="numeric" label="Current PIN" placeholder="6 digits"
+                              class="tracking-widest" @keyup.enter="enablePasskeySigning" />
                 </div>
                 <p v-if="passkey.enabled" class="mt-3 text-xs font-medium text-success-700">On: signing asks for your passkey.</p>
                 <p v-if="!passkey.hasPasskey" class="mt-3 text-sm text-slate-600">

@@ -175,7 +175,7 @@ class SignatureCredentialService
     /** Administrator only (the controller checks): clears PIN, image reference and lock. Old image files are kept. */
     public function adminReset(User $target, User $admin): void
     {
-        $target->forceFill(['signature_pin' => null, 'electronic_signature' => null, 'signature_locked_at' => null])->save();
+        $target->forceFill(['signature_pin' => null, 'electronic_signature' => null, 'signature_locked_at' => null, 'signature_passkey_enabled' => false])->save();
         $this->recordChange($target, 'signature.admin_reset', ['by' => $admin->name], $admin);
     }
 

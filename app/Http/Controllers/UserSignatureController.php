@@ -167,7 +167,6 @@ class UserSignatureController extends Controller
         return response()->json(['valid' => $this->svc->verifyPin($request->user(), $request->pin)]);
     }
 
-    /** Rehearsal -> 403, locked -> 423, missing proof -> 428 (authenticator) or 409 (emailed code). */
     public function passkeyOptions(Request $request): JsonResponse
     {
         abort_if(app(ImpersonationService::class)->rehearsalApplies(), 403);
@@ -200,7 +199,14 @@ class UserSignatureController extends Controller
         if (! $this->passkeys->has($user)) {
             return response()->json(['message' => 'Add a passkey first.', 'reason' => 'none_registered'], 409);
         }
-        $data = $request->validate(['credential' => ['required', 'array']]);
+        // Proof and prerequisites are known: a preflight lets the page ask for the proof BEFORE the test tap, so a
+        // step-up done with a passkey cannot overwrite the pending challenge (they share one session slot).
+        if ($request->boolean('preflight')) {
+            return response()->json(['ok' => true, 'preflight' => true]);
+        }
+        $data = $request->validate(['credential' => ['required', 'array'], 'current_pin' => ['nullable', 'string']]);
+        // The PIN stays the root secret: a hijacked session with a freshly added passkey cannot switch to passkey signing.
+        $this->creds->assertCurrentPin($user, $data['current_pin'] ?? null);
 
         $result = $this->passkeys->assert($user, $data['credential']);
         if (! $result->ok) {
@@ -243,6 +249,7 @@ class UserSignatureController extends Controller
         ], $result->reason === 'locked' ? 429 : 422);
     }
 
+    /** Rehearsal -> 403, locked -> 423, missing proof -> 428 (authenticator) or 409 (emailed code). */
     private function guard(Request $request): ?JsonResponse
     {
         abort_if(app(ImpersonationService::class)->rehearsalApplies(), 403);

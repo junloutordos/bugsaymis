@@ -88,7 +88,7 @@ class SigningPasskeyEndpointsTest extends TestCase
         $noPin = $this->mfaUser(false);
         $auth = $this->addPasskey($noPin);
         $this->fresh($noPin);
-        $this->postJson(route('profile.signature.passkey.enable'), $this->tapBody($noPin, $auth))->assertStatus(422);
+        $this->postJson(route('profile.signature.passkey.enable'), $this->tapBody($noPin, $auth, ['current_pin' => '123456']))->assertStatus(422);
 
         $noKey = $this->mfaUser();
         $this->fresh($noKey)->postJson(route('profile.signature.passkey.enable'), ['credential' => ['x' => 1]])->assertStatus(409);
@@ -109,7 +109,7 @@ class SigningPasskeyEndpointsTest extends TestCase
         $auth = $this->addPasskey($u);
         $this->fresh($u);
 
-        $this->postJson(route('profile.signature.passkey.enable'), $this->tapBody($u, $auth))->assertOk()->assertJson(['ok' => true]);
+        $this->postJson(route('profile.signature.passkey.enable'), $this->tapBody($u, $auth, ['current_pin' => '123456']))->assertOk()->assertJson(['ok' => true]);
 
         $this->assertTrue((bool) $u->fresh()->signature_passkey_enabled);
         $this->assertTrue(AuditLog::where('action', 'signature.passkey_enabled')->exists());
@@ -122,7 +122,7 @@ class SigningPasskeyEndpointsTest extends TestCase
         $this->addPasskey($u);
         $this->fresh($u);
 
-        $this->postJson(route('profile.signature.passkey.enable'), $this->tapBody($u, $this->device()))->assertStatus(422);
+        $this->postJson(route('profile.signature.passkey.enable'), $this->tapBody($u, $this->device(), ['current_pin' => '123456']))->assertStatus(422);
 
         $this->assertFalse((bool) $u->fresh()->signature_passkey_enabled);
     }
@@ -198,5 +198,43 @@ class SigningPasskeyEndpointsTest extends TestCase
         foreach (['signature.passkey_enabled', 'signature.passkey_disabled'] as $code) {
             $this->assertArrayHasKey($code, AuditLogPresenter::PHRASES);
         }
+    }
+
+    public function test_enable_needs_the_current_pin(): void
+    {
+        $u = $this->mfaUser();
+        $auth = $this->addPasskey($u);
+        $this->fresh($u);
+
+        $this->postJson(route('profile.signature.passkey.enable'), $this->tapBody($u, $auth))->assertStatus(422)->assertJsonValidationErrors('current_pin');
+        $this->assertFalse((bool) $u->fresh()->signature_passkey_enabled);
+
+        $this->postJson(route('profile.signature.passkey.enable'), $this->tapBody($u, $auth, ['current_pin' => '000000']))->assertStatus(422)->assertJsonValidationErrors('current_pin');
+        $this->assertFalse((bool) $u->fresh()->signature_passkey_enabled);
+    }
+
+    public function test_preflight_checks_proof_and_prerequisites_without_a_tap(): void
+    {
+        $u = $this->mfaUser();
+        $this->addPasskey($u);
+
+        $this->fresh($u, stale: true)->postJson(route('profile.signature.passkey.enable'), ['preflight' => true])->assertStatus(428);
+        $this->fresh($u)->postJson(route('profile.signature.passkey.enable'), ['preflight' => true])->assertOk()->assertJson(['ok' => true, 'preflight' => true]);
+        $this->assertFalse((bool) $u->fresh()->signature_passkey_enabled, 'a preflight never turns it on');
+    }
+
+    public function test_a_signature_admin_reset_and_an_mfa_reset_switch_it_off(): void
+    {
+        $u = $this->mfaUser();
+        $this->addPasskey($u);
+        $u->forceFill(['signature_passkey_enabled' => true])->save();
+        $admin = User::factory()->create();
+
+        app(\App\Services\SignatureCredentialService::class)->adminReset($u->fresh(), $admin);
+        $this->assertFalse((bool) $u->fresh()->signature_passkey_enabled);
+
+        $u->forceFill(['signature_passkey_enabled' => true])->save();
+        app(\App\Services\Mfa\MfaResetService::class)->reset($u->fresh(), 'test', $admin);
+        $this->assertFalse((bool) $u->fresh()->signature_passkey_enabled);
     }
 }

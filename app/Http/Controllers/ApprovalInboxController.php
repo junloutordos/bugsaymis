@@ -373,9 +373,6 @@ class ApprovalInboxController extends Controller
         $user = $request->user();
         abort_unless($this->isApprover($user), 403, 'You do not have an approver role.');
         app(DigitalSignatureService::class)->assertSigningPin($user, $validated['pin'] ?? null);
-        if (($validated['pin'] ?? null) === DigitalSignatureService::PASSKEY_SENTINEL) {
-            app(\App\Services\SigningPasskeyService::class)->coverRestOfRequest($user); // one tap approves the whole batch
-        }
 
         $session = $request->session();
         $flashBefore = $session->get('_flash.new', []);
