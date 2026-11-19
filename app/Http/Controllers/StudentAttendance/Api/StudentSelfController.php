@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\StudentAttendance\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\ClassRecord\ClassRecordAssessment;
 use App\Models\FacultyLoading\ClassSchedule;
 use App\Models\FacultyLoading\SchoolYear;
 use App\Models\Registrar\StudentEnrollment;
@@ -286,6 +287,64 @@ class StudentSelfController extends Controller
             ] : null,
             'schedule'       => $filtered,
             'is_provisional' => $isProvisional,
+        ]);
+    }
+
+    /**
+     * GET /api/mobile/student/assessments
+     *
+     * The student's plotted assessments for the current Mon–Sun week and the
+     * 14 days after it, from every class record whose quarter roster they are
+     * on — regular, core, science-core and elective alike (matched by roster,
+     * never by homeroom section). Read-only: titles, dates and max scores only.
+     */
+    public function assessments(Request $request): JsonResponse
+    {
+        $studentId = $this->resolveStudentId($request);
+
+        if (! $studentId) {
+            return response()->json(['message' => 'Student account not fully set up.'], 404);
+        }
+
+        $weekStart = Carbon::today()->startOfWeek(Carbon::MONDAY);
+        $weekEnd = $weekStart->copy()->addDays(6);
+        $upcomingEnd = $weekEnd->copy()->addDays(14);
+        $schoolYear = SchoolYear::where('is_current', true)->first();
+
+        $rows = collect();
+        if ($schoolYear) {
+            $rows = ClassRecordAssessment::schoolYearScopeQuery($schoolYear->id)
+                ->join('class_record_students as crs', 'crs.class_record_quarter_id', '=', 'crq.id')
+                ->where('crs.student_id', $studentId)
+                ->where('crs.is_active', true)
+                ->leftJoin('subjects as sub', 'sub.id', '=', 'cr.subject_id')
+                ->whereNotNull('class_record_assessments.activity_date')
+                ->whereBetween('class_record_assessments.activity_date', [$weekStart->toDateString(), $upcomingEnd->toDateString()])
+                ->orderBy('class_record_assessments.activity_date')
+                ->orderBy('class_record_assessments.assessment_number')
+                ->orderBy('class_record_assessments.id')
+                ->get(['class_record_assessments.*', 'cr.subject_name', 'sub.subject_type']);
+        }
+
+        $items = $rows->map(fn ($a) => [
+            'id'           => $a->id,
+            'title'        => $a->title,
+            'subject'      => $a->subject_name,
+            'subject_type' => $a->subject_type,
+            'date'         => $a->activity_date->toDateString(),
+            'type'         => ClassRecordAssessment::TYPES[$a->assessment_type] ?? $a->assessment_type,
+            'is_graded'    => (bool) $a->is_graded,
+            'is_major'     => (bool) $a->is_major,
+            'max_score'    => $a->max_score !== null ? (float) $a->max_score : null,
+        ]);
+
+        $weekEndDate = $weekEnd->toDateString();
+
+        return response()->json([
+            'school_year' => $schoolYear?->name,
+            'week'        => ['start' => $weekStart->toDateString(), 'end' => $weekEndDate],
+            'this_week'   => $items->filter(fn ($i) => $i['date'] <= $weekEndDate)->values(),
+            'upcoming'    => $items->filter(fn ($i) => $i['date'] > $weekEndDate)->values(),
         ]);
     }
 
