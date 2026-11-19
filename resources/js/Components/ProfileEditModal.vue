@@ -40,8 +40,8 @@ function logout() {
 
         <div class="relative bg-white rounded-xl shadow-2xl border border-slate-100 w-72 overflow-hidden z-10">
 
-          <!-- Header gradient — matches dashboard hero banner -->
-          <div style="background: linear-gradient(135deg, #060e50 0%, #1447c0 65%, #0093b8 100%);" class="px-5 py-5">
+          <!-- Header — Atlas Action Blue -->
+          <div class="px-5 py-5 bg-[#0068D6]">
             <div class="flex items-center gap-3">
               <div class="w-14 h-14 rounded-full overflow-hidden ring-2 ring-white/40 bg-white/20 flex items-center justify-center shrink-0">
                 <img v-if="user?.profile_picture" :src="user.profile_picture" alt="Profile"
@@ -52,8 +52,8 @@ function logout() {
               </div>
               <div class="min-w-0 flex-1">
                 <p class="font-semibold text-white text-sm truncate">{{ user?.name }}</p>
-                <p class="text-indigo-200 text-xs truncate">{{ user?.email }}</p>
-                <p v-if="user?.position" class="text-indigo-300 text-[11px] truncate mt-0.5">{{ user.position }}</p>
+                <p class="text-blue-100 text-xs truncate">{{ user?.email }}</p>
+                <p v-if="user?.position" class="text-blue-100/80 text-[11px] truncate mt-0.5">{{ user.position }}</p>
               </div>
               <button @click="emit('close')" class="text-white/60 hover:text-white shrink-0">
                 <XMarkIcon class="h-4 w-4" />
@@ -73,8 +73,8 @@ function logout() {
               class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-50 transition-colors text-left group">
               <UserCircleIcon class="h-4 w-4 text-slate-400 group-hover:text-indigo-500 shrink-0" />
               <div class="flex-1 min-w-0">
-                <p class="text-sm font-medium text-slate-700">Edit Profile</p>
-                <p class="text-xs text-slate-400">Photo, name, specialization</p>
+                <p class="text-sm font-medium text-slate-700">My Profile</p>
+                <p class="text-xs text-slate-400">Personal and Security</p>
               </div>
               <ArrowRightIcon class="h-3.5 w-3.5 text-slate-300 group-hover:text-indigo-400" />
             </button>
