@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
-/** The approved messengerial request prints as RMU-04 + RMU-05 on one A4 page, twice (copy + duplicate). */
+/** The approved messengerial request prints as RMU-04 + RMU-05 on one A4 page, once (a single copy per page). */
 class MessengerialPrintTest extends TestCase
 {
     use RefreshDatabase;
@@ -45,17 +45,18 @@ class MessengerialPrintTest extends TestCase
         return $u;
     }
 
-    public function test_the_print_page_holds_the_request_form_and_slip_twice(): void
+    public function test_the_print_page_holds_one_copy_of_the_request_form_and_slip(): void
     {
         $r = $this->request();
 
         $html = $this->actingAs($this->requester)->get(route('messengerial.print', $r))->assertOk()->getContent();
 
-        $this->assertSame(2, substr_count($html, 'REQUEST FOR MESSENGERIAL SERVICES'));
-        $this->assertSame(2, substr_count($html, 'TRANSMITTAL SLIP</div>'));
-        $this->assertSame(2, substr_count($html, 'PSHS-00-F-RMU-04-Ver02-Rev0-10/18/20'));
-        $this->assertSame(2, substr_count($html, 'PSHS-00-F-RMU-05-Ver02-Rev0-10/18/20'));
-        $this->assertStringContainsString('Duplicate copy', $html);
+        $this->assertSame(1, substr_count($html, 'REQUEST FOR MESSENGERIAL SERVICES'));
+        $this->assertSame(1, substr_count($html, 'TRANSMITTAL SLIP</div>'));
+        $this->assertSame(1, substr_count($html, 'PSHS-00-F-RMU-04-Ver02-Rev0-10/18/20'));
+        $this->assertSame(1, substr_count($html, 'PSHS-00-F-RMU-05-Ver02-Rev0-10/18/20'));
+        $this->assertStringNotContainsString('Duplicate copy', $html);
+        $this->assertSame(1, substr_count($html, 'class="sheet"'));
         $this->assertStringContainsString('size: A4', $html);
         foreach (['MSG-2026-10-0007', 'Submit board resolution', 'Maria Santos', '09171234567', 'Letter Envelope, Box Small', 'CID / Teacher III', 'Division Chief'] as $text) {
             $this->assertStringContainsString($text, $html);
