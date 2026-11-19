@@ -19,8 +19,10 @@ import {
     ShieldCheckIcon,
     ClockIcon,
     TrashIcon,
+    FingerPrintIcon,
 } from '@heroicons/vue/24/outline'
 import axios from 'axios'
+import { getPasskey, passkeysSupported } from '@/Composables/usePasskeys'
 
 const props = defineProps({
     hasSignature: Boolean,
@@ -31,10 +33,11 @@ const props = defineProps({
     lockedAt: { type: String, default: null },
     changedAt: { type: String, default: null },
     activity: { type: Array, default: () => [] },
+    passkey: { type: Object, default: () => ({ available: false, enabled: false, hasPasskey: false }) },
 })
 
 const fmt = (iso) => new Date(iso).toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' })
-const reload = () => router.reload({ only: ['hasSignature', 'hasPin', 'signatureUri', 'locked', 'lockedAt', 'changedAt', 'activity'] })
+const reload = () => router.reload({ only: ['hasSignature', 'hasPin', 'signatureUri', 'locked', 'lockedAt', 'changedAt', 'activity', 'passkey'] })
 
 // ── Proof of identity ────────────────────────────────────────────────────────
 // Authenticator users: the global step-up modal handles 428 and replays the request.
@@ -259,6 +262,40 @@ async function savePin() {
         savingPin.value = false
     }
 }
+
+// ── Passkey signing ───────────────────────────────────────────────────────────
+const passkeyBusy  = ref(false)
+const passkeyError = ref('')
+
+async function enablePasskeySigning() {
+    passkeyError.value = ''
+    passkeyBusy.value = true
+    try {
+        const { data: options } = await axios.post(route('profile.signature.passkey.options'))
+        const result = await getPasskey(options)
+        if (result.status === 'cancelled') { passkeyError.value = 'No passkey was used. Nothing changed.'; return }
+        if (result.status === 'error') { passkeyError.value = result.message; return }
+        await withProof(() => axios.post(route('profile.signature.passkey.enable'), { credential: result.credential }))
+        notifySuccess('Passkey signing turned on')
+        reload()
+    } catch (e) {
+        if (!e?.cancelled) passkeyError.value = fieldErrors(e)._ ?? 'Something went wrong. Please try again.'
+    } finally {
+        passkeyBusy.value = false
+    }
+}
+
+async function disablePasskeySigning() {
+    await confirmThen({ title: 'Turn off passkey signing?', text: 'You will type your signature PIN to sign again.', confirmText: 'Turn off' }, async () => {
+        try {
+            await withProof(() => axios.post(route('profile.signature.passkey.disable')))
+            notifySuccess('Passkey signing turned off')
+            reload()
+        } catch (e) {
+            if (!e?.cancelled) passkeyError.value = fieldErrors(e)._ ?? 'Something went wrong. Please try again.'
+        }
+    })
+}
 </script>
 
 <template>
@@ -347,6 +384,32 @@ async function savePin() {
                 <div class="mt-4 flex justify-end">
                     <AppButton @click="savePin" :loading="savingPin" :disabled="savingPin || locked">{{ savingPin ? 'Saving…' : (hasPin ? 'Change PIN' : 'Set PIN') }}</AppButton>
                 </div>
+            </AppCard>
+
+            <!-- Passkey signing -->
+            <AppCard v-if="passkey.available && hasPin">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div class="flex items-start gap-3 min-w-0">
+                        <FingerPrintIcon class="w-5 h-5 text-slate-500 shrink-0 mt-0.5" />
+                        <div class="min-w-0">
+                            <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Sign with a passkey</p>
+                            <p class="text-sm text-slate-600 mt-1">
+                                Tap your passkey (fingerprint, face or device lock) to sign instead of typing your PIN. Your PIN stays as your fallback.
+                            </p>
+                        </div>
+                    </div>
+                    <template v-if="passkey.hasPasskey">
+                        <AppButton v-if="!passkey.enabled" @click="enablePasskeySigning" :loading="passkeyBusy"
+                                   :disabled="passkeyBusy || locked || !passkeysSupported()">{{ passkeyBusy ? 'Waiting for passkey…' : 'Turn on' }}</AppButton>
+                        <AppButton v-else variant="secondary" @click="disablePasskeySigning" :disabled="locked">Turn off</AppButton>
+                    </template>
+                </div>
+                <p v-if="passkey.enabled" class="mt-3 text-xs font-medium text-success-700">On: signing asks for your passkey.</p>
+                <p v-if="!passkey.hasPasskey" class="mt-3 text-sm text-slate-600">
+                    You have no passkey yet. Add one in the Security section of <a :href="route('profile.edit')" class="font-medium text-indigo-600 hover:text-indigo-700">your Profile</a>, then come back.
+                </p>
+                <p v-else-if="!passkeysSupported()" class="mt-3 text-xs text-slate-500">This browser can't use passkeys.</p>
+                <p v-if="passkeyError" class="mt-3 text-sm text-danger-600">{{ passkeyError }}</p>
             </AppCard>
 
             <!-- Replace signature -->
