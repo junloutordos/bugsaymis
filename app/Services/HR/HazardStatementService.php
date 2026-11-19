@@ -166,6 +166,193 @@ class HazardStatementService
         return $statement->refresh();
     }
 
+    public function reply(HazardEmployeeStatement $statement, User $by, string $body): void
+    {
+        $body = trim($body);
+        if (mb_strlen($body) < 2) {
+            throw new DomainException('Write a message first.');
+        }
+
+        $this->message($statement, $by, HazardStatementMessage::REPLY, $body);
+
+        $review = $statement->review()->first();
+        if ($by->id === $statement->user_id) {
+            $this->notifyManagers($statement, 'New reply on a Hazard Pay statement');
+        } else {
+            NotificationService::notifyUser(
+                $statement->user ?? User::find($statement->user_id), 'Hazard Pay Feedback', $this->reference($review),
+                'HR replied to your Hazard Pay concern', url('/my-hazard/'.$statement->id)
+            );
+        }
+    }
+
+    public function decide(HazardEmployeeStatement $statement, User $by, string $decision, string $body): HazardEmployeeStatement
+    {
+        if (! in_array($decision, [HazardStatementMessage::ACCEPTED, HazardStatementMessage::ADJUSTED, HazardStatementMessage::DECLINED], true)) {
+            throw new DomainException('Unknown decision.');
+        }
+        if ($statement->status !== HazardEmployeeStatement::CONCERN) {
+            throw new DomainException('There is no open concern on this statement.');
+        }
+        $body = trim($body);
+        if (mb_strlen($body) < 5) {
+            throw new DomainException('Explain the decision to the employee.');
+        }
+
+        $this->message($statement, $by, HazardStatementMessage::DECISION, $body, ['decision' => $decision]);
+        $statement->update(['status' => HazardEmployeeStatement::RESOLVED]);
+
+        AuditLogger::log([
+            'action' => 'hazard_statement_decided', 'auditable_type' => HazardEmployeeStatement::class, 'auditable_id' => $statement->id,
+            'new_values' => ['decision' => $decision],
+        ]);
+
+        NotificationService::notifyUser(
+            $statement->user ?? User::find($statement->user_id), 'Hazard Pay Feedback', $this->reference($statement->review()->first()),
+            'HR responded to your concern ('.$decision.')', url('/my-hazard/'.$statement->id)
+        );
+
+        return $statement->refresh();
+    }
+
+    /** Regenerate the listed employees' statements from the live report and send them again. */
+    public function republish(HazardPeriodReview $review, User $by, array $userIds): int
+    {
+        if (! $this->windowOpen($review)) {
+            throw new DomainException('The feedback window is closed; reopen it before republishing.');
+        }
+
+        $from = $review->period_from->toDateString();
+        $to   = $review->period_to->toDateString();
+        $sections = $this->report->generate($from, $to, withDaily: true);
+        $rows = $sections['non_teaching']->concat($sections['teaching'])->keyBy('user_id');
+
+        $updated = collect();
+        foreach ($review->statements()->whereIn('user_id', $userIds)->get() as $statement) {
+            $row = $rows->get($statement->user_id);
+            if (! $row) {
+                continue;
+            }
+            $statement->update([
+                'revision'     => $statement->revision + 1,
+                'status'       => HazardEmployeeStatement::SENT,
+                'snapshot'     => $row + ['period_from' => $from, 'period_to' => $to],
+                'viewed_at'    => null,
+                'responded_at' => null,
+            ]);
+            $updated->push($statement);
+        }
+
+        AuditLogger::log([
+            'action' => 'hazard_statements_republished', 'auditable_type' => HazardPeriodReview::class, 'auditable_id' => $review->id,
+            'new_values' => ['employees' => $updated->pluck('user_id')->all()],
+        ]);
+
+        foreach ($updated as $statement) {
+            $this->notifyPublished($statement->load('user', 'review'));
+        }
+
+        return $updated->count();
+    }
+
+    /** @return array<string,int> status counts after closing */
+    public function closeWindow(HazardPeriodReview $review, User $by, bool $force = false): array
+    {
+        if (! $this->windowOpen($review)) {
+            throw new DomainException('The feedback window is not open.');
+        }
+        if (! $force && $review->statements()->where('status', HazardEmployeeStatement::CONCERN)->exists()) {
+            throw new DomainException('Some concerns are still unanswered. Resolve them first or close anyway.');
+        }
+
+        DB::transaction(function () use ($review) {
+            $review->statements()
+                ->whereIn('status', [HazardEmployeeStatement::SENT, HazardEmployeeStatement::VIEWED])
+                ->update(['status' => HazardEmployeeStatement::NO_RESPONSE]);
+            $review->update(['employee_review_closed_at' => now(), 'status' => HazardPeriodReview::DRAFT]);
+        });
+
+        $summary = $this->summary($review);
+        AuditLogger::log([
+            'action' => 'hazard_window_closed', 'auditable_type' => HazardPeriodReview::class, 'auditable_id' => $review->id,
+            'new_values' => $summary + ['forced' => $force],
+        ]);
+
+        return $summary;
+    }
+
+    /** Move the deadline; also reopens a window that was closed, unless the committee already has the period. */
+    public function extendWindow(HazardPeriodReview $review, User $by, Carbon $deadline): void
+    {
+        if ($review->isFrozen() || $review->status === HazardPeriodReview::UNDER_REVIEW) {
+            throw new DomainException('The period is already with the committee.');
+        }
+        if ($deadline->lt(Carbon::today())) {
+            throw new DomainException('The deadline cannot be in the past.');
+        }
+
+        $review->update([
+            'status'                    => HazardPeriodReview::EMPLOYEE_REVIEW,
+            'employee_review_closed_at' => null,
+            'feedback_deadline'         => $deadline->toDateString(),
+        ]);
+
+        AuditLogger::log([
+            'action' => 'hazard_window_extended', 'auditable_type' => HazardPeriodReview::class, 'auditable_id' => $review->id,
+            'new_values' => ['deadline' => $deadline->toDateString()],
+        ]);
+    }
+
+    /** Re-notify (in-app + email) everyone who has not responded yet. */
+    public function remind(HazardPeriodReview $review, User $by): int
+    {
+        if (! $this->windowOpen($review)) {
+            throw new DomainException('The feedback window is closed.');
+        }
+
+        $pending = $review->statements()->with('user')
+            ->whereIn('status', [HazardEmployeeStatement::SENT, HazardEmployeeStatement::VIEWED])->get();
+
+        foreach ($pending as $statement) {
+            NotificationService::notifyUser(
+                $statement->user, 'Hazard Pay Statement', $this->reference($review),
+                'Reminder: please review your hazard pay statement by '.$review->feedback_deadline?->format('M j'),
+                url('/my-hazard/'.$statement->id)
+            );
+            if (trim((string) $statement->user->email) !== '') {
+                $statement->update(['email_status' => 'queued']);
+                SendHazardStatementEmail::dispatch($statement->id, true);
+            }
+        }
+
+        AuditLogger::log([
+            'action' => 'hazard_statements_reminded', 'auditable_type' => HazardPeriodReview::class, 'auditable_id' => $review->id,
+            'new_values' => ['count' => $pending->count()],
+        ]);
+
+        return $pending->count();
+    }
+
+    /**
+     * Status counts for employees who are still active (someone who has left
+     * since publishing is not "no response").
+     *
+     * @return array{total:int,sent:int,viewed:int,confirmed:int,concern:int,resolved:int,no_response:int}
+     */
+    public function summary(HazardPeriodReview $review): array
+    {
+        $counts = $review->statements()
+            ->whereHas('user', fn ($q) => $q->where('status', 'active'))
+            ->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status');
+
+        $out = ['total' => (int) $counts->sum()];
+        foreach (['sent', 'viewed', 'confirmed', 'concern', 'resolved', 'no_response'] as $k) {
+            $out[$k] = (int) ($counts[$k] ?? 0);
+        }
+
+        return $out;
+    }
+
     // ── internals ───────────────────────────────────────────────────────────
 
     private function assertCanRespond(HazardEmployeeStatement $statement, User $by): void

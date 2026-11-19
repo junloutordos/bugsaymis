@@ -3,6 +3,10 @@
 namespace Tests\Feature\HR;
 
 use App\Models\HR\DtrRecord;
+use App\Models\Committee;
+use App\Models\HR\HazardExposureNote;
+use App\Models\HR\HazardSetting;
+use App\Services\HR\HazardReviewService;
 use App\Models\HR\HazardEmployeeStatement;
 use App\Models\HR\HazardPeriodReview;
 use App\Models\HR\HazardStatementMessage;
@@ -207,5 +211,130 @@ class HazardStatementServiceTest extends TestCase
         [, , $a] = $this->published();
 
         $this->assertSame(1, $a->notifications()->count());
+    }
+
+    // ── Task 4: resolution, republish, window lifecycle, summary ─────────────
+
+    public function test_decide_requires_concern_status_and_sets_resolved(): void
+    {
+        [, $hr, $a, $statement] = $this->published();
+
+        try {
+            $this->service()->decide($statement, $hr, HazardStatementMessage::ACCEPTED, 'Noted, will fix.');
+            $this->fail('Expected DomainException: nothing to decide yet.');
+        } catch (DomainException) {
+            // expected
+        }
+
+        $this->service()->raiseConcern($statement, $a, 'I was in campus all day on this date.', ['2026-07-01']);
+        $this->service()->decide($statement->fresh(), $hr, HazardStatementMessage::ACCEPTED, 'Noted, will fix.');
+
+        $this->assertSame(HazardEmployeeStatement::RESOLVED, $statement->fresh()->status);
+        $decision = $statement->messages()->where('kind', HazardStatementMessage::DECISION)->first();
+        $this->assertSame(HazardStatementMessage::ACCEPTED, $decision->decision);
+        $this->assertSame($hr->id, $decision->author_id);
+    }
+
+    public function test_republish_bumps_revision_resets_status_and_only_touches_listed_users(): void
+    {
+        [$review, $hr, $a, $statement, $b] = $this->published();
+        $this->service()->confirm($statement, $a);
+        HazardExposureNote::create(['user_id' => $a->id, 'period_from' => self::FROM, 'period_to' => self::TO, 'note' => 'Adjusted after review.']);
+
+        $count = $this->service()->republish($review->fresh(), $hr, [$a->id]);
+
+        $this->assertSame(1, $count);
+        $fresh = $statement->fresh();
+        $this->assertSame(2, $fresh->revision);
+        $this->assertSame(HazardEmployeeStatement::SENT, $fresh->status);
+        $this->assertSame('Adjusted after review.', $fresh->snapshot['note']);
+        $this->assertSame(1, $review->statements()->where('user_id', $b->id)->first()->revision);
+    }
+
+    public function test_republish_rejected_when_window_closed(): void
+    {
+        [$review, $hr, $a] = $this->published();
+        $this->service()->closeWindow($review->fresh(), $hr);
+
+        $this->expectException(DomainException::class);
+        $this->service()->republish($review->fresh(), $hr, [$a->id]);
+    }
+
+    public function test_close_window_marks_no_response_and_blocks_on_open_concerns_without_force(): void
+    {
+        [$review, $hr, $a, $statement, $b] = $this->published();
+        $this->service()->raiseConcern($statement, $a, 'I was in campus all day on this date.', ['2026-07-01']);
+
+        try {
+            $this->service()->closeWindow($review->fresh(), $hr);
+            $this->fail('Expected DomainException: open concern.');
+        } catch (DomainException) {
+            $this->assertTrue($this->service()->windowOpen($review->fresh()));
+        }
+
+        $counts = $this->service()->closeWindow($review->fresh(), $hr, force: true);
+
+        $this->assertSame(1, $counts['concern']);
+        $this->assertSame(1, $counts['no_response']);
+        $this->assertSame(HazardEmployeeStatement::NO_RESPONSE, $review->statements()->where('user_id', $b->id)->first()->status);
+        $this->assertFalse($this->service()->windowOpen($review->fresh()));
+        $this->assertSame(HazardPeriodReview::DRAFT, $review->fresh()->status);
+    }
+
+    public function test_submit_to_committee_blocked_while_window_open(): void
+    {
+        [$review, $hr] = $this->published();
+        $this->linkCommittee();
+
+        $this->expectExceptionMessage('Close the employee review window');
+        app(HazardReviewService::class)->submit($hr, self::FROM, self::TO);
+    }
+
+    public function test_submit_snapshot_contains_feedback_summary(): void
+    {
+        [$review, $hr, $a, $statement] = $this->published();
+        $this->service()->confirm($statement, $a);
+        $this->service()->closeWindow($review->fresh(), $hr);
+        $this->linkCommittee();
+
+        $submitted = app(HazardReviewService::class)->submit($hr, self::FROM, self::TO);
+
+        $this->assertSame(HazardPeriodReview::UNDER_REVIEW, $submitted->status);
+        $this->assertSame(1, $submitted->snapshot['feedback']['confirmed']);
+        $this->assertSame(1, $submitted->snapshot['feedback']['no_response']);
+        $this->assertSame(2, $submitted->snapshot['feedback']['total']);
+    }
+
+    public function test_deactivated_employee_is_excluded_from_summary_denominator(): void
+    {
+        [$review, , , , $b] = $this->published();
+        $b->update(['status' => 'inactive']);
+
+        $summary = $this->service()->summary($review->fresh());
+
+        $this->assertSame(1, $summary['total']);
+        $this->assertSame(1, $summary['sent']);
+    }
+
+    public function test_extend_and_remind_only_notify_unresponded(): void
+    {
+        [$review, $hr, $a, $statement, $b] = $this->published();
+        $this->service()->confirm($statement, $a);
+
+        $reminded = $this->service()->remind($review->fresh(), $hr);
+        $this->assertSame(1, $reminded);
+        $this->assertSame(1, $a->notifications()->count());
+        $this->assertSame(2, $b->notifications()->count());
+
+        $newDeadline = now()->addDays(10);
+        $this->service()->extendWindow($review->fresh(), $hr, $newDeadline);
+        $this->assertSame($newDeadline->toDateString(), $review->fresh()->feedback_deadline->toDateString());
+    }
+
+    private function linkCommittee(): void
+    {
+        $chair = $this->user(['name' => 'Chair Person']);
+        $committee = Committee::create(['name' => 'Hazard Allowance Committee', 'head_id' => $chair->id]);
+        HazardSetting::create(['committee_id' => $committee->id]);
     }
 }

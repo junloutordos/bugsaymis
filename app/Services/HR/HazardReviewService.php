@@ -71,6 +71,12 @@ class HazardReviewService
 
     public function submit(User $by, string $from, string $to): HazardPeriodReview
     {
+        $open = HazardPeriodReview::where('period_from', $from)->where('period_to', $to)
+            ->where('status', HazardPeriodReview::EMPLOYEE_REVIEW)->first();
+        if ($open) {
+            throw new DomainException('Close the employee review window before submitting to the committee.');
+        }
+
         if (! $this->committee->isLinked() || $this->committee->isRevoked()) {
             throw new DomainException('Link an active Hazard Allowance Committee before submitting a period for review.');
         }
@@ -85,8 +91,9 @@ class HazardReviewService
         }
 
         $sections = $this->report->generate($from, $to, withDaily: true);
+        $feedback = $existing && $existing->statements()->exists() ? app(HazardStatementService::class)->summary($existing) : null;
 
-        $review = DB::transaction(function () use ($existing, $by, $from, $to, $sections, $roster) {
+        $review = DB::transaction(function () use ($existing, $by, $from, $to, $sections, $roster, $feedback) {
             $review = $existing ?? new HazardPeriodReview(['period_from' => $from, 'period_to' => $to]);
             $review->fill([
                 'status'       => HazardPeriodReview::UNDER_REVIEW,
@@ -97,6 +104,7 @@ class HazardReviewService
                 'snapshot'     => [
                     'sections'    => ['non_teaching' => $sections['non_teaching']->all(), 'teaching' => $sections['teaching']->all()],
                     'signatories' => $this->committee->signatories()->all(),
+                    'feedback'    => $feedback,
                 ],
             ])->save();
 
