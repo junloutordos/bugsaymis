@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class HazardPeriodReview extends Model
 {
     public const DRAFT        = 'draft';
+    public const EMPLOYEE_REVIEW = 'employee_review';
     public const UNDER_REVIEW = 'under_review';
     public const RETURNED     = 'returned';
     public const ENDORSED     = 'endorsed';
@@ -24,6 +25,7 @@ class HazardPeriodReview extends Model
     protected $fillable = [
         'period_from', 'period_to', 'status', 'prepared_by',
         'submitted_at', 'endorsed_at', 'snapshot', 'snapshot_at',
+        'employee_review_opened_at', 'feedback_deadline', 'employee_review_closed_at',
     ];
 
     protected $casts = [
@@ -32,6 +34,9 @@ class HazardPeriodReview extends Model
         'submitted_at' => 'datetime',
         'endorsed_at'  => 'datetime',
         'snapshot_at'  => 'datetime',
+        'employee_review_opened_at' => 'datetime',
+        'feedback_deadline' => 'date:Y-m-d',
+        'employee_review_closed_at' => 'datetime',
         'snapshot'     => 'array',
     ];
 
@@ -43,6 +48,11 @@ class HazardPeriodReview extends Model
     public function signoffs(): HasMany
     {
         return $this->hasMany(HazardReviewSignoff::class, 'review_id');
+    }
+
+    public function statements(): HasMany
+    {
+        return $this->hasMany(HazardEmployeeStatement::class, 'review_id');
     }
 
     /** Report data is frozen to the snapshot in these states. */
