@@ -61,6 +61,7 @@ class User extends Authenticatable
             'password'          => 'hashed',
             'signature_pin'     => 'hashed',
             'signature_locked_at' => 'datetime',
+            'signature_passkey_enabled' => 'boolean',
             'signature_credentials_changed_at' => 'datetime',
             'on_study_leave'    => 'boolean',
             'two_factor_secret' => 'encrypted',
@@ -81,6 +82,14 @@ class User extends Authenticatable
     public function passkeys(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
         return $this->hasMany(MfaPasskey::class);
+    }
+
+    /** True when this person signs with a passkey tap instead of the PIN (opt-in, needs the passkeys flag and a registered passkey). */
+    public function usesSigningPasskey(): bool
+    {
+        return (bool) $this->signature_passkey_enabled
+            && (bool) config('mfa.passkeys.enabled')
+            && $this->passkeys()->exists();
     }
 
     // ─── Relationships ────────────────────────────────────────────────────────
