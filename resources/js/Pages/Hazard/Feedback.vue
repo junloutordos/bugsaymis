@@ -152,16 +152,16 @@ const fmt = (n) => Number(n).toLocaleString('en-PH', { maximumFractionDigits: 1 
                 <td v-if="open && can_manage" class="px-4 py-2.5">
                   <input type="checkbox" :checked="picked.includes(s.user_id)" :aria-label="`Select ${s.name}`" class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" @change="togglePick(s.user_id)" />
                 </td>
-                <td class="px-3 py-2.5">
+                <td class="min-w-[10rem] px-3 py-2.5">
                   <p class="font-medium text-slate-900">{{ s.name }}</p>
                   <p class="text-xs text-slate-500">{{ s.position }}</p>
                 </td>
-                <td class="px-3 py-2.5">
+                <td class="whitespace-nowrap px-3 py-2.5">
                   <AppBadge :color="STATUS[s.status].color">{{ STATUS[s.status].label }}</AppBadge>
                   <span v-if="s.revision > 1" class="ml-1.5 text-[11px] text-slate-400">rev {{ s.revision }}</span>
                 </td>
-                <td class="px-3 py-2.5 text-right tabular-nums text-slate-700">{{ fmt(s.exposure_days) }} · {{ Math.round(s.rate * 100) }}%</td>
-                <td class="px-3 py-2.5">
+                <td class="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-slate-700">{{ fmt(s.exposure_days) }} · {{ Math.round(s.rate * 100) }}%</td>
+                <td class="whitespace-nowrap px-3 py-2.5">
                   <span v-if="!s.has_email" class="text-xs text-slate-400">No email</span>
                   <AppBadge v-else-if="s.email_status" :color="EMAIL[s.email_status].color" :title="s.email_error">{{ EMAIL[s.email_status].label }}</AppBadge>
                   <span v-else class="text-xs text-slate-400">—</span>
