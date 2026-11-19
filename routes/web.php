@@ -2055,6 +2055,12 @@ Route::middleware('auth')->get('/library/statistics/report', [\App\Http\Controll
     Route::post('/profile/signature/unlock', [\App\Http\Controllers\UserSignatureController::class, 'unlock'])->middleware('throttle:6,1')->name('profile.signature.unlock');
     Route::post('/admin/users/{user}/signature/reset', [\App\Http\Controllers\UserSignatureController::class, 'adminReset'])->middleware(['throttle:10,1', 'mfa.fresh'])->whereNumber('user')->name('admin.signature.reset');
     Route::post('/profile/signature/verify-pin', [\App\Http\Controllers\UserSignatureController::class, 'verifyPin'])->name('profile.signature.verify-pin');
+    Route::middleware('passkeys.enabled')->group(function () {
+        Route::post('/profile/signature/passkey/options', [\App\Http\Controllers\UserSignatureController::class, 'passkeyOptions'])->middleware('throttle:10,1')->name('profile.signature.passkey.options');
+        Route::post('/profile/signature/passkey/verify', [\App\Http\Controllers\UserSignatureController::class, 'passkeyVerify'])->middleware('throttle:30,1')->name('profile.signature.passkey.verify');
+        Route::post('/profile/signature/passkey/enable', [\App\Http\Controllers\UserSignatureController::class, 'passkeyEnable'])->middleware('throttle:10,1')->name('profile.signature.passkey.enable');
+        Route::post('/profile/signature/passkey/disable', [\App\Http\Controllers\UserSignatureController::class, 'passkeyDisable'])->middleware('throttle:10,1')->name('profile.signature.passkey.disable');
+    });
 
     /*
     |--------------------------------------------------------------------------
