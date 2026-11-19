@@ -16,6 +16,8 @@ const props = defineProps({
 })
 
 const showModal = ref(false)
+const errors = ref({})
+const saving = ref(false)
 const editTarget = ref(null)
 const form = ref({
   residence_hall: props.myHall || 'BRH',
@@ -27,6 +29,7 @@ const form = ref({
 })
 
 function openAdd() {
+  errors.value = {}
   editTarget.value = null
   form.value = {
     residence_hall: props.myHall || 'BRH',
@@ -40,6 +43,7 @@ function openAdd() {
 }
 
 function openEdit(room) {
+  errors.value = {}
   editTarget.value = room
   form.value = {
     residence_hall: room.residence_hall,
@@ -53,17 +57,15 @@ function openEdit(room) {
 }
 
 function save() {
-  if (editTarget.value) {
-    router.put(route('rh.rooms.update', editTarget.value.id), form.value, {
-      preserveScroll: true,
-      onSuccess: () => { showModal.value = false },
-    })
-  } else {
-    router.post(route('rh.rooms.store'), form.value, {
-      preserveScroll: true,
-      onSuccess: () => { showModal.value = false },
-    })
+  const opts = {
+    preserveScroll: true,
+    onStart: () => { saving.value = true; errors.value = {} },
+    onSuccess: () => { showModal.value = false },
+    onError: (e) => { errors.value = e },
+    onFinish: () => { saving.value = false },
   }
+  if (editTarget.value) router.put(route('rh.rooms.update', editTarget.value.id), form.value, opts)
+  else router.post(route('rh.rooms.store'), form.value, opts)
 }
 
 async function remove(room) {
@@ -272,19 +274,23 @@ const mapCardClass = (room) => {
               <div>
                 <label class="app-label">Room Number</label>
                 <input v-model="form.room_number" type="text" placeholder="e.g. 101"
-                       class="app-input" />
+                       class="app-input" :class="errors.room_number ? 'border-rose-400' : ''" />
+                <p v-if="errors.room_number" class="mt-1 text-xs text-rose-600">{{ errors.room_number }}</p>
               </div>
               <div>
                 <label class="app-label">Capacity</label>
                 <input v-model.number="form.capacity" type="number" min="1" max="20"
-                       class="app-input" />
+                       class="app-input" :class="errors.capacity ? 'border-rose-400' : ''" />
+                <p v-if="errors.capacity" class="mt-1 text-xs text-rose-600">{{ errors.capacity }}</p>
               </div>
             </div>
             <div class="grid grid-cols-2 gap-3">
               <div>
                 <label class="app-label">Floor</label>
                 <input v-model.number="form.floor" type="number" min="1"
-                       class="app-input" />
+                       class="app-input" :class="errors.floor ? 'border-rose-400' : ''" />
+                <p v-if="errors.floor" class="mt-1 text-xs text-rose-600">{{ errors.floor }}</p>
+                <p v-else class="mt-1 text-xs text-slate-400">Ground floor is floor 1.</p>
               </div>
               <div>
                 <label class="app-label">Status</label>
@@ -305,7 +311,7 @@ const mapCardClass = (room) => {
         <template #footer>
           <div class="flex gap-3 w-full">
             <AppButton block variant="secondary" @click="showModal = false">Cancel</AppButton>
-            <AppButton block @click="save">{{ editTarget ? 'Save Changes' : 'Add Room' }}</AppButton>
+            <AppButton block :loading="saving" :disabled="saving" @click="save">{{ editTarget ? 'Save Changes' : 'Add Room' }}</AppButton>
           </div>
         </template>
       </AppModal>

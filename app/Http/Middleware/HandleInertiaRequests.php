@@ -464,6 +464,15 @@ class HandleInertiaRequests extends Middleware
                     return false;
                 }
             },
+            // Has at least one Hazard Pay statement — shows "My Hazard Pay" in the sidebar.
+            'hasHazardStatement' => function () use ($request) {
+                $user = $request->user();
+                if (! $user instanceof \App\Models\User) {
+                    return false;
+                }
+
+                return Cache::remember('badge.hazard_statement.u'.$user->id, 300, fn () => \App\Models\HR\HazardEmployeeStatement::where('user_id', $user->id)->exists());
+            },
             'isPMRater' => function () use ($request) {
                 $user = $request->user();
                 if (! $user) {

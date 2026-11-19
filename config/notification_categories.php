@@ -35,6 +35,11 @@ return [
             'description' => 'Reminders for the events you add to My Calendar.',
             'mandatory' => false,
         ],
+        'hazard' => [
+            'label' => 'Hazard Pay',
+            'description' => 'Your monthly hazard pay computation and feedback on it.',
+            'mandatory' => false,
+        ],
         'announcements' => [
             'label' => 'Announcements',
             'description' => 'Campus-wide announcements and bulletins.',
@@ -67,5 +72,7 @@ return [
         'Dorm Nightly Monitoring' => 'reminders',
         'IPCR Progress Reminder' => 'reminders',
         'Calendar Reminder' => 'calendar',
+        'Hazard Pay Statement' => 'hazard',
+        'Hazard Pay Feedback' => 'hazard',
     ],
 ];

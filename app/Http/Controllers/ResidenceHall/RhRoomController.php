@@ -150,14 +150,16 @@ class RhRoomController extends Controller
     {
         $this->authorize('rh.rooms.manage');
 
+        $request->merge(['room_number' => $this->normalizeRoomNumber($request->input('room_number'))]);
+
         $validated = $request->validate([
             'residence_hall' => ['required', 'in:BRH,GRH'],
-            'room_number'    => ['required', 'string', 'max:20'],
+            'room_number'    => ['required', 'string', 'max:20', $this->uniqueInHall((string) $request->input('residence_hall'))],
             'capacity'       => ['required', 'integer', 'min:1', 'max:20'],
             'floor'          => ['nullable', 'integer', 'min:1'],
             'description'    => ['nullable', 'string', 'max:255'],
             'status'         => ['required', 'in:active,inactive'],
-        ]);
+        ], $this->messages());
 
         // Enforce hall scope for dorm managers
         $hall = $request->user()->rh_hall;
@@ -179,13 +181,15 @@ class RhRoomController extends Controller
             abort(403);
         }
 
+        $request->merge(['room_number' => $this->normalizeRoomNumber($request->input('room_number'))]);
+
         $validated = $request->validate([
-            'room_number' => ['required', 'string', 'max:20'],
+            'room_number' => ['required', 'string', 'max:20', $this->uniqueInHall($rhRoom->residence_hall, $rhRoom->id)],
             'capacity'    => ['required', 'integer', 'min:1', 'max:20'],
             'floor'       => ['nullable', 'integer', 'min:1'],
             'description' => ['nullable', 'string', 'max:255'],
             'status'      => ['required', 'in:active,inactive'],
-        ]);
+        ], $this->messages());
 
         $rhRoom->update($validated);
 
@@ -203,5 +207,39 @@ class RhRoomController extends Controller
         $rhRoom->delete();
 
         return back()->with('success', 'Room deleted.');
+    }
+
+    /** "4 ", " 04" and "004" are all room 4. Non-numeric names (e.g. "A4") are only trimmed. */
+    private function normalizeRoomNumber(mixed $value): mixed
+    {
+        if (! is_string($value)) {
+            return $value;
+        }
+        $value = trim($value);
+
+        return ctype_digit($value) ? (ltrim($value, '0') === '' ? '0' : ltrim($value, '0')) : $value;
+    }
+
+    /** One room number per hall, comparing numeric names without leading zeros so a stored "04" blocks "4". */
+    private function uniqueInHall(string $hall, ?int $ignoreId = null): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail) use ($hall, $ignoreId) {
+            $taken = RhRoom::where('residence_hall', $hall)
+                ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
+                ->where(function ($q) use ($value) {
+                    $q->where('room_number', $value);
+                    if (ctype_digit((string) $value)) {
+                        $q->orWhereRaw("room_number REGEXP '^[[:space:]]*[0-9]+[[:space:]]*$' AND TRIM(LEADING '0' FROM TRIM(room_number)) = ?", [ltrim((string) $value, '0') === '' ? '' : ltrim((string) $value, '0')]);
+                    }
+                })->exists();
+            if ($taken) {
+                $fail("Room {$value} already exists in {$hall}.");
+            }
+        };
+    }
+
+    private function messages(): array
+    {
+        return ['floor.min' => 'Floors start at 1 (ground floor is floor 1).'];
     }
 }
