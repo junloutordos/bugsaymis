@@ -122,6 +122,9 @@ class HazardStatementService
             if ($locked->status === HazardEmployeeStatement::CONFIRMED) {
                 return;
             }
+            if ($locked->status === HazardEmployeeStatement::CONCERN) {
+                throw new DomainException('You have an open concern. HR will reply in the conversation below.');
+            }
             $locked->update(['status' => HazardEmployeeStatement::CONFIRMED, 'responded_at' => now()]);
             $this->message($locked, $by, HazardStatementMessage::CONFIRM);
         });
@@ -150,7 +153,7 @@ class HazardStatementService
         $evidenceKey = null;
         if ($evidence) {
             $evidenceKey = "hazard/statements/{$statement->review_id}/{$statement->user_id}/".Str::uuid().'.'.$evidence['ext'];
-            Storage::disk('s3')->put($evidenceKey, $evidence['bytes']);
+            Storage::disk('s3')->put($evidenceKey, $evidence['bytes'], ['ContentType' => $evidence['mime']]);
         }
 
         $this->message($statement, $by, HazardStatementMessage::CONCERN, $body, ['days' => $days, 'evidence_key' => $evidenceKey]);
@@ -261,7 +264,7 @@ class HazardStatementService
         if (! $this->windowOpen($review)) {
             throw new DomainException('The feedback window is not open.');
         }
-        if (! $force && $review->statements()->where('status', HazardEmployeeStatement::CONCERN)->exists()) {
+        if (! $force && $review->statements()->where('status', HazardEmployeeStatement::CONCERN)->whereHas('user', fn ($q) => $q->where('status', 'active'))->exists()) {
             throw new DomainException('Some concerns are still unanswered. Resolve them first or close anyway.');
         }
 
@@ -291,11 +294,19 @@ class HazardStatementService
             throw new DomainException('The deadline cannot be in the past.');
         }
 
-        $review->update([
-            'status'                    => HazardPeriodReview::EMPLOYEE_REVIEW,
-            'employee_review_closed_at' => null,
-            'feedback_deadline'         => $deadline->toDateString(),
-        ]);
+        DB::transaction(function () use ($review, $deadline) {
+            if ($review->employee_review_closed_at !== null) {
+                // Whoever was marked "No response" when the window closed gets another chance.
+                $review->statements()->where('status', HazardEmployeeStatement::NO_RESPONSE)->whereNotNull('viewed_at')->update(['status' => HazardEmployeeStatement::VIEWED]);
+                $review->statements()->where('status', HazardEmployeeStatement::NO_RESPONSE)->whereNull('viewed_at')->update(['status' => HazardEmployeeStatement::SENT]);
+            }
+
+            $review->update([
+                'status'                    => HazardPeriodReview::EMPLOYEE_REVIEW,
+                'employee_review_closed_at' => null,
+                'feedback_deadline'         => $deadline->toDateString(),
+            ]);
+        });
 
         AuditLogger::log([
             'action' => 'hazard_window_extended', 'auditable_type' => HazardPeriodReview::class, 'auditable_id' => $review->id,
@@ -311,6 +322,7 @@ class HazardStatementService
         }
 
         $pending = $review->statements()->with('user')
+            ->whereHas('user', fn ($q) => $q->where('status', 'active'))
             ->whereIn('status', [HazardEmployeeStatement::SENT, HazardEmployeeStatement::VIEWED])->get();
 
         foreach ($pending as $statement) {
@@ -391,13 +403,18 @@ class HazardStatementService
         return $clean->all();
     }
 
-    /** @return array{bytes: string, ext: string} */
+    /**
+     * The client-declared data-URI type is never trusted: the real type is
+     * read from the decoded bytes and must be an allowed one.
+     *
+     * @return array{bytes: string, ext: string, mime: string}
+     */
     private function decodeEvidence(string $dataUri): array
     {
-        if (! preg_match('#^data:([\w/+.-]+);base64,(.+)$#s', $dataUri, $m) || ! isset(self::EVIDENCE_TYPES[$m[1]])) {
+        if (! preg_match('#^data:[\w/+.-]+;base64,(.+)$#s', $dataUri, $m)) {
             throw new DomainException('Evidence must be a JPG, PNG, WebP or PDF file.');
         }
-        $bytes = base64_decode($m[2], true);
+        $bytes = base64_decode($m[1], true);
         if ($bytes === false || $bytes === '') {
             throw new DomainException('The evidence file could not be read.');
         }
@@ -405,7 +422,12 @@ class HazardStatementService
             throw new DomainException('Evidence must be 5 MB or smaller.');
         }
 
-        return ['bytes' => $bytes, 'ext' => self::EVIDENCE_TYPES[$m[1]]];
+        $mime = (new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes);
+        if (! isset(self::EVIDENCE_TYPES[$mime])) {
+            throw new DomainException('Evidence must be a JPG, PNG, WebP or PDF file.');
+        }
+
+        return ['bytes' => $bytes, 'ext' => self::EVIDENCE_TYPES[$mime], 'mime' => $mime];
     }
 
     private function message(HazardEmployeeStatement $statement, User $by, string $kind, ?string $body = null, array $extra = []): HazardStatementMessage

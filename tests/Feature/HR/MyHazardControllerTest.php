@@ -43,7 +43,7 @@ class MyHazardControllerTest extends TestCase
 
     private function dataUri(): string
     {
-        return 'data:image/png;base64,'.base64_encode(str_repeat('x', 64));
+        return 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
     }
 
     public function test_owner_sees_statement_and_it_is_marked_viewed(): void
@@ -118,7 +118,11 @@ class MyHazardControllerTest extends TestCase
         app(HazardStatementService::class)->raiseConcern($sa, $a, 'I was in campus all day on this date.', ['2026-07-01'], $this->dataUri());
         $message = $sa->messages()->first();
 
-        $this->actingAs($a)->get(route('my-hazard.evidence', [$sa, $message->id]))->assertOk();
+        $this->actingAs($a)->get(route('my-hazard.evidence', [$sa, $message->id]))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'image/png')
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('Content-Security-Policy', "sandbox; default-src 'none'");
 
         $role = Role::create(['name' => 'R_'.uniqid()]);
         $role->permissions()->attach(Permission::firstOrCreate(['name' => 'hazard.view'], ['module' => 'HR', 'description' => 'x'])->id);
@@ -146,5 +150,22 @@ class MyHazardControllerTest extends TestCase
 
         $this->actingAs($a)->get(route('my-hazard.show', $sa))->assertInertia(fn ($p) => $p->where('hasHazardStatement', true));
         $this->actingAs($other)->get(route('my-hazard.index'))->assertInertia(fn ($p) => $p->where('hasHazardStatement', false)->where('statement', null));
+    }
+
+    public function test_refused_confirm_returns_the_message_in_the_global_error_bag(): void
+    {
+        [$a, , $sa] = $this->setUpPublished();
+        $sa->review->update(['employee_review_closed_at' => now(), 'status' => 'draft']);
+
+        $this->actingAs($a)->post(route('my-hazard.confirm', $sa))->assertSessionHasErrors('_error');
+        $this->assertSame(HazardEmployeeStatement::SENT, $sa->fresh()->status);
+    }
+
+    public function test_confirm_concern_and_reply_are_blocked_while_viewing_as_someone(): void
+    {
+        foreach (['my-hazard.confirm', 'my-hazard.concern', 'my-hazard.reply'] as $name) {
+            $this->assertContains($name, config('impersonation.blocked_routes'), "$name must not run while viewing as someone");
+            $this->assertTrue(\Illuminate\Support\Facades\Route::has($name));
+        }
     }
 }

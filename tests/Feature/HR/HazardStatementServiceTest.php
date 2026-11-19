@@ -61,9 +61,12 @@ class HazardStatementServiceTest extends TestCase
         return [$review, $hr, $a, $review->statements()->where('user_id', $a->id)->first(), $b];
     }
 
-    private function dataUri(string $mime = 'image/png', int $bytes = 64): string
+    /** A real 1x1 PNG (optionally padded past the size cap); other mimes just relabel junk bytes. */
+    private function dataUri(string $mime = 'image/png', int $pad = 0): string
     {
-        return "data:$mime;base64,".base64_encode(str_repeat('x', $bytes));
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==');
+
+        return "data:$mime;base64,".base64_encode($png.str_repeat("\0", $pad));
     }
 
     public function test_statement_tables_and_review_columns_exist(): void
@@ -171,7 +174,7 @@ class HazardStatementServiceTest extends TestCase
         Storage::fake('s3');
         [, , $a, $statement] = $this->published();
 
-        foreach ([$this->dataUri('text/html'), $this->dataUri('image/png', 5 * 1024 * 1024 + 1), 'data:image/png;base64,@@@not-base64@@@'] as $bad) {
+        foreach (['data:text/html;base64,'.base64_encode('<html><body>x</body></html>'), $this->dataUri('image/png', 5 * 1024 * 1024 + 1), 'data:image/png;base64,@@@not-base64@@@', 'data:image/png;base64,'.base64_encode('<script>alert(1)</script>')] as $bad) {
             try {
                 $this->service()->raiseConcern($statement, $a, 'Gate pass was not used that day.', ['2026-07-01'], $bad);
                 $this->fail('Expected DomainException');
@@ -329,6 +332,89 @@ class HazardStatementServiceTest extends TestCase
         $newDeadline = now()->addDays(10);
         $this->service()->extendWindow($review->fresh(), $hr, $newDeadline);
         $this->assertSame($newDeadline->toDateString(), $review->fresh()->feedback_deadline->toDateString());
+    }
+
+    public function test_republish_skips_an_employee_who_left_the_roster_after_publishing(): void
+    {
+        [$review, $hr, $a, $statement] = $this->published();
+        $a->update(['status' => 'inactive']);
+
+        $count = $this->service()->republish($review->fresh(), $hr, [$a->id]);
+
+        $this->assertSame(0, $count);
+        $this->assertSame(1, $statement->fresh()->revision);
+    }
+
+    public function test_resend_email_for_an_employee_without_an_email_address_is_refused(): void
+    {
+        [, , $a, $statement] = $this->published();
+        $a->update(['email' => '']);
+
+        $this->expectException(DomainException::class);
+        $this->service()->resendEmail($statement->fresh());
+    }
+
+    public function test_confirm_is_allowed_again_after_hr_resolves_a_concern(): void
+    {
+        [, $hr, $a, $statement] = $this->published();
+        $this->service()->raiseConcern($statement, $a, 'I was in campus all day on this date.', ['2026-07-01']);
+        $this->service()->decide($statement->fresh(), $hr, HazardStatementMessage::ADJUSTED, 'Adjusted the remark.');
+
+        $this->service()->confirm($statement->fresh(), $a);
+
+        $this->assertSame(HazardEmployeeStatement::CONFIRMED, $statement->fresh()->status);
+    }
+
+    public function test_close_ignores_open_concerns_of_deactivated_employees(): void
+    {
+        [$review, $hr, $a, $statement] = $this->published();
+        $this->service()->raiseConcern($statement, $a, 'I was in campus all day on this date.', ['2026-07-01']);
+        $a->update(['status' => 'inactive']);
+
+        $this->service()->closeWindow($review->fresh(), $hr);
+
+        $this->assertNotNull($review->fresh()->employee_review_closed_at);
+    }
+
+    public function test_confirm_is_refused_while_a_concern_is_open(): void
+    {
+        [, , $a, $statement] = $this->published();
+        $this->service()->raiseConcern($statement, $a, 'I was in campus all day on this date.', ['2026-07-01']);
+
+        try {
+            $this->service()->confirm($statement->fresh(), $a);
+            $this->fail('Expected DomainException: confirming would withdraw the concern.');
+        } catch (DomainException) {
+            // expected
+        }
+
+        $this->assertSame(HazardEmployeeStatement::CONCERN, $statement->fresh()->status);
+        $this->assertSame(0, $statement->messages()->where('kind', HazardStatementMessage::CONFIRM)->count());
+    }
+
+    public function test_remind_skips_deactivated_employees(): void
+    {
+        [$review, $hr, $a, , $b] = $this->published();
+        $a->update(['status' => 'inactive']);
+
+        $reminded = $this->service()->remind($review->fresh(), $hr);
+
+        $this->assertSame(1, $reminded);
+        $this->assertSame(1, $a->notifications()->count()); // only the original publish notice
+        $this->assertSame(2, $b->notifications()->count());
+    }
+
+    public function test_reopening_the_window_returns_no_response_statements_to_sent_or_viewed(): void
+    {
+        [$review, $hr, $a, $statementA, $b] = $this->published();
+        $this->service()->markViewed($statementA, $a, isProxy: false);
+        $this->service()->closeWindow($review->fresh(), $hr);
+        $this->assertSame(2, $review->statements()->where('status', HazardEmployeeStatement::NO_RESPONSE)->count());
+
+        $this->service()->extendWindow($review->fresh(), $hr, now()->addDays(5));
+
+        $this->assertSame(HazardEmployeeStatement::VIEWED, $statementA->fresh()->status);
+        $this->assertSame(HazardEmployeeStatement::SENT, $review->statements()->where('user_id', $b->id)->first()->status);
     }
 
     private function linkCommittee(): void

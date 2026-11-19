@@ -997,4 +997,72 @@ return [
         'routes'  => ['hr.dashboard'],
         'updated' => '2026-10-24',
     ],
+    [
+        'slug'     => 'hazard-pay',
+        'title'    => 'Hazard Pay',
+        'group'    => 'hr',
+        'icon'     => 'ShieldExclamationIcon',
+        'summary'  => 'Review your monthly hazard pay computation before it is finalized, and for HR and the committee, collect employee feedback and endorse the period.',
+        'keywords' => ['hazard pay', 'hazard allowance', 'exposure', 'statement', 'confirm', 'concern', 'feedback', 'committee', 'endorse'],
+        'access'   => [],
+        'route'    => 'my-hazard.index',
+        'audience' => ['Plantilla employees', 'HR', 'Hazard Allowance Committee'],
+        'overview' => [
+            'Each month, plantilla employees on the hazard roster receive their computation in Atlas and by email before it goes to the Hazard Allowance Committee. It shows your actual exposure days, your rate of hazard allowance and your risk level, with the day-by-day basis behind them.',
+            'You can confirm the statement or raise a concern about specific days. HR replies in the same place, and may send you a revised statement. The statement shows days and rates only, not peso amounts.',
+        ],
+        'flow' => ['HR sends statements', 'You confirm or raise a concern', 'HR resolves concerns', 'Committee endorses'],
+        'tasks' => [
+            [
+                'id'    => 'review-my-statement',
+                'title' => 'Review my hazard pay statement',
+                'who'   => 'Employees',
+                'steps' => [
+                    'Open the notification or the email link, or choose My Hazard Pay under Human Resource.',
+                    'Check your exposure days, rate and the calendar. Tap a day to see your time in and out, gate passes and the credit it earned.',
+                    'Choose Confirm statement if it is right. If a day looks wrong, choose This looks wrong on that day, or Raise a concern, then pick the days, explain what is wrong and optionally attach a photo or PDF.',
+                    'Watch the conversation for HR’s reply. If HR sends a revised statement, review it again before the deadline.',
+                ],
+                'tip' => 'Respond before the deadline shown on the statement. After it closes, unanswered statements are marked No response and you can no longer confirm or raise a concern.',
+            ],
+            [
+                'id'    => 'handle-feedback',
+                'title' => 'Collect and answer employee feedback',
+                'who'   => 'HR',
+                'steps' => [
+                    'Open Hazard Pay, then Feedback for the month, and choose Publish to employees. Set a deadline or keep the default of three working days.',
+                    'Use the status tiles to find concerns. Open an employee to read the conversation and any evidence, then Accept, Adjust or Decline with an explanation.',
+                    'After fixing remarks, select the affected employees and choose Republish selected to send them a revised statement.',
+                    'Use Remind for people who have not responded, and Close window when you are ready. Then submit the period to the committee from the Review tab.',
+                ],
+            ],
+        ],
+        'problems' => [
+            ['q' => 'I did not get the email.', 'a' => 'The statement is always in Atlas under My Hazard Pay and in your notifications. HR can resend the email from the Feedback tab.'],
+            ['q' => 'The window is closed but I disagree with my days.', 'a' => 'Message HR directly. They can reopen the window or correct it when the committee reviews the period.'],
+        ],
+        'related' => ['leave-applications'],
+        'routes'  => ['hazard.*', 'my-hazard.*'],
+        'tours' => [
+            [
+                'id'      => 'my-hazard',
+                'title'   => 'Tour: My Hazard Pay',
+                'summary' => 'Learn how to read and respond to your monthly statement.',
+                'routes'  => ['my-hazard.show'],
+                'steps'   => [
+                    ['target' => null, 'title' => 'My Hazard Pay', 'body' => 'Before the Hazard Allowance Committee sees your month, you get to check the computation and tell HR if something is off.'],
+                    ['target' => 'hazard-summary', 'title' => 'Your summary', 'body' => 'Actual exposure is how many days you were counted in campus, your rate follows from it and your risk level, and the deadline shows when to respond.'],
+                    ['target' => 'hazard-calendar', 'title' => 'Day by day', 'body' => 'Dark blue is a full day, light blue a half day. Tap any day to see your time in and out, gate passes and the credit it earned.'],
+                    ['target' => 'hazard-computed', 'title' => 'How it is computed', 'body' => 'Open this to see the hours rule and the rate table for your risk level.'],
+                    ['target' => 'hazard-actions', 'title' => 'Confirm or raise a concern', 'body' => 'Confirm if everything is right. If not, raise a concern, pick the days and explain. You can attach a photo or PDF as evidence.'],
+                    ['target' => 'hazard-thread', 'title' => 'Conversation with HR', 'body' => 'HR’s replies and decisions appear here. If they send a revised statement, you will be notified to review it again.'],
+                ],
+            ],
+        ],
+        'page_tasks' => [
+            'my-hazard.show'  => 'review-my-statement',
+            'hazard.feedback' => 'handle-feedback',
+        ],
+        'updated' => '2026-11-19',
+    ],
 ];
