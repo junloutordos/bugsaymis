@@ -593,8 +593,8 @@ export const menuItems = [
         routeName: "my-hazard.*",
         href: route('my-hazard.index'),
         icon: ShieldExclamationIcon,
-        // Only employees who were sent a statement.
-        roles: ["HazardStatement"],
+        // Employees who were sent a statement; Administrator/HR always see it so they can preview before the first publish.
+        roles: ["Administrator", "HR", "HazardStatement"],
       },
       {
         label: "Biometric Logs",
