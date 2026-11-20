@@ -31,6 +31,7 @@ class StudentSignatureCredentialService
         'signature.locked' => 'Signing locked',
         'signature.unlocked' => 'Signing unlocked',
         'alp.class_list_signed' => 'Signed the ALP class list',
+        'alp.officer_form_signed' => 'Signed an ALP form as an officer',
     ];
 
     /** Actions that change the credentials themselves (stamp "last changed"). */

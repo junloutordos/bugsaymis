@@ -1,0 +1,259 @@
+<?php
+
+namespace App\Services\StudentSignature;
+
+use App\Models\ALP\AlpDocument;
+use App\Models\ALP\AlpProgramCycle;
+use App\Models\ALP\AlpReport;
+use App\Models\DigitalSignature;
+use App\Models\Student;
+use App\Models\StudentSignatureImage;
+use App\Services\ALP\AlpOfficerResolver;
+use App\Services\DigitalSignatureService;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * The cycle's current ALP President / Treasurer signs the QMS forms where their name has a signature slot
+ * (DSA-24, 25, 26, 30 and 34). A signature is bound to the form's content (FormContentSnapshot); it only prints
+ * while the signer is still the current officer AND the form is unchanged since.
+ */
+class OfficerFormSigningService
+{
+    public const STAGES = ['president' => 'alp_president', 'treasurer' => 'alp_treasurer'];
+
+    private const DOCUMENT_SLOTS = [
+        'application' => ['president'],
+        'constitution' => ['president'],
+        'adviser_acceptance' => ['president'],
+        'calendar' => ['president'],
+    ];
+
+    private const REPORT_SLOTS = ['financial' => ['treasurer', 'president']];
+
+    private const TITLES = [
+        'application' => 'Application for Accreditation',
+        'constitution' => 'Constitution and By-Laws',
+        'adviser_acceptance' => 'Adviser Acceptance Letter',
+        'calendar' => 'Calendar of Activities',
+        'financial' => 'Financial Report',
+    ];
+
+    public function __construct(
+        private readonly DigitalSignatureService $signatures,
+        private readonly StudentSignatureImageService $images,
+        private readonly StudentSignatureCredentialService $creds,
+        private readonly AlpOfficerResolver $officers,
+        private readonly FormContentSnapshot $snapshot,
+    ) {}
+
+    public static function key(AlpDocument|AlpReport $form): string
+    {
+        return ($form instanceof AlpDocument ? 'document:' : 'report:').$form->id;
+    }
+
+    /** @return string[] the officer slots this form has. */
+    public function slotsOn(AlpDocument|AlpReport $form): array
+    {
+        return $form instanceof AlpDocument
+            ? (self::DOCUMENT_SLOTS[$form->document_type] ?? [])
+            : (self::REPORT_SLOTS[$form->report_type] ?? []);
+    }
+
+    private function typeOf(AlpDocument|AlpReport $form): string
+    {
+        return $form instanceof AlpDocument ? $form->document_type : $form->report_type;
+    }
+
+    /** @return array<int, array<string, mixed>> every form the student may sign (or has signed) as an officer. */
+    public function formsFor(Student $student): array
+    {
+        $setupComplete = $this->images->current($student) !== null && $this->creds->hasPin($student);
+        $locked = $this->creds->isLocked($student);
+        $rows = [];
+
+        $cycles = AlpProgramCycle::whereHas('memberships', fn ($q) => $q->where('student_id', $student->id)->where('status', 'active'))
+            ->where('status', '<>', 'closed')->with(['program', 'officers.membership'])->get();
+
+        foreach ($cycles as $cycle) {
+            $slots = $this->officers->slotsHeldBy($student, $cycle);
+            if (! $slots) {
+                continue;
+            }
+            $signatures = $this->signaturesFor($cycle);
+            $forms = AlpDocument::where('alp_program_cycle_id', $cycle->id)->whereIn('document_type', array_keys(self::DOCUMENT_SLOTS))->orderBy('id')->get()
+                ->concat(AlpReport::where('alp_program_cycle_id', $cycle->id)->whereIn('report_type', array_keys(self::REPORT_SLOTS))->orderBy('id')->get());
+
+            foreach ($forms as $form) {
+                foreach (array_intersect($slots, $this->slotsOn($form)) as $slot) {
+                    $entry = $signatures[self::key($form)][$slot] ?? null;
+                    $status = match (true) {
+                        $entry === null => 'awaiting',
+                        $entry['valid'] => 'signed',
+                        default => 'stale',
+                    };
+                    $reason = match (true) {
+                        $status === 'signed' => null,
+                        ! $setupComplete => 'Set up your signature and PIN first.',
+                        $locked => 'Your signing is locked. Unlock it in your signature settings.',
+                        default => null,
+                    };
+                    $rows[] = [
+                        'key' => self::key($form),
+                        'type' => $form instanceof AlpDocument ? 'document' : 'report',
+                        'id' => $form->id,
+                        'slot' => $slot,
+                        'form_code' => $form->form_code,
+                        'title' => self::TITLES[$this->typeOf($form)] ?? 'ALP form',
+                        'program' => $cycle->program?->name,
+                        'status' => $status,
+                        'signed_at' => $entry && $entry['valid'] ? $entry['signed_at']->toIso8601String() : null,
+                        'can_sign' => $status !== 'signed' && $reason === null,
+                        'blocked_reason' => $reason,
+                    ];
+                }
+            }
+        }
+
+        return $rows;
+    }
+
+    /** 403 unless the student currently holds that slot for the form's cycle and the form has it. */
+    public function assertCanSign(Student $student, AlpDocument|AlpReport $form, string $slot): void
+    {
+        $cycle = AlpProgramCycle::find($form->alp_program_cycle_id);
+        abort_unless(
+            $cycle && in_array($slot, $this->slotsOn($form), true) && in_array($slot, $this->officers->slotsHeldBy($student, $cycle), true),
+            403
+        );
+
+        if ($cycle->status === 'closed') {
+            throw ValidationException::withMessages(['status' => 'This ALP cycle is closed.']);
+        }
+        if (! $this->images->current($student)) {
+            throw ValidationException::withMessages(['signature' => 'Set up your signature first.']);
+        }
+        if (! $this->creds->hasPin($student)) {
+            throw ValidationException::withMessages(['signature' => 'Set your signing PIN first.']);
+        }
+    }
+
+    /** Idempotent while the form is unchanged since the student signed it. */
+    public function sign(Student $student, AlpDocument|AlpReport $form, string $slot, string $pin): DigitalSignature
+    {
+        $this->assertCanSign($student, $form, $slot);
+        $hash = $this->snapshot->hash($form);
+
+        if ($existing = $this->validExisting($student, $form, $slot, $hash)) {
+            return $existing;
+        }
+
+        $fail = fn (string $reason) => $this->creds->recordEvent($student, 'alp.officer_form_sign_failed', ['form' => self::key($form), 'slot' => $slot, 'reason' => $reason]);
+
+        if ($pin === 'passkey' || $this->creds->pinAttemptsExhausted($student)) {
+            $fail($pin === 'passkey' ? 'passkey_not_supported' : 'too_many_attempts');
+            throw ValidationException::withMessages(['pin' => $pin === 'passkey'
+                ? 'Please enter your signing PIN.'
+                : 'Too many wrong PINs. Please wait about 15 minutes and try again.']);
+        }
+        if (! $this->creds->verifyPin($student, $pin)) {
+            $locked = $this->creds->isLocked($student);
+            $fail($locked ? 'locked' : 'wrong_pin');
+            throw ValidationException::withMessages(['pin' => $locked
+                ? 'Your digital signing is locked. Unlock it in your signature settings first.'
+                : 'The signing PIN is incorrect.']);
+        }
+
+        return Cache::lock('alp-officer-sign:'.self::key($form).':'.$slot, 10)->block(5, function () use ($student, $form, $slot, $hash) {
+            if ($existing = $this->validExisting($student, $form, $slot, $hash)) {
+                return $existing;
+            }
+            $cycleId = (int) $form->alp_program_cycle_id;
+            $sig = $this->signatures->signAsStudent(
+                $student,
+                $form::class,
+                $form->id,
+                (self::TITLES[$this->typeOf($form)] ?? 'ALP form').' ('.$form->form_code.')',
+                $this->snapshot->canonical($form),
+                [
+                    'stage' => self::STAGES[$slot], 'slot' => $slot, 'cycle_id' => $cycleId,
+                    'image_id' => $this->images->current($student)->id,
+                    'position' => $this->officers->officerFor(AlpProgramCycle::find($cycleId), $slot)?->position,
+                ],
+            );
+            $this->creds->recordEvent($student, 'alp.officer_form_signed', ['form' => self::key($form), 'slot' => $slot, 'cycle_id' => $cycleId]);
+
+            return $sig;
+        });
+    }
+
+    private function validExisting(Student $student, AlpDocument|AlpReport $form, string $slot, string $hash): ?DigitalSignature
+    {
+        return DigitalSignature::signedByStudents()
+            ->where('signable_type', $form::class)->where('signable_id', $form->id)
+            ->where('signer_id', $student->id)
+            ->where('metadata->stage', self::STAGES[$slot])
+            ->where('document_hash', $hash)
+            ->orderByDesc('id')->first();
+    }
+
+    /**
+     * "document:{id}"|"report:{id}" => [slot => ['image' => ?dataUri, 'signed_at' => Carbon, 'token' => string, 'valid' => bool]]
+     * for the cycle's signable forms; the latest signature per slot. One digital_signatures query.
+     * Only a valid one (signer is still the current officer AND the form is unchanged) carries an image.
+     */
+    public function signaturesFor(AlpProgramCycle $cycle): array
+    {
+        $docs = AlpDocument::where('alp_program_cycle_id', $cycle->id)->whereIn('document_type', array_keys(self::DOCUMENT_SLOTS))->get();
+        $reports = AlpReport::where('alp_program_cycle_id', $cycle->id)->whereIn('report_type', array_keys(self::REPORT_SLOTS))->get();
+        if ($docs->isEmpty() && $reports->isEmpty()) {
+            return [];
+        }
+
+        $sigs = DigitalSignature::signedByStudents()
+            ->whereIn('metadata->stage', array_values(self::STAGES))
+            ->where(function ($q) use ($docs, $reports) {
+                if ($docs->isNotEmpty()) {
+                    $q->orWhere(fn ($w) => $w->where('signable_type', AlpDocument::class)->whereIn('signable_id', $docs->pluck('id')));
+                }
+                if ($reports->isNotEmpty()) {
+                    $q->orWhere(fn ($w) => $w->where('signable_type', AlpReport::class)->whereIn('signable_id', $reports->pluck('id')));
+                }
+            })->orderBy('id')->get();
+
+        $imageIds = $sigs->map(fn ($s) => $s->metadata['image_id'] ?? null)->filter()->unique()->all();
+        $imageRows = $imageIds ? StudentSignatureImage::whereIn('id', $imageIds)->get()->keyBy('id') : collect();
+
+        $currentSigner = [];
+        foreach (AlpOfficerResolver::SLOTS as $slot) {
+            $currentSigner[$slot] = $this->officers->officerFor($cycle, $slot)?->membership;
+        }
+
+        $byKey = $docs->keyBy(fn ($d) => self::key($d))->union($reports->keyBy(fn ($r) => self::key($r)));
+        $hashes = [];
+        $map = [];
+        foreach ($sigs as $sig) { // ascending id: the latest per slot wins
+            $slot = array_search($sig->metadata['stage'] ?? null, self::STAGES, true);
+            $key = ($sig->signable_type === AlpDocument::class ? 'document:' : 'report:').$sig->signable_id;
+            $form = $byKey->get($key);
+            if ($slot === false || ! $form) {
+                continue;
+            }
+            $hashes[$key] ??= $this->snapshot->hash($form);
+            $membership = $currentSigner[$slot];
+            $valid = $membership && $membership->status === 'active'
+                && (int) $membership->student_id === (int) $sig->signer_id
+                && hash_equals($hashes[$key], (string) $sig->document_hash)
+                && in_array($slot, $this->slotsOn($form), true);
+
+            $map[$key][$slot] = [
+                'image' => $valid ? $this->images->dataUri($imageRows->get($sig->metadata['image_id'] ?? 0)) : null,
+                'signed_at' => $sig->signed_at,
+                'token' => $sig->verification_token,
+                'valid' => $valid,
+            ];
+        }
+
+        return $map;
+    }
+}
