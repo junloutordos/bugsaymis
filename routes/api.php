@@ -11,7 +11,9 @@ use App\Http\Controllers\StudentAttendance\Api\RegisterController;
 use App\Http\Controllers\StudentAttendance\Api\ScheduleApiController;
 use App\Http\Controllers\StudentAttendance\Api\StudentApiController;
 use App\Http\Controllers\StudentAttendance\Api\StudentPortalApiController;
+use App\Http\Controllers\StudentAttendance\Api\StudentAlpApiController;
 use App\Http\Controllers\StudentAttendance\Api\StudentSelfController;
+use App\Http\Controllers\StudentAttendance\Api\StudentSignatureApiController;
 use App\Http\Controllers\StudentAttendance\Api\StudentSosController;
 use App\Http\Controllers\StudentAttendance\Api\StudentProfileChangeRequestApiController;
 use App\Http\Controllers\StudentAttendance\Api\NoticeController;
@@ -129,6 +131,22 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
             Route::get('/assessments', [StudentSelfController::class, 'assessments'])->name('assessments');
             Route::get('/attendance', [StudentSelfController::class, 'attendance'])->name('attendance');
             Route::get('/attendance/summary', [StudentSelfController::class, 'attendanceSummary'])->name('attendance.summary');
+
+            // E-signature setup + ALP class-list signing. Distinct limiter name (not a bare throttle:N,M: those key by user id
+            // only and would share one bucket with every other unprefixed throttle in this group).
+            // Page loads (status / My ALP) stay outside the limiter: one setup session makes a dozen calls.
+            Route::get('/signature', [StudentSignatureApiController::class, 'status'])->name('signature.status');
+            Route::get('/alp', [StudentAlpApiController::class, 'index'])->name('alp.index');
+            Route::middleware('throttle:student-signature-api')->group(function () {
+                Route::post('/signature', [StudentSignatureApiController::class, 'saveSignature'])->name('signature.save');
+                Route::delete('/signature', [StudentSignatureApiController::class, 'removeSignature'])->name('signature.remove');
+                Route::post('/signature/pin', [StudentSignatureApiController::class, 'setPin'])->name('signature.pin');
+                Route::post('/signature/code', [StudentSignatureApiController::class, 'sendCode'])->name('signature.code');
+                Route::post('/signature/code/verify', [StudentSignatureApiController::class, 'verifyCode'])->name('signature.code.verify');
+                Route::post('/signature/unlock', [StudentSignatureApiController::class, 'unlock'])->name('signature.unlock');
+                Route::post('/signature/verify-pin', [StudentSignatureApiController::class, 'verifyPin'])->name('signature.verify-pin');
+                Route::post('/alp/memberships/{membership}/sign', [StudentAlpApiController::class, 'sign'])->whereNumber('membership')->name('alp.sign');
+            });
 
             // Student-portal features for the AtlasGo app — mirrors the
             // /student-portal web routes via shared StudentPortal services.

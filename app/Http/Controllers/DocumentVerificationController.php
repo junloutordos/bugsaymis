@@ -157,6 +157,16 @@ class DocumentVerificationController extends Controller
             ]);
         }
 
+        // A STUDENT's signature (ALP class list): student ids and user ids overlap, so ->signer (the employee relation)
+        // must never be read here. Send the scanner to the class-list page instead.
+        if ($record->isStudentSigned()) {
+            $cycleId = (int) ($record->metadata['cycle_id'] ?? 0);
+
+            return $cycleId
+                ? redirect(\Illuminate\Support\Facades\URL::signedRoute('document.verify.doc', ['type' => 'alp-class-list', 'id' => $cycleId]))
+                : Inertia::render('Verify/Show', ['valid' => false, 'record' => null, 'signerSignatureUri' => null]);
+        }
+
         $signerSignatureUri = $this->svc->getSignatureDataUri($record->signer);
 
         // Every signature on the same document (the scanned one included), so one QR
@@ -372,6 +382,13 @@ class DocumentVerificationController extends Controller
      */
     public function showDocument(string $type, int $id)
     {
+        if ($type === 'alp-class-list') {
+            // Lists minors' names: the printed QR carries a signed URL, so the (sequential) id alone reads nothing.
+            abort_unless(request()->hasValidSignature(), 403);
+
+            return $this->showClassList($id);
+        }
+
         $config = self::DOC_CONFIGS[$type] ?? null;
         abort_if(! $config, 404);
 
@@ -421,6 +438,45 @@ class DocumentVerificationController extends Controller
             'documentLabel' => $config['label'],
             'documentTitle' => $documentTitle,
             'documentMeta'  => $documentMeta,
+            'entries'       => $entries,
+        ]);
+    }
+
+    /**
+     * ALP Official Class List (DSA-29): one entry per member who e-signed. Student-signed rows are NEVER resolved
+     * through ->signer (that is the employee relation and student ids overlap user ids); only the printed name,
+     * date and validity are shown — no grade/section, photo or signature image.
+     */
+    private function showClassList(int $cycleId)
+    {
+        $cycle = AlpProgramCycle::with(['program', 'schoolYear'])->findOrFail($cycleId);
+        $membershipIds = \App\Models\ALP\AlpMembership::where('alp_program_cycle_id', $cycle->id)->pluck('id');
+        $signatures = DigitalSignature::signedByStudents()
+            ->where('signable_type', \App\Models\ALP\AlpMembership::class)
+            ->whereIn('signable_id', $membershipIds)
+            ->where('metadata->stage', \App\Services\StudentSignature\ClassListSigningService::STAGE)
+            ->orderBy('signed_at')->get()
+            ->sortByDesc('id')->unique('signable_id')->sortBy('signed_at')->values(); // latest per member
+        $members = \App\Models\ALP\AlpMembership::with('student')->whereIn('id', $signatures->pluck('signable_id'))->get()->keyBy('id');
+
+        $entries = $signatures->map(function (DigitalSignature $sig) use ($members) {
+            return [
+                'stage'              => 'Class List Member',
+                'signer'             => \App\Services\ALP\AlpNameFormatter::format($members->get((int) $sig->signable_id)?->student?->full_name) ?? '—',
+                'position'           => 'ALP member',
+                'badge_id'           => null,
+                'signed_at'          => DigitalSignatureService::formatSignedAt($sig->signed_at),
+                'valid'              => $this->svc->verify($sig->verification_token) !== null,
+                'signature_uri'      => null,
+                'verification_token' => $sig->verification_token,
+                'metadata'           => [],
+            ];
+        });
+
+        return view('documents.verify', [
+            'documentLabel' => 'ALP Official Class List',
+            'documentTitle' => 'Official Class List — '.($cycle->program?->name ?? 'ALP').' · S.Y. '.($cycle->schoolYear?->name ?? ''),
+            'documentMeta'  => null,
             'entries'       => $entries,
         ]);
     }

@@ -33,7 +33,7 @@ class SignatureControllerTest extends TestCase
     {
         $session = ['student_pisaysystemID' => $student->pisaysystemID] + $extra;
         if ($proof) {
-            $session[StudentSignatureCredentialService::SESSION_PROOF] = now()->toIso8601String();
+            $session[StudentSignatureCredentialService::SESSION_PROOF] = $student->id.'|'.now()->toIso8601String();
         }
 
         return $this->withSession($session);
@@ -244,7 +244,7 @@ class SignatureControllerTest extends TestCase
         $this->travel(2)->minutes();
 
         // ... the old proof is still under 10 minutes old, but it predates the lock.
-        $this->withSession(['student_pisaysystemID' => $student->pisaysystemID, StudentSignatureCredentialService::SESSION_PROOF => $oldProof])
+        $this->withSession(['student_pisaysystemID' => $student->pisaysystemID, StudentSignatureCredentialService::SESSION_PROOF => $student->id.'|'.$oldProof])
             ->postJson(route('student-portal.signature.unlock'))->assertStatus(409);
         $this->assertTrue($svc->isLocked($student));
 

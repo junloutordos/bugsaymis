@@ -29,6 +29,7 @@ const { showError } = useErrorHandler()
 
 const props = defineProps({
   cycle: Object, checklist: Array, yearEndDeficiencies: Array,
+  classListProgress: { type: Object, default: () => ({ signed: 0, total: 0, unsigned_membership_ids: [] }) },
   financialSummary: Object, attendanceSummary: Array, abilities: Object,
   hasPin: Boolean, integrationLinks: Array, riskChecklistItems: Array,
   letterSectionLimit: { type: Number, default: 400 }, letterSectionFields: { type: Object, default: () => ({}) }, richFields: { type: Object, default: () => ({}) }, fieldOrder: { type: Object, default: () => ({}) }, fieldMeta: { type: Object, default: () => ({}) }, radioFields: { type: Object, default: () => ({}) },
@@ -64,6 +65,28 @@ const money = (value) => Number(value || 0).toLocaleString('en-PH', { style: 'cu
 const date = (value) => value ? new Date(`${String(value).slice(0, 10)}T00:00:00`).toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' }) : '—'
 const statusColor = (status) => ({ accredited: 'green', approved: 'green', completed: 'green', certified: 'green', received: 'green', submitted: 'amber', pending: 'amber', pending_coordinator: 'amber', reviewed: 'blue', recommended: 'indigo', returned: 'red', declined: 'red' }[status] || 'slate')
 const postAction = (url, data = {}) => router.post(url, data, { preserveScroll: true })
+
+// ── Class list e-signatures (DSA-29): remind members who have not signed yet ───
+const reminding = ref(false)
+const classListPct = computed(() => (props.classListProgress.total ? Math.round((props.classListProgress.signed / props.classListProgress.total) * 100) : 0))
+const remindUnsigned = async () => {
+  const waiting = props.classListProgress.total - props.classListProgress.signed
+  const { isConfirmed } = await Swal.fire({
+    title: 'Remind unsigned members?',
+    text: `${waiting} member${waiting === 1 ? '' : 's'} will get a notification and an email asking them to sign the Official Class List.`,
+    icon: 'question', showCancelButton: true, confirmButtonText: 'Send reminder',
+  })
+  if (!isConfirmed) return
+  reminding.value = true
+  try {
+    const { data } = await axios.post(route('alp.members.remind', props.cycle.id))
+    Swal.fire({ icon: 'success', title: data.sent ? `Reminder sent to ${data.sent}` : 'Everyone has signed', timer: 1800, showConfirmButton: false })
+  } catch (err) {
+    showError(err, { fallback: 'Could not send the reminder.' })
+  } finally {
+    reminding.value = false
+  }
+}
 const jsonClone = (value) => JSON.parse(JSON.stringify(value ?? {}))
 
 const programForm = useForm({ name: props.cycle.program.name, nature: props.cycle.program.nature || '', mission: props.cycle.program.mission || '', objectives: props.cycle.program.objectives?.length ? props.cycle.program.objectives : [''] })
@@ -344,11 +367,23 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
         </AppCard>
 
         <AppCard :padded="false" :title="`Membership roster (${activeMembers.length})`">
-          <AppTable :is-empty="cycle.memberships.length === 0" :skeleton-cols="5" :card="false">
-            <template #head><tr><th :class="TH">Scholar</th><th :class="TH">Grade/Section</th><th :class="TH">Consent</th><th :class="TH">Accountability</th><th :class="TH">Actions</th></tr></template>
+          <div v-if="classListProgress.total" class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
+            <div class="min-w-[12rem]">
+              <p class="text-sm font-semibold text-slate-800">Class list e-signatures</p>
+              <p class="text-xs text-slate-500">{{ classListProgress.signed }} of {{ classListProgress.total }} members signed</p>
+              <div class="mt-2 h-1.5 w-48 max-w-full rounded-full bg-slate-100"><div class="h-1.5 rounded-full bg-success-500" :style="{ width: classListPct + '%' }"></div></div>
+            </div>
+            <AppButton v-if="abilities.manage && classListProgress.total > classListProgress.signed" size="sm" variant="secondary" :loading="reminding" @click="remindUnsigned">Remind unsigned</AppButton>
+          </div>
+          <AppTable :is-empty="cycle.memberships.length === 0" :skeleton-cols="6" :card="false">
+            <template #head><tr><th :class="TH">Scholar</th><th :class="TH">Grade/Section</th><th :class="TH">Class list</th><th :class="TH">Consent</th><th :class="TH">Accountability</th><th :class="TH">Actions</th></tr></template>
             <tr v-for="member in cycle.memberships" :key="member.id" class="hover:bg-indigo-50/40">
               <td :class="TD"><p class="font-medium text-slate-800">{{ member.student?.full_name }}</p></td>
               <td :class="TD">Grade {{ member.enrollment?.grade_level }} {{ member.enrollment?.section?.sectionname }}</td>
+              <td :class="TD">
+                <span v-if="member.status !== 'active'" class="text-slate-400">—</span>
+                <AppBadge v-else :color="member.class_list_signed ? 'green' : 'amber'">{{ member.class_list_signed ? 'Signed' : 'Not yet' }}</AppBadge>
+              </td>
               <td :class="TD">
                 <AppBadge :color="statusColor(member.consent_status)">{{ label(member.consent_status) }}</AppBadge>
                 <div v-if="abilities.manage" class="mt-2 flex flex-wrap gap-1.5">
@@ -363,6 +398,7 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
             <template #mobileCard>
               <div v-for="member in cycle.memberships" :key="member.id" class="space-y-2 p-4">
                 <div class="flex items-start justify-between gap-2"><div><p class="text-sm font-semibold text-slate-800">{{ member.student?.full_name }}</p><p class="text-xs text-slate-500">Grade {{ member.enrollment?.grade_level }} {{ member.enrollment?.section?.sectionname }}</p></div><AppBadge :color="statusColor(member.consent_status)">{{ label(member.consent_status) }}</AppBadge></div>
+                <p v-if="member.status === 'active'" class="text-xs"><AppBadge :color="member.class_list_signed ? 'green' : 'amber'">Class list: {{ member.class_list_signed ? 'Signed' : 'Not yet' }}</AppBadge></p>
                 <p class="text-xs" :class="member.accountability ? 'text-danger-600' : 'text-success-600'">Accountability: {{ member.accountability || 'Clear' }}</p>
                 <div class="flex flex-wrap gap-1.5 pt-1"><AppButton v-if="abilities.manage" size="sm" variant="ghost" @click="setAccountability(member)">Accountability</AppButton><AppButton as="a" :href="route('alp.members.consent-form.pdf', [cycle.id, member.id])" target="_blank" size="sm" variant="secondary">Consent Form</AppButton><AppButton v-if="member.completed_at" as="a" :href="route('alp.members.certificate', [cycle.id, member.id])" target="_blank" size="sm" variant="secondary">Certificate</AppButton><AppButton v-if="abilities.manage && ['draft', 'returned'].includes(cycle.status)" size="sm" variant="danger" @click="removeMember(member)">Remove</AppButton></div>
               </div>

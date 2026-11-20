@@ -30,13 +30,14 @@ class StudentSignatureCredentialService
         'signature.image_removed' => 'Signature image removed',
         'signature.locked' => 'Signing locked',
         'signature.unlocked' => 'Signing unlocked',
+        'alp.class_list_signed' => 'Signed the ALP class list',
     ];
 
     /** Actions that change the credentials themselves (stamp "last changed"). */
     private const CHANGES = ['signature.pin_set', 'signature.pin_changed', 'signature.image_replaced', 'signature.image_removed'];
 
-    public const SESSION_PROOF = 'student_sigcred_proof_at';
-    public const PROOF_MINUTES = 10;
+    public const SESSION_PROOF = StudentProofStamp::SESSION_KEY;
+    public const PROOF_MINUTES = StudentProofStamp::MINUTES;
     private const CODE_TRIES = 5;
 
     public function credentials(Student $student): StudentSignatureCredential
@@ -73,6 +74,12 @@ class StudentSignatureCredentialService
         RateLimiter::clear($key);
 
         return true;
+    }
+
+    /** Five wrong PINs in the last 15 minutes: even the correct PIN is refused until the window passes. */
+    public function pinAttemptsExhausted(Student $student): bool
+    {
+        return RateLimiter::tooManyAttempts('student-signature-pin:'.$student->id, 5);
     }
 
     /** Current PIN, only when one exists. Shares the signing lockout (5 attempts / 15 minutes). */
@@ -149,16 +156,14 @@ class StudentSignatureCredentialService
         }
 
         Cache::forget($key);
-        $request->session()->put(self::SESSION_PROOF, now()->toIso8601String());
+        app(StudentProofStamp::class)->put($request, $student);
 
         return true;
     }
 
     public function hasFreshProof(Student $student, Request $request): bool
     {
-        $stamp = $request->session()->get(self::SESSION_PROOF);
-
-        return (bool) ($stamp && Carbon::parse($stamp)->gt(now()->subMinutes(self::PROOF_MINUTES)));
+        return app(StudentProofStamp::class)->fresh($request, $student) !== null;
     }
 
     /**
@@ -167,13 +172,13 @@ class StudentSignatureCredentialService
      */
     public function hasProofSinceLock(Student $student, Request $request): bool
     {
-        if (! $this->hasFreshProof($student, $request)) {
+        $proofAt = app(StudentProofStamp::class)->fresh($request, $student);
+        if (! $proofAt) {
             return false;
         }
         $lockedAt = StudentSignatureCredential::where('student_id', $student->id)->value('locked_at');
 
-        return $lockedAt === null
-            || Carbon::parse($request->session()->get(self::SESSION_PROOF))->gt(Carbon::parse($lockedAt));
+        return $lockedAt === null || $proofAt->gt(Carbon::parse($lockedAt));
     }
 
     /** Signed "This wasn't me" link from the change notice (7 days). Route: student-portal.signature.lock. */

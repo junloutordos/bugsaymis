@@ -25,7 +25,10 @@ use Mpdf\Output\Destination;
 
 class AlpPdfService
 {
-    public function __construct(private DigitalSignatureService $signatureService) {}
+    public function __construct(
+        private DigitalSignatureService $signatureService,
+        private \App\Services\StudentSignature\ClassListSigningService $classList,
+    ) {}
 
 
     /**
@@ -58,12 +61,22 @@ class AlpPdfService
 
     public function document(AlpDocument $document): string
     {
+        return $this->render(
+            $this->documentHtml($document),
+            in_array($document->document_type, self::LANDSCAPE_DOCUMENT_TYPES, true),
+            in_array($document->document_type, self::COMPACT_MARGIN_DOCUMENT_TYPES, true),
+        );
+    }
+
+    /** The form's HTML (before it becomes a PDF). The Official Class List also carries each member's e-signature. */
+    public function documentHtml(AlpDocument $document): string
+    {
         $document->loadMissing($this->cycleRelations('cycle'));
         $cycle = $document->cycle;
         $view = self::DOCUMENT_VIEWS[$document->document_type] ?? null;
         abort_unless($view, 404, 'No form template registered for this document type.');
 
-        return $this->render(view($view, [
+        $data = [
             'document' => $document,
             'cycle' => $cycle,
             'signatories' => $this->resolveSignatories($cycle),
@@ -71,7 +84,30 @@ class AlpPdfService
             'signatureDates' => $this->resolveSignatureDates($cycle),
             'sigFooter' => $this->sigFooter($cycle),
             'formCode' => $this->formCode($document->form_code, $document->version_no, $document->revision_no),
-        ])->render(), in_array($document->document_type, self::LANDSCAPE_DOCUMENT_TYPES, true), in_array($document->document_type, self::COMPACT_MARGIN_DOCUMENT_TYPES, true));
+        ];
+        if ($document->document_type === 'class_list') {
+            $data['memberSignatures'] = $this->classList->signedMap($cycle);
+            $data['classListFooter'] = $this->classListFooter($cycle);
+        }
+
+        return view($view, $data)->render();
+    }
+
+    /** "N of M members e-signed" + a QR to the public verification page; null until at least one student has signed. */
+    private function classListFooter(AlpProgramCycle $cycle): ?array
+    {
+        $progress = $this->classList->progress($cycle);
+        if ($progress['signed'] === 0) {
+            return null;
+        }
+        $url = \Illuminate\Support\Facades\URL::signedRoute('document.verify.doc', ['type' => 'alp-class-list', 'id' => $cycle->id]);
+
+        return [
+            'qr' => base64_encode(\SimpleSoftwareIO\QrCode\Facades\QrCode::format('svg')->size(120)->margin(1)->generate($url)),
+            'url' => $url,
+            'signed' => $progress['signed'],
+            'total' => $progress['total'],
+        ];
     }
 
     public function consentForm(AlpMembership $membership, ?AlpActivity $activity = null): string
