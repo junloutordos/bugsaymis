@@ -7,7 +7,12 @@ import { EnvelopeIcon } from '@heroicons/vue/24/outline'
 
 // Emailed-code proof for people without two-step sign-in. Opens, emails a 6-digit code, and emits
 // `verified` once the server accepts it. People with an authenticator use the global step-up modal instead.
-const props = defineProps({ show: Boolean })
+// `sendRoute` / `verifyRoute` default to the employee routes; the Student Portal passes its own.
+const props = defineProps({
+    show: Boolean,
+    sendRoute: { type: String, default: 'profile.signature.code' },
+    verifyRoute: { type: String, default: 'profile.signature.code.verify' },
+})
 const emit = defineEmits(['close', 'verified'])
 
 const code = ref('')
@@ -33,7 +38,7 @@ async function send() {
     sending.value = true
     error.value = ''
     try {
-        await axios.post(route('profile.signature.code'))
+        await axios.post(route(props.sendRoute))
         startCooldown()
     } catch (e) {
         error.value = e.response?.status === 429
@@ -49,7 +54,7 @@ async function verify() {
     verifying.value = true
     error.value = ''
     try {
-        await axios.post(route('profile.signature.code.verify'), { code: code.value })
+        await axios.post(route(props.verifyRoute), { code: code.value })
         emit('verified')
     } catch (e) {
         error.value = e.response?.data?.errors?.code?.[0] ?? e.response?.data?.message ?? 'That code did not work.'
