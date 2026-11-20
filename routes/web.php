@@ -3409,6 +3409,10 @@ Route::prefix('student-portal')->name('student-portal.')->group(function () {
     Route::get('/auth/google', [\App\Http\Controllers\StudentPortal\AuthController::class, 'redirectToGoogle'])->middleware('throttle:google-oauth')->name('auth.google');
     Route::post('/logout', [\App\Http\Controllers\StudentPortal\AuthController::class, 'logout'])->name('logout');
 
+    // "This wasn't me" link from the signature-change notice: signed + expiring, works signed out.
+    Route::get('/signature/lock/{student}', [\App\Http\Controllers\StudentPortal\SignatureController::class, 'lockViaLink'])
+        ->middleware(['signed', 'throttle:student-signature-lock'])->whereNumber('student')->name('signature.lock');
+
     // Requires Google auth (session has google_email) but not yet linked
     Route::get('/link',  [\App\Http\Controllers\StudentPortal\AuthController::class, 'showLink'])->name('link');
     Route::post('/link', [\App\Http\Controllers\StudentPortal\AuthController::class, 'submitLink'])->name('link.submit');
@@ -3434,6 +3438,19 @@ Route::prefix('student-portal')->name('student-portal.')->group(function () {
         });
 
         Route::get('/profile',                   [\App\Http\Controllers\StudentPortal\ProfileController::class, 'show'])->name('profile');
+
+        // Digital Signature — signature image, signing PIN, emailed-code proof, lock (see SignatureController)
+        Route::get('/signature', [\App\Http\Controllers\StudentPortal\SignatureController::class, 'show'])->name('signature');
+        Route::middleware('throttle:student-signature')->group(function () {
+            Route::post('/signature', [\App\Http\Controllers\StudentPortal\SignatureController::class, 'saveSignature'])->name('signature.save');
+            Route::delete('/signature', [\App\Http\Controllers\StudentPortal\SignatureController::class, 'removeSignature'])->name('signature.remove');
+            Route::post('/signature/pin', [\App\Http\Controllers\StudentPortal\SignatureController::class, 'setPin'])->name('signature.pin');
+            Route::post('/signature/code', [\App\Http\Controllers\StudentPortal\SignatureController::class, 'sendCode'])->name('signature.code');
+            Route::post('/signature/code/verify', [\App\Http\Controllers\StudentPortal\SignatureController::class, 'verifyCode'])->name('signature.code.verify');
+            Route::post('/signature/unlock', [\App\Http\Controllers\StudentPortal\SignatureController::class, 'unlock'])->name('signature.unlock');
+            Route::post('/signature/verify-pin', [\App\Http\Controllers\StudentPortal\SignatureController::class, 'verifyPin'])->name('signature.verify-pin');
+        });
+
         Route::post('/profile/{section}',        [\App\Http\Controllers\StudentPortal\ProfileController::class, 'saveSection'])->name('profile.save')
             ->where('section', 'academic|activities|social|career|residence|health');
 
