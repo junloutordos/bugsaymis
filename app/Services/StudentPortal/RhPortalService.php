@@ -5,6 +5,7 @@ namespace App\Services\StudentPortal;
 use App\Models\ResidenceHall\RhApplication;
 use App\Models\ResidenceHall\RhIntern;
 use App\Models\ResidenceHall\RhLeavePass;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -41,8 +42,18 @@ class RhPortalService
             ? (strtolower($student->sex ?? '') === 'female' ? 'GRH' : 'BRH')
             : 'BRH';
 
+        $age = null;
+        if ($student && ! empty($student->birthday)) {
+            try {
+                $age = Carbon::parse($student->birthday)->age;
+            } catch (\Throwable) {
+                $age = null;
+            }
+        }
+
         return [
             'student'       => $student,
+            'age'           => $age,
             'school_year'   => $sy?->name,
             'application'   => $application,
             'intern'        => $intern,

@@ -3,10 +3,11 @@ import { ref } from 'vue'
 import { Head, router, usePage } from '@inertiajs/vue3'
 import StudentPortalLayout from '@/Layouts/StudentPortalLayout.vue'
 import StudentPageHeader from '@/Components/StudentPortal/StudentPageHeader.vue'
-import { CheckCircleIcon, ClockIcon, XCircleIcon, HomeModernIcon, ArrowLeftIcon } from '@heroicons/vue/24/outline'
+import { CheckCircleIcon, ClockIcon, XCircleIcon, HomeModernIcon, ArrowLeftIcon, PrinterIcon } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
     student:       Object,
+    age:           Number,
     school_year:   String,
     application:   Object,
     intern:        Object,
@@ -35,7 +36,9 @@ function submit() {
     })
 }
 
-const fmtDate = (d) => d
+const printForm = () => window.print()
+
+const fmtDate =(d) => d
     ? new Date(d).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' })
     : '—'
 </script>
@@ -55,6 +58,35 @@ const fmtDate = (d) => d
             <div v-if="flash.error" class="flex items-start gap-3 bg-rose-50 border border-rose-200 rounded-xl p-4">
                 <XCircleIcon class="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />
                 <p class="text-sm text-rose-800">{{ flash.error }}</p>
+            </div>
+
+            <!-- Applicant information (F-RHU-01) — read-only, from the student record -->
+            <div class="bg-white rounded-xl border border-slate-100 shadow-sm p-5">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Applicant Information</h2>
+                    <button type="button" @click="printForm"
+                            class="print:hidden inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50">
+                        <PrinterIcon class="w-4 h-4" /> Print
+                    </button>
+                </div>
+                <dl class="grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-3 text-sm">
+                    <div>
+                        <dt class="text-slate-500">Student ID No.</dt>
+                        <dd class="font-medium mt-0.5">{{ student?.pisaysystemID || '—' }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-slate-500">Sex</dt>
+                        <dd class="font-medium mt-0.5 capitalize">{{ student?.sex || '—' }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-slate-500">Birthday</dt>
+                        <dd class="font-medium mt-0.5">{{ fmtDate(student?.birthday) }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-slate-500">Age</dt>
+                        <dd class="font-medium mt-0.5">{{ age ?? '—' }}</dd>
+                    </div>
+                </dl>
             </div>
 
             <!-- Already an active dormer -->
@@ -211,7 +243,7 @@ const fmtDate = (d) => d
 
                     </div>
 
-                    <div class="mt-6 flex gap-3">
+                    <div class="print:hidden mt-6 flex gap-3">
                         <a href="/student-portal/dashboard"
                            class="flex-1 text-center px-4 py-2 rounded-lg border border-slate-200 text-slate-600 text-sm hover:bg-slate-50">
                             Cancel
