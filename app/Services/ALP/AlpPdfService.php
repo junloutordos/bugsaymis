@@ -281,6 +281,17 @@ class AlpPdfService
         return $this->render($this->reportHtml($report), ! isset(self::REPORT_VIEWS[$report->report_type]));
     }
 
+    public function certificate(AlpMembership $membership): string
+    {
+        $membership->loadMissing(['student', 'cycle.program', 'cycle.schoolYear', 'cycle.adviser', 'cycle.coordinator']);
+        $signatureImages = $this->resolveSignatureImages($membership->cycle);
+        $signatureDates = $this->resolveSignatureDates($membership->cycle);
+        $sigFooter = $this->sigFooter($membership->cycle);
+        $html = view('alp.certificate', compact('membership', 'signatureImages', 'signatureDates', 'sigFooter'))->render();
+
+        return $this->render($html, true);
+    }
+
     /** The report's HTML (before it becomes a PDF). */
     public function reportHtml(AlpReport $report): string
     {
