@@ -126,6 +126,7 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
             Route::get('/id-card',    [StudentSelfController::class, 'idCard'])->name('id-card');
             Route::get('/grades',     [StudentSelfController::class, 'grades'])->name('grades');
             Route::get('/schedule',   [StudentSelfController::class, 'schedule'])->name('schedule');
+            Route::get('/assessments', [StudentSelfController::class, 'assessments'])->name('assessments');
             Route::get('/attendance', [StudentSelfController::class, 'attendance'])->name('attendance');
             Route::get('/attendance/summary', [StudentSelfController::class, 'attendanceSummary'])->name('attendance.summary');
 
