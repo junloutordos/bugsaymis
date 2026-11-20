@@ -172,7 +172,13 @@ class AlpController extends Controller
             'documents', 'activities.amsActivity:id,title', 'sessions.attendance', 'financialEntries', 'reports',
             'activityLogs.actor:id,name', 'approvalSnapshots',
         ]);
-        $cycle->memberships->each(fn ($membership) => $membership->student?->append('full_name'));
+        $classList = app(\App\Services\StudentSignature\ClassListSigningService::class);
+        $signedDates = $classList->signedDates($cycle);
+        $cycle->memberships->each(function ($membership) use ($signedDates) {
+            $membership->student?->append('full_name');
+            $membership->setAttribute('class_list_signed', isset($signedDates[$membership->id]));
+            $membership->setAttribute('class_list_signed_at', ($signedDates[$membership->id] ?? null)?->toIso8601String());
+        });
         $cycle->officers->each(fn ($officer) => $officer->membership?->student?->append('full_name'));
 
         $balances = $this->financialSummary($cycle);
@@ -180,6 +186,7 @@ class AlpController extends Controller
 
         return Inertia::render('CID/ALP/Show', [
             'cycle' => $cycle,
+            'classListProgress' => $classList->progress($cycle),
             'checklist' => $this->compliance->checklist($cycle),
             'yearEndDeficiencies' => $this->compliance->yearEndDeficiencies($cycle),
             'financialSummary' => $balances,
@@ -322,6 +329,45 @@ class AlpController extends Controller
         $membership->delete();
 
         return back()->with('success', 'Member removed.');
+    }
+
+    /**
+     * Remind every ACTIVE member who has not yet e-signed the Official Class List: push (AtlasGo) + email to the
+     * school address. At most once per cycle per 6 hours; delivery failures never abort the batch.
+     */
+    public function remind(Request $request, AlpProgramCycle $cycle)
+    {
+        $this->access->authorizeManage($request->user(), $cycle);
+
+        $unsigned = app(\App\Services\StudentSignature\ClassListSigningService::class)->progress($cycle)['unsigned_membership_ids'];
+        if (! $unsigned) {
+            return response()->json(['sent' => 0, 'message' => 'Everyone has already signed the class list.']);
+        }
+        if (! \Illuminate\Support\Facades\Cache::add('alp-remind:'.$cycle->id, now()->toIso8601String(), now()->addHours(6))) {
+            return response()->json(['message' => 'A reminder was already sent recently. You can send another in a few hours.'], 429);
+        }
+
+        $push = app(\App\Services\StudentAttendance\StudentPushService::class);
+        $sent = 0;
+        foreach (AlpMembership::with(['student', 'cycle.program', 'cycle.adviser'])->whereIn('id', $unsigned)->get() as $membership) {
+            $sent++;
+            try {
+                $push->send((int) $membership->student_id, 'Sign your ALP class list', 'Please sign the Official Class List of '.($membership->cycle?->program?->name ?? 'your ALP').'.', ['type' => 'alp_class_list']);
+            } catch (\Throwable $e) {
+                logger()->warning('ALP class-list push reminder failed', ['student_id' => $membership->student_id, 'error' => $e->getMessage()]);
+            }
+            $email = trim((string) $membership->student?->student_email);
+            if ($email !== '') {
+                try {
+                    \Illuminate\Support\Facades\Mail::to($email)->send(new \App\Mail\AlpClassListReminderMail($membership));
+                } catch (\Throwable $e) {
+                    logger()->warning('ALP class-list email reminder failed', ['student_id' => $membership->student_id, 'error' => $e->getMessage()]);
+                }
+            }
+        }
+        $this->workflow->log($cycle, $request->user(), 'signature_reminder', $cycle, ['count' => $sent]);
+
+        return response()->json(['sent' => $sent]);
     }
 
     public function updateConsent(Request $request, AlpProgramCycle $cycle, AlpMembership $membership)

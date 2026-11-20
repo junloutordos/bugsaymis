@@ -23,6 +23,7 @@ Route::middleware(['auth', 'permission:alp.view|alp.manage|alp.advise|alp.coordi
         Route::get('/cycles/{cycle}/package.pdf', [AlpPdfController::class, 'package'])->name('cycles.package');
         Route::get('/cycles/{cycle}/students/search', [AlpController::class, 'searchStudents'])->name('students.search');
         Route::post('/cycles/{cycle}/members', [AlpController::class, 'storeMembers'])->name('members.store');
+        Route::post('/cycles/{cycle}/members/remind', [AlpController::class, 'remind'])->name('members.remind');
         Route::delete('/cycles/{cycle}/members/{membership}', [AlpController::class, 'destroyMember'])->name('members.destroy');
         Route::put('/cycles/{cycle}/members/{membership}/consent', [AlpController::class, 'updateConsent'])->name('members.consent');
         Route::put('/cycles/{cycle}/members/{membership}/accountability', [AlpController::class, 'updateAccountability'])->name('members.accountability');

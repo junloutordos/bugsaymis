@@ -26,10 +26,26 @@ class DashboardController extends Controller
 
         return Inertia::render('StudentPortal/Dashboard', $overview + [
             'teacher_evaluation' => $card,
+            'alp' => $this->alpSummary($studentId ? (int) $studentId : null),
             'admission_slips_pending' => $studentId
                 ? app(\App\Services\HomeroomAttendance\AdmissionSlipService::class)
                     ->pendingForStudent((int) $studentId)->whereNull('request_status')->count()
                 : 0,
         ]);
+    }
+
+    /** @return array{enlisted: bool, needs_signature: int} */
+    private function alpSummary(?int $studentId): array
+    {
+        if (! $studentId || ! ($student = \App\Models\Student::find($studentId))) {
+            return ['enlisted' => false, 'needs_signature' => 0];
+        }
+        $classList = app(\App\Services\StudentSignature\ClassListSigningService::class);
+        $memberships = \App\Models\ALP\AlpMembership::where('student_id', $studentId)->where('status', 'active')->get();
+
+        return [
+            'enlisted' => $memberships->isNotEmpty(),
+            'needs_signature' => $memberships->filter(fn ($m) => $classList->existing($student, $m) === null)->count(),
+        ];
     }
 }

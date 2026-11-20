@@ -5,7 +5,7 @@ import {
     HomeIcon, AcademicCapIcon, BookOpenIcon, ClipboardDocumentListIcon,
     UserCircleIcon, HeartIcon, ClipboardDocumentCheckIcon, HomeModernIcon,
     MagnifyingGlassIcon, ChatBubbleBottomCenterTextIcon, EllipsisHorizontalIcon,
-    ChevronDownIcon, ArrowRightStartOnRectangleIcon, XMarkIcon, DocumentTextIcon, PencilSquareIcon,
+    ChevronDownIcon, ArrowRightStartOnRectangleIcon, XMarkIcon, DocumentTextIcon, PencilSquareIcon, UserGroupIcon,
 } from '@heroicons/vue/24/outline'
 import SosFloatingButton from '@/Components/Sos/SosFloatingButton.vue'
 import HelpInfoButton from '@/Components/Help/HelpInfoButton.vue'
@@ -49,6 +49,7 @@ const secondary = computed(() => [
     { name: 'student-portal.rh-application.show', label: 'Residence Hall', icon: HomeModernIcon },
     { name: 'student-portal.admission-slips.index', label: 'Admission Slips', icon: DocumentTextIcon },
     { name: 'student-portal.lost-found', label: 'Lost & Found', icon: MagnifyingGlassIcon },
+    { name: 'student-portal.alp', label: 'My ALP', icon: UserGroupIcon },
     { name: 'student-portal.signature', label: 'Digital Signature', icon: PencilSquareIcon },
 ])
 const secondaryActive = computed(() => secondary.value.some((l) => isActive(l.name)))

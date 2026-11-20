@@ -1,0 +1,155 @@
+<script setup>
+import { ref, computed, watch, nextTick } from 'vue'
+import { Head, Link, router } from '@inertiajs/vue3'
+import axios from 'axios'
+import StudentPortalLayout from '@/Layouts/StudentPortalLayout.vue'
+import StudentPageHeader from '@/Components/StudentPortal/StudentPageHeader.vue'
+import AppCard from '@/Components/AppCard.vue'
+import AppButton from '@/Components/AppButton.vue'
+import AppModal from '@/Components/AppModal.vue'
+import { notifySuccess } from '@/Composables/useConfirm'
+import {
+    UserGroupIcon, CheckCircleIcon, PencilSquareIcon, LockClosedIcon, CalendarDaysIcon, AcademicCapIcon,
+} from '@heroicons/vue/24/outline'
+
+const props = defineProps({
+    memberships:   { type: Array, default: () => [] },
+    setupComplete: Boolean,
+    locked:        Boolean,
+})
+
+const fmt = (iso) => iso ? new Date(iso).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' }) : '—'
+
+// ── Sign sheet ───────────────────────────────────────────────────────────────
+const target = ref(null)        // the membership being signed
+const pin = ref('')
+const error = ref('')
+const busy = ref(false)
+const inputRef = ref(null)
+const boxes = computed(() => Array.from({ length: 6 }, (_, i) => pin.value[i] ?? ''))
+
+function open(m) {
+    target.value = m
+    pin.value = ''
+    error.value = ''
+    nextTick(() => inputRef.value?.focus())
+}
+function close() { if (!busy.value) target.value = null }
+watch(target, (t) => { if (t) nextTick(() => inputRef.value?.focus()) })
+
+function onInput(e) {
+    pin.value = e.target.value.replace(/\D/g, '').slice(0, 6)
+    error.value = ''
+}
+
+async function confirm() {
+    if (pin.value.length !== 6 || busy.value) return
+    busy.value = true
+    error.value = ''
+    try {
+        await axios.post(route('student-portal.alp.sign', target.value.id), { pin: pin.value })
+        notifySuccess('Class list signed')
+        target.value = null
+        router.reload({ only: ['memberships'] })
+    } catch (e) {
+        const s = e.response?.status
+        error.value = s === 429
+            ? 'Too many tries. Please wait a minute and try again.'
+            : (e.response?.data?.errors?.pin?.[0] ?? e.response?.data?.errors?.signature?.[0] ?? e.response?.data?.errors?.status?.[0] ?? 'Could not sign. Please try again.')
+        pin.value = ''
+    } finally {
+        busy.value = false
+    }
+}
+</script>
+
+<template>
+    <Head title="My ALP" />
+    <StudentPortalLayout title="My ALP">
+        <div class="mx-auto max-w-2xl space-y-6">
+            <StudentPageHeader
+                eyebrow="My ALP"
+                title="Alternative Learning Program"
+                subtitle="Your enlistment, and your signature on the Official Class List."
+                back-href="/student-portal/dashboard" />
+
+            <!-- Setup needed -->
+            <div v-if="memberships.length && !setupComplete" class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-100 bg-indigo-50 px-4 py-3">
+                <div class="flex items-start gap-3">
+                    <PencilSquareIcon class="mt-0.5 h-5 w-5 shrink-0 text-indigo-600" />
+                    <div>
+                        <p class="text-sm font-semibold text-indigo-900">Set up your signature first</p>
+                        <p class="text-xs text-indigo-700">Add your signature and a 6-digit PIN once. Then you can sign here.</p>
+                    </div>
+                </div>
+                <Link :href="route('student-portal.signature')">
+                    <AppButton size="sm">Set up</AppButton>
+                </Link>
+            </div>
+
+            <!-- Memberships -->
+            <AppCard v-for="m in memberships" :key="m.id">
+                <div class="flex items-start gap-3">
+                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600"><UserGroupIcon class="h-5 w-5" /></span>
+                    <div class="min-w-0">
+                        <p class="font-heading text-lg font-semibold text-indigo-900">{{ m.program }}</p>
+                        <p class="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                            <span class="inline-flex items-center gap-1"><CalendarDaysIcon class="h-3.5 w-3.5" /> S.Y. {{ m.school_year }}</span>
+                            <span v-if="m.adviser" class="inline-flex items-center gap-1"><AcademicCapIcon class="h-3.5 w-3.5" /> Adviser: {{ m.adviser }}</span>
+                            <span>Enlisted {{ fmt(m.joined_at) }}</span>
+                        </p>
+                    </div>
+                </div>
+
+                <div class="mt-4 rounded-lg border px-4 py-3" :class="m.signed ? 'border-success-100 bg-success-50' : 'border-slate-200 bg-slate-50'">
+                    <template v-if="m.signed">
+                        <p class="flex items-center gap-2 text-sm font-semibold text-success-700">
+                            <CheckCircleIcon class="h-5 w-5" /> You signed the class list
+                        </p>
+                        <p class="mt-0.5 text-xs text-success-700">Signed {{ fmt(m.signed_at) }}. Your signature appears next to your name on the Official Class List.</p>
+                    </template>
+                    <template v-else>
+                        <p class="text-sm font-semibold text-slate-800">Official Class List · PSHS-00-F-DSA-29</p>
+                        <p class="mt-0.5 text-xs text-slate-600">As an enlisted member, please sign next to your name on the class list.</p>
+                        <p v-if="m.blocked_reason" class="mt-2 flex items-center gap-1.5 text-xs font-medium text-warning-700">
+                            <LockClosedIcon v-if="locked" class="h-4 w-4" /> {{ m.blocked_reason }}
+                        </p>
+                        <div class="mt-3">
+                            <AppButton :disabled="!m.can_sign" @click="open(m)">Sign class list</AppButton>
+                        </div>
+                    </template>
+                </div>
+            </AppCard>
+
+            <!-- Empty -->
+            <div v-if="!memberships.length" class="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
+                <UserGroupIcon class="mx-auto h-10 w-10 text-slate-300" />
+                <p class="mt-3 font-heading text-base font-semibold text-slate-700">You are not enlisted in an ALP yet</p>
+                <p class="mt-1 text-sm text-slate-500">When your adviser enlists you in a program, it will show up here.</p>
+            </div>
+        </div>
+
+        <!-- Sign sheet -->
+        <AppModal :show="!!target" title="Sign the class list" size="sm" @close="close">
+            <p class="text-sm text-slate-600">
+                Enter your 6-digit signing PIN to sign next to your name on the <strong>Official Class List</strong> of <strong>{{ target?.program }}</strong>.
+            </p>
+            <div class="relative my-5" @click="inputRef?.focus()">
+                <input ref="inputRef" :value="pin" inputmode="numeric" autocomplete="off" maxlength="6" type="password" aria-label="6-digit signing PIN"
+                       class="absolute inset-0 h-full w-full cursor-text opacity-0" @input="onInput" @keydown.enter.prevent="confirm" />
+                <div class="flex gap-2">
+                    <div v-for="(d, i) in boxes" :key="i"
+                         class="flex h-12 flex-1 items-center justify-center rounded-lg border bg-white text-xl font-semibold text-slate-900 transition"
+                         :class="error ? 'border-danger-500' : (i === pin.length ? 'border-indigo-500 ring-2 ring-indigo-100' : 'border-slate-300')">
+                        {{ d ? '•' : '' }}
+                    </div>
+                </div>
+            </div>
+            <p v-if="error" class="-mt-2 mb-3 text-sm text-danger-600" role="alert">{{ error }}</p>
+            <div class="flex justify-end gap-2">
+                <AppButton variant="secondary" :disabled="busy" @click="close">Cancel</AppButton>
+                <AppButton :loading="busy" :disabled="pin.length !== 6 || busy" @click="confirm">Sign</AppButton>
+            </div>
+        </AppModal>
+    </StudentPortalLayout>
+</template>
