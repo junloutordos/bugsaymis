@@ -51,7 +51,7 @@
 
 @include('alp.forms._officer-footer')
 @include('alp.forms._signatures', ['rows' => [
-    [['action' => 'Prepared by:', 'name' => $signatories['president'] ?? null, 'role' => 'ALP President', 'signature' => $officerSignatures['president']['image'] ?? null, 'signed_at' => $officerSignatures['president']['signed_at'] ?? null]],
+    [['action' => 'Prepared by:', 'name' => $signatories['president'] ?? null, 'role' => $signatories['president_title'] ?? 'ALP President', 'signature' => $officerSignatures['president']['image'] ?? null, 'signed_at' => $officerSignatures['president']['signed_at'] ?? null]],
     [
         ['action' => 'Approved by:', 'name' => $signatories['adviser'] ?? null, 'role' => 'ALP Adviser', 'signature' => $signatureImages['adviser'] ?? null, 'signed_at' => $signatureDates['adviser'] ?? null],
         ['action' => 'Noted by:', 'name' => $signatories['coordinator'] ?? null, 'role' => 'ALP Coordinator', 'signature' => $signatureImages['coordinator'] ?? null, 'signed_at' => $signatureDates['coordinator'] ?? null],

@@ -262,4 +262,116 @@ class AlpFormsRevisionsTest extends TestCase
     {
         return $this->countPageOrientations($pdf)[1] > 0;
     }
+
+    // ── ERR-2026-0208: head-officer title ("Prime Minister" for the Debate Circle) ──
+
+    private function setHeadTitle(AlpProgramCycle $cycle, ?string $title): void
+    {
+        $cycle->program->update(['head_officer_title' => $title]);
+    }
+
+    public function test_officer_titled_exactly_as_the_program_head_title_prints_as_president_without_a_flag(): void
+    {
+        $cycle = $this->makeCycle();
+        $this->setHeadTitle($cycle, 'Prime Minister');
+        $this->addOfficer($cycle, 'Deputy', 'Deputy Prime Minister', 0);
+        $this->addOfficer($cycle, 'Premier', 'Prime Minister', 1);
+        $this->addOfficer($cycle, 'Treasurer', 'Treasurer', 2);
+
+        $sig = $this->signatories($cycle);
+
+        $this->assertSame('TEST PREMIER', $sig['president']);
+        $this->assertSame('Prime Minister', $sig['president_title']);
+    }
+
+    public function test_head_title_match_ignores_case_and_extra_spaces_but_never_matches_a_deputy(): void
+    {
+        $cycle = $this->makeCycle();
+        $this->setHeadTitle($cycle, 'Prime Minister');
+        $this->addOfficer($cycle, 'Deputy', 'Deputy Prime Minister', 0);
+
+        $this->assertNull($this->signatories($cycle)['president']); // only the deputy exists
+
+        $this->addOfficer($cycle, 'Premier', '  prime   MINISTER ', 1);
+        $this->assertSame('TEST PREMIER', $this->signatories($cycle)['president']);
+    }
+
+    public function test_program_without_a_head_title_keeps_alp_president(): void
+    {
+        $cycle = $this->makeCycle();
+        $this->addOfficer($cycle, 'Prez', 'President', 0);
+
+        $sig = $this->signatories($cycle);
+
+        $this->assertSame('ALP President', $sig['president_title']);
+        $this->assertSame('TEST PREZ', $sig['president']);
+    }
+
+    public function test_the_flag_still_wins_over_a_head_title_match(): void
+    {
+        $cycle = $this->makeCycle();
+        $this->setHeadTitle($cycle, 'Prime Minister');
+        $this->addOfficer($cycle, 'Premier', 'Prime Minister', 0);
+        $this->addOfficer($cycle, 'Flagged', 'Speaker', 1, true);
+
+        $this->assertSame('TEST FLAGGED', $this->signatories($cycle)['president']);
+    }
+
+    public function test_the_shared_resolver_treats_the_prime_minister_as_the_head_officer_for_e_signing_too(): void
+    {
+        $cycle = $this->makeCycle();
+        $this->setHeadTitle($cycle, 'Prime Minister');
+        $pm = $this->addOfficer($cycle, 'Premier', 'Prime Minister', 0);
+
+        $resolver = app(\App\Services\ALP\AlpOfficerResolver::class);
+        $student = \App\Models\Student::find($pm->fresh()->membership->student_id);
+
+        $this->assertSame($pm->id, $resolver->officerFor($cycle->fresh(), 'president')?->id);
+        $this->assertSame(['president'], $resolver->slotsHeldBy($student, $cycle->fresh()));
+    }
+
+    public function test_printed_forms_use_the_program_title_instead_of_alp_president(): void
+    {
+        $cycle = $this->makeCycle();
+        $this->setHeadTitle($cycle, 'Prime Minister');
+        $this->addOfficer($cycle, 'Premier', 'Prime Minister', 0);
+        $pdf = app(AlpPdfService::class);
+
+        foreach (['application', 'adviser_acceptance'] as $type) {
+            $doc = \App\Models\ALP\AlpDocument::where('alp_program_cycle_id', $cycle->id)->where('document_type', $type)->firstOrFail();
+            $html = $pdf->documentHtml($doc->fresh());
+
+            $this->assertStringContainsString('Prime Minister', $html, $type);
+            $this->assertStringContainsString('TEST PREMIER', $html, $type);
+            $this->assertStringNotContainsString('ALP President', $html, $type);
+        }
+    }
+
+    public function test_update_program_saves_the_head_title_and_a_blank_title_resets_to_the_default(): void
+    {
+        $cycle = $this->makeCycle();
+        $user = $this->alpUser();
+
+        $this->actingAs($user)->put(route('alp.program.update', $cycle), ['name' => 'Debate', 'head_officer_title' => '  Prime Minister '])->assertSessionHasNoErrors();
+        $this->assertSame('Prime Minister', $cycle->program->fresh()->head_officer_title);
+
+        $this->actingAs($user)->put(route('alp.program.update', $cycle), ['name' => 'Debate', 'head_officer_title' => '   '])->assertSessionHasNoErrors();
+        $this->assertNull($cycle->program->fresh()->head_officer_title);
+        $this->assertSame('ALP President', $cycle->fresh()->headOfficerTitle());
+    }
+
+    public function test_cycle_page_tells_the_adviser_what_the_forms_will_print(): void
+    {
+        $cycle = $this->makeCycle();
+        $this->setHeadTitle($cycle, 'Prime Minister');
+        $user = $this->alpUser();
+
+        $this->actingAs($user)->get(route('alp.cycles.show', $cycle))
+            ->assertInertia(fn ($page) => $page->where('headOfficer.title', 'Prime Minister')->where('headOfficer.name', null));
+
+        $this->addOfficer($cycle, 'Premier', 'Prime Minister', 0);
+
+        $this->actingAs($user)->get(route('alp.cycles.show', $cycle))
+            ->assertInertia(fn ($page) => $page->where('headOfficer.title', 'Prime Minister')->where('headOfficer.name', 'TEST PREMIER'));
+    }
 }

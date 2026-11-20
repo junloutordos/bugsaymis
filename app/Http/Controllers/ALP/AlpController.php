@@ -16,6 +16,8 @@ use App\Models\Registrar\StudentAcademicStanding;
 use App\Models\Registrar\StudentEnrollment;
 use App\Services\ALP\AlpAccessService;
 use App\Services\ALP\AlpAmsIntegrationService;
+use App\Services\ALP\AlpNameFormatter;
+use App\Services\ALP\AlpOfficerResolver;
 use App\Services\ALP\AlpComplianceService;
 use App\Services\ALP\AlpRichText;
 use App\Services\ALP\AlpFileService;
@@ -184,8 +186,16 @@ class AlpController extends Controller
         $balances = $this->financialSummary($cycle);
         $attendanceSummary = $this->attendanceSummary($cycle);
 
+        $headOfficer = app(AlpOfficerResolver::class)->officerFor($cycle, 'president');
+
         return Inertia::render('CID/ALP/Show', [
             'cycle' => $cycle,
+            // What the printed forms will show for the head officer (a null name prints a blank line).
+            'headOfficer' => [
+                'title' => $cycle->headOfficerTitle(),
+                'name' => AlpNameFormatter::format($headOfficer?->membership?->student?->full_name),
+                'officer_id' => $headOfficer?->id,
+            ],
             'classListProgress' => $classList->progress($cycle),
             'officerSignatureStatus' => app(\App\Services\StudentSignature\OfficerFormSigningService::class)->statusFor($cycle),
             'checklist' => $this->compliance->checklist($cycle),
@@ -223,10 +233,11 @@ class AlpController extends Controller
     {
         $this->access->authorizeManage($request->user(), $cycle);
         $data = $request->validate([
-            'name' => 'required|string|max:255', 'nature' => 'nullable|string|max:5000',
+            'name' => 'required|string|max:255', 'head_officer_title' => 'nullable|string|max:60', 'nature' => 'nullable|string|max:5000',
             'mission' => 'nullable|string|max:5000', 'objectives' => 'nullable|array|max:20',
             'objectives.*' => 'required|string|max:1000',
         ]);
+        $data['head_officer_title'] = trim((string) ($data['head_officer_title'] ?? '')) ?: null;
         $cycle->program->update($data);
         $this->workflow->log($cycle, $request->user(), 'program_updated', $cycle->program);
 

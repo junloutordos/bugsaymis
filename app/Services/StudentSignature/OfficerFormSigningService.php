@@ -122,6 +122,7 @@ class OfficerFormSigningService
                         'form_code' => $form->form_code,
                         'title' => self::TITLES[$this->typeOf($form)] ?? 'ALP form',
                         'program' => $cycle->program?->name,
+                        'head_title' => $cycle->headOfficerTitle(),
                         'status' => $status,
                         'signed_at' => $entry && $entry['valid'] ? $entry['signed_at']->toIso8601String() : null,
                         'can_sign' => $status !== 'signed' && $reason === null,
