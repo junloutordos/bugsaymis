@@ -28,6 +28,7 @@ class AlpPdfService
     public function __construct(
         private DigitalSignatureService $signatureService,
         private \App\Services\StudentSignature\ClassListSigningService $classList,
+        private \App\Services\ALP\AlpOfficerResolver $officerResolver,
     ) {}
 
 
@@ -387,9 +388,8 @@ class AlpPdfService
     {
         $cycle->loadMissing(['officers.membership.student', 'officers.certifier']);
         $officers = $cycle->officers->sortBy('sort_order');
-        $findByPosition = fn (string $needle) => $officers->first(fn ($o) => str_contains(strtolower($o->position), $needle) && ! str_contains(strtolower($o->position), 'vice'));
-        $president = $officers->firstWhere('is_president', true) ?? $findByPosition('president');
-        $treasurer = $findByPosition('treasurer');
+        $president = $this->officerResolver->officerFor($cycle, 'president');
+        $treasurer = $this->officerResolver->officerFor($cycle, 'treasurer');
         $registrarOfficer = $officers->whereNotNull('certified_at')->sortByDesc('certified_at')->first();
         $registrar = $registrarOfficer?->certifier ?? $this->campusRegistrar();
 
