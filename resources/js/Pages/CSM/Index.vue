@@ -8,12 +8,14 @@ import AppFilterBar from '@/Components/AppFilterBar.vue'
 import AppTable from '@/Components/AppTable.vue'
 import AppBadge from '@/Components/AppBadge.vue'
 import EmptyState from '@/Components/EmptyState.vue'
-import { ArrowDownTrayIcon, EyeIcon } from '@heroicons/vue/24/outline'
+import { ArrowDownTrayIcon, EyeIcon, TrashIcon } from '@heroicons/vue/24/outline'
 import SearchInput from '@/Components/SearchInput.vue'
 import AppActionCell from '@/Components/AppActionCell.vue'
 import AppIconButton from '@/Components/AppIconButton.vue'
+import { confirmDelete } from '@/Composables/useConfirm'
 
 const props = defineProps({
+  canDelete:    { type: Boolean, default: false },
   responses:    Object,
   moduleLabels: Object,
   filters:      { type: Object, default: () => ({}) },
@@ -56,6 +58,11 @@ function adjectivalColor(adj) {
     'Poor':         'red',
   }
   return map[adj] ?? 'slate'
+}
+
+async function destroyResponse(r) {
+  if (!(await confirmDelete(`Permanently delete the feedback from ${r.user?.name ?? 'this respondent'}? This cannot be undone.`, { title: 'Delete this feedback?' }))) return
+  router.delete(route('csm.destroy', r.id), { preserveScroll: true })
 }
 
 function fmtDate(d) {
@@ -146,6 +153,7 @@ const moduleOptions = Object.entries(props.moduleLabels).map(([value, label]) =>
           <td class="px-4 py-3">
             <AppActionCell>
               <AppIconButton intent="view" :href="route('csm.show', r.id)" />
+              <AppIconButton v-if="canDelete" intent="delete" @click="destroyResponse(r)" />
             </AppActionCell>
           </td>
         </tr>
@@ -169,6 +177,10 @@ const moduleOptions = Object.entries(props.moduleLabels).map(([value, label]) =>
               <Link :href="route('csm.show', r.id)" class="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-700 text-xs font-medium">
                 <EyeIcon class="h-3.5 w-3.5" /> View
               </Link>
+              <button v-if="canDelete" type="button" @click="destroyResponse(r)"
+                class="inline-flex items-center gap-1 text-red-600 hover:text-red-700 text-xs font-medium">
+                <TrashIcon class="h-3.5 w-3.5" /> Delete
+              </button>
             </div>
           </div>
         </template>

@@ -247,6 +247,7 @@ class CSMFeedbackController extends Controller
         });
 
         return Inertia::render('CSM/Index', [
+            'canDelete'    => Auth::user()->isSuperAdmin(),
             'responses'    => $responses,
             'moduleLabels' => self::MODULE_LABELS,
             'filters'      => $request->only(['module', 'client_type', 'date_from', 'date_to', 'month', 'search']),
@@ -278,12 +279,26 @@ class CSMFeedbackController extends Controller
         $avg = $this->sqdAvg($csmResponse);
 
         return Inertia::render('CSM/Show', [
+            'canDelete'  => Auth::user()->isSuperAdmin(),
             'response'   => $csmResponse,
             'related'    => $related,
             'avgSqd'     => $avg,
             'adjectival' => $this->adjectival($avg),
             'moduleLabel'=> self::MODULE_LABELS[$csmResponse->respondable_type] ?? $csmResponse->respondable_type,
         ]);
+    }
+
+    // ── DELETE (Administrator only, intentionally NOT audit-logged) ─────────────
+
+    public function destroy(CsmResponse $csmResponse)
+    {
+        abort_unless(Auth::user()->isSuperAdmin(), 403);
+
+        // withoutEvents: the global eloquent.deleted listener would otherwise
+        // write an audit_logs row. The source request is left untouched.
+        CsmResponse::withoutEvents(fn () => $csmResponse->delete());
+
+        return redirect()->route('csm.list')->with('success', 'Feedback response deleted.');
     }
 
     // ── EXPORT ────────────────────────────────────────────────────────────────
