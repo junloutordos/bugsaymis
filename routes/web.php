@@ -3451,6 +3451,11 @@ Route::prefix('student-portal')->name('student-portal.')->group(function () {
             Route::post('/signature/verify-pin', [\App\Http\Controllers\StudentPortal\SignatureController::class, 'verifyPin'])->name('signature.verify-pin');
         });
 
+        // My ALP — the student's ALP membership and signing their row of the Official Class List (DSA-29)
+        Route::get('/alp', [\App\Http\Controllers\StudentPortal\AlpController::class, 'index'])->name('alp');
+        Route::post('/alp/memberships/{membership}/sign', [\App\Http\Controllers\StudentPortal\AlpController::class, 'sign'])
+            ->middleware('throttle:student-signature')->whereNumber('membership')->name('alp.sign');
+
         Route::post('/profile/{section}',        [\App\Http\Controllers\StudentPortal\ProfileController::class, 'saveSection'])->name('profile.save')
             ->where('section', 'academic|activities|social|career|residence|health');
 

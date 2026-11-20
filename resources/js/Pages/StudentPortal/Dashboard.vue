@@ -15,6 +15,7 @@ const props = defineProps({
     student:         Object,
     teacher_evaluation: Object,
     admission_slips_pending: { type: Number, default: 0 },
+    alp:             { type: Object, default: () => ({ enlisted: false, needs_signature: 0 }) },
     grade_level:     Number,
     school_year:     String,
     completion:      Array,
@@ -62,6 +63,7 @@ const todo = computed(() => {
     if (c?.holds > 0) items.push({ key: 'clearance', text: `${c.holds} clearance item${c.holds > 1 ? 's' : ''} need action`, href: route('student-portal.clearance') })
     if (profileLeft.value) items.push({ key: 'profile', text: `${profileLeft.value} guidance profile section${profileLeft.value > 1 ? 's' : ''} to submit`, href: route('student-portal.profile') })
     if (medicalLeft.value) items.push({ key: 'medical', text: `${medicalLeft.value} medical record section${medicalLeft.value > 1 ? 's' : ''} to submit`, href: route('student-portal.medical') })
+    if (props.alp?.needs_signature > 0) items.push({ key: 'alp', text: 'Sign your ALP class list', href: route('student-portal.alp') })
     return items
 })
 
@@ -184,6 +186,14 @@ const tileIcon = 'flex h-10 w-10 items-center justify-center rounded-lg bg-indig
                         <span class="mt-3 text-sm font-semibold text-slate-800">Admission Slips</span>
                         <span class="mt-0.5 text-xs" :class="admission_slips_pending ? 'text-amber-600' : 'text-slate-500'">
                             {{ admission_slips_pending ? `${admission_slips_pending} need${admission_slips_pending === 1 ? 's' : ''} a slip` : 'Request and track slips' }}
+                        </span>
+                    </Link>
+
+                    <Link v-if="alp?.enlisted" :href="route('student-portal.alp')" :class="tile">
+                        <span :class="tileIcon"><UserGroupIcon class="h-5 w-5" /></span>
+                        <span class="mt-3 text-sm font-semibold text-slate-800">My ALP</span>
+                        <span class="mt-0.5 text-xs" :class="alp.needs_signature ? 'text-amber-600' : 'text-emerald-600'">
+                            {{ alp.needs_signature ? 'Sign your class list' : 'Class list signed' }}
                         </span>
                     </Link>
 
