@@ -52,6 +52,22 @@ class OfficerFormSigningService
         return ($form instanceof AlpDocument ? 'document:' : 'report:').$form->id;
     }
 
+    /** Resolve the route's `{type}/{id}` pair; anything else is a 404. */
+    public function findForm(string $type, int $id): AlpDocument|AlpReport
+    {
+        return match ($type) {
+            'document' => AlpDocument::findOrFail($id),
+            'report' => AlpReport::findOrFail($id),
+            default => abort(404),
+        };
+    }
+
+    /** True when the student is currently an officer with a slot on this form (the preview gate). */
+    public function listsFor(Student $student, AlpDocument|AlpReport $form): bool
+    {
+        return collect($this->formsFor($student))->contains('key', self::key($form));
+    }
+
     /** @return string[] the officer slots this form has. */
     public function slotsOn(AlpDocument|AlpReport $form): array
     {

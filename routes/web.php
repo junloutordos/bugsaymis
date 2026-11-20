@@ -3483,6 +3483,11 @@ Route::prefix('student-portal')->name('student-portal.')->group(function () {
         Route::get('/alp', [\App\Http\Controllers\StudentPortal\AlpController::class, 'index'])->name('alp');
         Route::post('/alp/memberships/{membership}/sign', [\App\Http\Controllers\StudentPortal\AlpController::class, 'sign'])
             ->middleware('throttle:student-signature')->whereNumber('membership')->name('alp.sign');
+        // ALP President/Treasurer signing the QMS forms where their name has a slot
+        Route::get('/alp/forms/{type}/{id}/preview', [\App\Http\Controllers\StudentPortal\AlpController::class, 'previewForm'])
+            ->whereIn('type', ['document', 'report'])->whereNumber('id')->name('alp.forms.preview');
+        Route::post('/alp/forms/{type}/{id}/sign', [\App\Http\Controllers\StudentPortal\AlpController::class, 'signForm'])
+            ->middleware('throttle:student-signature')->whereNumber('id')->name('alp.forms.sign');
 
         Route::post('/profile/{section}',        [\App\Http\Controllers\StudentPortal\ProfileController::class, 'saveSection'])->name('profile.save')
             ->where('section', 'academic|activities|social|career|residence|health');

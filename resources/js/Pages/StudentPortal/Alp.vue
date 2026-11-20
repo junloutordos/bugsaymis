@@ -10,18 +10,20 @@ import AppModal from '@/Components/AppModal.vue'
 import { notifySuccess } from '@/Composables/useConfirm'
 import {
     UserGroupIcon, CheckCircleIcon, PencilSquareIcon, LockClosedIcon, CalendarDaysIcon, AcademicCapIcon,
+    DocumentTextIcon, EyeIcon, ExclamationTriangleIcon,
 } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
     memberships:   { type: Array, default: () => [] },
     setupComplete: Boolean,
     locked:        Boolean,
+    officerForms:  { type: Array, default: () => [] },
 })
 
 const fmt = (iso) => iso ? new Date(iso).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' }) : '—'
 
 // ── Sign sheet ───────────────────────────────────────────────────────────────
-const target = ref(null)        // the membership being signed
+const target = ref(null)        // what is being signed: { title, program, post, body }
 const pin = ref('')
 const error = ref('')
 const busy = ref(false)
@@ -29,11 +31,24 @@ const inputRef = ref(null)
 const boxes = computed(() => Array.from({ length: 6 }, (_, i) => pin.value[i] ?? ''))
 
 function open(m) {
-    target.value = m
+    target.value = {
+        title: 'Official Class List', program: m.program, lead: 'sign next to your name on the Official Class List of',
+        post: route('student-portal.alp.sign', m.id), body: {}, done: 'Class list signed',
+    }
     pin.value = ''
     error.value = ''
     nextTick(() => inputRef.value?.focus())
 }
+function openForm(f) {
+    target.value = {
+        title: f.title, program: f.program, lead: `sign the ${f.form_code} as ALP ${slotLabel(f.slot)} for`,
+        post: route('student-portal.alp.forms.sign', { type: f.type, id: f.id }), body: { slot: f.slot }, done: `${f.title} signed`,
+    }
+    pin.value = ''
+    error.value = ''
+}
+const slotLabel = (slot) => (slot === 'treasurer' ? 'Treasurer' : 'President')
+const previewUrl = (f) => route('student-portal.alp.forms.preview', { type: f.type, id: f.id })
 function close() { if (!busy.value) target.value = null }
 watch(target, (t) => { if (t) nextTick(() => inputRef.value?.focus()) })
 
@@ -47,10 +62,10 @@ async function confirm() {
     busy.value = true
     error.value = ''
     try {
-        await axios.post(route('student-portal.alp.sign', target.value.id), { pin: pin.value })
-        notifySuccess('Class list signed')
+        await axios.post(target.value.post, { ...target.value.body, pin: pin.value })
+        notifySuccess(target.value.done)
         target.value = null
-        router.reload({ only: ['memberships'] })
+        router.reload({ only: ['memberships', 'officerForms'] })
     } catch (e) {
         const s = e.response?.status
         error.value = s === 429
@@ -121,6 +136,42 @@ async function confirm() {
                 </div>
             </AppCard>
 
+            <!-- Forms the student signs as the ALP President / Treasurer -->
+            <section v-if="officerForms.length" class="space-y-3">
+                <div>
+                    <h2 class="font-heading text-base font-semibold text-indigo-900">Forms for your signature</h2>
+                    <p class="text-xs text-slate-500">As an ALP officer your name is on these forms. Read each one, then sign it.</p>
+                </div>
+                <AppCard v-for="f in officerForms" :key="f.key + f.slot" class="!p-4">
+                    <div class="flex items-start gap-3">
+                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600"><DocumentTextIcon class="h-5 w-5" /></span>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                <p class="text-sm font-semibold text-slate-900">{{ f.title }}</p>
+                                <span class="rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700">As {{ slotLabel(f.slot) }}</span>
+                            </div>
+                            <p class="mt-0.5 text-xs text-slate-500">{{ f.program }} · {{ f.form_code }}</p>
+                            <p v-if="f.status === 'signed'" class="mt-2 flex items-center gap-1.5 text-xs font-medium text-success-700">
+                                <CheckCircleIcon class="h-4 w-4" /> Signed {{ fmt(f.signed_at) }}
+                            </p>
+                            <p v-else-if="f.status === 'stale'" class="mt-2 flex items-center gap-1.5 text-xs font-medium text-warning-700">
+                                <ExclamationTriangleIcon class="h-4 w-4" /> Changed since you signed. Please review and sign again.
+                            </p>
+                            <p v-else class="mt-2 text-xs font-medium text-slate-600">Awaiting your signature</p>
+                            <p v-if="f.blocked_reason" class="mt-1 text-xs font-medium text-warning-700">{{ f.blocked_reason }}</p>
+                            <div class="mt-3 flex flex-wrap gap-2">
+                                <a :href="previewUrl(f)" target="_blank" rel="noopener">
+                                    <AppButton variant="secondary" size="sm"><EyeIcon class="mr-1 h-4 w-4" /> Preview</AppButton>
+                                </a>
+                                <AppButton v-if="f.status !== 'signed'" size="sm" :disabled="!f.can_sign" @click="openForm(f)">
+                                    {{ f.status === 'stale' ? 'Sign again' : 'Sign' }}
+                                </AppButton>
+                            </div>
+                        </div>
+                    </div>
+                </AppCard>
+            </section>
+
             <!-- Empty -->
             <div v-if="!memberships.length" class="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
                 <UserGroupIcon class="mx-auto h-10 w-10 text-slate-300" />
@@ -130,9 +181,9 @@ async function confirm() {
         </div>
 
         <!-- Sign sheet -->
-        <AppModal :show="!!target" title="Sign the class list" size="sm" @close="close">
+        <AppModal :show="!!target" :title="target ? `Sign: ${target.title}` : 'Sign'" size="sm" @close="close">
             <p class="text-sm text-slate-600">
-                Enter your 6-digit signing PIN to sign next to your name on the <strong>Official Class List</strong> of <strong>{{ target?.program }}</strong>.
+                Enter your 6-digit signing PIN to {{ target?.lead }} <strong>{{ target?.program }}</strong>.
             </p>
             <div class="relative my-5" @click="inputRef?.focus()">
                 <input ref="inputRef" :value="pin" inputmode="numeric" autocomplete="off" maxlength="6" type="password" aria-label="6-digit signing PIN"
