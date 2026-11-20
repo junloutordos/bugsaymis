@@ -371,6 +371,45 @@ class AlpController extends Controller
         return response()->json(['sent' => $sent]);
     }
 
+    /** Remind the cycle's President/Treasurer that QMS forms are waiting for their e-signature. */
+    public function remindOfficers(Request $request, AlpProgramCycle $cycle)
+    {
+        $this->access->authorizeManage($request->user(), $cycle);
+
+        $pending = app(\App\Services\StudentSignature\OfficerFormSigningService::class)->pendingByOfficer($cycle);
+        if (! $pending) {
+            return response()->json(['sent' => 0, 'message' => 'No officer has forms waiting for a signature.']);
+        }
+        if (! \Illuminate\Support\Facades\Cache::add('alp-remind-officers:'.$cycle->id, now()->toIso8601String(), now()->addHours(6))) {
+            return response()->json(['message' => 'A reminder was already sent recently. You can send another in a few hours.'], 429);
+        }
+
+        $cycle->loadMissing('program');
+        $program = $cycle->program?->name ?? 'your ALP';
+        $push = app(\App\Services\StudentAttendance\StudentPushService::class);
+        $sent = 0;
+        foreach (\App\Models\Student::whereIn('id', array_keys($pending))->get() as $student) {
+            $sent++;
+            $forms = $pending[$student->id];
+            try {
+                $push->send((int) $student->id, 'Forms waiting for your signature', count($forms).' ALP form'.(count($forms) === 1 ? '' : 's').' of '.$program.' need your e-signature.', ['type' => 'alp_officer_forms']);
+            } catch (\Throwable $e) {
+                logger()->warning('ALP officer-form push reminder failed', ['student_id' => $student->id, 'error' => $e->getMessage()]);
+            }
+            $email = trim((string) $student->student_email);
+            if ($email !== '') {
+                try {
+                    \Illuminate\Support\Facades\Mail::to($email)->send(new \App\Mail\AlpOfficerFormReminderMail($student, $forms, $program));
+                } catch (\Throwable $e) {
+                    logger()->warning('ALP officer-form email reminder failed', ['student_id' => $student->id, 'error' => $e->getMessage()]);
+                }
+            }
+        }
+        $this->workflow->log($cycle, $request->user(), 'officer_signature_reminder', $cycle, ['count' => $sent]);
+
+        return response()->json(['sent' => $sent]);
+    }
+
     public function updateConsent(Request $request, AlpProgramCycle $cycle, AlpMembership $membership)
     {
         $this->access->authorizeManage($request->user(), $cycle);

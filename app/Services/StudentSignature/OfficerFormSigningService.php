@@ -258,6 +258,30 @@ class OfficerFormSigningService
     }
 
     /**
+     * The current President/Treasurer (active members only) who still have forms to sign or re-sign, with those forms.
+     *
+     * @return array<int, array<int, array{title: string, form_code: ?string, slot: string, stale: bool}>> student id => forms
+     */
+    public function pendingByOfficer(AlpProgramCycle $cycle): array
+    {
+        $status = $this->statusFor($cycle);
+        $pending = [];
+        foreach (AlpOfficerResolver::SLOTS as $slot) {
+            $membership = $this->officers->officerFor($cycle, $slot)?->membership;
+            if (! $membership || $membership->status !== 'active') {
+                continue;
+            }
+            foreach ($status['forms'] as $form) {
+                if (in_array($form[$slot], ['awaiting', 'stale'], true)) {
+                    $pending[(int) $membership->student_id][] = ['title' => $form['title'], 'form_code' => $form['form_code'], 'slot' => $slot, 'stale' => $form[$slot] === 'stale'];
+                }
+            }
+        }
+
+        return $pending;
+    }
+
+    /**
      * "document:{id}"|"report:{id}" => [slot => ['image' => ?dataUri, 'signed_at' => Carbon, 'token' => string, 'valid' => bool]]
      * for the cycle's signable forms; the latest signature per slot. One digital_signatures query.
      * Only a valid one (signer is still the current officer AND the form is unchanged) carries an image.

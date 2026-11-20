@@ -77,6 +77,26 @@ const officerPills = (key) => {
   return ['president', 'treasurer'].filter((slot) => f[slot]).map((slot) => ({ slot, text: `${slot === 'president' ? 'President' : 'Treasurer'} ${names[f[slot]]}`, color: colors[f[slot]] }))
 }
 
+const remindingOfficers = ref(false)
+const officersWaiting = computed(() => (props.officerSignatureStatus.forms || []).some((f) => ['president', 'treasurer'].some((slot) => ['awaiting', 'stale'].includes(f[slot]))))
+const remindOfficers = async () => {
+  const { isConfirmed } = await Swal.fire({
+    title: 'Remind the ALP officers?',
+    text: 'The ALP President and Treasurer will get a notification and an email listing the forms that need their e-signature.',
+    icon: 'question', showCancelButton: true, confirmButtonText: 'Send reminder',
+  })
+  if (!isConfirmed) return
+  remindingOfficers.value = true
+  try {
+    const { data } = await axios.post(route('alp.forms.remind-officers', props.cycle.id))
+    Swal.fire({ icon: 'success', title: data.sent ? `Reminder sent to ${data.sent} officer${data.sent === 1 ? '' : 's'}` : 'No officer has forms waiting', timer: 1800, showConfirmButton: false })
+  } catch (err) {
+    showError(err, { fallback: 'Could not send the reminder.' })
+  } finally {
+    remindingOfficers.value = false
+  }
+}
+
 // ── Class list e-signatures (DSA-29): remind members who have not signed yet ───
 const reminding = ref(false)
 const classListPct = computed(() => (props.classListProgress.total ? Math.round((props.classListProgress.signed / props.classListProgress.total) * 100) : 0))
@@ -456,7 +476,8 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
             <p class="text-sm font-semibold text-slate-900">Officer e-signatures</p>
             <p class="text-xs text-slate-500">{{ officerSignatureStatus.summary.signed }} of {{ officerSignatureStatus.summary.total }} signed by the ALP President and Treasurer. These never hold up the adviser's or coordinator's approval.</p>
           </div>
-          <div v-if="officerSignatureStatus.forms.some((f) => officerPills(f.key).some((p) => p.color !== 'green'))" class="flex flex-wrap gap-1.5">
+          <AppButton v-if="abilities.manage && officersWaiting" size="sm" variant="secondary" :loading="remindingOfficers" @click="remindOfficers">Remind officers</AppButton>
+          <div v-if="officerSignatureStatus.forms.some((f) => officerPills(f.key).some((p) => p.color !== 'green'))" class="flex w-full flex-wrap gap-1.5">
             <template v-for="f in officerSignatureStatus.forms" :key="f.key"><template v-for="p in officerPills(f.key)" :key="f.key + p.slot"><AppBadge v-if="p.color !== 'green'" :color="p.color">{{ f.form_code }} · {{ p.text }}</AppBadge></template></template>
           </div>
         </div>
