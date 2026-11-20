@@ -295,4 +295,52 @@ class OfficerFormSigningTest extends TestCase
         $this->assertSame(['document:'.$doc->id], array_keys($map));
         $this->assertSame($pres->id, (int) DigitalSignature::where('verification_token', $map['document:'.$doc->id]['president']['token'])->value('signer_id'));
     }
+
+    public function test_signing_again_after_the_content_flips_back_writes_a_new_valid_signature(): void
+    {
+        $cycle = $this->alpCycle();
+        [$pres] = $this->member($cycle, 'Prez', 'President', true);
+        $doc = $this->doc($cycle, 'constitution');
+        $doc->content = ['a2_active_members' => 'X'];
+        $doc->save();
+        $this->svc->sign($pres, $doc->fresh(), 'president', '123456');       // row 1 (X)
+        $doc->content = ['a2_active_members' => 'Y'];
+        $doc->save();
+        $this->svc->sign($pres, $doc->fresh(), 'president', '123456');       // row 2 (Y)
+        $doc->content = ['a2_active_members' => 'X'];                        // edit undone
+        $doc->save();
+        $this->assertFalse($this->svc->signaturesFor($cycle->fresh())['document:'.$doc->id]['president']['valid']);
+
+        $this->svc->sign($pres, $doc->fresh(), 'president', '123456');
+
+        $this->assertTrue($this->svc->signaturesFor($cycle->fresh())['document:'.$doc->id]['president']['valid']);
+        $this->assertSame(3, DigitalSignature::count());
+    }
+
+    public function test_a_replaced_officers_row_leaves_the_new_officer_awaiting_not_stale(): void
+    {
+        $cycle = $this->alpCycle();
+        [$old, $oldOfficer] = $this->member($cycle, 'Old', 'President', true);
+        [$new] = $this->member($cycle, 'New');
+        $doc = $this->doc($cycle, 'application');
+        $this->svc->sign($old, $doc, 'president', '123456');
+        $oldOfficer->update(['is_president' => false, 'position' => 'Auditor']);
+        AlpOfficer::create(['alp_program_cycle_id' => $cycle->id, 'alp_membership_id' => \App\Models\ALP\AlpMembership::where('student_id', $new->id)->value('id'), 'position' => 'President', 'is_president' => true, 'sort_order' => 0]);
+
+        $row = collect($this->svc->formsFor($new))->firstWhere('key', 'document:'.$doc->id);
+
+        $this->assertSame('awaiting', $row['status']);
+        $this->assertSame('awaiting', collect($this->svc->statusFor($cycle->fresh())['forms'])->firstWhere('key', 'document:'.$doc->id)['president']);
+    }
+
+    public function test_an_inactive_officer_is_not_counted_in_the_coordinator_status(): void
+    {
+        $cycle = $this->alpCycle();
+        $this->member($cycle, 'Gone', 'President', true, 'withdrawn');
+        $this->doc($cycle, 'application');
+
+        $status = $this->svc->statusFor($cycle->fresh());
+
+        $this->assertSame(['signed' => 0, 'total' => 0], $status['summary']);
+    }
 }

@@ -205,12 +205,14 @@ class OfficerFormSigningService
 
     private function validExisting(Student $student, AlpDocument|AlpReport $form, string $slot, string $hash): ?DigitalSignature
     {
-        return DigitalSignature::signedByStudents()
+        $latest = DigitalSignature::signedByStudents()
             ->where('signable_type', $form::class)->where('signable_id', $form->id)
             ->where('signer_id', $student->id)
             ->where('metadata->stage', self::STAGES[$slot])
-            ->where('document_hash', $hash)
             ->orderByDesc('id')->first();
+        // Only the LATEST row counts (the same rule signaturesFor() applies); an older row with a matching hash
+        // (content edited and then reverted) must not stop a fresh signature from being written.
+        return $latest && hash_equals($hash, (string) $latest->document_hash) ? $latest : null;
     }
 
     /**
@@ -224,7 +226,7 @@ class OfficerFormSigningService
         $signatures = $this->signaturesFor($cycle);
         $present = [];
         foreach (AlpOfficerResolver::SLOTS as $slot) {
-            $present[$slot] = $this->officers->officerFor($cycle, $slot) !== null;
+            $present[$slot] = $this->officers->officerFor($cycle, $slot)?->membership?->status === 'active';
         }
 
         $forms = AlpDocument::where('alp_program_cycle_id', $cycle->id)->whereIn('document_type', array_keys(self::DOCUMENT_SLOTS))->orderBy('id')->get()
@@ -318,6 +320,10 @@ class OfficerFormSigningService
         $map = [];
         foreach ($sigs as $sig) { // ascending id: the latest per slot wins
             $slot = array_search($sig->metadata['stage'] ?? null, self::STAGES, true);
+            // A replaced officer's row is history: it never makes the new officer look "changed since you signed".
+            if ($slot === false || ! $currentSigner[$slot] || (int) $currentSigner[$slot]->student_id !== (int) $sig->signer_id) {
+                continue;
+            }
             $key = ($sig->signable_type === AlpDocument::class ? 'document:' : 'report:').$sig->signable_id;
             $form = $byKey->get($key);
             if ($slot === false || ! $form) {
