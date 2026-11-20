@@ -19,11 +19,29 @@
             <td>{{ \App\Services\ALP\AlpNameFormatter::format($member->student->full_name) }}</td>
             <td>{{ $member->student->sex }}</td>
             <td>{{ $member->enrollment?->grade_level }} - {{ $member->enrollment?->section?->sectionname }}</td>
-            <td>&nbsp;</td>
+            @php $ms = ($memberSignatures ?? [])[$member->id] ?? null; @endphp
+            <td>
+                @if($ms && $ms['image'])
+                    <img src="{{ $ms['image'] }}" alt="" style="max-height:22px; max-width:120px;">
+                    <div style="font-size:6pt; color:#475569;">e-signed {{ $ms['signed_at']->format('M j, Y') }}</div>
+                @else
+                    &nbsp;
+                @endif
+            </td>
         </tr>
     @endforeach
     </tbody>
 </table>
+
+@if(!empty($classListFooter))
+<table style="margin-top:6px; width:100%;"><tr>
+    <td style="width:60px; vertical-align:top;"><img src="data:image/svg+xml;base64,{{ $classListFooter['qr'] }}" alt="" style="width:52px; height:52px;"></td>
+    <td style="font-size:8pt; color:#334155; vertical-align:top;">
+        <strong>{{ $classListFooter['signed'] }} of {{ $classListFooter['total'] }} members e-signed.</strong><br>
+        Scan the QR code to verify the signatures: {{ $classListFooter['url'] }}
+    </td>
+</tr></table>
+@endif
 
 @include('alp.forms._signatures', ['rows' => [
     [
