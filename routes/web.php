@@ -3426,7 +3426,7 @@ Route::get('/verify/coa/{token}/document', [\App\Http\Controllers\DocumentVerifi
 
 Route::get('/verify/doc/{type}/{id}', [\App\Http\Controllers\DocumentVerificationController::class, 'showDocument'])
     ->name('document.verify.doc')
-    ->whereIn('type', ['facility', 'vehicle', 'work-request', 'service', 'gatepass', 'leave', 'messengerial', 'alp-cycle', 'alp-class-list', 'alp-officer', 'alp-report', 'alp-activity', 'class-record', 'class-record-quarter'])
+    ->whereIn('type', ['facility', 'vehicle', 'work-request', 'service', 'gatepass', 'leave', 'messengerial', 'alp-cycle', 'alp-document', 'alp-class-list', 'alp-officer', 'alp-report', 'alp-activity', 'class-record', 'class-record-quarter'])
     ->where('id', '[0-9]+');
 
 // ── Student Portal ────────────────────────────────────────────────────────────

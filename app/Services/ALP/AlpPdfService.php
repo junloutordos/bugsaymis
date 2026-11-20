@@ -29,6 +29,7 @@ class AlpPdfService
         private DigitalSignatureService $signatureService,
         private \App\Services\StudentSignature\ClassListSigningService $classList,
         private \App\Services\ALP\AlpOfficerResolver $officerResolver,
+        private \App\Services\StudentSignature\OfficerFormSigningService $officerForms,
     ) {}
 
 
@@ -86,12 +87,43 @@ class AlpPdfService
             'sigFooter' => $this->sigFooter($cycle),
             'formCode' => $this->formCode($document->form_code, $document->version_no, $document->revision_no),
         ];
+        $data += $this->officerSignatureData($document);
         if ($document->document_type === 'class_list') {
             $data['memberSignatures'] = $this->classList->signedMap($cycle);
             $data['classListFooter'] = $this->classListFooter($cycle);
         }
 
         return view($view, $data)->render();
+    }
+
+    /**
+     * The President's/Treasurer's e-signatures on a form (DSA-24/25/26/30/34): the valid ones only, plus a footer with
+     * a QR to the signed verification page. Forms without an officer slot get nothing.
+     *
+     * @return array{officerSignatures: array<string, array{image: ?string, signed_at: mixed}>, officerFooter: ?array}
+     */
+    private function officerSignatureData(AlpDocument|AlpReport $form): array
+    {
+        if (! $this->officerForms->slotsOn($form)) {
+            return ['officerSignatures' => [], 'officerFooter' => null];
+        }
+
+        $entries = $this->officerForms->signaturesFor($form->cycle)[\App\Services\StudentSignature\OfficerFormSigningService::key($form)] ?? [];
+        $valid = array_filter($entries, fn ($e) => $e['valid'] && $e['image']);
+        $signatures = array_map(fn ($e) => ['image' => $e['image'], 'signed_at' => $e['signed_at']], $valid);
+
+        $footer = null;
+        if ($valid) {
+            $url = \Illuminate\Support\Facades\URL::signedRoute('document.verify.doc', [
+                'type' => $form instanceof AlpDocument ? 'alp-document' : 'alp-report', 'id' => $form->id,
+            ]);
+            $footer = [
+                'qr' => base64_encode(\SimpleSoftwareIO\QrCode\Facades\QrCode::format('svg')->size(120)->margin(1)->generate($url)),
+                'url' => $url,
+            ];
+        }
+
+        return ['officerSignatures' => $signatures, 'officerFooter' => $footer];
     }
 
     /** "N of M members e-signed" + a QR to the public verification page; null until at least one student has signed. */
@@ -245,16 +277,22 @@ class AlpPdfService
 
     public function report(AlpReport $report): string
     {
+        // Non-QMS report types (adviser_evaluation, ...) keep the old generic layout on a landscape sheet.
+        return $this->render($this->reportHtml($report), ! isset(self::REPORT_VIEWS[$report->report_type]));
+    }
+
+    /** The report's HTML (before it becomes a PDF). */
+    public function reportHtml(AlpReport $report): string
+    {
         $report->loadMissing($this->cycleRelations('cycle'));
         $report->loadMissing(['preparer:id,name', 'reviewer:id,name']);
         $view = self::REPORT_VIEWS[$report->report_type] ?? null;
 
         if (! $view) {
-            // adviser_evaluation and any other non-QMS report type keep the old generic layout.
-            return $this->render(view('alp.report', ['report' => $report, 'cycle' => $report->cycle])->render(), true);
+            return view('alp.report', ['report' => $report, 'cycle' => $report->cycle])->render();
         }
 
-        return $this->render(view($view, [
+        return view($view, [
             'report' => $report,
             'cycle' => $report->cycle,
             'signatories' => $this->resolveSignatories($report->cycle),
@@ -269,18 +307,7 @@ class AlpPdfService
             'signatureDates' => $this->resolveSignatureDates($report->cycle),
             'sigFooter' => $this->sigFooter($report->cycle),
             'formCode' => $this->formCode($report->form_code, $report->version_no, $report->revision_no),
-        ])->render());
-    }
-
-    public function certificate(AlpMembership $membership): string
-    {
-        $membership->loadMissing(['student', 'cycle.program', 'cycle.schoolYear', 'cycle.adviser', 'cycle.coordinator']);
-        $signatureImages = $this->resolveSignatureImages($membership->cycle);
-        $signatureDates = $this->resolveSignatureDates($membership->cycle);
-        $sigFooter = $this->sigFooter($membership->cycle);
-        $html = view('alp.certificate', compact('membership', 'signatureImages', 'signatureDates', 'sigFooter'))->render();
-
-        return $this->render($html, true);
+        ] + $this->officerSignatureData($report))->render();
     }
 
     /**
