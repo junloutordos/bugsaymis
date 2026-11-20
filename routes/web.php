@@ -44,6 +44,14 @@ Route::post('/csm/survey/{token}', [\App\Http\Controllers\OfficeQrSurveyControll
     ->middleware('throttle:10,1')
     ->name('csm.survey.store');
 
+// ── Outgoing correspondences (SWR-2026-0030) — parent/guardian secure link, public, no auth ──
+Route::prefix('/letter/{token}')->where(['token' => '[A-Za-z0-9]{48}'])->group(function () {
+    Route::get('/',            [\App\Http\Controllers\CorrespondencePublicController::class, 'show'])->middleware('throttle:60,1')->name('correspondence.public.show');
+    Route::post('/verify',     [\App\Http\Controllers\CorrespondencePublicController::class, 'verify'])->middleware('throttle:10,1')->name('correspondence.public.verify');
+    Route::get('/file',        [\App\Http\Controllers\CorrespondencePublicController::class, 'file'])->middleware('throttle:30,1')->name('correspondence.public.file');
+    Route::post('/acknowledge', [\App\Http\Controllers\CorrespondencePublicController::class, 'acknowledge'])->middleware('throttle:10,1')->name('correspondence.public.acknowledge');
+});
+
 // ── GAD Data Dashboard — public, no auth ─────────────────────────────────────
 Route::get('/gad-data', [\App\Http\Controllers\GadDataController::class, 'index'])
     ->name('gad-data');
@@ -1116,6 +1124,26 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
         Route::post('/{document}/routing-slip/annotations', [\App\Http\Controllers\DocumentTrackingController::class, 'encodeSlip'])->name('routing-slip.annotations');
         Route::post('/{document}/resend-unsent-emails', [\App\Http\Controllers\DocumentTrackingController::class, 'resendUnsentEmails'])->name('resend-unsent-emails');
         Route::post('/{document}/office-dispatches/{dispatch}/resend', [\App\Http\Controllers\DocumentTrackingController::class, 'resendOfficeDispatch'])->name('office-dispatch.resend')->whereNumber('dispatch');
+    });
+
+    // ── Outgoing correspondences to parents/guardians (SWR-2026-0030) ─────────────────
+    Route::prefix('/correspondences')->name('correspondences.')->group(function () {
+        $C = \App\Http\Controllers\CorrespondenceController::class;
+        Route::get('/',        [$C, 'index'])->middleware('permission:rmu.correspondences.create|rmu.correspondences.view|rmu.correspondences.send')->name('index');
+        Route::get('/create',  [$C, 'create'])->middleware('permission:rmu.correspondences.create')->name('create');
+        Route::post('/',       [$C, 'store'])->middleware('permission:rmu.correspondences.create')->name('store');
+        Route::get('/students/search', [$C, 'searchStudents'])->middleware('permission:rmu.correspondences.create')->name('students.search');
+        Route::get('/{correspondence}',        [$C, 'show'])->whereNumber('correspondence')->middleware('permission:rmu.correspondences.create|rmu.correspondences.view|rmu.correspondences.send')->name('show');
+        Route::get('/{correspondence}/file',   [$C, 'file'])->whereNumber('correspondence')->middleware('permission:rmu.correspondences.create|rmu.correspondences.view|rmu.correspondences.send')->name('file');
+        Route::get('/{correspondence}/edit',   [$C, 'edit'])->whereNumber('correspondence')->middleware('permission:rmu.correspondences.create')->name('edit');
+        Route::put('/{correspondence}',        [$C, 'update'])->whereNumber('correspondence')->middleware('permission:rmu.correspondences.create')->name('update');
+        Route::post('/{correspondence}/withdraw', [$C, 'withdraw'])->whereNumber('correspondence')->middleware('permission:rmu.correspondences.create')->name('withdraw');
+        Route::middleware('permission:rmu.correspondences.send')->group(function () use ($C) {
+            Route::post('/{correspondence}/return',  [$C, 'returnToRequester'])->whereNumber('correspondence')->name('return');
+            Route::post('/{correspondence}/release', [$C, 'release'])->whereNumber('correspondence')->name('release');
+            Route::post('/{correspondence}/recipients/{recipient}/resend', [$C, 'resend'])->whereNumber(['correspondence', 'recipient'])->name('recipients.resend');
+            Route::post('/{correspondence}/recipients/{recipient}/revoke', [$C, 'revoke'])->whereNumber(['correspondence', 'recipient'])->name('recipients.revoke');
+        });
     });
 
     // Messengerial CRUD routes (any authenticated user may create; controller enforces edit/delete rules)

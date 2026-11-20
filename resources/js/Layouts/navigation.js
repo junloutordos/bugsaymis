@@ -1133,6 +1133,13 @@ export const menuItems = [
         icon: ClipboardDocumentListIcon,
         permissions: ["messengerial.view"],
       },
+      {
+        label: "Letters to Parents",
+        routeName: "correspondences.index",
+        href: route("correspondences.index"),
+        icon: ClipboardDocumentListIcon,
+        permissions: ["rmu.correspondences.create", "rmu.correspondences.view", "rmu.correspondences.send"],
+      },
     ],
   },
   {
