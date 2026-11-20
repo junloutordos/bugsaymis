@@ -187,6 +187,7 @@ class AlpController extends Controller
         return Inertia::render('CID/ALP/Show', [
             'cycle' => $cycle,
             'classListProgress' => $classList->progress($cycle),
+            'officerSignatureStatus' => app(\App\Services\StudentSignature\OfficerFormSigningService::class)->statusFor($cycle),
             'checklist' => $this->compliance->checklist($cycle),
             'yearEndDeficiencies' => $this->compliance->yearEndDeficiencies($cycle),
             'financialSummary' => $balances,

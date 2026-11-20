@@ -214,6 +214,50 @@ class OfficerFormSigningService
     }
 
     /**
+     * What the coordinator sees: per form and slot `signed` | `awaiting` | `stale`, or null when the form has no such
+     * slot or the cycle has no current officer for it; plus how many officer signatures are in.
+     *
+     * @return array{forms: array<int, array<string, mixed>>, summary: array{signed: int, total: int}}
+     */
+    public function statusFor(AlpProgramCycle $cycle): array
+    {
+        $signatures = $this->signaturesFor($cycle);
+        $present = [];
+        foreach (AlpOfficerResolver::SLOTS as $slot) {
+            $present[$slot] = $this->officers->officerFor($cycle, $slot) !== null;
+        }
+
+        $forms = AlpDocument::where('alp_program_cycle_id', $cycle->id)->whereIn('document_type', array_keys(self::DOCUMENT_SLOTS))->orderBy('id')->get()
+            ->concat(AlpReport::where('alp_program_cycle_id', $cycle->id)->whereIn('report_type', array_keys(self::REPORT_SLOTS))->orderBy('id')->get());
+
+        $rows = [];
+        $signed = $total = 0;
+        foreach ($forms as $form) {
+            $row = [
+                'key' => self::key($form),
+                'type' => $form instanceof AlpDocument ? 'document' : 'report',
+                'id' => $form->id,
+                'form_code' => $form->form_code,
+                'title' => self::TITLES[$this->typeOf($form)] ?? 'ALP form',
+                'president' => null,
+                'treasurer' => null,
+            ];
+            foreach ($this->slotsOn($form) as $slot) {
+                if (! $present[$slot]) {
+                    continue;
+                }
+                $entry = $signatures[self::key($form)][$slot] ?? null;
+                $row[$slot] = $entry === null ? 'awaiting' : ($entry['valid'] ? 'signed' : 'stale');
+                $total++;
+                $signed += $row[$slot] === 'signed' ? 1 : 0;
+            }
+            $rows[] = $row;
+        }
+
+        return ['forms' => $rows, 'summary' => ['signed' => $signed, 'total' => $total]];
+    }
+
+    /**
      * "document:{id}"|"report:{id}" => [slot => ['image' => ?dataUri, 'signed_at' => Carbon, 'token' => string, 'valid' => bool]]
      * for the cycle's signable forms; the latest signature per slot. One digital_signatures query.
      * Only a valid one (signer is still the current officer AND the form is unchanged) carries an image.
