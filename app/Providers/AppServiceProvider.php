@@ -249,6 +249,10 @@ class AppServiceProvider extends ServiceProvider
         // sign in together, so the old 20/min locked students out. Google verifies the account.
         RateLimiter::for('google-oauth', fn (Request $request) => Limit::perMinute(600)->by($request->ip()));
 
+        // Student Portal signature actions: keyed by the signed-in student, never by IP — students share the campus NAT.
+        RateLimiter::for('student-signature', fn (Request $request) => Limit::perMinute(12)->by('student-signature|'.($request->session()->get('student_pisaysystemID') ?: $request->ip())));
+        RateLimiter::for('student-signature-lock', fn (Request $request) => Limit::perMinute(30)->by('student-signature-lock|'.$request->ip()));
+
         RateLimiter::for('student-attendance-scan', function (Request $request) {
             $deviceToken = $request->cookie(\App\Http\Middleware\EnsureStudentAttendanceDevice::COOKIE, 'unpaired');
 
