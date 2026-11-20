@@ -161,6 +161,21 @@ class StudentSignatureCredentialService
         return (bool) ($stamp && Carbon::parse($stamp)->gt(now()->subMinutes(self::PROOF_MINUTES)));
     }
 
+    /**
+     * Proof that is fresh AND newer than the lock. A proof given before the owner locked signing (e.g. on a
+     * hijacked session) is under 10 minutes old but must not be able to undo that lock.
+     */
+    public function hasProofSinceLock(Student $student, Request $request): bool
+    {
+        if (! $this->hasFreshProof($student, $request)) {
+            return false;
+        }
+        $lockedAt = StudentSignatureCredential::where('student_id', $student->id)->value('locked_at');
+
+        return $lockedAt === null
+            || Carbon::parse($request->session()->get(self::SESSION_PROOF))->gt(Carbon::parse($lockedAt));
+    }
+
     /** Signed "This wasn't me" link from the change notice (7 days). Route: student-portal.signature.lock. */
     public function lockUrl(Student $student): string
     {

@@ -140,8 +140,9 @@ class SignatureController extends Controller
     {
         $this->denyImpersonation();
         $student = $this->student();
-        if ($blocked = $this->proofRequired($request, $student)) {
-            return $blocked;
+        // The proof must postdate the lock: an older one cannot undo "This wasn't me".
+        if (! $this->creds->hasProofSinceLock($student, $request)) {
+            return response()->json(['proof_required' => 'email', 'message' => 'Enter the code we email you to continue.'], 409);
         }
         if ($this->creds->isLocked($student)) {
             $this->creds->unlock($student);

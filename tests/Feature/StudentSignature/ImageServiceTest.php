@@ -158,4 +158,40 @@ class ImageServiceTest extends TestCase
         $this->assertNotNull(StudentSignatureImage::find($image->id));
         Storage::disk('s3')->assertExists($image->s3_key);
     }
+
+    public function test_a_photo_of_a_signature_on_grey_paper_becomes_transparent_ink(): void
+    {
+        // Classroom-lit paper reads ~195-215, not pure white; ink is dark.
+        $img = imagecreatetruecolor(400, 200);
+        for ($x = 0; $x < 400; $x++) {
+            for ($y = 0; $y < 200; $y++) {
+                $v = random_int(195, 215);
+                imagesetpixel($img, $x, $y, imagecolorallocate($img, $v, $v, $v - 6));
+            }
+        }
+        $ink = imagecolorallocate($img, 25, 25, 60);
+        imagesetthickness($img, 4);
+        imageline($img, 40, 150, 160, 50, $ink);
+        imageline($img, 160, 50, 270, 140, $ink);
+        imageline($img, 270, 140, 370, 60, $ink);
+
+        $image = $this->svc->store($this->makeSigStudent(), $this->dataUriFromGd($img), 'uploaded');
+
+        $stored = imagecreatefromstring(Storage::disk('s3')->get($image->s3_key));
+        $this->assertGreaterThanOrEqual(120, (imagecolorat($stored, 0, 0) >> 24) & 0x7F, 'grey paper must become transparent');
+    }
+
+    public function test_a_dark_image_is_still_rejected_as_a_photo(): void
+    {
+        $img = imagecreatetruecolor(300, 150);
+        for ($x = 0; $x < 300; $x++) {
+            for ($y = 0; $y < 150; $y++) {
+                $v = random_int(40, 90);
+                imagesetpixel($img, $x, $y, imagecolorallocate($img, $v, $v, $v));
+            }
+        }
+
+        $this->expectException(ValidationException::class);
+        $this->svc->store($this->makeSigStudent(), $this->dataUriFromGd($img), 'uploaded');
+    }
 }

@@ -134,6 +134,7 @@ class SignatureControllerTest extends TestCase
     {
         $student = $this->makeSigStudent();
         app(StudentSignatureCredentialService::class)->lock($student);
+        $this->travel(2)->seconds(); // a proof must postdate the lock
 
         $this->as($student)->postJson(route('student-portal.signature.unlock'))->assertStatus(409);
         $this->assertTrue(app(StudentSignatureCredentialService::class)->isLocked($student));
@@ -228,5 +229,27 @@ class SignatureControllerTest extends TestCase
         $this->as($a)->postJson(route('student-portal.signature.verify-pin'), ['pin' => '000000'])->assertStatus(429);
 
         $this->as($b)->postJson(route('student-portal.signature.verify-pin'), ['pin' => '000000'])->assertOk();
+    }
+
+    public function test_a_proof_given_before_the_lock_cannot_unlock(): void
+    {
+        $student = $this->makeSigStudent();
+        $svc = app(StudentSignatureCredentialService::class);
+
+        // A proof is given at T0 (e.g. a code seen on a hijacked session) ...
+        $oldProof = now()->toIso8601String();
+        $this->travel(3)->minutes();
+        // ... the real student then locks signing at T0+3 ("This wasn't me") ...
+        $svc->lock($student);
+        $this->travel(2)->minutes();
+
+        // ... the old proof is still under 10 minutes old, but it predates the lock.
+        $this->withSession(['student_pisaysystemID' => $student->pisaysystemID, StudentSignatureCredentialService::SESSION_PROOF => $oldProof])
+            ->postJson(route('student-portal.signature.unlock'))->assertStatus(409);
+        $this->assertTrue($svc->isLocked($student));
+
+        // A proof given after the lock does unlock.
+        $this->as($student, true)->postJson(route('student-portal.signature.unlock'))->assertOk();
+        $this->assertFalse($svc->isLocked($student));
     }
 }

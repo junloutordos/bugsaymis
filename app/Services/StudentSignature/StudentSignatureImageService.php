@@ -20,8 +20,10 @@ class StudentSignatureImageService
     private const MIN_PX = 60;
     private const MAX_PX = 4000;
     private const WORK_PX = 1000;       // decoded images are scaled down to this before pixel scans
-    private const PAPER_WHITE = 235;    // all channels >= this on an opaque upload = paper, made transparent
-    private const NOISE_RATIO = 0.6;    // more opaque pixels than this after clean-up = a photo, not a signature
+    private const PAPER_CAP = 225;      // paper threshold never goes above this (pure-white scans)
+    private const PAPER_MARGIN = 30;    // pixels within this much of the paper brightness are paper
+    private const MIN_PAPER = 110;      // a darker image has no paper to remove: it is a photo
+    private const NOISE_RATIO = 0.4;    // more opaque pixels than this after clean-up = a photo, not a signature
     private const MIN_INK_PIXELS = 40;
     private const MIN_INK_WIDTH = 12;
 
@@ -139,11 +141,33 @@ class StudentSignatureImageService
 
         $work = $src;
         if (! $hasAlpha) {
+            // Paper is rarely pure white in a photo or scan: estimate its brightness (85th percentile of
+            // luminance, since paper dominates a signature image) and treat pixels near it as paper.
+            $hist = array_fill(0, 256, 0);
+            for ($y = 0; $y < $h; $y++) {
+                for ($x = 0; $x < $w; $x++) {
+                    $rgba = imagecolorat($src, $x, $y);
+                    $hist[(int) ((((($rgba >> 16) & 0xFF) * 299) + ((($rgba >> 8) & 0xFF) * 587) + (($rgba & 0xFF) * 114)) / 1000)]++;
+                }
+            }
+            $seen = 0;
+            $paper = 255;
+            foreach ($hist as $lum => $n) {
+                $seen += $n;
+                if ($seen >= 0.85 * $w * $h) {
+                    $paper = $lum;
+                    break;
+                }
+            }
+            if ($paper < self::MIN_PAPER) {
+                $this->fail('That image looks like a photo. Please redraw your signature or upload a cleaner image.');
+            }
+            $threshold = min(self::PAPER_CAP, $paper - self::PAPER_MARGIN);
+
             $work = imagecreatetruecolor($w, $h);
             imagesavealpha($work, true);
             imagealphablending($work, false);
-            $clear = imagecolorallocatealpha($work, 0, 0, 0, 127);
-            imagefill($work, 0, 0, $clear);
+            imagefill($work, 0, 0, imagecolorallocatealpha($work, 0, 0, 0, 127));
             $opaque = 0;
             for ($y = 0; $y < $h; $y++) {
                 for ($x = 0; $x < $w; $x++) {
@@ -151,8 +175,8 @@ class StudentSignatureImageService
                     $r = ($rgba >> 16) & 0xFF;
                     $g = ($rgba >> 8) & 0xFF;
                     $b = $rgba & 0xFF;
-                    if ($r >= self::PAPER_WHITE && $g >= self::PAPER_WHITE && $b >= self::PAPER_WHITE) {
-                        continue;
+                    if ((int) (($r * 299 + $g * 587 + $b * 114) / 1000) >= $threshold) {
+                        continue; // paper
                     }
                     imagesetpixel($work, $x, $y, imagecolorallocatealpha($work, $r, $g, $b, 0));
                     $opaque++;

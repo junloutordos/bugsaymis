@@ -320,7 +320,7 @@ async function savePin() {
                     </div>
 
                     <div v-else>
-                        <p class="mb-2 text-xs text-slate-500">Upload a PNG image of your signature, under 1 MB. A transparent background looks best; a clear photo of your signature on white paper also works.</p>
+                        <p class="mb-2 text-xs text-slate-500">Upload a PNG image of your signature, under 1 MB. A transparent background looks best; a clear scan or screenshot of your signature on white paper also works.</p>
                         <input ref="fileInputRef" type="file" accept="image/png"
                                class="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-sm file:text-indigo-700 hover:file:bg-indigo-100"
                                @change="onFileChange" />
