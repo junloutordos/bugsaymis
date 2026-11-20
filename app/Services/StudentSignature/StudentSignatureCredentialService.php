@@ -30,6 +30,7 @@ class StudentSignatureCredentialService
         'signature.image_removed' => 'Signature image removed',
         'signature.locked' => 'Signing locked',
         'signature.unlocked' => 'Signing unlocked',
+        'alp.class_list_signed' => 'Signed the ALP class list',
     ];
 
     /** Actions that change the credentials themselves (stamp "last changed"). */

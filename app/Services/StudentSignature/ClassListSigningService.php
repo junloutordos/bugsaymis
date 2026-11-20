@@ -1,0 +1,155 @@
+<?php
+
+namespace App\Services\StudentSignature;
+
+use App\Models\ALP\AlpMembership;
+use App\Models\ALP\AlpProgramCycle;
+use App\Models\DigitalSignature;
+use App\Models\Student;
+use App\Models\StudentSignatureImage;
+use App\Services\ALP\AlpNameFormatter;
+use App\Services\DigitalSignatureService;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * A student signs their own row of the ALP Official Class List (PSHS-00-F-DSA-29).
+ * One DigitalSignature per membership, recorded with signer_type = Student; the form later shows the
+ * signature image the student had AT SIGNING TIME (metadata.image_id), never their current one.
+ */
+class ClassListSigningService
+{
+    public const STAGE = 'class_list_member';
+    public const FORM = 'PSHS-00-F-DSA-29-Ver02-Rev0';
+
+    public function __construct(
+        private readonly DigitalSignatureService $signatures,
+        private readonly StudentSignatureImageService $images,
+        private readonly StudentSignatureCredentialService $creds,
+    ) {}
+
+    /** Canonical JSON of what the student is signing (sorted keys), hashed by signAsStudent(). */
+    public function canonicalContent(AlpMembership $m): string
+    {
+        $m->loadMissing(['student', 'cycle.program', 'cycle.schoolYear', 'enrollment.section']);
+        $payload = [
+            'form' => self::FORM,
+            'cycle_id' => $m->alp_program_cycle_id,
+            'program' => $m->cycle?->program?->name,
+            'school_year' => $m->cycle?->schoolYear?->name,
+            'student_id' => $m->student_id,
+            'name' => AlpNameFormatter::format($m->student?->full_name),
+            'grade_section' => trim(($m->enrollment?->grade_level ?? '').' - '.($m->enrollment?->section?->sectionname ?? ''), ' -'),
+            'joined_at' => $m->joined_at?->toDateString(),
+        ];
+        ksort($payload);
+
+        return json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    }
+
+    public function contentHash(AlpMembership $m): string
+    {
+        return hash('sha256', $this->canonicalContent($m));
+    }
+
+    /** Signing is only for the student's own, active membership, with a saved signature and PIN. */
+    public function assertCanSign(Student $student, AlpMembership $m): void
+    {
+        abort_unless((int) $m->student_id === (int) $student->id, 403);
+
+        if ($m->status !== 'active') {
+            throw ValidationException::withMessages(['status' => 'You can only sign while you are an active member of this ALP.']);
+        }
+        if (! $this->images->current($student)) {
+            throw ValidationException::withMessages(['signature' => 'Set up your signature first.']);
+        }
+        if (! $this->creds->hasPin($student)) {
+            throw ValidationException::withMessages(['signature' => 'Set your signing PIN first.']);
+        }
+    }
+
+    /** Idempotent: a membership already signed by this student returns its signature without asking for the PIN. */
+    public function sign(Student $student, AlpMembership $m, string $pin): DigitalSignature
+    {
+        abort_unless((int) $m->student_id === (int) $student->id, 403);
+
+        if ($existing = $this->existing($student, $m)) {
+            return $existing;
+        }
+
+        $this->assertCanSign($student, $m);
+
+        if (! $this->creds->verifyPin($student, $pin)) {
+            throw ValidationException::withMessages([
+                'pin' => $this->creds->isLocked($student)
+                    ? 'Your digital signing is locked. Unlock it in your signature settings first.'
+                    : 'The signing PIN is incorrect.',
+            ]);
+        }
+
+        $sig = $this->signatures->signAsStudent(
+            $student,
+            AlpMembership::class,
+            $m->id,
+            'Official Class List ('.self::FORM.')',
+            $this->canonicalContent($m),
+            ['stage' => self::STAGE, 'cycle_id' => $m->alp_program_cycle_id, 'image_id' => $this->images->current($student)->id],
+        );
+        $this->creds->recordEvent($student, 'alp.class_list_signed', ['cycle_id' => $m->alp_program_cycle_id]);
+
+        return $sig;
+    }
+
+    public function existing(Student $student, AlpMembership $m): ?DigitalSignature
+    {
+        return DigitalSignature::signedByStudents()
+            ->where('signable_type', AlpMembership::class)
+            ->where('signable_id', $m->id)
+            ->where('signer_id', $student->id)
+            ->where('metadata->stage', self::STAGE)
+            ->orderByDesc('id')
+            ->first();
+    }
+
+    /**
+     * membership id => ['image' => data URI of the image used when signing, 'signed_at' => Carbon, 'token' => verification token]
+     * for every ACTIVE member who signed. One signature query for the whole cycle.
+     *
+     * @return array<int, array{image: ?string, signed_at: \Carbon\Carbon, token: string}>
+     */
+    public function signedMap(AlpProgramCycle $cycle): array
+    {
+        $sigs = $this->signatureRows($cycle)->get();
+        $imageIds = $sigs->map(fn ($s) => $s->metadata['image_id'] ?? null)->filter()->unique()->all();
+        $imageRows = $imageIds ? StudentSignatureImage::whereIn('id', $imageIds)->get()->keyBy('id') : collect();
+
+        $map = [];
+        foreach ($sigs->sortBy('id') as $sig) { // the latest signature per membership wins
+            $image = $imageRows->get($sig->metadata['image_id'] ?? 0);
+            $map[(int) $sig->signable_id] = [
+                'image' => $this->images->dataUri($image),
+                'signed_at' => $sig->signed_at,
+                'token' => $sig->verification_token,
+            ];
+        }
+
+        return $map;
+    }
+
+    /** @return array{signed:int,total:int,unsigned_membership_ids:int[]} */
+    public function progress(AlpProgramCycle $cycle): array
+    {
+        $activeIds = $cycle->memberships()->where('status', 'active')->orderBy('id')->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $signedIds = $this->signatureRows($cycle)->pluck('signable_id')->map(fn ($id) => (int) $id)->unique()->all();
+        $unsigned = array_values(array_diff($activeIds, $signedIds));
+
+        return ['signed' => count($activeIds) - count($unsigned), 'total' => count($activeIds), 'unsigned_membership_ids' => $unsigned];
+    }
+
+    private function signatureRows(AlpProgramCycle $cycle)
+    {
+        return DigitalSignature::signedByStudents()
+            ->where('signable_type', AlpMembership::class)
+            ->whereIn('signable_id', $cycle->memberships()->where('status', 'active')->select('id'))
+            ->where('metadata->stage', self::STAGE);
+    }
+}
