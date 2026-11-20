@@ -99,6 +99,45 @@ class ClassListSigningService
         return $sig;
     }
 
+    /**
+     * Everything the "My ALP" screens (web and AtlasGo) need: the student's active memberships with their signing
+     * state, whether signature + PIN are set up, and whether signing is locked.
+     *
+     * @return array{memberships: array<int, array<string, mixed>>, setupComplete: bool, locked: bool}
+     */
+    public function overview(Student $student): array
+    {
+        $setupComplete = $this->images->current($student) !== null && $this->creds->hasPin($student);
+        $locked = $this->creds->isLocked($student);
+
+        $memberships = AlpMembership::where('student_id', $student->id)->where('status', 'active')
+            ->with(['cycle.program', 'cycle.adviser', 'cycle.schoolYear'])->orderByDesc('id')->get()
+            ->map(function (AlpMembership $m) use ($student, $setupComplete, $locked) {
+                $sig = $this->existing($student, $m);
+                $reason = match (true) {
+                    $sig !== null => null,
+                    ! $setupComplete => 'Set up your signature and PIN first.',
+                    $locked => 'Your signing is locked. Unlock it in your signature settings.',
+                    default => null,
+                };
+
+                return [
+                    'id' => $m->id,
+                    'program' => $m->cycle?->program?->name,
+                    'cycle_status' => $m->cycle?->status,
+                    'school_year' => $m->cycle?->schoolYear?->name,
+                    'adviser' => AlpNameFormatter::format($m->cycle?->adviser?->name, $m->cycle?->adviser),
+                    'joined_at' => $m->joined_at?->toDateString(),
+                    'signed' => $sig !== null,
+                    'signed_at' => $sig?->signed_at?->toIso8601String(),
+                    'can_sign' => $sig === null && $reason === null,
+                    'blocked_reason' => $reason,
+                ];
+            })->values()->all();
+
+        return ['memberships' => $memberships, 'setupComplete' => $setupComplete, 'locked' => $locked];
+    }
+
     public function existing(Student $student, AlpMembership $m): ?DigitalSignature
     {
         return DigitalSignature::signedByStudents()

@@ -251,6 +251,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Student Portal signature actions: keyed by the signed-in student, never by IP — students share the campus NAT.
         RateLimiter::for('student-signature', fn (Request $request) => Limit::perMinute(12)->by('student-signature|'.($request->session()->get('student_pisaysystemID') ?: $request->ip())));
+        RateLimiter::for('student-signature-api', fn (Request $request) => Limit::perMinute(12)->by('student-signature-api|'.($request->user()?->getAuthIdentifier() ?: $request->ip())));
         RateLimiter::for('student-signature-lock', fn (Request $request) => Limit::perMinute(30)->by('student-signature-lock|'.$request->ip()));
 
         RateLimiter::for('student-attendance-scan', function (Request $request) {
