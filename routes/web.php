@@ -3409,6 +3409,10 @@ Route::prefix('student-portal')->name('student-portal.')->group(function () {
     Route::get('/auth/google', [\App\Http\Controllers\StudentPortal\AuthController::class, 'redirectToGoogle'])->middleware('throttle:google-oauth')->name('auth.google');
     Route::post('/logout', [\App\Http\Controllers\StudentPortal\AuthController::class, 'logout'])->name('logout');
 
+    // "This wasn't me" link from the signature-change notice: signed + expiring, works signed out.
+    Route::get('/signature/lock/{student}', [\App\Http\Controllers\StudentPortal\SignatureController::class, 'lockViaLink'])
+        ->middleware(['signed', 'throttle:10,1'])->whereNumber('student')->name('signature.lock');
+
     // Requires Google auth (session has google_email) but not yet linked
     Route::get('/link',  [\App\Http\Controllers\StudentPortal\AuthController::class, 'showLink'])->name('link');
     Route::post('/link', [\App\Http\Controllers\StudentPortal\AuthController::class, 'submitLink'])->name('link.submit');

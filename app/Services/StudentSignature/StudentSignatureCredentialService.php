@@ -2,11 +2,18 @@
 
 namespace App\Services\StudentSignature;
 
+use App\Mail\StudentSignatureChangedMail;
+use App\Mail\StudentSignatureProofCodeMail;
 use App\Models\Student;
 use App\Models\StudentSignatureCredential;
 use App\Models\StudentSignatureEvent;
+use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -27,6 +34,10 @@ class StudentSignatureCredentialService
 
     /** Actions that change the credentials themselves (stamp "last changed"). */
     private const CHANGES = ['signature.pin_set', 'signature.pin_changed', 'signature.image_replaced', 'signature.image_removed'];
+
+    public const SESSION_PROOF = 'student_sigcred_proof_at';
+    public const PROOF_MINUTES = 10;
+    private const CODE_TRIES = 5;
 
     public function credentials(Student $student): StudentSignatureCredential
     {
@@ -95,6 +106,67 @@ class StudentSignatureCredentialService
         $this->recordEvent($student, 'signature.unlocked');
     }
 
+    /** Email a one-time code (10 minutes, single use, at most one send per minute) to the school address only. */
+    public function sendEmailCode(Student $student): void
+    {
+        $email = trim((string) $student->student_email);
+        if ($email === '') {
+            throw ValidationException::withMessages(['code' => 'No school email is on record. Please see the Registrar.']);
+        }
+
+        $throttle = 'student-sigcred-send:'.$student->id;
+        if (RateLimiter::tooManyAttempts($throttle, 1)) {
+            throw ValidationException::withMessages(['code' => 'A code was just sent. Wait a minute before asking for another.']);
+        }
+        RateLimiter::hit($throttle, 60);
+
+        $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        Cache::put('student-sigcred.code.'.$student->id, ['hash' => Hash::make($code), 'tries' => 0], now()->addMinutes(self::PROOF_MINUTES));
+
+        Mail::to($email)->send(new StudentSignatureProofCodeMail($student, $code));
+    }
+
+    public function verifyEmailCode(Student $student, string $code, Request $request): bool
+    {
+        $key = 'student-sigcred.code.'.$student->id;
+        $entry = Cache::get($key);
+        if (! $entry) {
+            return false;
+        }
+        $entry['tries']++;
+        if ($entry['tries'] > self::CODE_TRIES) {
+            Cache::forget($key);
+
+            return false;
+        }
+        if (! Hash::check($code, $entry['hash'])) {
+            Cache::put($key, $entry, now()->addMinutes(self::PROOF_MINUTES));
+            if ($entry['tries'] >= self::CODE_TRIES) {
+                Cache::forget($key); // the fifth miss ends it
+            }
+
+            return false;
+        }
+
+        Cache::forget($key);
+        $request->session()->put(self::SESSION_PROOF, now()->toIso8601String());
+
+        return true;
+    }
+
+    public function hasFreshProof(Student $student, Request $request): bool
+    {
+        $stamp = $request->session()->get(self::SESSION_PROOF);
+
+        return (bool) ($stamp && Carbon::parse($stamp)->gt(now()->subMinutes(self::PROOF_MINUTES)));
+    }
+
+    /** Signed "This wasn't me" link from the change notice (7 days). Route: student-portal.signature.lock. */
+    public function lockUrl(Student $student): string
+    {
+        return URL::temporarySignedRoute('student-portal.signature.lock', now()->addDays(7), ['student' => $student->id]);
+    }
+
     public function recordEvent(Student $student, string $action, array $meta = []): void
     {
         StudentSignatureEvent::create([
@@ -107,6 +179,29 @@ class StudentSignatureCredentialService
 
         if (in_array($action, self::CHANGES, true)) {
             $this->credentials($student)->update(['credentials_changed_at' => now()]);
+        }
+
+        $this->notify($student, $action);
+    }
+
+    /** Tell the student by email; never blocks the change itself. Carries no PIN or code. */
+    private function notify(Student $student, string $action): void
+    {
+        $email = trim((string) $student->student_email);
+        if ($email === '' || ! isset(self::LABELS[$action])) {
+            return;
+        }
+        try {
+            $isLock = in_array($action, ['signature.locked', 'signature.unlocked'], true);
+            Mail::to($email)->send(new StudentSignatureChangedMail(
+                $student,
+                self::LABELS[$action],
+                $isLock ? null : $this->lockUrl($student),
+                now()->timezone('Asia/Manila')->format('M j, Y · g:i A'),
+                request()->ip(),
+            ));
+        } catch (\Throwable $e) {
+            logger()->error('Student signature notice failed', ['student_id' => $student->id, 'error' => $e->getMessage()]);
         }
     }
 
