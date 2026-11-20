@@ -93,4 +93,16 @@ class StudentAlpApiTest extends TestCase
         $this->withHeaders($this->auth($student))->postJson("/api/mobile/student/alp/memberships/{$mine->id}/sign", ['pin' => 'passkey'])
             ->assertStatus(422)->assertJsonValidationErrors('pin');
     }
+
+    public function test_page_loads_are_not_part_of_the_signing_throttle(): void
+    {
+        $student = $this->readyStudent();
+        $this->alpMember($this->alpCycle(), $student);
+        $headers = $this->auth($student);
+
+        for ($i = 0; $i < 20; $i++) {
+            $this->withHeaders($headers)->getJson('/api/mobile/student/alp')->assertOk();
+            $this->withHeaders($headers)->getJson('/api/mobile/student/signature')->assertOk();
+        }
+    }
 }

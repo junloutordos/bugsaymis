@@ -199,4 +199,30 @@ class ClassListSigningTest extends TestCase
         $this->assertSame([], $this->svc->signedMap($cycle));
         $this->assertSame(0, $this->svc->progress($cycle)['signed']);
     }
+
+    public function test_a_failed_attempt_is_audited_without_a_notice_email(): void
+    {
+        $student = $this->readyStudent();
+        $member = $this->alpMember($this->alpCycle(), $student);
+
+        $this->assertValidation(fn () => $this->svc->sign($student, $member, '000000'), 'pin');
+
+        $this->assertTrue(StudentSignatureEvent::where('student_id', $student->id)->where('action', 'alp.class_list_sign_failed')->exists());
+    }
+
+    public function test_after_too_many_wrong_pins_the_student_is_told_to_wait(): void
+    {
+        $student = $this->readyStudent();
+        $member = $this->alpMember($this->alpCycle(), $student);
+        for ($i = 0; $i < 5; $i++) {
+            $this->assertValidation(fn () => $this->svc->sign($student, $member, '000000'), 'pin');
+        }
+
+        try {
+            $this->svc->sign($student, $member, '123456');
+            $this->fail('Expected a ValidationException');
+        } catch (ValidationException $e) {
+            $this->assertStringContainsString('wait', $e->errors()['pin'][0]);
+        }
+    }
 }

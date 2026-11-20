@@ -157,6 +157,16 @@ class DocumentVerificationController extends Controller
             ]);
         }
 
+        // A STUDENT's signature (ALP class list): student ids and user ids overlap, so ->signer (the employee relation)
+        // must never be read here. Send the scanner to the class-list page instead.
+        if ($record->isStudentSigned()) {
+            $cycleId = (int) ($record->metadata['cycle_id'] ?? 0);
+
+            return $cycleId
+                ? redirect(\Illuminate\Support\Facades\URL::signedRoute('document.verify.doc', ['type' => 'alp-class-list', 'id' => $cycleId]))
+                : Inertia::render('Verify/Show', ['valid' => false, 'record' => null, 'signerSignatureUri' => null]);
+        }
+
         $signerSignatureUri = $this->svc->getSignatureDataUri($record->signer);
 
         // Every signature on the same document (the scanned one included), so one QR
@@ -373,6 +383,9 @@ class DocumentVerificationController extends Controller
     public function showDocument(string $type, int $id)
     {
         if ($type === 'alp-class-list') {
+            // Lists minors' names: the printed QR carries a signed URL, so the (sequential) id alone reads nothing.
+            abort_unless(request()->hasValidSignature(), 403);
+
             return $this->showClassList($id);
         }
 
@@ -442,7 +455,8 @@ class DocumentVerificationController extends Controller
             ->where('signable_type', \App\Models\ALP\AlpMembership::class)
             ->whereIn('signable_id', $membershipIds)
             ->where('metadata->stage', \App\Services\StudentSignature\ClassListSigningService::STAGE)
-            ->orderBy('signed_at')->get();
+            ->orderBy('signed_at')->get()
+            ->sortByDesc('id')->unique('signable_id')->sortBy('signed_at')->values(); // latest per member
         $members = \App\Models\ALP\AlpMembership::with('student')->whereIn('id', $signatures->pluck('signable_id'))->get()->keyBy('id');
 
         $entries = $signatures->map(function (DigitalSignature $sig) use ($members) {

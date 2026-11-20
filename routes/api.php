@@ -134,8 +134,10 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
 
             // E-signature setup + ALP class-list signing. Distinct limiter name (not a bare throttle:N,M: those key by user id
             // only and would share one bucket with every other unprefixed throttle in this group).
+            // Page loads (status / My ALP) stay outside the limiter: one setup session makes a dozen calls.
+            Route::get('/signature', [StudentSignatureApiController::class, 'status'])->name('signature.status');
+            Route::get('/alp', [StudentAlpApiController::class, 'index'])->name('alp.index');
             Route::middleware('throttle:student-signature-api')->group(function () {
-                Route::get('/signature', [StudentSignatureApiController::class, 'status'])->name('signature.status');
                 Route::post('/signature', [StudentSignatureApiController::class, 'saveSignature'])->name('signature.save');
                 Route::delete('/signature', [StudentSignatureApiController::class, 'removeSignature'])->name('signature.remove');
                 Route::post('/signature/pin', [StudentSignatureApiController::class, 'setPin'])->name('signature.pin');
@@ -143,7 +145,6 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
                 Route::post('/signature/code/verify', [StudentSignatureApiController::class, 'verifyCode'])->name('signature.code.verify');
                 Route::post('/signature/unlock', [StudentSignatureApiController::class, 'unlock'])->name('signature.unlock');
                 Route::post('/signature/verify-pin', [StudentSignatureApiController::class, 'verifyPin'])->name('signature.verify-pin');
-                Route::get('/alp', [StudentAlpApiController::class, 'index'])->name('alp.index');
                 Route::post('/alp/memberships/{membership}/sign', [StudentAlpApiController::class, 'sign'])->whereNumber('membership')->name('alp.sign');
             });
 

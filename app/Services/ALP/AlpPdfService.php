@@ -100,7 +100,7 @@ class AlpPdfService
         if ($progress['signed'] === 0) {
             return null;
         }
-        $url = route('document.verify.doc', ['type' => 'alp-class-list', 'id' => $cycle->id]);
+        $url = \Illuminate\Support\Facades\URL::signedRoute('document.verify.doc', ['type' => 'alp-class-list', 'id' => $cycle->id]);
 
         return [
             'qr' => base64_encode(\SimpleSoftwareIO\QrCode\Facades\QrCode::format('svg')->size(120)->margin(1)->generate($url)),

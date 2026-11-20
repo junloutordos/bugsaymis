@@ -76,6 +76,12 @@ class StudentSignatureCredentialService
         return true;
     }
 
+    /** Five wrong PINs in the last 15 minutes: even the correct PIN is refused until the window passes. */
+    public function pinAttemptsExhausted(Student $student): bool
+    {
+        return RateLimiter::tooManyAttempts('student-signature-pin:'.$student->id, 5);
+    }
+
     /** Current PIN, only when one exists. Shares the signing lockout (5 attempts / 15 minutes). */
     public function assertCurrentPin(Student $student, ?string $pin): void
     {

@@ -9,6 +9,7 @@ use App\Models\Student;
 use App\Models\StudentSignatureImage;
 use App\Services\ALP\AlpNameFormatter;
 use App\Services\DigitalSignatureService;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -78,7 +79,12 @@ class ClassListSigningService
 
         $this->assertCanSign($student, $m);
 
+        if ($this->creds->pinAttemptsExhausted($student)) {
+            $this->creds->recordEvent($student, 'alp.class_list_sign_failed', ['cycle_id' => $m->alp_program_cycle_id, 'reason' => 'too_many_attempts']);
+            throw ValidationException::withMessages(['pin' => 'Too many wrong PINs. Please wait about 15 minutes and try again.']);
+        }
         if (! $this->creds->verifyPin($student, $pin)) {
+            $this->creds->recordEvent($student, 'alp.class_list_sign_failed', ['cycle_id' => $m->alp_program_cycle_id, 'reason' => $this->creds->isLocked($student) ? 'locked' : 'wrong_pin']);
             throw ValidationException::withMessages([
                 'pin' => $this->creds->isLocked($student)
                     ? 'Your digital signing is locked. Unlock it in your signature settings first.'
@@ -86,17 +92,23 @@ class ClassListSigningService
             ]);
         }
 
-        $sig = $this->signatures->signAsStudent(
-            $student,
-            AlpMembership::class,
-            $m->id,
-            'Official Class List ('.self::FORM.')',
-            $this->canonicalContent($m),
-            ['stage' => self::STAGE, 'cycle_id' => $m->alp_program_cycle_id, 'image_id' => $this->images->current($student)->id],
-        );
-        $this->creds->recordEvent($student, 'alp.class_list_signed', ['cycle_id' => $m->alp_program_cycle_id]);
+        // Serialise double taps / two devices: the second caller finds the first one's signature and returns it.
+        return Cache::lock('alp-class-list-sign:'.$m->id, 10)->block(5, function () use ($student, $m) {
+            if ($existing = $this->existing($student, $m)) {
+                return $existing;
+            }
+            $sig = $this->signatures->signAsStudent(
+                $student,
+                AlpMembership::class,
+                $m->id,
+                'Official Class List ('.self::FORM.')',
+                $this->canonicalContent($m),
+                ['stage' => self::STAGE, 'cycle_id' => $m->alp_program_cycle_id, 'image_id' => $this->images->current($student)->id],
+            );
+            $this->creds->recordEvent($student, 'alp.class_list_signed', ['cycle_id' => $m->alp_program_cycle_id]);
 
-        return $sig;
+            return $sig;
+        });
     }
 
     /**

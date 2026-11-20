@@ -127,6 +127,7 @@ class ClassListSignatureRenderTest extends TestCase
 
         $this->assertStringContainsString('1 of 2 members e-signed', $html);
         $this->assertStringContainsString('alp-class-list', $html);
+        $this->assertStringContainsString('signature=', $html); // the QR link is signed
     }
 
     public function test_the_class_list_still_renders_as_a_pdf(): void
