@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\ALP\AlpActivity;
 use App\Models\ALP\AlpOfficer;
 use App\Models\ALP\AlpProgramCycle;
+use App\Models\ALP\AlpDocument;
 use App\Models\ALP\AlpReport;
 use App\Models\DigitalSignature;
 use App\Models\FacilityRequest;
@@ -161,9 +162,14 @@ class DocumentVerificationController extends Controller
         // must never be read here. Send the scanner to the class-list page instead.
         if ($record->isStudentSigned()) {
             $cycleId = (int) ($record->metadata['cycle_id'] ?? 0);
+            $target = match ($record->signable_type) {
+                AlpDocument::class => ['alp-document', (int) $record->signable_id],  // President/Treasurer signing a QMS form
+                AlpReport::class => ['alp-report', (int) $record->signable_id],
+                default => ['alp-class-list', $cycleId],
+            };
 
-            return $cycleId
-                ? redirect(\Illuminate\Support\Facades\URL::signedRoute('document.verify.doc', ['type' => 'alp-class-list', 'id' => $cycleId]))
+            return $target[1]
+                ? redirect(\Illuminate\Support\Facades\URL::signedRoute('document.verify.doc', ['type' => $target[0], 'id' => $target[1]]))
                 : Inertia::render('Verify/Show', ['valid' => false, 'record' => null, 'signerSignatureUri' => null]);
         }
 
@@ -409,12 +415,13 @@ class DocumentVerificationController extends Controller
             }
         }
 
-        // Load all digital signatures for this document
-        $signatures = DigitalSignature::where('signable_type', $config['signable_type'])
-            ->where('signable_id', $id)
-            ->with('signer:id,name,position,badge_id,electronic_signature')
-            ->orderBy('signed_at')
-            ->get();
+        // Load all digital signatures for this document. A STUDENT's signature (ALP officer on a QMS form) is never read
+        // through ->signer (the employee relation; student ids overlap user ids) and, because it names a minor, is only
+        // shown on the signed URL the printed QR carries.
+        $all = DigitalSignature::where('signable_type', $config['signable_type'])->where('signable_id', $id)->orderBy('signed_at')->get();
+        $studentRows = $all->filter(fn (DigitalSignature $s) => $s->isStudentSigned());
+        abort_if($studentRows->isNotEmpty() && ! request()->hasValidSignature(), 403);
+        $signatures = $all->reject(fn (DigitalSignature $s) => $s->isStudentSigned())->load('signer:id,name,position,badge_id,electronic_signature');
 
         $entries = $signatures->map(function (DigitalSignature $sig) {
             $valid  = $this->svc->verify($sig->verification_token) !== null;
@@ -434,12 +441,56 @@ class DocumentVerificationController extends Controller
             ];
         });
 
+        if ($studentRows->isNotEmpty() && isset($doc)) {
+            $entries = $entries->concat($this->officerFormEntries($studentRows, $doc))->values();
+        }
+
         return view('documents.verify', [
             'documentLabel' => $config['label'],
             'documentTitle' => $documentTitle,
             'documentMeta'  => $documentMeta,
             'entries'       => $entries,
         ]);
+    }
+
+    /**
+     * The ALP President's/Treasurer's e-signatures on a QMS form: the latest per slot. Valid only while the seal checks
+     * out, the signer is still that cycle's officer, and the form is unchanged since. Name/date/validity only — no
+     * image, grade/section or photo.
+     */
+    private function officerFormEntries($studentRows, AlpDocument|AlpReport $form)
+    {
+        $cycle = AlpProgramCycle::find($form->alp_program_cycle_id);
+        $currentHash = app(\App\Services\StudentSignature\FormContentSnapshot::class)->hash($form);
+        $resolver = app(\App\Services\ALP\AlpOfficerResolver::class);
+        $students = \App\Models\Student::whereIn('id', $studentRows->pluck('signer_id'))->get()->keyBy('id');
+        $labels = ['president' => 'ALP President', 'treasurer' => 'ALP Treasurer'];
+
+        return $studentRows->sortByDesc('id')->unique(fn ($s) => $s->metadata['slot'] ?? $s->metadata['stage'] ?? '')->sortBy('signed_at')->map(function (DigitalSignature $sig) use ($cycle, $currentHash, $resolver, $students, $labels) {
+            $slot = $sig->metadata['slot'] ?? null;
+            $student = $students->get((int) $sig->signer_id);
+            $membership = $cycle && in_array($slot, \App\Services\ALP\AlpOfficerResolver::SLOTS, true) ? $resolver->officerFor($cycle, $slot)?->membership : null;
+            $isCurrent = $membership && $membership->status === 'active' && (int) $membership->student_id === (int) $sig->signer_id;
+            $unchanged = hash_equals($currentHash, (string) $sig->document_hash);
+            $sealOk = $this->svc->verify($sig->verification_token) !== null;
+            $note = match (true) {
+                ! $isCurrent => 'No longer the '.($labels[$slot] ?? 'ALP officer'),
+                ! $unchanged => 'Content changed since signing',
+                default => null,
+            };
+
+            return [
+                'stage'              => $labels[$slot] ?? 'ALP Officer',
+                'signer'             => \App\Services\ALP\AlpNameFormatter::format($student?->full_name) ?? '—',
+                'position'           => trim(($sig->metadata['position'] ?? 'ALP officer').($note ? ' · '.$note : '')),
+                'badge_id'           => null,
+                'signed_at'          => DigitalSignatureService::formatSignedAt($sig->signed_at),
+                'valid'              => $sealOk && $note === null,
+                'signature_uri'      => null,
+                'verification_token' => $sig->verification_token,
+                'metadata'           => [],
+            ];
+        })->values();
     }
 
     /**
@@ -491,6 +542,7 @@ class DocumentVerificationController extends Controller
         'messengerial' => ['class' => MessengerialRequest::class, 'signable_type' => MessengerialRequest::class,'label' => 'Messengerial Request', 'title_field' => 'purpose'],
         'alp-cycle'    => ['class' => AlpProgramCycle::class,     'signable_type' => AlpProgramCycle::class,    'label' => 'ALP Accreditation',    'title_field' => null],
         'alp-officer'  => ['class' => AlpOfficer::class,          'signable_type' => AlpOfficer::class,         'label' => 'ALP Officer Certification', 'title_field' => 'position'],
+        'alp-document' => ['class' => AlpDocument::class,         'signable_type' => AlpDocument::class,        'label' => 'ALP Form',             'title_field' => 'document_type'],
         'alp-report'   => ['class' => AlpReport::class,           'signable_type' => AlpReport::class,          'label' => 'ALP Report',           'title_field' => 'report_type'],
         'alp-activity' => ['class' => AlpActivity::class,         'signable_type' => AlpActivity::class,        'label' => 'ALP Activity',         'title_field' => 'title'],
         'class-record-quarter' => ['class' => \App\Models\ClassRecord\ClassRecordQuarterApproval::class, 'signable_type' => \App\Models\ClassRecord\ClassRecordQuarterApproval::class, 'label' => 'Class Record Quarter', 'title_field' => null],
