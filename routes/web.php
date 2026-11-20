@@ -711,6 +711,9 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
     Route::get('/csm/list/{csmResponse}', [\App\Http\Controllers\CSMFeedbackController::class, 'show'])
         ->middleware('permission:csm.view')
         ->name('csm.show');
+    Route::delete('/csm/list/{csmResponse}', [\App\Http\Controllers\CSMFeedbackController::class, 'destroy'])
+        ->middleware('permission:csm.view')
+        ->name('csm.destroy');
     Route::get('/csm/export',    [\App\Http\Controllers\CSMFeedbackController::class, 'export'])
         ->middleware('permission:csm.view')
         ->name('csm.export');

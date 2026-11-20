@@ -5,9 +5,11 @@ import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppCard from '@/Components/AppCard.vue'
 import AppBadge from '@/Components/AppBadge.vue'
 import AppIconButton from '@/Components/AppIconButton.vue'
-import { ArrowLeftIcon } from '@heroicons/vue/24/outline'
+import { ArrowLeftIcon, TrashIcon } from '@heroicons/vue/24/outline'
+import { confirmDelete } from '@/Composables/useConfirm'
 
 const props = defineProps({
+  canDelete:   { type: Boolean, default: false },
   response:    Object,
   related:     { type: Object, default: null },
   avgSqd:      { type: Number, default: null },
@@ -60,6 +62,11 @@ const cc1Labels = {
 const cc2Labels = { 1: '1. Easy to see', 2: '2. Somewhat easy to see', 3: '3. Difficult to see', 4: '4. Not visible at all', 5: '5. N/A' }
 const cc3Labels = { 1: '1. Helped very much', 2: '2. Somewhat helped', 3: '3. Did not help', 4: '4. N/A' }
 
+async function destroyResponse() {
+  if (!(await confirmDelete('This permanently removes this feedback response. It cannot be undone.', { title: 'Delete this feedback?' }))) return
+  router.delete(route('csm.destroy', props.response.id))
+}
+
 function fmtDate(d) {
   if (!d) return '—'
   return new Date(d).toLocaleDateString('en-PH', { month: 'long', day: 'numeric', year: 'numeric' })
@@ -89,6 +96,10 @@ const serviceAvailed = computed(() => {
         <AppBadge class="ml-auto !px-3 !py-1 !text-sm" :color="adjectivalBadgeColor(adjectival)">
           {{ adjectival }} · {{ avgSqd?.toFixed(2) ?? '—' }} / 5
         </AppBadge>
+        <button v-if="canDelete" type="button" @click="destroyResponse"
+          class="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50">
+          <TrashIcon class="h-4 w-4" /> Delete
+        </button>
       </div>
 
       <!-- Related request -->

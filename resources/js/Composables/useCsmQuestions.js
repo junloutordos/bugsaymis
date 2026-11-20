@@ -1,6 +1,8 @@
 // Shared CSC-compliant Client Satisfaction Measurement (CSM) question data.
 // Used by both the transactional CsmForm.vue (module-triggered) and the
 // anonymous PublicOfficeSurvey.vue (QR-code-triggered, per office/unit).
+import Swal from 'sweetalert2'
+
 export function useCsmQuestions() {
   const clientTypes = [
     { value: 'citizen', label: 'Citizen' },
@@ -61,7 +63,36 @@ export function useCsmQuestions() {
     { idx: 8, key: 'sqd8', label: 'I got what I needed from the government office, or (if denied) denial of request was sufficiently explained to me.' },
   ]
 
+  const ratingNames = { 1: 'Strongly Disagree', 2: 'Disagree', 3: 'Neither Agree nor Disagree' }
+
+  // One neutral confirmation at Submit when any SQD answer is 1–3 (N/A = 6 is ignored).
+  // Resolves true to continue submitting, false to go back and review.
+  const confirmLowRatings = async (form) => {
+    const low = sqdItems.filter(i => [1, 2, 3].includes(form[i.key]))
+    if (!low.length) return true
+
+    const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    const rows = low.map(i =>
+      `<li style="margin-bottom:6px"><b>${i.key.toUpperCase()}</b> — ${esc(ratingNames[form[i.key]])} (${form[i.key]})</li>`
+    ).join('')
+
+    const res = await Swal.fire({
+      icon: 'question',
+      title: 'Please confirm your ratings',
+      html: `<p style="margin-bottom:8px">On this scale, <b>1 is the lowest</b> (Strongly Disagree) and <b>5 is the highest</b> (Strongly Agree).</p>
+             <p style="margin-bottom:6px">You rated these items 1 to 3:</p>
+             <ul style="text-align:left;font-size:0.875rem;list-style:disc;padding-left:1.5rem">${rows}</ul>
+             <p style="margin-top:10px">Is this what you meant?</p>`,
+      showCancelButton: true,
+      confirmButtonText: 'Yes, submit as is',
+      cancelButtonText: 'Go back and review',
+      reverseButtons: true,
+    })
+    return res.isConfirmed
+  }
+
   return {
+    confirmLowRatings,
     clientTypes,
     generalServiceOptions,
     cc1Options,

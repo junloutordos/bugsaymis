@@ -131,6 +131,7 @@
           <div class="space-y-2">
             <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wide border-b border-slate-100 pb-1">Service Quality Dimension (SQD)</h3>
             <p class="text-xs text-slate-500">For SQD 0–8, please check the column that best corresponds to your answer.</p>
+            <p class="text-xs font-medium text-slate-600">Scale: <b>1 = lowest</b> (Strongly Disagree) &nbsp;·&nbsp; <b>5 = highest</b> (Strongly Agree)</p>
 
             <div class="overflow-x-auto">
               <table class="w-full text-xs border-collapse">
@@ -210,7 +211,7 @@ const sqdError   = ref('')
 
 // ── Shared question data ────────────────────────────────────────────────────
 
-const { clientTypes, cc1Options, cc2Options, cc3Options, sqdColumns, sqdItems } = useCsmQuestions()
+const { confirmLowRatings, clientTypes, cc1Options, cc2Options, cc3Options, sqdColumns, sqdItems } = useCsmQuestions()
 
 // Module-triggered flow keeps its original 3 service options (not the
 // generalized office-wide list used by the public QR survey).
@@ -274,6 +275,8 @@ const submit = async () => {
     await Swal.fire('Required', 'Please check at least one service availed.', 'warning')
     return
   }
+
+  if (!(await confirmLowRatings(form))) return
 
   submitting.value = true
 

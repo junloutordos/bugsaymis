@@ -140,6 +140,7 @@
           <div class="space-y-2">
             <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wide border-b border-slate-100 pb-1">Service Quality Dimension (SQD)</h3>
             <p class="text-xs text-slate-500">For SQD 0–8, please tap the answer that best corresponds to your experience.</p>
+            <p class="text-xs font-medium text-slate-600">Scale: <b>1 = lowest</b> (Strongly Disagree) &nbsp;·&nbsp; <b>5 = highest</b> (Strongly Agree)</p>
 
             <div class="space-y-4">
               <div v-for="item in sqdItems" :key="item.key" class="border border-slate-100 rounded-lg p-3">
@@ -196,7 +197,7 @@ const props = defineProps({
   office: { type: Object, required: true }, // { id, name, token }
 })
 
-const { clientTypes, generalServiceOptions, cc1Options, cc2Options, cc3Options, sqdColumns, sqdItems } = useCsmQuestions()
+const { confirmLowRatings, clientTypes, generalServiceOptions, cc1Options, cc2Options, cc3Options, sqdColumns, sqdItems } = useCsmQuestions()
 
 const submitting = ref(false)
 const sqdError = ref('')
@@ -230,6 +231,8 @@ const submit = async () => {
     await Swal.fire('Required', 'Please check at least one service availed.', 'warning')
     return
   }
+
+  if (!(await confirmLowRatings(form))) return
 
   submitting.value = true
 
