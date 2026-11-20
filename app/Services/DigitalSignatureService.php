@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Models\DigitalSignature;
+use App\Models\Student;
+use App\Models\StudentSignatureCredential;
 use App\Models\User;
 use Aws\Kms\KmsClient;
 use Illuminate\Support\Facades\Hash;
@@ -235,6 +237,46 @@ class DigitalSignatureService
             'signable_type'      => $signableType,
             'signable_id'        => $signableId,
             'signer_id'          => $signer->id,
+            'document_hash'      => $documentHash,
+            'signature'          => $signature,
+            'signature_type'     => $signatureType,
+            'verification_token' => $token,
+            'document_title'     => $documentTitle,
+            'metadata'           => $metadata,
+            'signed_at'          => now(),
+        ]);
+    }
+
+    /**
+     * A STUDENT signs a document (ALP class list). Same sealing as sign() — KMS when configured, HMAC otherwise,
+     * message = hash|token|signer id — but recorded with signer_type = Student, because student ids and user ids
+     * are different number spaces. Employee signing (sign / signHistorical) is untouched.
+     */
+    public function signAsStudent(
+        Student $student,
+        string $signableType,
+        int $signableId,
+        string $documentTitle,
+        string $contentToHash,
+        array $metadata = []
+    ): DigitalSignature {
+        if (StudentSignatureCredential::where('student_id', $student->id)->whereNotNull('locked_at')->exists()) {
+            throw ValidationException::withMessages(['pin' => 'Your digital signing is locked. Unlock it in the Student Portal → Digital Signature first.']);
+        }
+
+        $token        = (string) Str::uuid();
+        $documentHash = hash('sha256', $contentToHash);
+        $message      = $documentHash . '|' . $token . '|' . $student->id;
+
+        [$signature, $signatureType] = $this->kmsAvailable()
+            ? $this->kmsSign($message)
+            : [$this->hmacSign($message), 'hmac'];
+
+        return DigitalSignature::create([
+            'signable_type'      => $signableType,
+            'signable_id'        => $signableId,
+            'signer_id'          => $student->id,
+            'signer_type'        => Student::class,
             'document_hash'      => $documentHash,
             'signature'          => $signature,
             'signature_type'     => $signatureType,
