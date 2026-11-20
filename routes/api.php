@@ -137,6 +137,7 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
             // Page loads (status / My ALP) stay outside the limiter: one setup session makes a dozen calls.
             Route::get('/signature', [StudentSignatureApiController::class, 'status'])->name('signature.status');
             Route::get('/alp', [StudentAlpApiController::class, 'index'])->name('alp.index');
+            Route::get('/alp/forms/{type}/{id}/preview', [StudentAlpApiController::class, 'previewForm'])->whereIn('type', ['document', 'report'])->whereNumber('id')->name('alp.forms.preview');
             Route::middleware('throttle:student-signature-api')->group(function () {
                 Route::post('/signature', [StudentSignatureApiController::class, 'saveSignature'])->name('signature.save');
                 Route::delete('/signature', [StudentSignatureApiController::class, 'removeSignature'])->name('signature.remove');
@@ -146,6 +147,7 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
                 Route::post('/signature/unlock', [StudentSignatureApiController::class, 'unlock'])->name('signature.unlock');
                 Route::post('/signature/verify-pin', [StudentSignatureApiController::class, 'verifyPin'])->name('signature.verify-pin');
                 Route::post('/alp/memberships/{membership}/sign', [StudentAlpApiController::class, 'sign'])->whereNumber('membership')->name('alp.sign');
+                Route::post('/alp/forms/{type}/{id}/sign', [StudentAlpApiController::class, 'signForm'])->whereNumber('id')->name('alp.forms.sign');
             });
 
             // Student-portal features for the AtlasGo app — mirrors the

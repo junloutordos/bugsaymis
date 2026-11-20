@@ -30,6 +30,7 @@ const { showError } = useErrorHandler()
 const props = defineProps({
   cycle: Object, checklist: Array, yearEndDeficiencies: Array,
   classListProgress: { type: Object, default: () => ({ signed: 0, total: 0, unsigned_membership_ids: [] }) },
+  officerSignatureStatus: { type: Object, default: () => ({ forms: [], summary: { signed: 0, total: 0 } }) },
   financialSummary: Object, attendanceSummary: Array, abilities: Object,
   hasPin: Boolean, integrationLinks: Array, riskChecklistItems: Array,
   letterSectionLimit: { type: Number, default: 400 }, letterSectionFields: { type: Object, default: () => ({}) }, richFields: { type: Object, default: () => ({}) }, fieldOrder: { type: Object, default: () => ({}) }, fieldMeta: { type: Object, default: () => ({}) }, radioFields: { type: Object, default: () => ({}) },
@@ -65,6 +66,36 @@ const money = (value) => Number(value || 0).toLocaleString('en-PH', { style: 'cu
 const date = (value) => value ? new Date(`${String(value).slice(0, 10)}T00:00:00`).toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' }) : '—'
 const statusColor = (status) => ({ accredited: 'green', approved: 'green', completed: 'green', certified: 'green', received: 'green', submitted: 'amber', pending: 'amber', pending_coordinator: 'amber', reviewed: 'blue', recommended: 'indigo', returned: 'red', declined: 'red' }[status] || 'slate')
 const postAction = (url, data = {}) => router.post(url, data, { preserveScroll: true })
+
+// ── Officer e-signatures (President/Treasurer on DSA-24/25/26/30/34) ────────────
+const officerStatusByForm = computed(() => Object.fromEntries((props.officerSignatureStatus.forms || []).map((f) => [f.key, f])))
+const officerPills = (key) => {
+  const f = officerStatusByForm.value[key]
+  if (!f) return []
+  const names = { signed: 'signed', awaiting: 'awaiting', stale: 'changed' }
+  const colors = { signed: 'green', awaiting: 'slate', stale: 'amber' }
+  return ['president', 'treasurer'].filter((slot) => f[slot]).map((slot) => ({ slot, text: `${slot === 'president' ? 'President' : 'Treasurer'} ${names[f[slot]]}`, color: colors[f[slot]] }))
+}
+
+const remindingOfficers = ref(false)
+const officersWaiting = computed(() => (props.officerSignatureStatus.forms || []).some((f) => ['president', 'treasurer'].some((slot) => ['awaiting', 'stale'].includes(f[slot]))))
+const remindOfficers = async () => {
+  const { isConfirmed } = await Swal.fire({
+    title: 'Remind the ALP officers?',
+    text: 'The ALP President and Treasurer will get a notification and an email listing the forms that need their e-signature.',
+    icon: 'question', showCancelButton: true, confirmButtonText: 'Send reminder',
+  })
+  if (!isConfirmed) return
+  remindingOfficers.value = true
+  try {
+    const { data } = await axios.post(route('alp.forms.remind-officers', props.cycle.id))
+    Swal.fire({ icon: 'success', title: data.sent ? `Reminder sent to ${data.sent} officer${data.sent === 1 ? '' : 's'}` : 'No officer has forms waiting', timer: 1800, showConfirmButton: false })
+  } catch (err) {
+    showError(err, { fallback: 'Could not send the reminder.' })
+  } finally {
+    remindingOfficers.value = false
+  }
+}
 
 // ── Class list e-signatures (DSA-29): remind members who have not signed yet ───
 const reminding = ref(false)
@@ -440,11 +471,24 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
       </template>
 
       <template v-else-if="activeTab === 'forms'">
+        <div v-if="officerSignatureStatus.summary.total" class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
+          <div>
+            <p class="text-sm font-semibold text-slate-900">Officer e-signatures</p>
+            <p class="text-xs text-slate-500">{{ officerSignatureStatus.summary.signed }} of {{ officerSignatureStatus.summary.total }} signed by the ALP President and Treasurer. These never hold up the adviser's or coordinator's approval.</p>
+          </div>
+          <AppButton v-if="abilities.manage && officersWaiting" size="sm" variant="secondary" :loading="remindingOfficers" @click="remindOfficers">Remind officers</AppButton>
+          <div v-if="officerSignatureStatus.forms.some((f) => officerPills(f.key).some((p) => p.color !== 'green'))" class="flex w-full flex-wrap gap-1.5">
+            <template v-for="f in officerSignatureStatus.forms" :key="f.key"><template v-for="p in officerPills(f.key)" :key="f.key + p.slot"><AppBadge v-if="p.color !== 'green'" :color="p.color">{{ f.form_code }} · {{ p.text }}</AppBadge></template></template>
+          </div>
+        </div>
         <div v-if="cycle.documents.length" class="grid gap-5 xl:grid-cols-2">
           <AppCard v-for="doc in cycle.documents" :key="doc.id">
             <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
               <div><p class="text-xs font-semibold uppercase tracking-wide text-indigo-600">{{ doc.form_code }}</p><h2 class="font-heading text-sm font-semibold text-slate-900">{{ label(doc.document_type) }}</h2><p class="text-xs text-slate-500">Version {{ doc.version_no }} · Revision {{ doc.revision_no }}</p></div>
-              <AppBadge :color="statusColor(doc.status)">{{ label(doc.status) }}</AppBadge>
+              <div class="flex flex-col items-end gap-1">
+                <AppBadge :color="statusColor(doc.status)">{{ label(doc.status) }}</AppBadge>
+                <AppBadge v-for="p in officerPills('document:' + doc.id)" :key="p.slot" :color="p.color">{{ p.text }}</AppBadge>
+              </div>
             </div>
             <div class="mt-4"><ControlledFormEditor v-model="documentDrafts[doc.id]" :disabled="!abilities.manage || !['draft', 'returned'].includes(cycle.status)" :checklists="doc.document_type === 'risk_plan' ? { hazards: riskChecklistItems } : {}" :limits="docLimits(doc)" :rich-keys="richFields[doc.document_type] || []" :order="fieldOrder[doc.document_type] || []" :meta="fieldMeta[doc.document_type] || {}" :radios="radioFields[doc.document_type] || {}" /></div>
             <p v-if="doc.document_type === 'parent_consent'" class="mt-3 text-xs text-slate-500">The Parent Consent Form is printed per member with their name pre-filled. Generate it from the Members &amp; Officers tab.</p>
