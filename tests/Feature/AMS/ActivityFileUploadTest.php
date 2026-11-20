@@ -8,6 +8,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Services\AMS\ActivityFileService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -123,6 +124,66 @@ class ActivityFileUploadTest extends TestCase
         $activity->refresh();
         $this->assertSame('Original Activity', $activity->title);
         $this->assertSame('s3.existing-key', $activity->special_order);
+    }
+
+    private function fileUri(string $mime, int $rawBytes): string
+    {
+        return "data:{$mime};base64," . base64_encode("%PDF-1.4\n" . str_repeat('A', $rawBytes));
+    }
+
+    public function test_banner_up_to_ten_megabytes_is_accepted(): void
+    {
+        config(['filesystems.disks.s3.bucket' => 'crcmis-mis-storage']);
+        Storage::fake('s3');
+        $owner = $this->userWithPermission('activities.manage');
+
+        $this->actingAs($owner)
+            ->post(route('ams.activities.store'), $this->payload([
+                'banner' => $this->fileUri('image/jpeg', 6_000_000), // was rejected at ~5.1 MB before
+            ]))
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('ams.activities.index'));
+
+        $this->assertNotNull(Activity::where('title', 'New Activity')->value('banner'));
+    }
+
+    public function test_file_over_ten_megabytes_gets_a_readable_message(): void
+    {
+        config(['filesystems.disks.s3.bucket' => 'crcmis-mis-storage']);
+        Storage::fake('s3');
+        $owner = $this->userWithPermission('activities.manage');
+
+        $this->actingAs($owner)
+            ->post(route('ams.activities.store'), $this->payload([
+                'special_order' => $this->fileUri('application/pdf', 10_600_000),
+            ]))
+            ->assertSessionHasErrors(['special_order' => 'The special order must be 10 MB or smaller.']);
+
+        $this->assertDatabaseCount('ams_activities', 0);
+    }
+
+    public function test_failed_upload_logs_the_real_reason(): void
+    {
+        config(['filesystems.disks.s3.bucket' => null]);
+        Storage::fake('local');
+        Storage::shouldReceive('disk')->with('local')->andReturn(new class {
+            public function put($path, $contents) { return false; }
+            public function exists($path) { return false; }
+            public function get($path) { return null; }
+            public function delete($path) { return true; }
+        });
+        Log::spy();
+        $owner = $this->userWithPermission('activities.manage');
+
+        $this->actingAs($owner)
+            ->post(route('ams.activities.store'), $this->payload(['special_order' => self::PNG_DATA_URI]))
+            ->assertSessionHasErrors('special_order');
+
+        Log::shouldHaveReceived('error')->withArgs(
+            fn ($message, $context = []) => $message === 'AMS attachment upload failed'
+                && ($context['field'] ?? null) === 'special_order'
+                && str_contains($context['error'] ?? '', 'Failed to upload')
+        )->once();
     }
 
     private function payload(array $overrides = []): array

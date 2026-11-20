@@ -38,6 +38,9 @@ class ActivityController extends Controller
 {
     private const FILE_FIELDS = ['banner', 'special_order', 'activity_report', 'official_documentation'];
 
+    /** base64 characters for a 10 MB file (×4/3). */
+    private const MAX_ATTACHMENT_CHARS = 14000000;
+
     public function __construct(
         private CertificateService $certService,
         private ActivityFileService $fileService,
@@ -878,10 +881,16 @@ class ActivityController extends Controller
             'speakers.*.topic'       => 'nullable|string|max:255',
 
             // base64 data URIs — Cloudflare WAF blocks multipart/form-data uploads
-            'banner'                 => 'nullable|string|max:7000000',
-            'special_order'          => 'nullable|string|max:7000000',
-            'activity_report'        => 'nullable|string|max:14000000',
-            'official_documentation' => 'nullable|string|max:14000000',
+            // 14,000,000 base64 chars ≈ a 10 MB file
+            'banner'                 => 'nullable|string|max:' . self::MAX_ATTACHMENT_CHARS,
+            'special_order'          => 'nullable|string|max:' . self::MAX_ATTACHMENT_CHARS,
+            'activity_report'        => 'nullable|string|max:' . self::MAX_ATTACHMENT_CHARS,
+            'official_documentation' => 'nullable|string|max:' . self::MAX_ATTACHMENT_CHARS,
+        ], [
+            'banner.max'                 => 'The banner must be 10 MB or smaller.',
+            'special_order.max'          => 'The special order must be 10 MB or smaller.',
+            'activity_report.max'        => 'The activity report must be 10 MB or smaller.',
+            'official_documentation.max' => 'The official documentation must be 10 MB or smaller.',
         ]);
     }
 
@@ -949,6 +958,14 @@ class ActivityController extends Controller
                 try {
                     $encoded = $this->fileService->uploadBase64File($activity->id, $field, $dataUri);
                 } catch (\RuntimeException $e) {
+                    // The user only sees a generic message; keep the real reason for diagnosis.
+                    logger()->error('AMS attachment upload failed', [
+                        'activity_id' => $activity->id,
+                        'field'       => $field,
+                        'mime'        => substr($dataUri, 0, (int) strpos($dataUri, ';') ?: 30),
+                        'size_chars'  => strlen($dataUri),
+                        'error'       => $e->getMessage(),
+                    ]);
                     throw ValidationException::withMessages([
                         $field => 'Failed to upload this file. Please try again or contact support.',
                     ]);

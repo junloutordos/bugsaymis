@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, reactive, computed } from 'vue'
 import { Head, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
@@ -124,25 +124,77 @@ function formatDayLabel(dateStr) {
 }
 
 // ── File uploads (base64 JSON — Cloudflare WAF blocks multipart/form-data) ─
+// Plain reactive objects (not refs): templates unwrap refs, so a ref passed from the
+// template arrives as its inner value and `fieldRef.value` is undefined — that bug is
+// what made every attachment pick silently do nothing.
 
 function makeFileField(existingUrl) {
-  return { fileName: null, base64: null, existingUrl: existingUrl ?? null }
+  return reactive({ fileName: null, base64: null, size: 0, existingUrl: existingUrl ?? null })
 }
 
-const bannerFile          = ref(makeFileField(props.activity?.banner))
-const specialOrderFile    = ref(makeFileField(props.activity?.special_order))
-const activityReportFile  = ref(makeFileField(props.activity?.activity_report))
-const officialDocFile     = ref(makeFileField(props.activity?.official_documentation))
+const MAX_FILE_MB  = 10      // per attachment (server accepts up to 14M base64 chars)
+const MAX_TOTAL_MB = 14      // one request is capped at 20 MB by nginx/PHP, base64 adds ~33%
+const MB = 1024 * 1024
 
-function pickFile(event, fieldRef) {
-  const file = event.target.files[0]
+const bannerFile          = makeFileField(props.activity?.banner)
+const specialOrderFile    = makeFileField(props.activity?.special_order)
+const activityReportFile  = makeFileField(props.activity?.activity_report)
+const officialDocFile     = makeFileField(props.activity?.official_documentation)
+
+const attachments = [
+  { key: 'banner',                 label: 'Banner / Poster',        state: bannerFile },
+  { key: 'special_order',          label: 'Special Order',          state: specialOrderFile },
+  { key: 'activity_report',        label: 'Activity Report',        state: activityReportFile },
+  { key: 'official_documentation', label: 'Official Documentation', state: officialDocFile },
+]
+
+const fileErrors   = ref({})
+const readingCount = ref(0)
+
+const fmtMb = (bytes) => (bytes / MB).toFixed(1)
+const setFileError = (key, message) => { fileErrors.value = { ...fileErrors.value, [key]: message } }
+
+function pickFile(event, field, key) {
+  const input = event.target
+  const file  = input.files[0]
+  input.value = '' // so choosing the same file again still fires change
   if (!file) return
+  setFileError(key, '')
+
+  if (!/\.(jpe?g|png|pdf)$/i.test(file.name) && !['image/jpeg', 'image/png', 'application/pdf'].includes(file.type)) {
+    setFileError(key, 'Please choose a JPG, PNG or PDF file.')
+    return
+  }
+  if (file.size > MAX_FILE_MB * MB) {
+    setFileError(key, `This file is ${fmtMb(file.size)} MB. The limit is ${MAX_FILE_MB} MB.`)
+    return
+  }
+  const others = attachments.filter(a => a.state !== field).reduce((sum, a) => sum + a.state.size, 0)
+  if (others + file.size > MAX_TOTAL_MB * MB) {
+    setFileError(key, `Attachments saved together can total ${MAX_TOTAL_MB} MB at most. Remove another file, or save now and add this one by editing the activity.`)
+    return
+  }
+
+  readingCount.value++
+  field.size = file.size // counted toward the combined limit straight away, not only once read
   const reader = new FileReader()
   reader.onload = () => {
-    fieldRef.value.fileName = file.name
-    fieldRef.value.base64   = reader.result
+    field.fileName = file.name
+    field.base64   = reader.result
   }
+  reader.onerror = () => {
+    field.size = 0
+    setFileError(key, 'Could not read this file. Please try again.')
+  }
+  reader.onloadend = () => { readingCount.value-- }
   reader.readAsDataURL(file)
+}
+
+function clearFile(field, key) {
+  field.fileName = null
+  field.base64   = null
+  field.size     = 0
+  setFileError(key, '')
 }
 
 const errors = ref({})
@@ -150,6 +202,7 @@ const submitting = ref(false)
 const errorMessages = computed(() => [...new Set(Object.values(errors.value).flat().filter(Boolean))])
 
 function submit() {
+  if (readingCount.value > 0) return // a chosen file is still being read; never post it as empty
   submitting.value = true
   errors.value = {}
 
@@ -161,10 +214,10 @@ function submit() {
     ...form.value,
     meal_plans: mealPlans,
     ...(hasSpeakers.value ? { speakers: speakers.value } : {}),
-    banner: bannerFile.value.base64,
-    special_order: specialOrderFile.value.base64,
-    activity_report: activityReportFile.value.base64,
-    official_documentation: officialDocFile.value.base64,
+    banner: bannerFile.base64,
+    special_order: specialOrderFile.base64,
+    activity_report: activityReportFile.base64,
+    official_documentation: officialDocFile.base64,
   }
 
   const url = isEditing.value
@@ -336,72 +389,31 @@ function submit() {
         </AppCard>
 
         <!-- File Attachments -->
-        <AppCard title="Attachments" subtitle="JPG, PNG, or PDF. Leave blank to keep existing file.">
+        <AppCard title="Attachments" :subtitle="`JPG, PNG or PDF, up to ${MAX_FILE_MB} MB each (${MAX_TOTAL_MB} MB together per save). Leave blank to keep the existing file.`">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-
-            <!-- Banner -->
-            <div>
-              <label class="block text-sm font-medium text-slate-700 mb-1">Banner / Poster</label>
-              <div class="flex items-center gap-2">
-                <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 text-sm text-slate-600 hover:bg-slate-50">
-                  <PaperClipIcon class="w-4 h-4" />
-                  {{ bannerFile.fileName ? bannerFile.fileName : 'Choose file' }}
-                  <input type="file" class="hidden" accept=".jpg,.jpeg,.png,.pdf" @change="pickFile($event, bannerFile)" />
+            <div v-for="a in attachments" :key="a.key">
+              <label class="block text-sm font-medium text-slate-700 mb-1">{{ a.label }}</label>
+              <div class="flex flex-wrap items-center gap-2">
+                <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 text-sm text-slate-600 hover:bg-slate-50 max-w-full">
+                  <PaperClipIcon class="w-4 h-4 shrink-0" />
+                  <span class="truncate">{{ a.state.fileName ? a.state.fileName : 'Choose file' }}</span>
+                  <input type="file" class="hidden" accept=".jpg,.jpeg,.png,.pdf" @change="pickFile($event, a.state, a.key)" />
                 </label>
-                <a v-if="bannerFile.existingUrl && !bannerFile.fileName" :href="bannerFile.existingUrl" target="_blank" class="text-xs text-indigo-600 hover:underline">View</a>
+                <template v-if="a.state.fileName">
+                  <span class="text-xs text-slate-400">{{ fmtMb(a.state.size) }} MB</span>
+                  <button type="button" class="text-xs font-medium text-red-600 hover:text-red-700" @click="clearFile(a.state, a.key)">Remove</button>
+                </template>
+                <a v-else-if="a.state.existingUrl" :href="a.state.existingUrl" target="_blank" class="text-xs text-indigo-600 hover:underline">View</a>
               </div>
-              <p v-if="errors.banner" class="mt-1 text-xs text-red-500">{{ errors.banner }}</p>
+              <p v-if="fileErrors[a.key] || errors[a.key]" class="mt-1 text-xs text-red-500">{{ fileErrors[a.key] || errors[a.key] }}</p>
             </div>
-
-            <!-- Special Order -->
-            <div>
-              <label class="block text-sm font-medium text-slate-700 mb-1">Special Order</label>
-              <div class="flex items-center gap-2">
-                <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 text-sm text-slate-600 hover:bg-slate-50">
-                  <PaperClipIcon class="w-4 h-4" />
-                  {{ specialOrderFile.fileName ? specialOrderFile.fileName : 'Choose file' }}
-                  <input type="file" class="hidden" accept=".jpg,.jpeg,.png,.pdf" @change="pickFile($event, specialOrderFile)" />
-                </label>
-                <a v-if="specialOrderFile.existingUrl && !specialOrderFile.fileName" :href="specialOrderFile.existingUrl" target="_blank" class="text-xs text-indigo-600 hover:underline">View</a>
-              </div>
-              <p v-if="errors.special_order" class="mt-1 text-xs text-red-500">{{ errors.special_order }}</p>
-            </div>
-
-            <!-- Activity Report -->
-            <div>
-              <label class="block text-sm font-medium text-slate-700 mb-1">Activity Report</label>
-              <div class="flex items-center gap-2">
-                <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 text-sm text-slate-600 hover:bg-slate-50">
-                  <PaperClipIcon class="w-4 h-4" />
-                  {{ activityReportFile.fileName ? activityReportFile.fileName : 'Choose file' }}
-                  <input type="file" class="hidden" accept=".jpg,.jpeg,.png,.pdf" @change="pickFile($event, activityReportFile)" />
-                </label>
-                <a v-if="activityReportFile.existingUrl && !activityReportFile.fileName" :href="activityReportFile.existingUrl" target="_blank" class="text-xs text-indigo-600 hover:underline">View</a>
-              </div>
-              <p v-if="errors.activity_report" class="mt-1 text-xs text-red-500">{{ errors.activity_report }}</p>
-            </div>
-
-            <!-- Official Documentation -->
-            <div>
-              <label class="block text-sm font-medium text-slate-700 mb-1">Official Documentation</label>
-              <div class="flex items-center gap-2">
-                <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 text-sm text-slate-600 hover:bg-slate-50">
-                  <PaperClipIcon class="w-4 h-4" />
-                  {{ officialDocFile.fileName ? officialDocFile.fileName : 'Choose file' }}
-                  <input type="file" class="hidden" accept=".jpg,.jpeg,.png,.pdf" @change="pickFile($event, officialDocFile)" />
-                </label>
-                <a v-if="officialDocFile.existingUrl && !officialDocFile.fileName" :href="officialDocFile.existingUrl" target="_blank" class="text-xs text-indigo-600 hover:underline">View</a>
-              </div>
-              <p v-if="errors.official_documentation" class="mt-1 text-xs text-red-500">{{ errors.official_documentation }}</p>
-            </div>
-
           </div>
         </AppCard>
 
         <!-- Submit -->
         <div class="flex items-center gap-3">
-          <AppButton type="submit" :loading="submitting" :disabled="submitting">
-            {{ submitting ? 'Saving…' : (isEditing ? 'Save Changes' : 'Create Activity') }}
+          <AppButton type="submit" :loading="submitting" :disabled="submitting || readingCount > 0">
+            {{ submitting ? 'Saving…' : readingCount > 0 ? 'Reading file…' : (isEditing ? 'Save Changes' : 'Create Activity') }}
           </AppButton>
           <AppButton
             as="link"
