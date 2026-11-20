@@ -413,9 +413,9 @@ class AlpPdfService
 
     /**
      * Resolves the signatories every official ALP form needs beyond the
-     * cycle's own adviser/coordinator columns. The President is the officer
-     * flagged "signs as ALP President", else the officer whose free-text
-     * position says "President" (Vice-President excluded); the Treasurer is
+     * cycle's own adviser/coordinator columns. The President (head officer, see
+     * AlpOfficerResolver) is printed under the program's own title (default
+     * "ALP President", Debate Circle "Prime Minister"); the Treasurer is
      * matched by position text. The Registrar is whoever most recently
      * certified an officer for this cycle, else the pinned Campus Registrar
      * (config alp.registrar_email). The DSA Chief is the current holder of
@@ -424,7 +424,7 @@ class AlpPdfService
      */
     public function resolveSignatories(AlpProgramCycle $cycle): array
     {
-        $cycle->loadMissing(['officers.membership.student', 'officers.certifier']);
+        $cycle->loadMissing(['program', 'officers.membership.student', 'officers.certifier']);
         $officers = $cycle->officers->sortBy('sort_order');
         $president = $this->officerResolver->officerFor($cycle, 'president');
         $treasurer = $this->officerResolver->officerFor($cycle, 'treasurer');
@@ -440,6 +440,7 @@ class AlpPdfService
             'adviser_designation' => $cycle->adviser?->position ?: 'ALP Adviser',
             'coordinator' => AlpNameFormatter::format($cycle->coordinator?->name, $cycle->coordinator),
             'president' => AlpNameFormatter::format($president?->membership?->student?->full_name),
+            'president_title' => $cycle->headOfficerTitle(),
             'treasurer' => AlpNameFormatter::format($treasurer?->membership?->student?->full_name),
             'registrar' => AlpNameFormatter::format($registrar?->name, $registrar),
             'registrar_certified_at' => $registrarOfficer?->certified_at?->format('F j, Y'),

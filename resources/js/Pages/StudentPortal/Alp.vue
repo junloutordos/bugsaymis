@@ -41,13 +41,13 @@ function open(m) {
 }
 function openForm(f) {
     target.value = {
-        title: f.title, program: f.program, lead: `sign the ${f.form_code} as ALP ${slotLabel(f.slot)} for`,
+        title: f.title, program: f.program, lead: `sign the ${f.form_code} as ${f.slot === 'treasurer' ? 'ALP Treasurer' : (f.head_title || 'ALP President')} for`,
         post: route('student-portal.alp.forms.sign', { type: f.type, id: f.id }), body: { slot: f.slot }, done: `${f.title} signed`,
     }
     pin.value = ''
     error.value = ''
 }
-const slotLabel = (slot) => (slot === 'treasurer' ? 'Treasurer' : 'President')
+const slotLabel = (f) => (f.slot === 'treasurer' ? 'Treasurer' : (f.head_title || 'President'))
 const previewUrl = (f) => route('student-portal.alp.forms.preview', { type: f.type, id: f.id })
 function close() { if (!busy.value) target.value = null }
 watch(target, (t) => { if (t) nextTick(() => inputRef.value?.focus()) })
@@ -148,7 +148,7 @@ async function confirm() {
                         <div class="min-w-0 flex-1">
                             <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
                                 <p class="text-sm font-semibold text-slate-900">{{ f.title }}</p>
-                                <span class="rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700">As {{ slotLabel(f.slot) }}</span>
+                                <span class="rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700">As {{ slotLabel(f) }}</span>
                             </div>
                             <p class="mt-0.5 text-xs text-slate-500">{{ f.program }} · {{ f.form_code }}</p>
                             <p v-if="f.status === 'signed'" class="mt-2 flex items-center gap-1.5 text-xs font-medium text-success-700">

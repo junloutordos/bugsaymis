@@ -28,7 +28,7 @@ import AppActionCell from '@/Components/AppActionCell.vue'
 const { showError } = useErrorHandler()
 
 const props = defineProps({
-  cycle: Object, checklist: Array, yearEndDeficiencies: Array,
+  cycle: Object, headOfficer: { type: Object, default: () => ({ title: 'ALP President', name: null, officer_id: null }) }, checklist: Array, yearEndDeficiencies: Array,
   classListProgress: { type: Object, default: () => ({ signed: 0, total: 0, unsigned_membership_ids: [] }) },
   officerSignatureStatus: { type: Object, default: () => ({ forms: [], summary: { signed: 0, total: 0 } }) },
   financialSummary: Object, attendanceSummary: Array, abilities: Object,
@@ -74,7 +74,7 @@ const officerPills = (key) => {
   if (!f) return []
   const names = { signed: 'signed', awaiting: 'awaiting', stale: 'changed' }
   const colors = { signed: 'green', awaiting: 'slate', stale: 'amber' }
-  return ['president', 'treasurer'].filter((slot) => f[slot]).map((slot) => ({ slot, text: `${slot === 'president' ? 'President' : 'Treasurer'} ${names[f[slot]]}`, color: colors[f[slot]] }))
+  return ['president', 'treasurer'].filter((slot) => f[slot]).map((slot) => ({ slot, text: `${slot === 'president' ? props.headOfficer.title : 'Treasurer'} ${names[f[slot]]}`, color: colors[f[slot]] }))
 }
 
 const remindingOfficers = ref(false)
@@ -82,7 +82,7 @@ const officersWaiting = computed(() => (props.officerSignatureStatus.forms || []
 const remindOfficers = async () => {
   const { isConfirmed } = await Swal.fire({
     title: 'Remind the ALP officers?',
-    text: 'The ALP President and Treasurer will get a notification and an email listing the forms that need their e-signature.',
+    text: `The ${props.headOfficer.title} and Treasurer will get a notification and an email listing the forms that need their e-signature.`,
     icon: 'question', showCancelButton: true, confirmButtonText: 'Send reminder',
   })
   if (!isConfirmed) return
@@ -120,7 +120,7 @@ const remindUnsigned = async () => {
 }
 const jsonClone = (value) => JSON.parse(JSON.stringify(value ?? {}))
 
-const programForm = useForm({ name: props.cycle.program.name, nature: props.cycle.program.nature || '', mission: props.cycle.program.mission || '', objectives: props.cycle.program.objectives?.length ? props.cycle.program.objectives : [''] })
+const programForm = useForm({ name: props.cycle.program.name, head_officer_title: props.cycle.program.head_officer_title || '', nature: props.cycle.program.nature || '', mission: props.cycle.program.mission || '', objectives: props.cycle.program.objectives?.length ? props.cycle.program.objectives : [''] })
 const saveProgram = () => programForm.put(route('alp.program.update', props.cycle.id), { preserveScroll: true })
 
 const transitionForm = useForm({ action: '', remarks: '', pin: '' })
@@ -341,6 +341,10 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
           <AppCard title="Program profile" class="lg:col-span-2">
             <form class="mt-4 space-y-4" @submit.prevent="saveProgram">
               <AppInput v-model="programForm.name" label="Program name" :disabled="!abilities.manage" />
+              <div>
+                <AppInput v-model="programForm.head_officer_title" label="Head officer title on printed forms" placeholder="ALP President" :disabled="!abilities.manage" maxlength="60" />
+                <p class="mt-1 text-xs text-slate-500">Leave blank for "ALP President". Use e.g. "Prime Minister" if this club's leader is titled that; an officer with exactly this position is then recognised and printed automatically.</p>
+              </div>
               <AppTextarea v-model="programForm.nature" label="Nature and description" :disabled="!abilities.manage" :rows="3" />
               <AppTextarea v-model="programForm.mission" label="Mission" :disabled="!abilities.manage" :rows="3" />
               <div class="space-y-2">
@@ -445,12 +449,14 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
             <AppButton type="submit" :loading="officerForm.processing" class="self-end">Save officer</AppButton>
             <label class="flex cursor-pointer items-center gap-2 text-sm text-slate-700 sm:col-span-4">
               <input v-model="officerForm.is_president" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
-              Signs as ALP President <span class="text-xs text-slate-500">(use when the head officer isn't titled "President", e.g. Editor-in-Chief)</span>
+              Signs as {{ headOfficer.title }} <span class="text-xs text-slate-500">(use when the head officer's position doesn't match, e.g. Editor-in-Chief)</span>
             </label>
           </form>
+          <p v-if="headOfficer.name" class="mt-3 text-xs text-slate-500">Forms will print <span class="font-medium text-slate-700">{{ headOfficer.name }}</span> as {{ headOfficer.title }}.</p>
+          <p v-else-if="cycle.officers.length" class="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">No officer is set as {{ headOfficer.title }}, so the forms will print a blank line. Tick "Signs as {{ headOfficer.title }}" for the head officer, or give that officer the position "{{ headOfficer.title }}" exactly.</p>
           <div v-if="cycle.officers.length" class="mt-4 divide-y divide-slate-100">
             <div v-for="officer in cycle.officers" :key="officer.id" class="flex flex-wrap items-center gap-3 py-3 text-sm">
-              <div class="min-w-0 flex-1"><p class="font-medium text-slate-800">{{ officer.membership?.student?.full_name }} — {{ officer.position }}<AppBadge v-if="officer.is_president" color="indigo" class="ml-2">Signs as President</AppBadge></p><p class="text-xs text-slate-500">{{ [remarkLabel(officer.registrar_remark), officer.certification_remarks].filter(Boolean).join(' — ') || 'Awaiting Registrar review' }}</p></div>
+              <div class="min-w-0 flex-1"><p class="font-medium text-slate-800">{{ officer.membership?.student?.full_name }} — {{ officer.position }}<AppBadge v-if="officer.id === headOfficer.officer_id" color="indigo" class="ml-2">Signs as {{ headOfficer.title }}</AppBadge></p><p class="text-xs text-slate-500">{{ [remarkLabel(officer.registrar_remark), officer.certification_remarks].filter(Boolean).join(' — ') || 'Awaiting Registrar review' }}</p></div>
               <AppBadge :color="statusColor(officer.registrar_status)">{{ label(officer.registrar_status) }}</AppBadge>
               <template v-if="abilities.certify"><select :value="remarkDrafts[officer.id] ?? officer.registrar_remark ?? ''" class="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/25" aria-label="Registrar remarks" @change="remarkDrafts[officer.id] = $event.target.value"><option value="" disabled>Remarks…</option><option v-for="r in REGISTRAR_REMARKS" :key="r.value" :value="r.value">{{ r.label }}</option></select><AppButton size="sm" @click="certify(officer)">Save remark</AppButton></template>
               <template v-if="editable && replacingOfficerId !== officer.id">
@@ -474,7 +480,7 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
         <div v-if="officerSignatureStatus.summary.total" class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
           <div>
             <p class="text-sm font-semibold text-slate-900">Officer e-signatures</p>
-            <p class="text-xs text-slate-500">{{ officerSignatureStatus.summary.signed }} of {{ officerSignatureStatus.summary.total }} signed by the ALP President and Treasurer. These never hold up the adviser's or coordinator's approval.</p>
+            <p class="text-xs text-slate-500">{{ officerSignatureStatus.summary.signed }} of {{ officerSignatureStatus.summary.total }} signed by the {{ headOfficer.title }} and Treasurer. These never hold up the adviser's or coordinator's approval.</p>
           </div>
           <AppButton v-if="abilities.manage && officersWaiting" size="sm" variant="secondary" :loading="remindingOfficers" @click="remindOfficers">Remind officers</AppButton>
           <div v-if="officerSignatureStatus.forms.some((f) => officerPills(f.key).some((p) => p.color !== 'green'))" class="flex w-full flex-wrap gap-1.5">

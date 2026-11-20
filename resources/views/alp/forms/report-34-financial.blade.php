@@ -46,7 +46,7 @@
 @include('alp.forms._signatures', ['rows' => [
     [
         ['action' => 'Prepared by:', 'name' => $signatories['treasurer'] ?? null, 'role' => 'ALP Treasurer', 'signature' => $officerSignatures['treasurer']['image'] ?? null, 'signed_at' => $officerSignatures['treasurer']['signed_at'] ?? null, 'date' => true],
-        ['action' => 'Certified by:', 'name' => $signatories['president'] ?? null, 'role' => 'ALP President', 'signature' => $officerSignatures['president']['image'] ?? null, 'signed_at' => $officerSignatures['president']['signed_at'] ?? null, 'date' => true],
+        ['action' => 'Certified by:', 'name' => $signatories['president'] ?? null, 'role' => $signatories['president_title'] ?? 'ALP President', 'signature' => $officerSignatures['president']['image'] ?? null, 'signed_at' => $officerSignatures['president']['signed_at'] ?? null, 'date' => true],
     ],
     [
         ['action' => 'Noted by:', 'name' => $signatories['adviser'] ?? null, 'role' => 'ALP Adviser', 'date' => true, 'signature' => $signatureImages['adviser'] ?? null, 'signed_at' => $signatureDates['adviser'] ?? null],

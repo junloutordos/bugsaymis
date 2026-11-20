@@ -67,6 +67,11 @@ class AlpProgramCycle extends Model
         return $this->hasMany(AlpOfficer::class);
     }
 
+    public function headOfficerTitle(): string
+    {
+        return $this->program?->headOfficerTitle() ?? AlpProgram::DEFAULT_HEAD_OFFICER_TITLE;
+    }
+
     public function documents(): HasMany
     {
         return $this->hasMany(AlpDocument::class);

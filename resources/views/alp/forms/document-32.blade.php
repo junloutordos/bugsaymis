@@ -19,7 +19,7 @@
 <h2>I. Background</h2>
 <p class="field-line">ALP Name: <span class="fill">{{ $cycle->program->name }}</span></p>
 <p class="field-line">ALP Adviser: <span class="fill">{{ $signatories['adviser'] ?? '' }}</span></p>
-<p class="field-line">ALP President: <span class="fill">{{ $signatories['president'] ?? '' }}</span></p>
+<p class="field-line">{{ $signatories['president_title'] ?? 'ALP President' }}: <span class="fill">{{ $signatories['president'] ?? '' }}</span></p>
 <p class="field-line">Location/Venue: <span class="fill">{{ data_get($content, 'venue_details') }}</span></p>
 <p class="field-line">Time Schedule: <span class="fill"></span></p>
 <p class="field-line">Number of participants (male/female): <span class="fill"></span></p>

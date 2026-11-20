@@ -464,7 +464,7 @@ class DocumentVerificationController extends Controller
         $currentHash = app(\App\Services\StudentSignature\FormContentSnapshot::class)->hash($form);
         $resolver = app(\App\Services\ALP\AlpOfficerResolver::class);
         $students = \App\Models\Student::whereIn('id', $studentRows->pluck('signer_id'))->get()->keyBy('id');
-        $labels = ['president' => 'ALP President', 'treasurer' => 'ALP Treasurer'];
+        $labels = ['president' => $cycle?->headOfficerTitle() ?? 'ALP President', 'treasurer' => 'ALP Treasurer'];
 
         return $studentRows->sortByDesc('id')->unique(fn ($s) => $s->metadata['slot'] ?? $s->metadata['stage'] ?? '')->sortBy('signed_at')->map(function (DigitalSignature $sig) use ($cycle, $currentHash, $resolver, $students, $labels) {
             $slot = $sig->metadata['slot'] ?? null;
