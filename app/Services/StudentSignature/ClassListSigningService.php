@@ -145,6 +145,17 @@ class ClassListSigningService
         return ['signed' => count($activeIds) - count($unsigned), 'total' => count($activeIds), 'unsigned_membership_ids' => $unsigned];
     }
 
+    /** @return array<int, \Carbon\Carbon> membership id => when the student signed (active members only) */
+    public function signedDates(AlpProgramCycle $cycle): array
+    {
+        $dates = [];
+        foreach ($this->signatureRows($cycle)->orderBy('id')->get(['signable_id', 'signed_at']) as $row) {
+            $dates[(int) $row->signable_id] = $row->signed_at;
+        }
+
+        return $dates;
+    }
+
     private function signatureRows(AlpProgramCycle $cycle)
     {
         return DigitalSignature::signedByStudents()
