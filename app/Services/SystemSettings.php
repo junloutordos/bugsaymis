@@ -6,6 +6,8 @@ use App\Models\SystemSetting;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Validator;
 use InvalidArgumentException;
 use Throwable;
@@ -79,6 +81,45 @@ class SystemSettings
             'old_values' => [$key => $old],
             'new_values' => [$key => $value],
         ]);
+    }
+
+    /**
+     * Save several settings of one group atomically: if any key is unknown or invalid nothing is persisted
+     * (writes and audit rows roll back) and a ValidationException keyed by setting key is thrown.
+     * Keys omitted from $values are left unchanged.
+     *
+     * @param  array<string, mixed>  $values  setting key => new value
+     */
+    public function setMany(array $values, User $by, string $group): void
+    {
+        foreach (array_keys($values) as $key) {
+            $def = $this->definition((string) $key);
+            if ($def === null || $def['group'] !== $group) {
+                throw ValidationException::withMessages([(string) $key => ["Unknown setting [{$key}] for group [{$group}]."]]);
+            }
+        }
+
+        try {
+            DB::transaction(function () use ($values, $by) {
+                $errors = [];
+                foreach ($values as $key => $value) {
+                    try {
+                        $this->set($key, $value, $by);
+                    } catch (ValidationException $e) {
+                        // set() validates under the generic "value" attribute; re-key the messages by setting key.
+                        $errors[$key] = collect($e->errors())->flatten()->all();
+                    }
+                }
+                if ($errors !== []) {
+                    throw ValidationException::withMessages($errors);
+                }
+            });
+        } finally {
+            // set() flushes before commit; flush again so neither a rollback nor a reader that cached
+            // pre-commit data leaves a stale group behind.
+            $this->memo = [];
+            $this->forgetGroup($group);
+        }
     }
 
     public function group(string $group): array

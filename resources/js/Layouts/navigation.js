@@ -145,6 +145,13 @@ export const menuItems = [
         permissions: ["roles.assign"],
       },
       {
+        label: "System Settings",
+        routeName: "admin.settings",
+        href: "/admin/settings",
+        icon: Cog6ToothIcon,
+        roles: ["Administrator"],
+      },
+      {
         label: "Two-step Sign-in",
         routeName: "admin.mfa-policy.index",
         href: route("admin.mfa-policy.index"),
