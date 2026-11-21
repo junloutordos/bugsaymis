@@ -58,7 +58,7 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
     });
 
     // ── Authenticated ─────────────────────────────────────────────────────────
-    Route::middleware(['auth:sanctum', 'ensure.student.active', 'student.audit'])->group(function () {
+    Route::middleware(['auth:sanctum', 'not.suspended', 'ensure.student.active', 'student.audit'])->group(function () {
 
         Route::delete('/logout', [AuthController::class, 'logout'])->name('logout');
 
@@ -243,7 +243,7 @@ Route::prefix('ict-agent')->name('ict-agent.')->group(function () {
         ->name('enroll')
         ->middleware('throttle:10,1');
 
-    Route::middleware(['auth:sanctum', 'ict-agent'])->group(function () {
+    Route::middleware(['auth:sanctum', 'not.suspended', 'ict-agent'])->group(function () {
         Route::get('/me', [AtlasSentinelController::class, 'me'])->name('me');
         Route::post('/checkin', [AtlasSentinelController::class, 'checkin'])->name('checkin');
         Route::post('/inventory-checkin', [AtlasSentinelController::class, 'inventoryCheckin'])->name('inventory-checkin');
@@ -293,7 +293,7 @@ Route::prefix('dyna')->name('dyna.')->group(function () {
     Route::post('/login/google', [DynaAuthController::class, 'loginWithGoogle'])->name('login.google')->middleware('throttle:10,1');
     Route::post('/login/mfa', [DynaAuthController::class, 'loginWithMfa'])->name('login.mfa')->middleware('throttle:20,1');
 
-    Route::middleware(['auth:sanctum', 'dyna.access'])->group(function () {
+    Route::middleware(['auth:sanctum', 'not.suspended', 'dyna.access'])->group(function () {
         Route::post('/chat', [DynaController::class, 'chat'])->name('chat');
         Route::get('/conversations', [DynaController::class, 'conversations'])->name('conversations');
         Route::get('/conversations/{id}', [DynaController::class, 'show'])->name('conversations.show');

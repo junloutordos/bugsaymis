@@ -37,6 +37,9 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\AtlasRequestStatsMiddleware::class,
             \App\Http\Middleware\EnsureActingAsWindowValid::class,
             \App\Http\Middleware\EnforceImpersonation::class,
+            // After the view-as / acting-as guards (they hand the session back to the real person first),
+            // before EnsureMfa so a suspended account never reaches the second-factor screens.
+            \App\Http\Middleware\EnsureNotSuspended::class,
             \App\Http\Middleware\EnsureMfa::class,
         ]);
 
@@ -46,6 +49,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'permission'    => \App\Http\Middleware\CheckPermission::class,
             'passkeys.enabled' => \App\Http\Middleware\EnsurePasskeysEnabled::class,
             'mfa.fresh'     => \App\Http\Middleware\RequireFreshMfa::class,
+            'not.suspended' => \App\Http\Middleware\EnsureNotSuspended::class,
             'dyna.access'   => \App\Http\Middleware\EnsureDynaAccess::class,
             'hazard.access' => \App\Http\Middleware\EnsureHazardAccess::class,
             'no-self-approval' => \App\Http\Middleware\NoSelfApproval::class,
