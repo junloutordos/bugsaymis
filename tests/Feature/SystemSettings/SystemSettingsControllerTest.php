@@ -102,6 +102,23 @@ class SystemSettingsControllerTest extends TestCase
         $this->assertSame(3, AuditLog::where('action', 'system_setting.updated')->where('user_id', $admin->id)->count());
     }
 
+    public function test_json_update_returns_fresh_group_payload(): void
+    {
+        $res = $this->act($this->admin())->putJson('/admin/settings/maintenance', ['maintenance.enabled' => true, 'maintenance.message' => 'Back soon.'])
+            ->assertOk()
+            ->assertJson(['message' => 'Settings saved.', 'group' => ['key' => 'maintenance', 'label' => 'Maintenance']]);
+
+        $byKey = collect($res->json('group.settings'))->keyBy('key');
+        $this->assertCount(6, $byKey);
+        $this->assertTrue($byKey['maintenance.enabled']['value']);
+        $this->assertSame('Back soon.', $byKey['maintenance.message']['value']);
+        $this->assertSame('bool', $byKey['maintenance.enabled']['type']);
+        $this->assertArrayNotHasKey('rules', $byKey['maintenance.enabled']);
+
+        // Same shape index() builds for that group.
+        $this->act($this->admin())->get('/admin/settings')->assertInertia(fn (AssertableInertia $p) => $p->where('groups.0', $res->json('group')));
+    }
+
     public function test_save_is_immediately_visible_after_cache_warm(): void
     {
         $admin = $this->admin();

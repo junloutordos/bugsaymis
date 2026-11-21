@@ -20,30 +20,9 @@ class SystemSettingsController extends Controller
 
     public function index(Request $request)
     {
-        $definitions = config('system-settings.settings', []);
-
         $groups = [];
         foreach (self::GROUPS as $groupKey => $label) {
-            $values = $this->settings->group($groupKey);
-            $items = [];
-            foreach ($definitions as $key => $def) {
-                if ($def['group'] !== $groupKey) {
-                    continue;
-                }
-                $item = [
-                    'key' => $key,
-                    'label' => $def['label'],
-                    'type' => $def['type'],
-                    'value' => $values[$key] ?? null,
-                    'default' => isset($def['default_config']) ? config($def['default_config']) : ($def['default'] ?? null),
-                ];
-                $options = $this->options($def['rules']);
-                if ($options !== null) {
-                    $item['options'] = $options;
-                }
-                $items[] = $item;
-            }
-            $groups[] = ['key' => $groupKey, 'label' => $label, 'settings' => $items];
+            $groups[] = $this->groupPayload($groupKey);
         }
 
         return Inertia::render('Admin/Settings/Index', [
@@ -60,10 +39,36 @@ class SystemSettingsController extends Controller
         $this->settings->setMany($request->except(['_method', '_token']), $request->user(), $group);
 
         if ($request->expectsJson()) {
-            return response()->json(['message' => 'Settings saved.']);
+            return response()->json(['message' => 'Settings saved.', 'group' => $this->groupPayload($group)]);
         }
 
         return back()->with('success', 'Settings saved.');
+    }
+
+    /** One group as the UI needs it: definitions plus current (server-truth) values. */
+    private function groupPayload(string $groupKey): array
+    {
+        $values = $this->settings->group($groupKey);
+        $items = [];
+        foreach (config('system-settings.settings', []) as $key => $def) {
+            if ($def['group'] !== $groupKey) {
+                continue;
+            }
+            $item = [
+                'key' => $key,
+                'label' => $def['label'],
+                'type' => $def['type'],
+                'value' => $values[$key] ?? null,
+                'default' => isset($def['default_config']) ? config($def['default_config']) : ($def['default'] ?? null),
+            ];
+            $options = $this->options($def['rules']);
+            if ($options !== null) {
+                $item['options'] = $options;
+            }
+            $items[] = $item;
+        }
+
+        return ['key' => $groupKey, 'label' => self::GROUPS[$groupKey], 'settings' => $items];
     }
 
     /** Allowed values when a rule is an "in:a,b,c" list. */

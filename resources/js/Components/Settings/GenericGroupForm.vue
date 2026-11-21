@@ -1,4 +1,11 @@
 <script setup>
+/*
+ * Group-component contract (Tasks 8-10 components must follow it too):
+ *   props: group  - the group object {key, label, settings: [...]} from the page
+ *   emits: saved  - after a successful PUT /admin/settings/{group}, with the server's fresh group
+ *                   (response.data.group, same shape as the prop). Index.vue patches its local copy
+ *                   of `groups` from it, so a remount (tab switch) never shows stale values.
+ */
 import { ref, watch } from 'vue'
 import axios from 'axios'
 import Swal from 'sweetalert2'
@@ -7,6 +14,7 @@ import AppSwitch from '@/Components/AppSwitch.vue'
 const props = defineProps({
   group: { type: Object, required: true },
 })
+const emit = defineEmits(['saved'])
 
 // Local "draft" per setting: arrays are edited as one-per-line text, datetimes as datetime-local strings.
 function toDraft(s) {
@@ -45,12 +53,14 @@ function reset() {
 watch(() => props.group, reset, { immediate: true })
 
 async function save() {
+  if (saving.value) return
   saving.value = true
   errors.value = {}
   const payload = {}
   for (const s of props.group.settings) payload[s.key] = fromDraft(s, draft.value[s.key])
   try {
-    await axios.put(`/admin/settings/${props.group.key}`, payload)
+    const { data } = await axios.put(`/admin/settings/${props.group.key}`, payload)
+    if (data?.group) emit('saved', data.group)
     Swal.fire({ icon: 'success', title: 'Settings saved', timer: 1800, showConfirmButton: false })
   } catch (e) {
     if (e.response?.status === 422) {
