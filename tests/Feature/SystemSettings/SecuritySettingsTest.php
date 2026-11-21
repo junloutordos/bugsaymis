@@ -192,7 +192,8 @@ class SecuritySettingsTest extends TestCase
         $user = $this->employee();
 
         $this->actingAs($user)->withSession([self::STAMP => Carbon::now()->subDays(3)->getTimestamp()])
-            ->get('/__sec_probe')->assertOk()->assertSee('probe-ok');
+            ->get('/__sec_probe')->assertOk()->assertSee('probe-ok')
+            ->assertSessionMissing(self::STAMP); // a stamp left from an earlier enabled period is dropped
         $this->assertAuthenticatedAs($user);
 
         // Disabled: the middleware writes nothing.
@@ -219,16 +220,38 @@ class SecuritySettingsTest extends TestCase
         $this->assertGuest('web');
     }
 
-    public function test_remember_cookie_return_after_session_expiry_is_signed_out(): void
+    public function test_reenabling_idle_timeout_does_not_sign_out_active_users(): void
     {
+        $user = $this->employee();
+
+        // Stamp left over from an earlier enabled period; the setting is now off for one request.
+        $this->actingAs($user)->withSession([self::STAMP => Carbon::now()->subDays(3)->getTimestamp()])
+            ->get('/__sec_probe')->assertOk();
+
+        // Re-enable without resetting the session (same live session, as in production).
+        SystemSetting::updateOrCreate(['key' => 'security.idle_timeout_minutes'], ['value' => 30, 'group' => 'security']);
+        Cache::flush();
+        $this->app->forgetInstance(SystemSettings::class);
+
+        $this->get('/__sec_probe')->assertOk()->assertSessionHas(self::STAMP, Carbon::now()->getTimestamp());
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_remember_cookie_return_after_session_loss_stays_signed_in(): void
+    {
+        // Idle limit <= lifetime: a lost session (Redis failover, flush, expiry) sends people back through the remember
+        // cookie with no stamp. That return is not evidence of idleness; the session is stamped and continues.
+        config(['session.lifetime' => 120]);
         $this->settings(['security.idle_timeout_minutes' => 30]);
         $user = $this->employee();
         $user->forceFill(['remember_token' => 'tok-1'])->save();
 
-        // No session login: the guard falls back to the remember cookie, as it does once the session has expired.
-        $this->withCookie($this->recallerName(), $user->id.'|tok-1|'.$user->password)
-            ->get('/__sec_probe')->assertRedirect(route('login'))->assertCookieExpired($this->recallerName());
-        $this->assertGuest('web');
+        $response = $this->withCookie($this->recallerName(), $user->id.'|tok-1|'.$user->password)
+            ->get('/__sec_probe')->assertOk()->assertSee('probe-ok')
+            ->assertSessionHas(self::STAMP, Carbon::now()->getTimestamp());
+        $this->assertNull($response->getCookie($this->recallerName(), false), 'remember cookie must not be forgotten');
+        $this->assertAuthenticatedAs($user);
+        $this->assertSame('tok-1', $user->fresh()->remember_token);
     }
 
     public function test_remember_cookie_return_passes_when_idle_limit_exceeds_lifetime(): void

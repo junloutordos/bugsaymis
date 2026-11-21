@@ -75,11 +75,11 @@ const save = () => put({
         <span class="text-sm text-slate-600" aria-live="polite">{{ idleHint }}</span>
       </div>
       <p id="sec-idle-help" class="mt-1 text-xs text-slate-500">
-        Leave empty to turn off. When set ({{ IDLE.min }}–{{ IDLE.max }} minutes), anyone with no activity for that long is signed out completely, including the
-        "stay signed in" cookie, and must sign in again. This is separate from the session lifetime above, which only renews the session.
+        Leave empty to turn off. When set ({{ IDLE.min }}–{{ IDLE.max }} minutes), a continuous browser session with no activity for that long is signed out
+        and the person must sign in again. This is separate from the session lifetime above. Any page request counts as activity, so a page that refreshes itself keeps its session open.
       </p>
       <p v-if="idleBeyondLifetime" class="mt-1 text-xs text-amber-700">
-        Longer than the session lifetime. The idle limit is only enforced up to the session lifetime, so set it no higher than {{ lifetimeNum }} minutes.
+        Longer than the session lifetime, so the session ends first and this limit has no effect. Set it to {{ lifetimeNum }} minutes or less.
       </p>
       <p v-if="errors['security.idle_timeout_minutes']" class="mt-1 text-xs text-red-600">{{ errors['security.idle_timeout_minutes'] }}</p>
     </div>

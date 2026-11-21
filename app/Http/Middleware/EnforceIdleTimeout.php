@@ -11,17 +11,21 @@ use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Admin "Idle timeout": signs a web session out completely after N minutes without a request.
+ * Admin "Idle timeout": signs a continuous web session out completely after N minutes without a request.
  *
  * Runs after StartSession (appended to the web group) and before the view-as, suspension and MFA guards. Every
- * authenticated web request counts as activity and refreshes `last_activity_at` in the session (there is no
- * background-poll convention to exclude). The stamp belongs to the session, so "view as" shares the real
- * person's timer. Sign-out mirrors the logout route — guard logout (forgets the remember-me cookie and cycles its
- * token), invalidate, new CSRF token — so the remember cookie cannot silently sign the person back in.
+ * authenticated web request counts as activity and refreshes `last_activity_at` in the session. The stamp belongs to
+ * the session, so "view as" shares the real person's timer. Sign-out mirrors the logout route — guard logout (forgets
+ * the remember-me cookie and cycles its token), invalidate, new CSRF token — so the remember cookie cannot silently
+ * sign the person back in. A session with no stamp is stamped now and let through (never treated as idle). While
+ * the setting is off, a leftover stamp is forgotten so re-enabling later never signs out people who were active.
  *
- * A session that has expired under the session lifetime is replaced by the remember cookie with an empty one; when
- * the idle limit is no longer than the lifetime that return itself proves the limit was exceeded, so it is signed
- * out too. Null setting: no-op (nothing is written).
+ * Known limitations:
+ *  - Remember-me bypass: when a session ends (lifetime expiry, Redis failover/flush, browser restart with
+ *    expire_on_close) the remember cookie signs the person back in to a new, unstamped session, and the idle timer
+ *    starts over. The timeout therefore applies to continuous sessions only.
+ *  - Background pollers keep a session alive: there is no polling convention to exclude, so a page left open that
+ *    polls (e.g. Watchtower Active Users, every 60 s) counts as activity.
  */
 class EnforceIdleTimeout
 {
@@ -35,8 +39,17 @@ class EnforceIdleTimeout
 
     public function handle(Request $request, Closure $next): Response
     {
+        if (! $request->hasSession()) {
+            return $next($request);
+        }
+
         $limit = $this->limit();
-        if ($limit === null || ! $request->hasSession()) {
+        if ($limit === null) {
+            // One write, only when a stamp from an earlier enabled period is still there.
+            if ($request->session()->has(self::SESSION_KEY)) {
+                $request->session()->forget(self::SESSION_KEY);
+            }
+
             return $next($request);
         }
 
@@ -49,11 +62,7 @@ class EnforceIdleTimeout
         $now = Carbon::now()->getTimestamp();
         $last = $session->get(self::SESSION_KEY);
 
-        $expired = is_numeric($last)
-            ? $now - (int) $last > $limit * 60
-            : $guard->viaRemember() && $limit <= (int) config('session.lifetime');
-
-        if ($expired) {
+        if (is_numeric($last) && $now - (int) $last > $limit * 60) {
             return $this->signOut($request, $limit);
         }
 
