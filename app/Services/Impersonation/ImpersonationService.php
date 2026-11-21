@@ -493,6 +493,7 @@ class ImpersonationService
             $target->id === $admin->id => 'You cannot view as yourself.',
             $target->isSuperAdmin() => 'Administrators cannot be impersonated.',
             $target->status === 'inactive' => 'This account is inactive.',
+            $target->isSuspended() => 'This account is suspended.',
             ! User::employees()->whereKey($target->id)->exists() => 'Only employee accounts can be viewed here (students have their own option).',
             default => null,
         };

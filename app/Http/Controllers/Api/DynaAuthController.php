@@ -46,6 +46,10 @@ class DynaAuthController extends Controller
             return response()->json(['message' => 'No Atlas Account found for this Google account.'], 404);
         }
 
+        if ($user->isSuspended()) {
+            return response()->json(['message' => $user->suspensionMessage()], 403);
+        }
+
         $decision = app(DynaAccess::class)->decide($user);
         if (! $decision->allowed) {
             return response()->json(['message' => $decision->message()], 403);
@@ -83,6 +87,12 @@ class DynaAuthController extends Controller
 
         if (! $user) {
             return response()->json(['message' => 'This sign-in expired. Please start again.'], 401);
+        }
+
+        if ($user->isSuspended()) {
+            Cache::forget(self::TICKET_PREFIX.$data['mfa_ticket']);
+
+            return response()->json(['message' => $user->suspensionMessage()], 403);
         }
 
         if (($user->status ?? 'active') !== 'active' || ! app(DynaAccess::class)->decide($user)->allowed) {

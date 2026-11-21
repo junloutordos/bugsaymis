@@ -24,6 +24,10 @@ class ActingAsService
             throw ValidationException::withMessages(['substitution' => ['This substitution is not currently within its active date window.']]);
         }
 
+        if ($substitution->originalUser?->isSuspended()) {
+            throw ValidationException::withMessages(['substitution' => ['That account is suspended, so it cannot be acted as.']]);
+        }
+
         // Only one active identity at a time — auto-exit any other live session first.
         if ($request->session()->has(self::SESSION_SUBSTITUTION_ID)) {
             $this->exit($request, 'manual');

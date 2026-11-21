@@ -1416,7 +1416,7 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
         Route::post('users/{user}/upload-signature', [UserController::class, 'uploadSignature'])->name('users.upload_signature');
         Route::get('/users/inactive', [UserController::class, 'inactiveIndex'])->name('users.inactive')->middleware('permission:hr.employees.manage');
         Route::post('/users/{id}/activate', [UserController::class, 'activate'])->name('users.activate')->middleware('permission:hr.employees.manage');
-        Route::get('/settings', fn () => Inertia::render('Settings/Index'))->name('settings');
+        Route::redirect('/settings', '/admin/settings')->name('settings');
     });
 
     // Performance Management — Employee Functions. Reachable by HR and by anyone who heads a
@@ -1695,6 +1695,25 @@ Route::middleware(['auth', 'permission:roles.assign'])
         Route::post('/delegations',                            [\App\Http\Controllers\Admin\DelegationController::class, 'store'])->middleware('mfa.fresh')->name('delegations.store');
         Route::post('/delegations/{delegation}/end',           [\App\Http\Controllers\Admin\DelegationController::class, 'end'])->middleware('mfa.fresh')->name('delegations.end');
         Route::post('/roles-preview',                          [\App\Http\Controllers\Admin\UserRoleController::class, 'preview'])->name('roles.preview');
+    });
+
+// ─── User suspension (Administrator only) ─────────────────────────────────────
+Route::middleware(['auth', 'role:Administrator'])
+    ->prefix('admin/users')
+    ->name('admin.users.')
+    ->group(function () {
+        Route::post('/{user}/suspend',   [\App\Http\Controllers\Admin\UserSuspensionController::class, 'suspend'])->middleware('mfa.fresh')->name('suspend');
+        Route::post('/{user}/unsuspend', [\App\Http\Controllers\Admin\UserSuspensionController::class, 'unsuspend'])->middleware('mfa.fresh')->name('unsuspend');
+    });
+// ─────────────────────────────────────────────────────────────────────────────
+
+// ─── System settings (Administrator only; paths are exempt from the maintenance gate) ───
+Route::middleware(['auth', 'role:Administrator'])
+    ->prefix('admin/settings')
+    ->name('admin.settings')
+    ->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\SystemSettingsController::class, 'index']);
+        Route::put('/{group}', [\App\Http\Controllers\Admin\SystemSettingsController::class, 'update'])->middleware('mfa.fresh')->name('.update');
     });
 // ─────────────────────────────────────────────────────────────────────────────
 

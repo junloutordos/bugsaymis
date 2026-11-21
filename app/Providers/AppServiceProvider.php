@@ -102,6 +102,7 @@ class AppServiceProvider extends ServiceProvider
     {
         // Per-request cache of "who covers whom" — flushed on create/end; a new app instance starts empty.
         $this->app->singleton(\App\Services\Rbac\DelegationService::class);
+        $this->app->singleton(\App\Services\SystemSettings::class);
         // One instance per request: it carries the "this request was a signing Rehearsal" flag.
         $this->app->singleton(\App\Services\Impersonation\ImpersonationService::class);
         $this->app->singleton(\App\Services\ClassRecord\CoordinatorScopeService::class);
@@ -198,6 +199,8 @@ class AppServiceProvider extends ServiceProvider
         // Mail is held back while an Administrator views as someone — and so is mail queued by such a session
         // and run later by the worker (the payload carries the flag; the worker has no session of its own).
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Mail\Events\MessageSending::class, \App\Listeners\SuppressMailWhileImpersonating::class);
+        // Global kill switch (System Settings > Notifications): drops all outgoing email, fail-open if the setting is unreadable.
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Mail\Events\MessageSending::class, \App\Listeners\BlockMailWhenDisabled::class);
         \Illuminate\Support\Facades\Queue::createPayloadUsing(
             fn () => app(\App\Services\Impersonation\ImpersonationService::class)->shouldSuppressMail()
                 ? ['impersonation_suppress' => true, 'impersonation_session_id' => app(\App\Services\Impersonation\ImpersonationService::class)->sessionIdForMail()]

@@ -84,6 +84,14 @@ class MfaChallengeController extends Controller
             return response()->json(['message' => 'Unable to log in. Contact MIS administrator.'], 403);
         }
 
+        // EnsureNotSuspended normally stops this first; kept so the second factor can never complete for one.
+        if ($user->isSuspended()) {
+            Auth::guard('web')->logout();
+            $request->session()->invalidate();
+
+            return response()->json(['message' => $user->suspensionMessage()], 403);
+        }
+
         /** @var MfaResult $result */
         $result = $check($user);
 

@@ -19,13 +19,16 @@ class EnsureActingAsWindowValid
             return $next($request);
         }
 
-        $valid = $substitution->status === 'approved' && $substitution->isWithinWindow();
+        // A suspension of either person ends the window: the original's account is locked, and a suspended
+        // substitute must drop back to their own (suspended) identity so EnsureNotSuspended can sign them out.
+        $suspended = $substitution->originalUser?->isSuspended() || $substitution->substitute?->isSuspended();
+        $valid = $substitution->status === 'approved' && $substitution->isWithinWindow() && ! $suspended;
 
         if ($valid) {
             return $next($request);
         }
 
-        $reason = $substitution->status === 'revoked' ? 'revoked' : 'expired';
+        $reason = $suspended ? 'suspended' : ($substitution->status === 'revoked' ? 'revoked' : 'expired');
         $this->actingAs->exit($request, $reason);
 
         return redirect()->route('dashboard')->with('error', 'Your acting-as access window has ended.');

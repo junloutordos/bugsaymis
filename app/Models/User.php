@@ -69,7 +69,36 @@ class User extends Authenticatable
             'two_factor_confirmed_at' => 'datetime',
             'mfa_exempt_until'  => 'date',
             'mfa_last_reminded_at' => 'datetime',
+            'suspended_at'      => 'datetime',
+            'suspended_until'   => 'datetime',
         ];
+    }
+
+    /** Suspended and not yet past the (optional) end of the suspension. */
+    public function isSuspended(): bool
+    {
+        return $this->suspended_at !== null
+            && ($this->suspended_until === null || $this->suspended_until->isFuture());
+    }
+
+    /** The sentence shown when a suspended account is turned away at sign-in or token issuance. */
+    public function suspensionMessage(): string
+    {
+        $message = $this->suspended_until
+            ? 'Your account is suspended until '.$this->suspended_until->copy()->timezone(config('app.timezone'))->format('F j, Y').'.'
+            : 'Your account is suspended.';
+
+        $reason = rtrim(trim((string) $this->suspension_reason), '.');
+        if ($reason !== '') {
+            $message .= ' Reason: '.$reason.'.';
+        }
+
+        return $message.' Contact the MIS office.';
+    }
+
+    public function suspendedBy(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(self::class, 'suspended_by');
     }
 
     /** True once the user has confirmed a first TOTP code (MFA is live for them). */
