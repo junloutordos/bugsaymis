@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Mail\AccountSuspendedMail;
 use App\Mail\AccountUnsuspendedMail;
 use App\Models\User;
+use App\Services\Atlas\Dyna\DynaVoiceTokens;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -31,6 +32,8 @@ class UserSuspensionService
 
             DB::table('sessions')->where('user_id', $target->id)->delete();
             $target->tokens()->delete();
+            // Deleting session rows never fires Logout, so open Dyna voice sessions must be ended here.
+            app(DynaVoiceTokens::class)->endSessionsFor($target);
 
             AuditLogger::log([
                 'action' => 'user.suspended',
