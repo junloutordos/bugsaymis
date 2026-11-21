@@ -26,11 +26,11 @@ return [
         ],
         'maintenance.bypass_user_ids' => [
             'group' => 'maintenance', 'type' => 'array', 'default' => [],
-            'rules' => ['array'], 'item_rules' => ['integer', 'min:1'], 'label' => 'Users who bypass maintenance',
+            'rules' => ['array'], 'item_rules' => ['integer', 'min:1'], 'item_cast' => 'int', 'label' => 'Users who bypass maintenance',
         ],
         'maintenance.bypass_ips' => [
             'group' => 'maintenance', 'type' => 'array', 'default' => [],
-            'rules' => ['array'], 'item_rules' => ['ip'], 'label' => 'IP addresses that bypass maintenance',
+            'rules' => ['array'], 'item_rules' => ['ip_or_cidr'], 'item_cast' => 'trim', 'label' => 'IP addresses that bypass maintenance',
         ],
         'banner.text' => [
             'group' => 'banner', 'type' => 'string', 'default' => null,
@@ -38,7 +38,7 @@ return [
         ],
         'banner.level' => [
             'group' => 'banner', 'type' => 'string', 'default' => 'info',
-            'rules' => ['required', 'in:info,warning,danger'], 'label' => 'Banner level',
+            'rules' => ['required', 'in:info,warning,critical'], 'label' => 'Banner level',
         ],
         'banner.expires_at' => [
             'group' => 'banner', 'type' => 'datetime', 'default' => null,
@@ -46,11 +46,11 @@ return [
         ],
         'security.session_lifetime_minutes' => [
             'group' => 'security', 'type' => 'int', 'default' => 120, 'default_config' => 'session.lifetime',
-            'rules' => ['required', 'integer', 'min:5', 'max:1440'], 'label' => 'Session lifetime (minutes)',
+            'rules' => ['required', 'integer', 'min:15', 'max:1440'], 'label' => 'Session lifetime (minutes)',
         ],
         'security.idle_timeout_minutes' => [
             'group' => 'security', 'type' => 'int', 'default' => null,
-            'rules' => ['nullable', 'integer', 'min:5', 'max:1440'], 'label' => 'Idle timeout (minutes)',
+            'rules' => ['nullable', 'integer', 'min:5', 'max:480'], 'label' => 'Idle timeout (minutes)',
         ],
         'notifications.email_enabled' => [
             'group' => 'notifications', 'type' => 'bool', 'default' => true,

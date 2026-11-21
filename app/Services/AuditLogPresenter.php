@@ -371,6 +371,10 @@ class AuditLogPresenter
 
     public static function fieldLabel(string $key): string
     {
+        // Setting keys contain dots, so index the array directly rather than via a dotted config path.
+        if ($label = (config('system-settings.settings')[$key]['label'] ?? null)) {
+            return $label;
+        }
         $key = preg_replace('/_id$/', '', $key);
 
         return ucfirst(trim(str_replace('_', ' ', $key)));

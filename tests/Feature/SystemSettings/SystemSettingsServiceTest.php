@@ -79,7 +79,15 @@ class SystemSettingsServiceTest extends TestCase
             ['maintenance.bypass_user_ids', ['abc']],
             ['maintenance.bypass_ips', ['not-an-ip']],
             ['security.idle_timeout_minutes', 'abc'],
-            ['security.session_lifetime_minutes', 0],
+            ['banner.level', 'danger'],
+            ['security.session_lifetime_minutes', 14],
+            ['security.session_lifetime_minutes', 1441],
+            ['security.idle_timeout_minutes', 4],
+            ['security.idle_timeout_minutes', 481],
+            ['maintenance.bypass_ips', ['10.0.0.0/33']],
+            ['maintenance.bypass_ips', ['2001:db8::/129']],
+            ['maintenance.bypass_ips', ['10.0.0.0/']],
+            ['maintenance.bypass_ips', ['1.2.3.4/x']],
         ];
         foreach ($cases as [$key, $value]) {
             try {
@@ -95,15 +103,13 @@ class SystemSettingsServiceTest extends TestCase
     {
         $admin = $this->admin();
         $this->svc()->set('banner.level', 'warning', $admin);
-        $this->svc()->set('banner.level', 'danger', $admin);
+        $this->svc()->set('banner.level', 'critical', $admin);
 
         $log = AuditLog::where('action', 'system_setting.updated')->latest('id')->first();
         $this->assertNotNull($log);
         $this->assertSame($admin->id, $log->user_id);
-        $this->assertSame('warning', $log->old_values['value']);
-        $this->assertSame('danger', $log->new_values['value']);
-        $this->assertSame('banner.level', $log->new_values['key']);
-        $this->assertSame('banner.level', $log->old_values['key']);
+        $this->assertSame(['banner.level' => 'warning'], $log->old_values);
+        $this->assertSame(['banner.level' => 'critical'], $log->new_values);
         $this->assertSame($admin->id, SystemSetting::find('banner.level')->updated_by);
     }
 
@@ -164,8 +170,8 @@ class SystemSettingsServiceTest extends TestCase
 
         $this->assertSame('warning', $this->svc()->get('banner.level'));
         // set() must also survive a dead cache.
-        $this->svc()->set('banner.level', 'danger', $this->admin());
-        $this->assertSame('danger', $this->svc()->get('banner.level'));
+        $this->svc()->set('banner.level', 'critical', $this->admin());
+        $this->assertSame('critical', $this->svc()->get('banner.level'));
     }
 
     public function test_get_survives_missing_table(): void
@@ -204,6 +210,74 @@ class SystemSettingsServiceTest extends TestCase
         $this->assertTrue($svc->maintenanceActive(), 'enabled overrides window');
 
         Carbon::setTestNow();
+    }
+
+    public function test_boundary_values_accepted(): void
+    {
+        $admin = $this->admin();
+        foreach ([['security.session_lifetime_minutes', 15], ['security.session_lifetime_minutes', 1440],
+            ['security.idle_timeout_minutes', 5], ['security.idle_timeout_minutes', 480], ['banner.level', 'critical']] as [$k, $v]) {
+            $this->svc()->set($k, $v, $admin);
+            $this->assertSame($v, $this->svc()->get($k));
+        }
+    }
+
+    public function test_bypass_ips_accept_ip_and_cidr_and_are_trimmed(): void
+    {
+        $this->svc()->set('maintenance.bypass_ips', [' 10.0.0.1 ', '10.0.0.0/24', '2001:db8::/32', '::1', '0.0.0.0/0'], $this->admin());
+        $this->assertSame(['10.0.0.1', '10.0.0.0/24', '2001:db8::/32', '::1', '0.0.0.0/0'], $this->svc()->get('maintenance.bypass_ips'));
+    }
+
+    public function test_bypass_user_ids_are_cast_to_int(): void
+    {
+        $this->svc()->set('maintenance.bypass_user_ids', ['3', 5], $this->admin());
+        $this->assertSame([3, 5], $this->svc()->get('maintenance.bypass_user_ids'));
+    }
+
+    public function test_second_get_in_request_makes_no_cache_or_db_queries(): void
+    {
+        $this->svc()->get('maintenance.enabled'); // primes memo
+        $queries = 0;
+        \Illuminate\Support\Facades\DB::listen(function () use (&$queries) { $queries++; });
+        Cache::spy();
+
+        $this->svc()->get('maintenance.enabled');
+        $this->svc()->maintenanceActive();
+        $this->svc()->group('maintenance');
+
+        $this->assertSame(0, $queries);
+        Cache::shouldNotHaveReceived('remember');
+    }
+
+    public function test_set_flushes_memo_and_memo_expires(): void
+    {
+        $admin = $this->admin();
+        $this->assertSame('info', $this->svc()->get('banner.level'));
+        $this->svc()->set('banner.level', 'warning', $admin);
+        $this->assertSame('warning', $this->svc()->get('banner.level'));
+
+        // Out-of-band change is seen once the 5s memo expires.
+        \Illuminate\Support\Facades\DB::table('system_settings')->where('key', 'banner.level')->update(['value' => json_encode('critical')]);
+        Cache::forget('system_settings.group.banner');
+        $this->assertSame('warning', $this->svc()->get('banner.level'));
+        $ref = new \ReflectionProperty($this->svc(), 'memo');
+        $memo = $ref->getValue($this->svc());
+        $memo['banner']['at'] -= 6;
+        $ref->setValue($this->svc(), $memo);
+        $this->assertSame('critical', $this->svc()->get('banner.level'));
+    }
+
+    public function test_audit_presenter_shows_setting_label(): void
+    {
+        $this->svc()->set('banner.level', 'warning', $this->admin());
+        $this->svc()->set('banner.level', 'critical', $this->admin());
+        $log = AuditLog::where('action', 'system_setting.updated')->latest('id')->first();
+
+        $rows = app(\App\Services\AuditLogPresenter::class)->changes($log)['rows'];
+        $this->assertCount(1, $rows);
+        $this->assertSame('Banner level', $rows[0]['field']);
+        $this->assertSame('warning', $rows[0]['before']);
+        $this->assertSame('critical', $rows[0]['after']);
     }
 
     protected function tearDown(): void
