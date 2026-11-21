@@ -19,13 +19,17 @@ class UserSuspensionController extends Controller
 
         $service->suspend($user, $request->user(), $data['reason'], ! empty($data['until']) ? Carbon::parse($data['until']) : null);
 
-        return back()->with('success', "{$user->name} has been suspended.");
+        $message = "{$user->name} has been suspended.";
+
+        return $request->expectsJson() ? response()->json(['message' => $message]) : back()->with('success', $message);
     }
 
     public function unsuspend(Request $request, User $user, UserSuspensionService $service)
     {
         $service->unsuspend($user, $request->user());
 
-        return back()->with('success', "{$user->name} has been unsuspended.");
+        $message = "{$user->name} has been unsuspended.";
+
+        return $request->expectsJson() ? response()->json(['message' => $message]) : back()->with('success', $message);
     }
 }

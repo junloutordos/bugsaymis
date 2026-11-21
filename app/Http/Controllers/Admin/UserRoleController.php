@@ -19,7 +19,7 @@ class UserRoleController extends Controller
     public function index(Request $request): JsonResponse
     {
         $query = User::with('roles:id,name')
-            ->select('id', 'name', 'email', 'position', 'status', 'profile_picture', 'emp_category');
+            ->select('id', 'name', 'email', 'position', 'status', 'profile_picture', 'emp_category', 'suspended_at', 'suspended_until', 'suspension_reason');
 
         // Employees by default — mobile-app Student/Parent accounts are hidden unless asked for.
         if ($request->query('scope') !== 'all') {
@@ -31,7 +31,13 @@ class UserRoleController extends Controller
         }
 
         if ($status = $request->query('status')) {
-            $query->where('status', $status === 'inactive' ? '=' : '<>', 'inactive');
+            if ($status === 'suspended') {
+                $query->where('status', '<>', 'inactive')
+                    ->whereNotNull('suspended_at')
+                    ->where(fn ($q) => $q->whereNull('suspended_until')->orWhere('suspended_until', '>', now()));
+            } else {
+                $query->where('status', $status === 'inactive' ? '=' : '<>', 'inactive');
+            }
         }
 
         if ($search = $request->query('search')) {
@@ -48,7 +54,14 @@ class UserRoleController extends Controller
 
         $perPage = \App\Support\PerPage::resolve(20, 100);
 
-        $users = $query->orderBy('name')->paginate($perPage);
+        $users = $query->orderBy('name')->paginate($perPage)->through(function (User $u) {
+            $row = $u->makeHidden(['suspended_at'])->toArray();
+            $row['is_suspended'] = $u->isSuspended();
+            $row['suspended_until'] = $u->suspended_until?->toIso8601String();
+            $row['suspension_reason'] = $u->suspension_reason;
+
+            return $row;
+        });
 
         return response()->json($users);
     }

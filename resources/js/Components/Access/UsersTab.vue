@@ -1,10 +1,12 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
+import { usePage } from '@inertiajs/vue3'
 import axios from 'axios'
 import Swal from 'sweetalert2'
 import AppButton from '@/Components/AppButton.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
+import SuspendModal from '@/Components/Access/SuspendModal.vue'
 import SlideOver from '@/Components/Access/SlideOver.vue'
 import RoleAccessPicker from '@/Components/Access/RoleAccessPicker.vue'
 import { MagnifyingGlassIcon, UserCircleIcon, ShieldExclamationIcon } from '@heroicons/vue/24/outline'
@@ -22,6 +24,26 @@ const search = ref('')
 const roleFilter = ref('')
 const noRole = ref(props.initialNoRole)
 const statusFilter = ref('active')
+
+const page = usePage()
+const canSuspend = computed(() => (page.props.auth?.user?.roleNames ?? []).includes('Administrator'))
+const meId = computed(() => page.props.auth?.user?.id)
+const suspendTarget = ref(null)
+const suspendOpen = ref(false)
+
+function openSuspend(u) {
+  suspendTarget.value = u
+  suspendOpen.value = true
+}
+
+async function suspendDone({ user, unsuspended }) {
+  suspendOpen.value = false
+  await load(meta.value.current_page)
+  emit('changed')
+  Swal.fire({ icon: 'success', title: unsuspended ? 'Account unsuspended' : 'Account suspended', text: `${user.name} has been ${unsuspended ? 'unsuspended' : 'suspended'}.`, timer: 1800, showConfirmButton: false })
+}
+
+const fmtDate = (iso) => new Date(iso).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' })
 
 const panel = ref(false)
 const target = ref(null)
@@ -122,6 +144,7 @@ onMounted(async () => { await loadRoles(); await load() })
       <select v-model="statusFilter" class="app-input w-auto" aria-label="Filter by status">
         <option value="active">Active</option>
         <option value="inactive">Inactive</option>
+        <option value="suspended">Suspended</option>
       </select>
       <label class="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-600">
         <input v-model="noRole" type="checkbox" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
@@ -140,12 +163,15 @@ onMounted(async () => { await loadRoles(); await load() })
       </div>
 
       <ul v-else-if="users.length" class="divide-y divide-slate-100">
-        <li v-for="u in users" :key="u.id">
-          <button type="button" class="flex w-full items-center gap-4 px-5 py-3.5 text-left transition-colors hover:bg-indigo-50/40 focus:outline-none focus-visible:bg-indigo-50/60" @click="openUser(u)">
+        <li v-for="u in users" :key="u.id" class="flex items-center transition-colors hover:bg-indigo-50/40">
+          <button type="button" class="flex min-w-0 flex-1 items-center gap-4 px-5 py-3.5 text-left focus:outline-none focus-visible:bg-indigo-50/60" @click="openUser(u)">
             <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-indigo-700 text-sm font-semibold text-white">{{ initials(u.name) }}</span>
             <span class="min-w-0 flex-1">
               <span class="block truncate text-sm font-medium text-slate-900">{{ u.name }}</span>
               <span class="block truncate text-xs text-slate-500">{{ u.position || u.email }}</span>
+              <span v-if="u.is_suspended" class="mt-1 inline-flex max-w-full items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700 ring-1 ring-amber-200" :title="u.suspension_reason ? `Reason: ${u.suspension_reason}` : ''">
+                <span class="truncate">Suspended {{ u.suspended_until ? `until ${fmtDate(u.suspended_until)}` : 'indefinitely' }}</span>
+              </span>
             </span>
             <span class="hidden max-w-[24rem] flex-wrap justify-end gap-1.5 sm:flex">
               <span v-for="r in u.roles.slice(0, 3)" :key="r.id" :class="['rounded-full px-2.5 py-0.5 text-xs font-medium ring-1', chipClass(r.name)]">{{ r.name }}</span>
@@ -156,6 +182,9 @@ onMounted(async () => { await loadRoles(); await load() })
             </span>
             <span class="text-xs font-medium text-indigo-600">Manage</span>
           </button>
+          <button v-if="canSuspend && u.id !== meId" type="button" class="mr-4 shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500" @click="openSuspend(u)">
+            {{ u.is_suspended ? 'Unsuspend' : 'Suspend' }}
+          </button>
         </li>
       </ul>
 
@@ -165,6 +194,8 @@ onMounted(async () => { await loadRoles(); await load() })
         <PaginationControl :total="meta.total" :per-page="meta.per_page" :from="meta.from" :to="meta.to" :page-sizes="[10, 15, 25, 50, 100]" @per-page="perSel = $event; load(1)" :current-page="meta.current_page" :total-pages="meta.last_page" @prev="load(meta.current_page - 1)" @next="load(meta.current_page + 1)" @page="load($event)" />
       </div>
     </div>
+
+    <SuspendModal :user="suspendTarget" :open="suspendOpen" @close="suspendOpen = false" @done="suspendDone" />
 
     <!-- Manage drawer -->
     <SlideOver :show="panel" :title="target?.name ?? ''" :subtitle="target ? (target.position || target.email) : ''" @close="closePanel">
