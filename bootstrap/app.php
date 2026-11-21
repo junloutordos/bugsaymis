@@ -30,11 +30,20 @@ return Application::configure(basePath: dirname(__DIR__))
             'iclock/*',
         ]);
 
+        // Admin "Session lifetime" override: must run before StartSession, which builds the session handler and
+        // the cookie expiry from config('session.lifetime'). Web only, so Sanctum tokens are unaffected.
+        $middleware->web(prepend: [
+            \App\Http\Middleware\ApplySecuritySettings::class,
+        ]);
+
         $middleware->web(append: [
             \App\Http\Middleware\AssignRequestId::class,
             \App\Http\Middleware\HandleInertiaRequests::class,
             \Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets::class,
             \App\Http\Middleware\AtlasRequestStatsMiddleware::class,
+            // Admin "Idle timeout": needs the started session; signs an idle session out before the view-as,
+            // suspension and MFA guards can redirect it anywhere else.
+            \App\Http\Middleware\EnforceIdleTimeout::class,
             \App\Http\Middleware\EnsureActingAsWindowValid::class,
             \App\Http\Middleware\EnforceImpersonation::class,
             // In-app maintenance mode. Its real position comes from the priority list below, not from here.

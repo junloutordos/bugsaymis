@@ -33,6 +33,11 @@ watch(() => page.props.flash?.error, (msg) => {
   if (msg) showAlert({ icon: 'error', title: 'Login Failed', text: String(msg) })
 }, { immediate: true })
 
+// e.g. the idle-timeout sign-out ("You were signed out after N minutes of inactivity.").
+watch(() => page.props.flash?.warning, (msg) => {
+  if (msg) showAlert({ icon: 'info', title: 'Signed out', text: String(msg) })
+}, { immediate: true })
+
 watch(() => page.props.errors, (errs) => {
   if (!errs) return
   const emailErr = errs.email || (Array.isArray(errs.email) ? errs.email[0] : null)
