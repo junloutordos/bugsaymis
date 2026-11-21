@@ -80,6 +80,14 @@ class BannerSharingTest extends TestCase
         }
     }
 
+    public function test_corrupt_banner_expiry_hides_banner_and_does_not_throw(): void
+    {
+        // Written straight to the table, bypassing set() validation (phpMyAdmin / tinker hand-edit).
+        $this->settings(['banner.text' => 'Should be hidden.', 'banner.expires_at' => 'not-a-date']);
+
+        $this->page()->assertInertia(fn (AssertableInertia $p) => $p->where('systemBanner', null));
+    }
+
     /** Guests share the same path in share(), so the login page can carry the announcement too. */
     public function test_guest_gets_banner_prop(): void
     {
