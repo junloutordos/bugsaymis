@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use App\Services\SystemSettings;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -68,7 +69,16 @@ class SystemSettingsController extends Controller
             $items[] = $item;
         }
 
-        return ['key' => $groupKey, 'label' => self::GROUPS[$groupKey], 'settings' => $items];
+        $payload = ['key' => $groupKey, 'label' => self::GROUPS[$groupKey], 'settings' => $items];
+
+        // Read-only extra so the UI can show names for the saved bypass user ids.
+        if ($groupKey === 'maintenance') {
+            $ids = array_map('intval', (array) ($values['maintenance.bypass_user_ids'] ?? []));
+            $payload['bypass_users'] = $ids === [] ? [] : User::whereIn('id', $ids)->orderBy('name')->get(['id', 'name'])
+                ->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name])->values()->all();
+        }
+
+        return $payload;
     }
 
     /** Allowed values when a rule is an "in:a,b,c" list. */

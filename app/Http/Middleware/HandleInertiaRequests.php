@@ -164,6 +164,21 @@ class HandleInertiaRequests extends Middleware
             // In-page "i" guide: which Help Center article explains this page (null = none).
             'help' => fn () => app(\App\Services\HelpCenterService::class)
                 ->contextFor($request->route()?->getName(), $authUser),
+            // Site-wide announcement banner (System Settings > Announcement banner); null when empty or expired.
+            // Shared for guests too so the login page can carry a maintenance heads-up.
+            'systemBanner' => function () {
+                $settings = app(\App\Services\SystemSettings::class);
+                $text = trim((string) $settings->get('banner.text'));
+                if ($text === '') {
+                    return null;
+                }
+                $expires = $settings->get('banner.expires_at');
+                if ($expires && ! Carbon::parse($expires)->isFuture()) {
+                    return null;
+                }
+
+                return ['text' => $text, 'level' => $settings->get('banner.level') ?: 'info'];
+            },
             'flash' => [
                 'error' => fn () => $request->session()->get('error'),
                 'success' => fn () => $request->session()->get('success'),

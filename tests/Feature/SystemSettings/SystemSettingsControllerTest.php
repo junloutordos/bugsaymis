@@ -119,6 +119,23 @@ class SystemSettingsControllerTest extends TestCase
         $this->act($this->admin())->get('/admin/settings')->assertInertia(fn (AssertableInertia $p) => $p->where('groups.0', $res->json('group')));
     }
 
+    public function test_maintenance_payload_carries_bypass_user_names(): void
+    {
+        $admin = $this->admin();
+        $a = User::factory()->create(['name' => 'Ana Reyes']);
+        $b = User::factory()->create(['name' => 'Ben Cruz']);
+
+        $res = $this->act($admin)->putJson('/admin/settings/maintenance', ['maintenance.bypass_user_ids' => [$b->id, $a->id]])->assertOk();
+        $this->assertSame([['id' => $a->id, 'name' => 'Ana Reyes'], ['id' => $b->id, 'name' => 'Ben Cruz']], $res->json('group.bypass_users'));
+
+        $this->act($admin)->get('/admin/settings')->assertInertia(fn (AssertableInertia $p) => $p
+            ->where('groups.0.bypass_users', $res->json('group.bypass_users'))
+            ->missing('groups.1.bypass_users'));
+
+        $res = $this->act($admin)->putJson('/admin/settings/maintenance', ['maintenance.bypass_user_ids' => []])->assertOk();
+        $this->assertSame([], $res->json('group.bypass_users'));
+    }
+
     public function test_save_is_immediately_visible_after_cache_warm(): void
     {
         $admin = $this->admin();
