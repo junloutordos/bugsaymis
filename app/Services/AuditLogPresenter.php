@@ -33,6 +33,8 @@ class AuditLogPresenter
 
     /** Plain phrases for action codes that do not read well when auto-humanised. */
     public const PHRASES = [
+        'user.suspended' => 'Suspended a user account',
+        'user.unsuspended' => 'Reinstated a suspended user account',
         'signature.pin_set' => 'Set a digital signature PIN',
         'signature.pin_changed' => 'Changed their digital signature PIN',
         'signature.image_replaced' => 'Replaced their digital signature image',

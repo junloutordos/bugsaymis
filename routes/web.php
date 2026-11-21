@@ -1696,6 +1696,15 @@ Route::middleware(['auth', 'permission:roles.assign'])
         Route::post('/delegations/{delegation}/end',           [\App\Http\Controllers\Admin\DelegationController::class, 'end'])->middleware('mfa.fresh')->name('delegations.end');
         Route::post('/roles-preview',                          [\App\Http\Controllers\Admin\UserRoleController::class, 'preview'])->name('roles.preview');
     });
+
+// ─── User suspension (Administrator only) ─────────────────────────────────────
+Route::middleware(['auth', 'role:Administrator'])
+    ->prefix('admin/users')
+    ->name('admin.users.')
+    ->group(function () {
+        Route::post('/{user}/suspend',   [\App\Http\Controllers\Admin\UserSuspensionController::class, 'suspend'])->middleware('mfa.fresh')->name('suspend');
+        Route::post('/{user}/unsuspend', [\App\Http\Controllers\Admin\UserSuspensionController::class, 'unsuspend'])->middleware('mfa.fresh')->name('unsuspend');
+    });
 // ─────────────────────────────────────────────────────────────────────────────
 
 // HR Employees page
