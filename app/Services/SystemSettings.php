@@ -225,11 +225,18 @@ class SystemSettings
         return ($isV4 && (int) $mask <= 32) || ($isV6 && (int) $mask <= 128);
     }
 
-    private static function ipOrCidrRule(): \Closure
+    /** Implicit so blank ('' / whitespace) items are evaluated and rejected, not skipped by the validator. */
+    private static function ipOrCidrRule(): \Illuminate\Contracts\Validation\ValidationRule
     {
-        return function (string $attribute, mixed $value, \Closure $fail) {
-            if (! self::isIpOrCidr($value)) {
-                $fail('Each entry must be an IP address or CIDR range.');
+        return new class implements \Illuminate\Contracts\Validation\ValidationRule
+        {
+            public bool $implicit = true;
+
+            public function validate(string $attribute, mixed $value, \Closure $fail): void
+            {
+                if (! SystemSettings::isIpOrCidr($value)) {
+                    $fail('Each entry must be an IP address or CIDR range.');
+                }
             }
         };
     }

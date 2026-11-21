@@ -87,6 +87,10 @@ class SystemSettingsServiceTest extends TestCase
             ['maintenance.bypass_ips', ['10.0.0.0/33']],
             ['maintenance.bypass_ips', ['2001:db8::/129']],
             ['maintenance.bypass_ips', ['10.0.0.0/']],
+            ['maintenance.bypass_ips', ['']],
+            ['maintenance.bypass_ips', ['   ']],
+            ['maintenance.bypass_ips', ['10.0.0.1', '']],
+            ['maintenance.bypass_ips', [null]],
             ['maintenance.bypass_ips', ['1.2.3.4/x']],
         ];
         foreach ($cases as [$key, $value]) {
@@ -278,6 +282,26 @@ class SystemSettingsServiceTest extends TestCase
         $this->assertSame('Banner level', $rows[0]['field']);
         $this->assertSame('warning', $rows[0]['before']);
         $this->assertSame('critical', $rows[0]['after']);
+    }
+
+    public function test_blank_bypass_ip_items_are_rejected_and_nothing_written(): void
+    {
+        $admin = $this->admin();
+        $this->svc()->set('maintenance.bypass_ips', ['10.0.0.9'], $admin);
+
+        foreach ([[''], ['   '], ['10.0.0.1', ''], [null]] as $bad) {
+            try {
+                $this->svc()->set('maintenance.bypass_ips', $bad, $admin);
+                $this->fail('Expected blank item rejection');
+            } catch (ValidationException $e) {
+                $this->assertArrayHasKey('value.' . (count($bad) - 1), $e->errors());
+            }
+        }
+
+        // The previously stored valid list is untouched, and a valid list still saves.
+        $this->assertSame(['10.0.0.9'], $this->svc()->get('maintenance.bypass_ips'));
+        $this->svc()->set('maintenance.bypass_ips', ['10.0.0.1', '192.168.0.0/16'], $admin);
+        $this->assertSame(['10.0.0.1', '192.168.0.0/16'], $this->svc()->get('maintenance.bypass_ips'));
     }
 
     protected function tearDown(): void
