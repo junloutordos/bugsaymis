@@ -199,6 +199,8 @@ class AppServiceProvider extends ServiceProvider
         // Mail is held back while an Administrator views as someone — and so is mail queued by such a session
         // and run later by the worker (the payload carries the flag; the worker has no session of its own).
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Mail\Events\MessageSending::class, \App\Listeners\SuppressMailWhileImpersonating::class);
+        // Global kill switch (System Settings > Notifications): drops all outgoing email, fail-open if the setting is unreadable.
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Mail\Events\MessageSending::class, \App\Listeners\BlockMailWhenDisabled::class);
         \Illuminate\Support\Facades\Queue::createPayloadUsing(
             fn () => app(\App\Services\Impersonation\ImpersonationService::class)->shouldSuppressMail()
                 ? ['impersonation_suppress' => true, 'impersonation_session_id' => app(\App\Services\Impersonation\ImpersonationService::class)->sessionIdForMail()]
