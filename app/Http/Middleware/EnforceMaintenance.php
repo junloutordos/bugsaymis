@@ -30,7 +30,12 @@ class EnforceMaintenance
 
     private const EXEMPT_ROUTE_PREFIXES = ['mfa.challenge', 'mfa.setup', 'mfa.step-up', 'mfa.trust'];
 
-    private const EXEMPT_PATHS = ['health', 'login', 'logout', 'auth/*', 'iclock/*', 'admin/settings', 'admin/settings/*'];
+    private const EXEMPT_PATHS = [
+        'health', 'login', 'logout', 'auth/*', 'admin/settings', 'admin/settings/*',
+        // Machine-to-server, no human UI: ADMS terminals, the Atlas Sentinel agent (incl. the biometric-punch bridge)
+        // and signed provider webhooks (SNS drops a message after a short retry window).
+        'iclock/*', 'api/ict-agent/*', 'api/webhooks/*',
+    ];
 
     public function __construct(private SystemSettings $settings, private ImpersonationService $impersonation) {}
 
@@ -103,9 +108,25 @@ class EnforceMaintenance
     private function exemptIp(Request $request): bool
     {
         $ranges = array_values(array_filter((array) $this->settings->get('maintenance.bypass_ips'), fn ($v) => is_string($v) && $v !== ''));
-        $ip = $request->ip();
+        $ip = $this->clientIp($request);
 
         return $ranges !== [] && $ip !== null && IpUtils::checkIp($ip, $ranges);
+    }
+
+    /**
+     * Real client IP. In production nginx (docker/nginx-app.conf) already rewrites REMOTE_ADDR from CF-Connecting-IP
+     * for traffic from the ALB, and the ALB only accepts Cloudflare, so both agree. A validated CF-Connecting-IP is read
+     * first so the match holds even where nginx has no real_ip config. The fallback is REMOTE_ADDR, not $request->ip():
+     * with trustProxies('*') ip() follows a client-supplied X-Forwarded-For, which would make the bypass forgeable.
+     */
+    private function clientIp(Request $request): ?string
+    {
+        $cf = $request->headers->get('CF-Connecting-IP');
+        if ($cf && filter_var($cf, FILTER_VALIDATE_IP)) {
+            return $cf;
+        }
+
+        return $request->server('REMOTE_ADDR');
     }
 
     private function endsAt(): ?Carbon

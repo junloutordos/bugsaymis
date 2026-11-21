@@ -284,6 +284,87 @@ class MaintenanceModeTest extends TestCase
         $this->assertNotSame(503, $this->post(route('impersonate.leave'))->status());
     }
 
+    public function test_atlas_sentinel_device_api_exempt(): void
+    {
+        $this->on();
+
+        // No device token: each route must reach its own auth (401/403/422), never the maintenance 503.
+        $routes = [
+            ['postJson', '/api/ict-agent/biometric-punches'],
+            ['postJson', '/api/ict-agent/enroll'],
+            ['postJson', '/api/ict-agent/checkin'],
+            ['getJson', '/api/ict-agent/alerts'],
+            ['postJson', '/api/ict-agent/security-incident'],
+            ['postJson', '/api/ict-agent/remote-help'],
+            ['postJson', '/api/ict-agent/backup/1/complete'],
+        ];
+        foreach ($routes as [$method, $uri]) {
+            $this->assertNotSame(503, $this->{$method}($uri, [])->status(), $uri);
+        }
+    }
+
+    public function test_ses_webhook_exempt(): void
+    {
+        $this->on();
+
+        $res = $this->postJson('/api/webhooks/ses', ['Type' => 'SubscriptionConfirmation']);
+        $this->assertNotSame(503, $res->status());
+    }
+
+    public function test_cf_connecting_ip_matching_bypass_passes(): void
+    {
+        $this->on(['maintenance.bypass_ips' => ['198.51.100.0/24']]);
+
+        $this->actingAs($this->employee())
+            ->withServerVariables(['REMOTE_ADDR' => '10.0.1.5'])
+            ->withHeaders(['CF-Connecting-IP' => '198.51.100.20'])
+            ->get('/__maint_probe')->assertOk();
+    }
+
+    public function test_cf_connecting_ip_not_matching_is_blocked(): void
+    {
+        $this->on(['maintenance.bypass_ips' => ['198.51.100.0/24']]);
+
+        // REMOTE_ADDR matches, but the real client (CF header) does not.
+        $this->actingAs($this->employee())
+            ->withServerVariables(['REMOTE_ADDR' => '198.51.100.20'])
+            ->withHeaders(['CF-Connecting-IP' => '203.0.113.9'])
+            ->get('/__maint_probe')->assertStatus(503);
+    }
+
+    public function test_spoofed_x_forwarded_for_does_not_bypass(): void
+    {
+        $this->on(['maintenance.bypass_ips' => ['198.51.100.20']]);
+        $user = $this->employee();
+
+        // With a (non-bypass) CF header.
+        $this->actingAs($user)
+            ->withServerVariables(['REMOTE_ADDR' => '10.0.1.5'])
+            ->withHeaders(['CF-Connecting-IP' => '203.0.113.9', 'X-Forwarded-For' => '198.51.100.20'])
+            ->get('/__maint_probe')->assertStatus(503);
+
+        // Without a CF header (trustProxies('*') would let $request->ip() follow this header).
+        $this->actingAs($user)
+            ->withServerVariables(['REMOTE_ADDR' => '10.0.1.5'])
+            ->withHeaders(['X-Forwarded-For' => '198.51.100.20'])
+            ->get('/__maint_probe')->assertStatus(503);
+    }
+
+    public function test_invalid_cf_header_and_missing_cf_header_fall_back_to_peer_address(): void
+    {
+        $this->on(['maintenance.bypass_ips' => ['198.51.100.20']]);
+        $user = $this->employee();
+
+        $this->actingAs($user)
+            ->withServerVariables(['REMOTE_ADDR' => '198.51.100.20'])
+            ->get('/__maint_probe')->assertOk();
+
+        $this->actingAs($user)
+            ->withServerVariables(['REMOTE_ADDR' => '198.51.100.20'])
+            ->withHeaders(['CF-Connecting-IP' => 'not-an-ip'])
+            ->get('/__maint_probe')->assertOk();
+    }
+
     public function test_missing_settings_table_fails_open(): void
     {
         \Illuminate\Support\Facades\Schema::drop('system_settings');
