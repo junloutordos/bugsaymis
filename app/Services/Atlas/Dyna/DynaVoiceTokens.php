@@ -69,7 +69,7 @@ class DynaVoiceTokens
         }
 
         $user = User::find($session['user_id']);
-        if (! $user || ! $this->access->allows($user) || ! $this->access->voiceEnabled($user)) {
+        if (! $user || $user->isSuspended() || ! $this->access->allows($user) || ! $this->access->voiceEnabled($user)) {
             return null;
         }
 

@@ -41,7 +41,7 @@ class EnforceImpersonation
         }
 
         $admin = User::with('roles')->find($this->impersonation->impersonatorId($request));
-        if (! $admin || $admin->status === 'inactive' || ! $admin->isSuperAdmin()) {
+        if (! $admin || $admin->status === 'inactive' || $admin->isSuspended() || ! $admin->isSuperAdmin()) {
             Auth::guard('web')->logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
@@ -67,6 +67,10 @@ class EnforceImpersonation
             $this->impersonation->leave($request, 'target_inactive');
 
             return $this->deny($request, route('dashboard'), 'That account was deactivated, so the proxy session was ended.');
+        } elseif ($target && $target->isSuspended()) {
+            $this->impersonation->leave($request, 'target_inactive');
+
+            return $this->deny($request, route('dashboard'), 'That account was suspended, so the proxy session was ended.');
         }
 
         if ($routeName && in_array($routeName, (array) config('impersonation.blocked_routes', []), true)) {

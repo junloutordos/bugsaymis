@@ -84,6 +84,13 @@ class GoogleAuthController extends Controller
                 ->with('error', 'Unable to log in. Contact MIS administrator.');
         }
 
+        // Block suspended accounts (full lockout; lapses on its own once suspended_until passes)
+        if ($user->isSuspended()) {
+            $this->securityLog('warning', 'Socialite login rejected: suspended account', ['email' => $email, 'ip' => $ip]);
+            return redirect()->route('login')
+                ->with('error', $user->suspensionMessage());
+        }
+
         // A fresh sign-in never inherits a half-finished "view as" session (it would skip the second factor).
         session()->forget([
             \App\Services\Impersonation\ImpersonationService::KEY_IMPERSONATOR, \App\Services\Impersonation\ImpersonationService::KEY_STARTED_AT,
