@@ -37,11 +37,27 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\AtlasRequestStatsMiddleware::class,
             \App\Http\Middleware\EnsureActingAsWindowValid::class,
             \App\Http\Middleware\EnforceImpersonation::class,
+            // In-app maintenance mode. Its real position comes from the priority list below, not from here.
+            \App\Http\Middleware\EnforceMaintenance::class,
             // After the view-as / acting-as guards (they hand the session back to the real person first),
             // before EnsureMfa so a suspended account never reaches the second-factor screens.
             \App\Http\Middleware\EnsureNotSuspended::class,
             \App\Http\Middleware\EnsureMfa::class,
         ]);
+
+        $middleware->api(prepend: [
+            \App\Http\Middleware\EnforceMaintenance::class,
+        ]);
+
+        // EnforceMaintenance must run after StartSession (it reads the signed-in user) but before route-level
+        // `auth` / `auth:sanctum` (AuthenticatesRequests), so guests get the 503 page / JSON rather than a
+        // login redirect or a 401 (which the mobile app treats as "signed out"). Laravel sorts the gathered
+        // middleware by this list, so in the web stack it lands right after ValidateCsrfToken, before
+        // SubstituteBindings, HandleInertiaRequests and the view-as guards.
+        $middleware->prependToPriorityList(
+            before: \Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests::class,
+            prepend: \App\Http\Middleware\EnforceMaintenance::class,
+        );
 
         // Register custom middleware
         $middleware->alias([
@@ -50,6 +66,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'passkeys.enabled' => \App\Http\Middleware\EnsurePasskeysEnabled::class,
             'mfa.fresh'     => \App\Http\Middleware\RequireFreshMfa::class,
             'not.suspended' => \App\Http\Middleware\EnsureNotSuspended::class,
+            'maintenance'   => \App\Http\Middleware\EnforceMaintenance::class,
             'dyna.access'   => \App\Http\Middleware\EnsureDynaAccess::class,
             'hazard.access' => \App\Http\Middleware\EnsureHazardAccess::class,
             'no-self-approval' => \App\Http\Middleware\NoSelfApproval::class,
