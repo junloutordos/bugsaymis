@@ -3,6 +3,7 @@
     $content = $document->content ?? [];
 @endphp
 @section('content')
+<div class="constitution">
 @include('alp.forms._header', [
     'title' => 'CONSTITUTION AND BY LAWS – '.$cycle->program->name,
     'periodLine' => 'S.Y. '.$cycle->schoolYear->name,
@@ -34,7 +35,6 @@
 <div class="article-section"><span class="section-label">Section 3: Freedom of Expression</span>@include('alp.forms._rich', ['value' => data_get($content, 'a3_freedom_of_expression')])</div>
 <div class="article-section"><span class="section-label">Section 4: Right to Public Information</span>@include('alp.forms._rich', ['value' => data_get($content, 'a3_right_to_public_information')])</div>
 
-<div class="page-break"></div>
 <div class="article-heading article-heading-centered">Article IV. Executive Board/Officers</div>
 <div class="article-section"><span class="section-label">Section 1: Members of the Executive Board/Officers</span>@include('alp.forms._rich', ['value' => data_get($content, 'a4_members_board')])</div>
 <div class="article-section"><span class="section-label">Section 2: Role of the Executive Board/Officers</span>@include('alp.forms._rich', ['value' => data_get($content, 'a4_role_board')])</div>
@@ -46,6 +46,10 @@
 <div class="article-section"><span class="section-label">Section II: Meeting process</span>@include('alp.forms._rich', ['value' => data_get($content, 'a5_meeting_process')])</div>
 <div class="article-section"><span class="section-label">Section III: Absenteeism</span>@include('alp.forms._rich', ['value' => data_get($content, 'a5_absenteeism')])</div>
 
+</div>
+
+{{-- Article VI + officer footer + signatures stay together, so the last page never holds signatures alone. --}}
+<div class="sig-keep constitution">
 <div class="article-heading article-heading-centered">Article VI. Amendments</div>
 <div class="article-section"><span class="section-label">Section 1: Procedure of amendments</span>@include('alp.forms._rich', ['value' => data_get($content, 'a6_amendments')])</div>
 
@@ -58,4 +62,5 @@
     ],
     [['action' => 'Recommended by:', 'name' => $signatories['dsa_chief'] ?? null, 'role' => 'Assistant CID Chief for Student Affairs/DSA Chief', 'signature' => $signatureImages['dsa_chief'] ?? null, 'signed_at' => $signatureDates['dsa_chief'] ?? null]],
 ]])
+</div>
 @endsection
