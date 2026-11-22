@@ -10,6 +10,8 @@ Route::middleware('auth')->prefix('software-requests')->name('software-requests.
     Route::post('/', [SoftwareRequestController::class, 'store'])->name('store');
     Route::prefix('manage')->name('manage.')->group(function () {
         Route::get('/', [SoftwareRequestReviewController::class, 'queue'])->name('queue');
+        Route::get('/export', [SoftwareRequestReviewController::class, 'export'])->name('export');
+        Route::get('/print', [SoftwareRequestReviewController::class, 'print'])->name('print');
         Route::get('/{softwareRequest}', [SoftwareRequestReviewController::class, 'review'])->whereNumber('softwareRequest')->name('review');
         Route::put('/{softwareRequest}/plan', [SoftwareRequestReviewController::class, 'updatePlan'])->whereNumber('softwareRequest')->name('plan');
         Route::post('/{softwareRequest}/decision', [SoftwareRequestReviewController::class, 'decide'])->whereNumber('softwareRequest')->name('decision');

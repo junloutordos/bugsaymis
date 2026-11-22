@@ -55,7 +55,7 @@ class PagesRenderTest extends TestCase
         $this->actingAs($admin);
 
         $this->get(route('software-requests.manage.queue'))
-            ->assertInertia(fn ($p) => $p->component('SoftwareRequests/Manage/Queue')->where('counts.review', 1)->has('requests', 1));
+            ->assertInertia(fn ($p) => $p->component('SoftwareRequests/Manage/Queue')->where('counts.review', 1)->has('requests.data', 1));
         $this->get(route('software-requests.manage.review', $r))
             ->assertInertia(fn ($p) => $p->component('SoftwareRequests/Manage/Review')->where('request.triage.summary', 'Secret AI summary')->where('decidable', true));
     }

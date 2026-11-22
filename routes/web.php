@@ -3692,6 +3692,7 @@ Route::middleware('auth')->prefix('error-reports')->name('error-reports.')->grou
     Route::middleware('permission:error-reports.manage')->group(function () {
         Route::get('/',              [\App\Http\Controllers\ErrorReportController::class, 'index'])        ->name('index');
         Route::get('/dashboard',     [\App\Http\Controllers\ErrorReportController::class, 'dashboard'])     ->name('dashboard');
+        Route::get('/export',        [\App\Http\Controllers\ErrorReportController::class, 'export'])        ->name('export');
         Route::get('/print/log',     [\App\Http\Controllers\ErrorReportController::class, 'printLog'])      ->name('print.log');
         Route::get('/print/summary', [\App\Http\Controllers\ErrorReportController::class, 'printSummary'])  ->name('print.summary');
         Route::put('/{errorReport}', [\App\Http\Controllers\ErrorReportController::class, 'update'])        ->name('update');

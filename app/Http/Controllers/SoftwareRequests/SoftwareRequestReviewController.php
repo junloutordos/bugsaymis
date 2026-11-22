@@ -3,7 +3,13 @@
 namespace App\Http\Controllers\SoftwareRequests;
 
 use App\Http\Controllers\Controller;
+use App\Models\Division;
 use App\Models\SoftwareRequest;
+use App\Services\AuditLogger;
+use App\Support\PerPage;
+use App\Support\TableExport;
+use Carbon\Carbon;
+use Illuminate\Pagination\LengthAwarePaginator;
 use App\Services\SoftwareRequests\SoftwareRequestService;
 use App\Services\SoftwareRequests\SpecExporter;
 use Illuminate\Http\JsonResponse;
@@ -25,42 +31,76 @@ class SoftwareRequestReviewController extends Controller
 
     public function __construct(private SoftwareRequestService $service, private SpecExporter $spec) {}
 
+    private const FILTER_KEYS = ['search', 'type', 'urgency', 'status', 'triage_status', 'risk', 'effort', 'division', 'date_from', 'date_to', 'sort', 'dir'];
+
+    /** @return array<string,mixed> */
+    private function queueFilters(Request $request): array
+    {
+        $tab = $request->query('tab') === 'all' || array_key_exists($request->query('tab'), self::TABS) ? $request->query('tab') : 'review';
+        $f = array_map(fn ($v) => is_string($v) ? trim($v) : '', $request->only(self::FILTER_KEYS));
+
+        return $f + ['tab' => $tab, 'statuses' => self::TABS[$tab] ?? null];
+    }
+
     public function queue(Request $request): Response
     {
         $this->authorize('software-requests.manage');
 
-        $tab = array_key_exists($request->query('tab'), self::TABS) ? $request->query('tab') : 'review';
+        $f = $this->queueFilters($request);
+        $counts = collect(self::TABS)->map(fn ($statuses) => SoftwareRequest::whereIn('status', $statuses)->count())
+            ->put('all', SoftwareRequest::count());
 
-        $counts = collect(self::TABS)->map(fn ($statuses) => SoftwareRequest::whereIn('status', $statuses)->count());
-
-        $rows = SoftwareRequest::with('reporter.division')
-            ->whereIn('status', self::TABS[$tab])
-            ->orderByRaw("FIELD(urgency, 'high', 'normal', 'low')")
-            ->orderBy('created_at')
-            ->get()
-            ->map(function ($r) {
-                $levels = collect($r->triage['risks'] ?? [])->pluck('level');
-
-                return [
-                    'id'            => $r->id,
-                    'request_no'    => $r->request_no,
-                    'title'         => $r->title,
-                    'type'          => $r->type,
-                    'urgency'       => $r->urgency,
-                    'status'        => $r->status,
-                    'triage_status' => $r->triage_status,
-                    'effort'        => $r->triage['effort'] ?? null,
-                    'top_risk'      => $levels->contains('high') ? 'high' : ($levels->contains('medium') ? 'medium' : ($levels->isNotEmpty() ? 'low' : null)),
-                    'requester'     => $r->reporter?->name,
-                    'division'      => $r->reporter?->division?->name,
-                    'created_at'    => $r->created_at?->toIso8601String(),
-                ];
-            });
+        $all = $this->service->queueRows($f);
+        $perPage = PerPage::resolve(15);
+        $page = max(1, (int) $request->query('page', 1));
+        $rows = new LengthAwarePaginator($all->forPage($page, $perPage)->values(), $all->count(), $perPage, $page, [
+            'path' => $request->url(), 'query' => $request->query(),
+        ]);
 
         return Inertia::render('SoftwareRequests/Manage/Queue', [
-            'tab'      => $tab,
-            'counts'   => $counts,
-            'requests' => $rows,
+            'tab'       => $f['tab'],
+            'counts'    => $counts,
+            'requests'  => $rows,
+            'filters'   => collect($f)->only(self::FILTER_KEYS)->all(),
+            'divisions' => Division::where('status', 'active')->orderBy('division_name')->get(['id', 'division_name as name']),
+        ]);
+    }
+
+    public function export(Request $request)
+    {
+        $this->authorize('software-requests.manage');
+
+        $format = $request->query('format') === 'xlsx' ? 'xlsx' : 'csv';
+        $f = $this->queueFilters($request);
+        $rows = $this->service->queueRows($f)->take(TableExport::LIMIT);
+
+        $fmt = fn (?string $iso) => $iso ? Carbon::parse($iso)->timezone('Asia/Manila')->format('Y-m-d H:i') : '';
+        $data = $rows->map(fn ($r) => [
+            $r['request_no'], $r['type'], $r['title'], $r['module_key'], $r['requester'], $r['division'], $r['urgency'], $r['status'],
+            $r['triage_status'], $r['effort'], $r['top_risk'], $fmt($r['created_at']), $fmt($r['decided_at']), $r['decided_by'],
+        ])->all();
+
+        AuditLogger::log([
+            'action' => 'report.exported',
+            'new_values' => ['report' => 'software_requests', 'format' => $format, 'rows' => count($data), 'filters' => array_filter(collect($f)->except('statuses')->all())],
+        ]);
+
+        return TableExport::download($format, 'software-requests', 'Software requests',
+            ['Request no.', 'Type', 'Title', 'Module', 'Requester', 'Division', 'Urgency', 'Status', 'Analysis', 'Effort', 'Top risk', 'Filed', 'Decided', 'Decided by'],
+            $data);
+    }
+
+    public function print(Request $request): Response
+    {
+        $this->authorize('software-requests.manage');
+
+        $f = $this->queueFilters($request);
+
+        return Inertia::render('SoftwareRequests/Manage/PrintLog', [
+            'requests'   => $this->service->queueRows($f)->take(TableExport::LIMIT)->values(),
+            'filters'    => collect($f)->only(self::FILTER_KEYS)->all() + ['tab' => $f['tab']],
+            'divisions'  => Division::pluck('division_name', 'id'),
+            'printed_by' => Auth::user()?->name,
         ]);
     }
 

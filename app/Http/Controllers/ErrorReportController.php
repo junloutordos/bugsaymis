@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\ErrorReport;
 use App\Services\ErrorReportService;
+use App\Services\AuditLogger;
 use App\Services\NotificationService;
+use App\Support\TableExport;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -14,6 +16,8 @@ use Inertia\Response;
 
 class ErrorReportController extends Controller
 {
+    private const FILTER_KEYS = ['status', 'priority', 'search', 'evidence', 'assignee', 'classification', 'date_from', 'date_to', 'sort', 'dir'];
+
     public function __construct(private ErrorReportService $service)
     {
     }
@@ -24,7 +28,7 @@ class ErrorReportController extends Controller
     {
         $this->authorize('error-reports.manage');
 
-        $filters = $request->only(['status', 'priority', 'search', 'evidence']);
+        $filters = $request->only(self::FILTER_KEYS);
         // Bugs are the default tab; help requests (no evidence of a fault) live on their own tab.
         $filters['kind'] = $request->input('kind') === 'help_request' ? 'help_request' : 'bug';
 
@@ -38,6 +42,7 @@ class ErrorReportController extends Controller
         return Inertia::render('ErrorReports/Index', [
             'reports'  => $reports,
             'misList'  => $this->service->misList(),
+            'classifications' => ErrorReport::whereNotNull('classification')->distinct()->orderBy('classification')->pluck('classification'),
             'filters'  => $filters,
             'counts'   => [
                 'open'        => $ofKind()->where('status', 'open')->count(),
@@ -76,7 +81,7 @@ class ErrorReportController extends Controller
     {
         $this->authorize('error-reports.manage');
 
-        $filters = $request->only(['status', 'priority', 'search', 'kind', 'date_from', 'date_to']);
+        $filters = $request->only([...self::FILTER_KEYS, 'kind']);
 
         $reports = $this->service->filteredQuery($filters)
             ->get()
@@ -86,6 +91,29 @@ class ErrorReportController extends Controller
             'reports' => $reports,
             'filters' => $filters,
         ]);
+    }
+
+    public function export(Request $request)
+    {
+        $this->authorize('error-reports.manage');
+
+        $format = $request->query('format') === 'xlsx' ? 'xlsx' : 'csv';
+        $filters = $request->only([...self::FILTER_KEYS, 'kind']);
+
+        $data = $this->service->filteredQuery($filters)->limit(TableExport::LIMIT)->get()->map(fn ($r) => [
+            $r->report_no, ($r->kind ?? 'bug') === 'help_request' ? 'Help request' : 'Bug', $r->title, $r->reporter?->name, $r->reporter?->position,
+            $r->priority, $r->status, $r->evidence_level, $r->classification, $r->assignee?->name, (int) ($r->affected_count ?? 1), $r->page_url,
+            $r->created_at?->timezone('Asia/Manila')->format('Y-m-d H:i'), $r->resolved_at?->timezone('Asia/Manila')->format('Y-m-d H:i'), $r->action_taken,
+        ])->all();
+
+        AuditLogger::log([
+            'action' => 'report.exported',
+            'new_values' => ['report' => 'error_reports', 'format' => $format, 'rows' => count($data), 'filters' => array_filter($filters)],
+        ]);
+
+        return TableExport::download($format, 'error-reports', 'Error reports',
+            ['Report no.', 'Kind', 'Title', 'Reporter', 'Position', 'Priority', 'Status', 'Evidence', 'Classification', 'Assigned to', 'Affected', 'Page', 'Filed', 'Resolved', 'Action taken'],
+            $data);
     }
 
     public function printSummary(Request $request): Response

@@ -30,6 +30,7 @@
                 <th class="el-col-no">Report No</th>
                 <th class="el-col-title">Title</th>
                 <th class="el-col-reporter">Reporter</th>
+                <th class="el-col-reporter">Assigned to</th>
                 <th class="el-col-priority">Priority</th>
                 <th class="el-col-status">Status</th>
                 <th class="el-col-date">Filed</th>
@@ -41,18 +42,19 @@
                 <td class="el-col-no">{{ r.report_no }}</td>
                 <td class="el-col-title">{{ r.title }}</td>
                 <td class="el-col-reporter">{{ r.reporter?.name ?? '—' }}</td>
+                <td class="el-col-reporter">{{ r.assignee_name ?? '—' }}</td>
                 <td class="el-col-priority">{{ r.priority.toUpperCase() }}</td>
                 <td class="el-col-status">{{ statusLabel(r.status) }}</td>
                 <td class="el-col-date">{{ fmtDate(r.created_at) }}</td>
                 <td class="el-col-date">{{ r.resolved_at ? fmtDate(r.resolved_at) : '—' }}</td>
               </tr>
               <tr v-if="!reports.length">
-                <td colspan="7" class="el-no-data">No error reports match this filter.</td>
+                <td colspan="8" class="el-no-data">No error reports match this filter.</td>
               </tr>
             </tbody>
             <tfoot>
               <tr class="el-total-row">
-                <td colspan="6" style="text-align:right; padding-right:6px;">Total Reports:</td>
+                <td colspan="7" style="text-align:right; padding-right:6px;">Total Reports:</td>
                 <td>{{ reports.length }}</td>
               </tr>
             </tfoot>
@@ -85,8 +87,8 @@ const props = defineProps({
 })
 
 const periodLabel = computed(() => {
-  if (props.filters.date_from && props.filters.date_to) {
-    return `${fmtDate(props.filters.date_from)} – ${fmtDate(props.filters.date_to)}`
+  if (props.filters.date_from || props.filters.date_to) {
+    return `${props.filters.date_from ? fmtDate(props.filters.date_from) : 'Start'} – ${props.filters.date_to ? fmtDate(props.filters.date_to) : 'Today'}`
   }
   return 'All Time'
 })
@@ -95,6 +97,10 @@ const activeFiltersLabel = computed(() => {
   const parts = []
   if (props.filters.status)   parts.push(`Status: ${statusLabel(props.filters.status)}`)
   if (props.filters.priority) parts.push(`Priority: ${props.filters.priority[0].toUpperCase()}${props.filters.priority.slice(1)}`)
+  if (props.filters.kind)     parts.push(props.filters.kind === 'help_request' ? 'Help requests' : 'Bugs')
+  if (props.filters.evidence) parts.push(`Evidence: ${props.filters.evidence.replace(/_/g, ' ')}`)
+  if (props.filters.classification) parts.push(`Class: ${props.filters.classification.replace(/_/g, ' ')}`)
+  if (props.filters.assignee) parts.push(props.filters.assignee === 'unassigned' ? 'Unassigned' : 'Assigned filter on')
   if (props.filters.search)   parts.push(`Search: "${props.filters.search}"`)
   return parts.join(' · ')
 })

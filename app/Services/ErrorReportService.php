@@ -174,19 +174,43 @@ class ErrorReportService
         if (! empty($filters['evidence'])) {
             $query->where('evidence_level', $filters['evidence']);
         }
+        if (! empty($filters['classification'])) {
+            $query->where('classification', $filters['classification']);
+        }
+        if (! empty($filters['assignee'])) {
+            $filters['assignee'] === 'unassigned'
+                ? $query->whereNull('assigned_to')
+                : $query->where('assigned_to', (int) $filters['assignee']);
+        }
         if (! empty($filters['search'])) {
-            $search = $filters['search'];
+            $search = addcslashes($filters['search'], '%_\\');
             $query->where(fn ($q) =>
                 $q->where('title', 'like', "%{$search}%")
                   ->orWhere('report_no', 'like', "%{$search}%")
+                  ->orWhere('description', 'like', "%{$search}%")
                   ->orWhereHas('reporter', fn ($u) => $u->where('name', 'like', "%{$search}%"))
             );
         }
-        if (! empty($filters['date_from']) && ! empty($filters['date_to'])) {
-            $query->whereBetween('created_at', [
-                Carbon::parse($filters['date_from'])->startOfDay(),
-                Carbon::parse($filters['date_to'])->endOfDay(),
-            ]);
+        if (! empty($filters['date_from'])) {
+            $query->where('created_at', '>=', Carbon::parse($filters['date_from'])->startOfDay());
+        }
+        if (! empty($filters['date_to'])) {
+            $query->where('created_at', '<=', Carbon::parse($filters['date_to'])->endOfDay());
+        }
+
+        // Column sort replaces the default triage order; created_at is the tiebreaker.
+        $sorts = ['report_no', 'title', 'priority', 'status', 'created_at', 'resolved_at', 'affected_count'];
+        if (in_array($filters['sort'] ?? null, $sorts, true)) {
+            $dir = ($filters['dir'] ?? 'desc') === 'asc' ? 'asc' : 'desc';
+            $query->reorder();
+            if ($filters['sort'] === 'priority') {
+                $query->orderByRaw("FIELD(priority,'low','medium','high','critical') {$dir}");
+            } elseif ($filters['sort'] === 'status') {
+                $query->orderByRaw("FIELD(status,'open','in_progress','resolved') {$dir}");
+            } else {
+                $query->orderBy($filters['sort'], $dir);
+            }
+            $query->orderByDesc('created_at');
         }
 
         return $query;

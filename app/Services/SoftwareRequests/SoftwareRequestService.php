@@ -400,4 +400,96 @@ class SoftwareRequestService
 
         return $out;
     }
+
+    // ── Manager queue (datatable) ─────────────────────────────────────────────
+
+    public const QUEUE_SORTS = ['request_no', 'title', 'type', 'requester', 'urgency', 'effort', 'risk', 'status', 'created_at'];
+
+    /**
+     * Rows for the manager queue, filtered and sorted. Effort and risk live inside the triage JSON, so the
+     * whole filtered set is mapped and those two filters/sorts run here — the queue is hundreds of rows at most.
+     *
+     * @param  array<string,mixed>  $f  tab, statuses (array|null), search, type, urgency, status, triage_status, risk, effort, division, date_from, date_to, sort, dir
+     * @return \Illuminate\Support\Collection<int,array<string,mixed>>
+     */
+    public function queueRows(array $f): \Illuminate\Support\Collection
+    {
+        $q = SoftwareRequest::with('reporter.division', 'decider:id,name');
+
+        if (! empty($f['statuses'])) {
+            $q->whereIn('status', $f['statuses']);
+        }
+        foreach (['type', 'urgency', 'status', 'triage_status'] as $col) {
+            if (! empty($f[$col])) {
+                $q->where($col, $f[$col]);
+            }
+        }
+        if (! empty($f['division'])) {
+            $q->whereHas('reporter', fn ($u) => $u->where('division_id', $f['division']));
+        }
+        if (! empty($f['search'])) {
+            $term = '%'.addcslashes($f['search'], '%_\\').'%';
+            $q->where(fn ($w) => $w->where('request_no', 'like', $term)
+                ->orWhere('title', 'like', $term)
+                ->orWhere('description', 'like', $term)
+                ->orWhereHas('reporter', fn ($u) => $u->where('name', 'like', $term)));
+        }
+        if (! empty($f['date_from'])) {
+            $q->where('created_at', '>=', \Carbon\Carbon::parse($f['date_from'])->startOfDay());
+        }
+        if (! empty($f['date_to'])) {
+            $q->where('created_at', '<=', \Carbon\Carbon::parse($f['date_to'])->endOfDay());
+        }
+
+        $rows = $q->get()->map(function ($r) {
+            $levels = collect($r->triage['risks'] ?? [])->pluck('level');
+
+            return [
+                'id'            => $r->id,
+                'request_no'    => $r->request_no,
+                'title'         => $r->title,
+                'type'          => $r->type,
+                'module_key'    => $r->module_key,
+                'urgency'       => $r->urgency,
+                'status'        => $r->status,
+                'triage_status' => $r->triage_status,
+                'effort'        => $r->triage['effort'] ?? null,
+                'top_risk'      => $levels->contains('high') ? 'high' : ($levels->contains('medium') ? 'medium' : ($levels->isNotEmpty() ? 'low' : null)),
+                'requester'     => $r->reporter?->name,
+                'division'      => $r->reporter?->division?->division_name,
+                'decided_by'    => $r->decider?->name,
+                'decided_at'    => $r->decided_at?->toIso8601String(),
+                'created_at'    => $r->created_at?->toIso8601String(),
+            ];
+        });
+
+        if (! empty($f['risk'])) {
+            $rows = $f['risk'] === 'none' ? $rows->whereNull('top_risk') : $rows->where('top_risk', $f['risk']);
+        }
+        if (! empty($f['effort'])) {
+            $rows = $rows->where('effort', $f['effort']);
+        }
+
+        $sort = in_array($f['sort'] ?? null, self::QUEUE_SORTS, true) ? $f['sort'] : null;
+        $desc = ($f['dir'] ?? 'asc') === 'desc';
+        $rank = fn (array $order, ?string $v) => ($i = array_search($v, $order, true)) === false ? count($order) : $i;
+
+        if ($sort === null) { // default: urgent first, then oldest first
+            return $rows->sortBy([
+                fn ($a, $b) => $rank(['high', 'normal', 'low'], $a['urgency']) <=> $rank(['high', 'normal', 'low'], $b['urgency']),
+                fn ($a, $b) => strcmp((string) $a['created_at'], (string) $b['created_at']),
+            ])->values();
+        }
+
+        $key = fn (array $r) => match ($sort) {
+            'urgency' => $rank(['high', 'normal', 'low'], $r['urgency']),
+            'effort'  => $rank(['S', 'M', 'L'], $r['effort']),
+            'risk'    => $rank(['low', 'medium', 'high'], $r['top_risk']),
+            'requester' => mb_strtolower((string) $r['requester']),
+            'title'   => mb_strtolower((string) $r['title']),
+            default   => (string) $r[$sort],
+        };
+
+        return $rows->sortBy($key, SORT_REGULAR, $desc)->values();
+    }
 }
