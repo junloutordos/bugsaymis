@@ -213,12 +213,13 @@ class AlpController extends Controller
                 'manage' => $this->access->canManage($request->user(), $cycle),
                 'coordinate' => $request->user()->isSuperAdmin() || $request->user()->hasAnyPermission(['alp.manage', 'alp.coordinate']) || (int) $cycle->coordinator_id === (int) $request->user()->id,
                 'certify' => $request->user()->isSuperAdmin() || $request->user()->hasPermission('alp.registrar-certify'),
-                'recommend' => $request->user()->isSuperAdmin() || $request->user()->hasRole('CID Chief'),
-                'approve' => $request->user()->isSuperAdmin() || $request->user()->hasRole('OCD'),
+                'recommend' => $request->user()->isSuperAdmin() || $this->access->isDsaChief($request->user()),
+                'approve' => $request->user()->isSuperAdmin() || $this->access->isCampusDirector($request->user()),
                 'activityApprove' => $request->user()->isSuperAdmin() || $request->user()->hasPermission('alp.approve'),
                 'reports' => $request->user()->isSuperAdmin() || $request->user()->hasAnyPermission(['alp.reports', 'alp.coordinate', 'alp.manage']),
             ],
             'hasPin' => ! empty($request->user()->signature_pin),
+            'signatureUri' => app(\App\Services\DigitalSignatureService::class)->getSignatureDataUri($request->user()),
             'integrationLinks' => [
                 ['label' => 'Activity Management', 'href' => route('ams.activities.index')],
                 ['label' => 'IPCR Accomplishments', 'href' => route('my-accomplishments.index')],
@@ -628,10 +629,10 @@ class AlpController extends Controller
             abort_unless($request->user()->isSuperAdmin() || $request->user()->hasAnyPermission(['alp.manage', 'alp.coordinate']) || (int) $cycle->coordinator_id === (int) $request->user()->id, 403);
         }
         if ($action === 'recommend') {
-            abort_unless($request->user()->isSuperAdmin() || $request->user()->hasRole('CID Chief'), 403);
+            abort_unless($request->user()->isSuperAdmin() || $this->access->isDsaChief($request->user()), 403);
         }
         if ($action === 'approve') {
-            abort_unless($request->user()->isSuperAdmin() || $request->user()->hasRole('OCD'), 403);
+            abort_unless($request->user()->isSuperAdmin() || $this->access->isCampusDirector($request->user()), 403);
         }
         if ($action === 'return') {
             abort_unless($request->user()->isSuperAdmin() || $request->user()->hasAnyPermission(['alp.coordinate', 'alp.approve']) || (int) $cycle->coordinator_id === (int) $request->user()->id, 403);

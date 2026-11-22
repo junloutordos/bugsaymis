@@ -34,6 +34,7 @@ class AlpDigitalSignatureTest extends TestCase
             $role->permissions()->attach($permission->id);
         }
         $user = User::factory()->create();
+        $user->forceFill(['signature_pin' => \Illuminate\Support\Facades\Hash::make('123456')])->save();
         $user->roles()->attach($role->id);
 
         return $user;
@@ -63,7 +64,7 @@ class AlpDigitalSignatureTest extends TestCase
         $officer = AlpOfficer::create(['alp_program_cycle_id' => $cycle->id, 'alp_membership_id' => $membership->id, 'position' => 'President', 'is_president' => true]);
 
         $this->actingAs($registrar)
-            ->post(route('alp.officers.certify', [$cycle->id, $officer->id]), ['status' => 'certified'])
+            ->post(route('alp.officers.certify', [$cycle->id, $officer->id]), ['pin' => '123456', 'status' => 'certified'])
             ->assertRedirect();
 
         $signature = DigitalSignature::where('signable_type', AlpOfficer::class)->where('signable_id', $officer->id)->first();
@@ -81,7 +82,7 @@ class AlpDigitalSignatureTest extends TestCase
         $officer = AlpOfficer::create(['alp_program_cycle_id' => $cycle->id, 'alp_membership_id' => $membership->id, 'position' => 'President']);
 
         $this->actingAs($registrar)
-            ->post(route('alp.officers.certify', [$cycle->id, $officer->id]), ['status' => 'returned', 'remarks' => 'Incomplete standing'])
+            ->post(route('alp.officers.certify', [$cycle->id, $officer->id]), ['pin' => '123456', 'status' => 'returned', 'remarks' => 'Incomplete standing'])
             ->assertRedirect();
 
         $this->assertNull(DigitalSignature::where('signable_type', AlpOfficer::class)->where('signable_id', $officer->id)->first());
@@ -99,7 +100,7 @@ class AlpDigitalSignatureTest extends TestCase
         ]);
 
         $this->actingAs($approver)
-            ->post(route('alp.activities.action', [$cycle->id, $activity->id]), ['action' => 'approve'])
+            ->post(route('alp.activities.action', [$cycle->id, $activity->id]), ['pin' => '123456', 'action' => 'approve'])
             ->assertRedirect();
 
         $signature = DigitalSignature::where('signable_type', AlpActivity::class)->where('signable_id', $activity->id)->first();
@@ -120,7 +121,7 @@ class AlpDigitalSignatureTest extends TestCase
         ]);
 
         $this->actingAs($coordinator)
-            ->post(route('alp.reports.approve', [$cycle->id, $report->id]))
+            ->post(route('alp.reports.approve', [$cycle->id, $report->id]), ['pin' => '123456'])
             ->assertRedirect();
 
         $signature = DigitalSignature::where('signable_type', AlpReport::class)->where('signable_id', $report->id)->first();

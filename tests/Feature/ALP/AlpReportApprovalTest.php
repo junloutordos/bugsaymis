@@ -25,6 +25,7 @@ class AlpReportApprovalTest extends TestCase
             $role->permissions()->attach($permission->id);
         }
         $user = User::factory()->create();
+        $user->forceFill(['signature_pin' => \Illuminate\Support\Facades\Hash::make('123456')])->save();
         $user->roles()->attach($role->id);
 
         return $user;
@@ -55,7 +56,7 @@ class AlpReportApprovalTest extends TestCase
         [$cycle, $report] = $this->cycleWithReport($coordinator);
 
         $this->actingAs($coordinator)
-            ->post(route('alp.reports.approve', [$cycle->id, $report->id]))
+            ->post(route('alp.reports.approve', [$cycle->id, $report->id]), ['pin' => '123456'])
             ->assertRedirect();
 
         $report->refresh();
@@ -70,7 +71,7 @@ class AlpReportApprovalTest extends TestCase
         [$cycle, $report] = $this->cycleWithReport($this->userWith(['alp.view']));
 
         $this->actingAs($outsider)
-            ->post(route('alp.reports.approve', [$cycle->id, $report->id]))
+            ->post(route('alp.reports.approve', [$cycle->id, $report->id]), ['pin' => '123456'])
             ->assertForbidden();
 
         $this->assertSame('submitted', $report->fresh()->status);
@@ -83,7 +84,7 @@ class AlpReportApprovalTest extends TestCase
         [$cycle, $report] = $this->cycleWithReport($this->userWith(['alp.view']));
 
         $this->actingAs($otherCoordinator)
-            ->post(route('alp.reports.approve', [$cycle->id, $report->id]))
+            ->post(route('alp.reports.approve', [$cycle->id, $report->id]), ['pin' => '123456'])
             ->assertForbidden();
 
         $this->assertSame('submitted', $report->fresh()->status);
@@ -95,7 +96,7 @@ class AlpReportApprovalTest extends TestCase
         [$cycle, $report] = $this->cycleWithReport();
 
         $this->actingAs($approver)
-            ->post(route('alp.reports.approve', [$cycle->id, $report->id]))
+            ->post(route('alp.reports.approve', [$cycle->id, $report->id]), ['pin' => '123456'])
             ->assertRedirect();
 
         $this->assertSame('approved', $report->fresh()->status);
@@ -108,7 +109,7 @@ class AlpReportApprovalTest extends TestCase
         [, $foreignReport] = $this->cycleWithReport($this->userWith(['alp.view']));
 
         $this->actingAs($coordinator)
-            ->post(route('alp.reports.approve', [$ownCycle->id, $foreignReport->id]))
+            ->post(route('alp.reports.approve', [$ownCycle->id, $foreignReport->id]), ['pin' => '123456'])
             ->assertStatus(422);
 
         $this->assertSame('submitted', $foreignReport->fresh()->status);
@@ -120,7 +121,7 @@ class AlpReportApprovalTest extends TestCase
         [$cycle, $report] = $this->cycleWithReport($coordinator, 'draft');
 
         $this->actingAs($coordinator)
-            ->post(route('alp.reports.approve', [$cycle->id, $report->id]))
+            ->post(route('alp.reports.approve', [$cycle->id, $report->id]), ['pin' => '123456'])
             ->assertStatus(422);
 
         $this->assertSame('draft', $report->fresh()->status);

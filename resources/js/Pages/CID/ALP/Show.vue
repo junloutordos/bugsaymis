@@ -24,6 +24,7 @@ import { useErrorHandler } from '@/Composables/useErrorHandler'
 import SearchInput from '@/Components/SearchInput.vue'
 import { confirmDelete, promptReason } from '@/Composables/useConfirm.js'
 import AppActionCell from '@/Components/AppActionCell.vue'
+import DigitalSignaturePin from '@/Components/DigitalSignaturePin.vue'
 
 const { showError } = useErrorHandler()
 
@@ -32,7 +33,7 @@ const props = defineProps({
   classListProgress: { type: Object, default: () => ({ signed: 0, total: 0, unsigned_membership_ids: [] }) },
   officerSignatureStatus: { type: Object, default: () => ({ forms: [], summary: { signed: 0, total: 0 } }) },
   financialSummary: Object, attendanceSummary: Array, abilities: Object,
-  hasPin: Boolean, integrationLinks: Array, riskChecklistItems: Array,
+  hasPin: Boolean, signatureUri: { type: String, default: null }, integrationLinks: Array, riskChecklistItems: Array,
   letterSectionLimit: { type: Number, default: 400 }, letterSectionFields: { type: Object, default: () => ({}) }, richFields: { type: Object, default: () => ({}) }, fieldOrder: { type: Object, default: () => ({}) }, fieldMeta: { type: Object, default: () => ({}) }, radioFields: { type: Object, default: () => ({}) },
 })
 
@@ -123,8 +124,33 @@ const jsonClone = (value) => JSON.parse(JSON.stringify(value ?? {}))
 const programForm = useForm({ name: props.cycle.program.name, head_officer_title: props.cycle.program.head_officer_title || '', nature: props.cycle.program.nature || '', mission: props.cycle.program.mission || '', objectives: props.cycle.program.objectives?.length ? props.cycle.program.objectives : [''] })
 const saveProgram = () => programForm.put(route('alp.program.update', props.cycle.id), { preserveScroll: true })
 
-const transitionForm = useForm({ action: '', remarks: '', pin: '' })
-const transition = (action) => { transitionForm.action = action; transitionForm.post(route('alp.cycles.transition', props.cycle.id), { preserveScroll: true }) }
+
+// Every signing action asks for the signature PIN or a passkey tap in one modal (same as the other modules).
+const gate = ref({ show: false, label: 'Confirm', url: '', data: {}, loading: false, error: '' })
+const signPost = (label, url, data = {}) => {
+  if (!props.hasPin) return Swal.fire('Set your signature PIN first', 'ALP approvals are signed with your PIN or passkey. Set it up in Profile → Digital Signature, then try again.', 'info')
+  gate.value = { show: true, label, url, data, loading: false, error: '' }
+}
+const confirmSign = (pin) => {
+  gate.value.loading = true
+  gate.value.error = ''
+  router.post(gate.value.url, { ...gate.value.data, pin }, {
+    preserveScroll: true,
+    onSuccess: () => { gate.value.show = false },
+    onError: errs => { gate.value.error = errs.pin || Object.values(errs)[0] || 'Could not sign.' },
+    onFinish: () => { gate.value.loading = false },
+  })
+}
+const transitionLabel = { submit: 'Submit package', review: 'Sign & review', recommend: 'Sign & recommend', approve: 'Sign & accredit', close: 'Sign & close year' }
+const transition = async (action) => {
+  const url = route('alp.cycles.transition', props.cycle.id)
+  if (action === 'return') {
+    const remarks = await promptReason({ title: 'Return package', label: 'Deficiency remarks for the adviser', required: true, confirmText: 'Return' })
+    if (remarks === null) return
+    return router.post(url, { action, remarks }, { preserveScroll: true })
+  }
+  signPost(transitionLabel[action] || 'Sign', url, { action })
+}
 
 const search = ref('')
 const searchResults = ref([])
@@ -199,7 +225,7 @@ const certify = async (officer) => {
     remarks = await promptReason({ title: 'Ineligibility note', label: 'Note for the adviser (optional)', required: false, confirmText: 'Record remark' })
     if (remarks === null) return
   }
-  return postAction(route('alp.officers.certify', [props.cycle.id, officer.id]), { remark, remarks, pin: transitionForm.pin })
+  return signPost('Sign & certify', route('alp.officers.certify', [props.cycle.id, officer.id]), { remark, remarks })
 }
 
 const documentDrafts = ref(Object.fromEntries(props.cycle.documents.map(doc => [doc.id, jsonClone(doc.content)])))
@@ -252,7 +278,8 @@ const activityAction = async (activity, action) => {
     remarks = await promptReason({ title: action === 'return' ? 'Return remarks' : 'Completion highlights', label: 'Remarks / completion highlights', required: false })
     if (remarks === null) return
   }
-  return postAction(route('alp.activities.action', [props.cycle.id, activity.id]), { action, remarks, pin: transitionForm.pin })
+  if (action === 'approve') return signPost('Sign & approve', route('alp.activities.action', [props.cycle.id, activity.id]), { action, remarks })
+  return postAction(route('alp.activities.action', [props.cycle.id, activity.id]), { action, remarks })
 }
 
 const financeForm = useForm({ activity_id: '', transaction_date: '', entry_type: 'expense', category: '', description: '', amount: '', source: '', receipt_base64: null })
@@ -316,7 +343,7 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
           <AppButton
             v-for="action in workflowActions"
             :key="action[0]"
-            :loading="transitionForm.processing"
+            :loading="gate.loading"
             @click="transition(action[0])"
           >
             {{ action[1] }}
@@ -324,15 +351,22 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
         </template>
       </AppPageHeader>
 
-      <div v-if="hasPin && (abilities.approve || abilities.certify)" class="rounded-xl border border-warning-200 bg-warning-50 p-4">
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <div class="min-w-0 flex-1">
-            <p class="text-sm font-medium text-warning-800">Approval signature</p>
-            <p class="text-xs text-warning-700">Enter your signature PIN before approving or certifying a record.</p>
-          </div>
-          <AppInput v-model="transitionForm.pin" type="password" placeholder="Signature PIN" class="w-full sm:w-56" />
-        </div>
+      <div v-if="!hasPin && (abilities.approve || abilities.recommend || abilities.coordinate || abilities.certify || abilities.activityApprove)" class="rounded-xl border border-warning-200 bg-warning-50 p-4">
+        <p class="text-sm font-medium text-warning-800">Set your signature PIN to sign ALP approvals</p>
+        <p class="text-xs text-warning-700">Reviewing, recommending, accrediting, certifying and approving are signed with your PIN or passkey. Set it up in Profile → Digital Signature.</p>
       </div>
+      <p v-else-if="!signatureUri && (abilities.approve || abilities.recommend || abilities.coordinate || abilities.certify || abilities.activityApprove)" class="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">No signature image is on file, so the forms will show your name and date without a signature. Add one in Profile → Digital Signature.</p>
+
+      <DigitalSignaturePin
+        :show="gate.show"
+        :has-pin="hasPin"
+        :signature-uri="signatureUri"
+        :loading="gate.loading"
+        :server-error="gate.error"
+        :confirm-label="gate.label"
+        @confirm="confirmSign"
+        @cancel="gate.show = false"
+      />
 
       <AppTabs v-model="activeTab" :tabs="tabs">
       <template v-if="activeTab === 'overview'">
@@ -628,7 +662,7 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
 
           <div class="mt-3 flex gap-2"><AppButton variant="secondary" :loading="reportForm.processing" @click="saveReport('draft')">Save draft</AppButton><AppButton :loading="reportForm.processing" @click="saveReport('submitted')">Submit report</AppButton></div>
         </AppCard>
-        <div v-if="cycle.reports.length" class="grid gap-4 lg:grid-cols-2"><AppCard v-for="report in cycle.reports" :key="report.id"><div class="flex justify-between gap-3"><div><h2 class="font-heading text-sm font-semibold text-slate-800">{{ label(report.report_type) }}</h2><p class="text-sm text-slate-500">{{ report.period }}</p></div><AppBadge :color="statusColor(report.status)">{{ label(report.status) }}</AppBadge></div><div class="mt-4 flex gap-2"><AppButton as="a" :href="route('alp.reports.pdf', [cycle.id, report.id])" target="_blank" size="sm" variant="secondary">PDF</AppButton><AppButton v-if="(abilities.coordinate || abilities.approve) && report.status === 'submitted'" size="sm" variant="success" @click="postAction(route('alp.reports.approve', [cycle.id, report.id]), { pin: transitionForm.pin })">Approve</AppButton></div></AppCard></div>
+        <div v-if="cycle.reports.length" class="grid gap-4 lg:grid-cols-2"><AppCard v-for="report in cycle.reports" :key="report.id"><div class="flex justify-between gap-3"><div><h2 class="font-heading text-sm font-semibold text-slate-800">{{ label(report.report_type) }}</h2><p class="text-sm text-slate-500">{{ report.period }}</p></div><AppBadge :color="statusColor(report.status)">{{ label(report.status) }}</AppBadge></div><div class="mt-4 flex gap-2"><AppButton as="a" :href="route('alp.reports.pdf', [cycle.id, report.id])" target="_blank" size="sm" variant="secondary">PDF</AppButton><AppButton v-if="(abilities.coordinate || abilities.approve) && report.status === 'submitted'" size="sm" variant="success" @click="signPost('Sign & approve', route('alp.reports.approve', [cycle.id, report.id]))">Approve</AppButton></div></AppCard></div>
         <AppCard v-else><EmptyState title="No reports prepared" /></AppCard>
         </div>
       </template>

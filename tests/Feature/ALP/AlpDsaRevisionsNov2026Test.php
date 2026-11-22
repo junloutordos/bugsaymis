@@ -26,6 +26,7 @@ class AlpDsaRevisionsNov2026Test extends TestCase
             $role->permissions()->attach(Permission::firstOrCreate(['name' => $name], ['module' => 'ALP', 'description' => $name])->id);
         }
         $user = User::factory()->create();
+        $user->forceFill(['signature_pin' => \Illuminate\Support\Facades\Hash::make('123456')])->save();
         $user->roles()->attach($role->id);
 
         return $user;
@@ -102,7 +103,7 @@ class AlpDsaRevisionsNov2026Test extends TestCase
         foreach (['verified_eligible' => 'certified', 'verified_ineligible' => 'returned', 'pending_verification' => 'pending'] as $remark => $status) {
             $member = AlpMembership::forceCreate(['alp_program_cycle_id' => $cycle->id, 'school_year_id' => $cycle->school_year_id, 'student_id' => $student->id + count($officers), 'status' => 'active']);
             $officer = AlpOfficer::create(['alp_program_cycle_id' => $cycle->id, 'alp_membership_id' => $member->id, 'position' => 'Officer '.$remark, 'registrar_status' => 'pending']);
-            $this->actingAs($registrar)->post(route('alp.officers.certify', [$cycle, $officer]), ['remark' => $remark])->assertSessionHasNoErrors();
+            $this->actingAs($registrar)->post(route('alp.officers.certify', [$cycle, $officer]), ['pin' => '123456', 'remark' => $remark])->assertSessionHasNoErrors();
             $officer->refresh();
             $this->assertSame($status, $officer->registrar_status, $remark);
             $this->assertSame($remark, $officer->registrar_remark);

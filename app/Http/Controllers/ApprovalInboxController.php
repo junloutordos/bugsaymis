@@ -62,6 +62,8 @@ class ApprovalInboxController extends Controller
         'hr_document_requests',
         'coa_requests',
         'scm_packet_signatures',
+        'alp_cycles',
+        'alp_activities',
     ];
 
     /**
@@ -690,6 +692,22 @@ class ApprovalInboxController extends Controller
 
                 return [\App\Models\SCM\ScmPacket::class, $record];
 
+            case 'alp_cycles':
+                $record = \App\Models\ALP\AlpProgramCycle::find($id);
+                if (! $record) {
+                    abort(404);
+                }
+
+                return [\App\Models\ALP\AlpProgramCycle::class, $record];
+
+            case 'alp_activities':
+                $record = \App\Models\ALP\AlpActivity::find($id);
+                if (! $record) {
+                    abort(404);
+                }
+
+                return [\App\Models\ALP\AlpActivity::class, $record];
+
             case 'ila_compliance_summaries':
                 $record = \App\Models\ClassRecord\IlaComplianceSummary::find($id);
                 if (! $record) {
@@ -919,6 +937,20 @@ class ApprovalInboxController extends Controller
                 }
                 abort(403, 'This packet is not waiting for your signature.');
 
+            case 'alp_cycles':
+                // A package that already moved on falls through to the 409.
+                if (! in_array($record->status, ['pending_coordinator', 'reviewed', 'recommended'], true)
+                    || app(\App\Services\ALP\AlpAccessService::class)->actingAction($user, $record) !== null) {
+                    break;
+                }
+                abort(403, 'This ALP package is not waiting for you.');
+
+            case 'alp_activities':
+                if ($record->status !== 'submitted' || $user->isSuperAdmin() || $user->hasPermission('alp.approve')) {
+                    break;
+                }
+                abort(403);
+
             case 'ila_compliance_summaries':
                 // A finished item falls through so checkPending() answers 409 "already acted upon".
                 if (! $record->isOpen()
@@ -984,6 +1016,8 @@ class ApprovalInboxController extends Controller
             'hr_document_requests' => ['pending_ocd_approval'],
             'coa_requests' => ['requested'],
             'scm_packet_signatures' => ['checked'],
+            'alp_cycles' => ['pending_coordinator', 'reviewed', 'recommended'],
+            'alp_activities' => ['submitted'],
         ];
 
         $allowed = $pendingStatuses[$type] ?? [];
@@ -1168,6 +1202,23 @@ class ApprovalInboxController extends Controller
 
                 return back()->with('success', 'SCM packet signed as '.implode(', ', array_map(fn ($r) => str_replace('_', ' ', $r), $roles)).'.');
 
+            case 'alp_cycles':
+                $action = app(\App\Services\ALP\AlpAccessService::class)->actingAction($user, $record);
+                $request->merge(['action' => $action, 'pin' => $request->input('pin')]);
+                app(\App\Http\Controllers\ALP\AlpController::class)->transition($request, $record);
+
+                return back()->with('success', match ($action) {
+                    'review' => 'ALP package reviewed and signed. The DSA Chief has been notified.',
+                    'recommend' => 'ALP package recommended and signed. The Campus Director has been notified.',
+                    default => 'ALP accredited and signed.',
+                });
+
+            case 'alp_activities':
+                $request->merge(['action' => 'approve']);
+                app(\App\Http\Controllers\ALP\AlpController::class)->activityAction($request, $record->cycle, $record);
+
+                return back()->with('success', 'ALP activity approved and signed.');
+
             case 'coa_requests':
                 app(CoaRequestService::class)
                     ->approveByOcd($record, $user, $request->input('pin'));
@@ -1339,6 +1390,17 @@ class ApprovalInboxController extends Controller
                 app(\App\Services\SCM\ScmSigningService::class)->returnToAdviser($record, $user, (string) $request->input('reason'));
 
                 return back()->with('success', 'Packet returned to the adviser. Every signature of this round starts over.');
+
+            case 'alp_cycles':
+                app(\App\Services\ALP\AlpWorkflowService::class)->transition($record, 'return', $user, (string) $request->input('reason'));
+
+                return back()->with('success', 'ALP package returned to the adviser.');
+
+            case 'alp_activities':
+                $request->merge(['action' => 'return', 'remarks' => (string) $request->input('reason')]);
+                app(\App\Http\Controllers\ALP\AlpController::class)->activityAction($request, $record->cycle, $record);
+
+                return back()->with('success', 'ALP activity returned to the adviser.');
 
             case 'coa_requests':
                 app(CoaRequestService::class)

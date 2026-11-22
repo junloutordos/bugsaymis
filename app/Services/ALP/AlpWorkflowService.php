@@ -20,6 +20,7 @@ class AlpWorkflowService
         private AlpComplianceService $compliance,
         private SnapshotService $snapshots,
         private DigitalSignatureService $signatures,
+        private AlpAccessService $access,
     ) {}
 
     public function transition(AlpProgramCycle $cycle, string $action, User $actor, ?string $remarks = null, ?string $pin = null): AlpProgramCycle
@@ -54,7 +55,10 @@ class AlpWorkflowService
             throw ValidationException::withMessages(['remarks' => 'Deficiency remarks are required when returning a package.']);
         }
 
-        $this->verifyPinWhenConfigured($actor, $pin);
+        // A return is a rejection, not a signature: no PIN, no DigitalSignature (the approval snapshot still records it).
+        if ($action !== 'return') {
+            $this->verifyPinWhenConfigured($actor, $pin);
+        }
 
         DB::transaction(function () use ($cycle, $action, $actor, $remarks, $transition) {
             $dates = match ($action) {
@@ -74,19 +78,31 @@ class AlpWorkflowService
                 $cycle->memberships()->where('status', 'active')->update(['status' => 'completed', 'completed_at' => now()]);
             }
             $this->snapshots->recordApproval($cycle, $transition['step'], $transition['sequence'], $transition['snapshot'], $actor, $remarks ?? '');
-            $this->signatures->sign(
-                $actor,
-                AlpProgramCycle::class,
-                $cycle->id,
-                "ALP {$cycle->program?->name} - {$transition['to']}",
-                json_encode([$cycle->id, $cycle->school_year_id, $transition['to'], $cycle->updated_at?->toISOString()]),
-                ['stage' => $transition['step'], 'action' => $action]
-            );
+            if ($action !== 'return') {
+                $this->signatures->sign(
+                    $actor,
+                    AlpProgramCycle::class,
+                    $cycle->id,
+                    "ALP {$cycle->program?->name} - {$transition['to']}",
+                    json_encode([$cycle->id, $cycle->school_year_id, $transition['to'], $cycle->updated_at?->toISOString()]),
+                    ['stage' => $transition['step'], 'action' => $action]
+                );
+            }
             $this->log($cycle, $actor, 'cycle_'.$action, $cycle, ['remarks' => $remarks]);
         });
 
-        $recipient = in_array($action, ['return', 'approve'], true) ? $cycle->adviser : $cycle->coordinator;
-        if ($recipient && $recipient->id !== $actor->id) {
+        // Tell whoever acts next: Coordinator after filing, DSA Chief after review, Campus Director after the
+        // recommendation, the Adviser after an approval or a return.
+        $recipients = match ($action) {
+            'review' => [$this->access->dsaChiefHolder()],
+            'recommend' => User::havingRole('OCD')->where('status', '<>', 'inactive')->get()->all(),
+            'return', 'approve' => [$cycle->adviser],
+            default => [$cycle->coordinator],
+        };
+        foreach (array_filter($recipients) as $recipient) {
+            if ($recipient->id === $actor->id) {
+                continue;
+            }
             NotificationService::notifyUser(
                 $recipient,
                 'Alternative Learning Program',
@@ -156,10 +172,18 @@ class AlpWorkflowService
         );
     }
 
+    /**
+     * Every ALP signature needs a PIN or a passkey tap (the SigningPasskeyService grant arrives as the "passkey"
+     * sentinel in place of the PIN). A signer with no PIN set is told to set one up — signing without it is refused.
+     */
     public function verifyPinWhenConfigured(User $actor, ?string $pin): void
     {
-        if ($actor->signature_pin && (! $pin || ! $this->signatures->verifyPin($actor, $pin))) {
-            throw ValidationException::withMessages(['pin' => 'The digital signature PIN is incorrect.']);
+        $this->signatures->assertSigningPin($actor, $pin);
+
+        if (empty($actor->signature_pin) && ! app(\App\Services\Impersonation\ImpersonationService::class)->rehearsalApplies()) {
+            throw ValidationException::withMessages([
+                'pin' => 'Set your digital signature PIN first (Profile → Digital Signature). ALP approvals are signed with your PIN or passkey.',
+            ]);
         }
     }
 }

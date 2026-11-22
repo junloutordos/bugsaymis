@@ -470,6 +470,11 @@ class ApprovalInboxService
         $scmItems = $this->scmSignatureItems($user);
         $scmItems !== [] && $this->addTab($tabs, 'scm_packet_signatures', 'SCM Packets to Sign', $scmItems);
 
+        // ── Alternative Learning Program: accreditation packages and activities waiting on this person ──
+        foreach ($this->alpItems($user) as $type => [$label, $items]) {
+            $this->addTab($tabs, $type, $label, $items);
+        }
+
         // ── Work Substitution Plans: the teacher's supervisor (admins see all) ──
         $wspItems = WorkSubstitutionPlan::with(['teacher:id,name', 'periods.substitute:id,name'])
             ->where('status', WorkSubstitutionPlan::STATUS_SUBMITTED)
@@ -1211,6 +1216,114 @@ class ApprovalInboxService
         }
 
         return $items;
+    }
+
+    /**
+     * ALP packages wait on the Coordinator (review), the DSA Chief (recommend) and the Campus Director (accredit);
+     * submitted activities wait on holders of alp.approve. A person only sees the stage they really hold
+     * (a superadmin sees all, except in print mode).
+     *
+     * @return array<string, array{0: string, 1: array}>
+     */
+    private function alpItems(User $user): array
+    {
+        $access = app(\App\Services\ALP\AlpAccessService::class);
+        $bypass = ! $this->personal;
+        $out = [];
+
+        $cycles = \App\Models\ALP\AlpProgramCycle::with(['program:id,name,code', 'schoolYear:id,name', 'adviser:id,name'])
+            ->whereIn('status', ['pending_coordinator', 'reviewed', 'recommended'])
+            ->orderBy('updated_at')->get()
+            ->filter(fn ($c) => $access->actingAction($user, $c, $bypass) !== null)
+            ->map(fn ($c) => $this->normaliseAlpCycle($c, $access->actingAction($user, $c, $bypass)))->values()->all();
+        if ($cycles !== []) {
+            $out['alp_cycles'] = ['ALP Accreditation', $cycles];
+        }
+
+        if ($this->holds('alp.approve') || (! $this->personal && $user->isSuperAdmin())) {
+            $activities = \App\Models\ALP\AlpActivity::with(['cycle.program:id,name,code', 'cycle.schoolYear:id,name', 'preparer:id,name'])
+                ->where('status', 'submitted')->oldest('updated_at')->get()
+                ->map(fn ($a) => $this->normaliseAlpActivity($a))->values()->all();
+            if ($activities !== []) {
+                $out['alp_activities'] = ['ALP Activities', $activities];
+            }
+        }
+
+        return $out;
+    }
+
+    private function normaliseAlpCycle(\App\Models\ALP\AlpProgramCycle $c, string $action): array
+    {
+        $since = match ($action) {
+            'review' => $c->submitted_at,
+            'recommend' => $c->reviewed_at,
+            default => $c->recommended_at,
+        } ?? $c->updated_at;
+        $program = $c->program?->name ?? 'ALP';
+        $sy = $c->schoolYear?->name ?? '';
+
+        return [
+            'id' => $c->id,
+            'type' => 'alp_cycles',
+            'reference_no' => 'ALP · '.($c->program?->code ?? $program),
+            'requester_name' => $c->adviser?->name ?? '—',
+            'filed_at' => $since?->toISOString(),
+            'status' => match ($action) {
+                'review' => 'Awaiting Coordinator review',
+                'recommend' => 'Awaiting DSA Chief recommendation',
+                default => 'Awaiting Campus Director accreditation',
+            },
+            'approve_label' => match ($action) {
+                'review' => 'Sign & review',
+                'recommend' => 'Sign & recommend',
+                default => 'Sign & accredit',
+            },
+            'summary' => trim("{$program} · {$sy} accreditation package"),
+            'view_url' => route('alp.cycles.show', $c->id),
+            'overdue' => $since !== null && $since->lt(now()->subDays(3)),
+            'sections' => [[
+                'title' => 'ALP accreditation package',
+                'fields' => [
+                    ['label' => 'Program', 'value' => $program],
+                    ['label' => 'School year', 'value' => $sy ?: '—'],
+                    ['label' => 'Adviser', 'value' => $c->adviser?->name ?? '—'],
+                    ['label' => 'You sign as', 'value' => match ($action) {
+                        'review' => 'Noted by (ALP Coordinator)',
+                        'recommend' => 'Recommended by (DSA Chief)',
+                        default => 'Approved by (Campus Director)',
+                    }],
+                ],
+            ]],
+        ];
+    }
+
+    private function normaliseAlpActivity(\App\Models\ALP\AlpActivity $a): array
+    {
+        $cycle = $a->cycle;
+        $program = $cycle?->program?->name ?? 'ALP';
+
+        return [
+            'id' => $a->id,
+            'type' => 'alp_activities',
+            'reference_no' => 'ALP · '.($cycle?->program?->code ?? $program),
+            'requester_name' => $a->preparer?->name ?? '—',
+            'filed_at' => $a->updated_at?->toISOString(),
+            'status' => 'Awaiting approval',
+            'approve_label' => 'Sign & approve',
+            'summary' => "{$a->title} · {$program}",
+            'view_url' => $cycle ? route('alp.cycles.show', $cycle->id) : null,
+            'overdue' => $a->updated_at !== null && $a->updated_at->lt(now()->subDays(3)),
+            'sections' => [[
+                'title' => 'ALP activity',
+                'fields' => array_values(array_filter([
+                    ['label' => 'Activity', 'value' => $a->title],
+                    ['label' => 'Program', 'value' => $program],
+                    ['label' => 'Dates', 'value' => trim(($a->start_date ? Carbon::parse($a->start_date)->format('M d, Y') : '').' – '.($a->end_date ? Carbon::parse($a->end_date)->format('M d, Y') : ''), ' –')],
+                    $a->venue ? ['label' => 'Venue', 'value' => $a->venue] : null,
+                    $a->risk_level ? ['label' => 'Risk level', 'value' => ucfirst($a->risk_level)] : null,
+                ])),
+            ]],
+        ];
     }
 
     private function normaliseIlaComplianceSummary(IlaComplianceSummary $r): array
