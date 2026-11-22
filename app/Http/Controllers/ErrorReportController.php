@@ -191,6 +191,10 @@ class ErrorReportController extends Controller
         $kind = $data['kind'] ?? 'bug';
         // Query strings and fragments can carry names, tokens or ids: keep only the path.
         $pageUrl = isset($data['page_url']) ? (strtok($data['page_url'], '?#') ?: null) : null;
+        // Stored text is rendered as a link for MIS, so only http(s) addresses are kept.
+        if ($pageUrl !== null && ! preg_match('#^https?://#i', $pageUrl)) {
+            $pageUrl = null;
+        }
         $activity = $sanitizer->clean($data['activity'] ?? []);
         $evidence = $evidenceService->evaluate($user, $activity, $data['reference'] ?? null);
 

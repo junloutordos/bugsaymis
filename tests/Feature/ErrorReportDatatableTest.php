@@ -74,4 +74,16 @@ class ErrorReportDatatableTest extends TestCase
         $this->get(route('error-reports.print.log', ['priority' => 'low']))
             ->assertInertia(fn ($p) => $p->component('ErrorReports/PrintLog')->has('reports', 1));
     }
+
+    public function test_non_http_page_url_is_not_stored(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user)->postJson(route('error-reports.store'), [
+            'title' => 'Broken', 'description' => 'It broke when I clicked save', 'page_url' => 'javascript:alert(1)', 'kind' => 'help_request',
+        ]);
+
+        $report = ErrorReport::where('user_id', $user->id)->first();
+        $this->assertNotNull($report, 'the report itself should still be filed');
+        $this->assertNull($report->page_url);
+    }
 }

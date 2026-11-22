@@ -10,6 +10,10 @@ defineProps({
 })
 defineEmits(['save'])
 
+// Only http(s) becomes a link; anything else (javascript:, data:) stays plain text.
+function safeUrl(u) {
+  try { const p = new URL(u); return ['http:', 'https:'].includes(p.protocol) ? p.href : null } catch { return null }
+}
 function severityBadge(v) {
   return { critical: 'red', high: 'red', medium: 'amber', low: 'slate' }[v] ?? 'slate'
 }
@@ -33,7 +37,8 @@ function formatDate(iso) {
                 </div>
                 <div v-if="r.page_url" class="text-xs text-slate-400">
                   <span class="font-semibold text-slate-500">Page:</span>
-                  <a :href="r.page_url" target="_blank" class="text-indigo-500 hover:underline ml-1 break-all">{{ r.page_url }}</a>
+                  <a v-if="safeUrl(r.page_url)" :href="safeUrl(r.page_url)" target="_blank" rel="noopener noreferrer" class="text-indigo-500 hover:underline ml-1 break-all">{{ r.page_url }}</a>
+      <span v-else class="ml-1 break-all text-slate-600">{{ r.page_url }}</span>
                 </div>
                 <div v-if="r.browser_info?.error" class="text-xs text-slate-400">
                   <span class="font-semibold text-slate-500">Error:</span>
