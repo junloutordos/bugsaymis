@@ -133,30 +133,18 @@ function handleSigCancel() {
 }
 
 // ── Submit ────────────────────────────────────────────────────────────────────
+// The Save button's spinner (form.processing) is the only in-progress cue; a loading dialog on top of it just stacked two.
 function submitAssessment() {
-  Swal.fire({
-    title: 'Saving assessment...',
-    allowOutsideClick: false,
-    allowEscapeKey: false,
-    showConfirmButton: false,
-    didOpen: () => { Swal.showLoading() },
-  })
-
   form.put(`/job-requests/${props.request.id}/update`, {
     preserveScroll: true,
     onSuccess: async () => {
-      Swal.close()
       emit('close')
       await Swal.fire('Saved', 'MIS Assessment saved successfully.', 'success')
       emit('saved')
     },
     onError: async (errors) => {
-      Swal.close()
       const messages = Object.values(errors).flat().join('\n')
       await Swal.fire('Error', messages || 'Failed to save assessment. Please try again.', 'error')
-    },
-    onFinish: () => {
-      if (!form.processing) Swal.close()
     },
   })
 }
