@@ -13,7 +13,7 @@ class ScmCharacterCellOverride extends Model
 {
     protected $table = 'scm_character_cell_overrides';
 
-    protected $fillable = ['school_year_id', 'quarter', 'student_id', 'trait', 'class_record_quarter_id', 'rater_id', 'rating', 'reason', 'updated_by'];
+    protected $fillable = ['school_year_id', 'quarter', 'student_id', 'trait', 'class_record_quarter_id', 'rater_id', 'rating', 'reason', 'is_provisional', 'updated_by'];
 
-    protected $casts = ['school_year_id' => 'integer', 'quarter' => 'integer', 'student_id' => 'integer', 'class_record_quarter_id' => 'integer', 'rater_id' => 'integer'];
+    protected $casts = ['school_year_id' => 'integer', 'quarter' => 'integer', 'student_id' => 'integer', 'class_record_quarter_id' => 'integer', 'rater_id' => 'integer', 'is_provisional' => 'boolean'];
 }

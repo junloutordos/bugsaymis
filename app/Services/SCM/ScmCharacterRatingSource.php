@@ -154,6 +154,9 @@ class ScmCharacterRatingSource
                 continue;
             }
             $existing = $cells[$sid][$o->trait][$slot] ?? null;
+            if ($o->is_provisional && $existing !== null) {
+                continue;   // a provisional fill only stands in for a rating the teacher has not submitted yet
+            }
             $cells[$sid][$o->trait][$slot] = [
                 'slot' => $slot, 'rating' => $o->rating,
                 'by' => $existing['by'] ?? $labels[$slot],

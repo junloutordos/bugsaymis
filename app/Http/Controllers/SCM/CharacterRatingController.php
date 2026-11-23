@@ -150,7 +150,7 @@ class CharacterRatingController extends Controller
             $filled = $this->overrides->fillBlankCharacterCells($packet, array_map('intval', $ids), $data['rating'], $reason, $request->user()->id,
                 $this->access->canOverrideSection($request->user(), $packet->section_id, $packet->school_year_id));
 
-            return response()->json(['ok' => true, 'count' => $filled['teacher'] + $filled['manual'], 'waiting' => $filled['waiting']]);
+            return response()->json(['ok' => true, 'count' => $filled['teacher'] + $filled['manual'], 'waiting' => $filled['waiting'], 'provisional' => $filled['provisional']]);
         }
 
         $now = now();
