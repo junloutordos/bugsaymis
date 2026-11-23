@@ -1,9 +1,9 @@
 name: Status site deploy
 
 # Publishes the static status page (status-page/site) to the independent status bucket.
-# Needs repository secrets STATUS_AWS_ACCESS_KEY_ID / STATUS_AWS_SECRET_ACCESS_KEY (a dedicated IAM user limited to
-# this bucket + one CloudFront invalidation) and repository variables STATUS_BUCKET / STATUS_DISTRIBUTION_ID
-# (from the OpenTofu outputs bucket_name / distribution_id). Until those exist the deploy job is skipped.
+# Authenticates to AWS with OIDC (no stored keys). Needs repository variables STATUS_DEPLOY_ROLE_ARN, STATUS_BUCKET and
+# STATUS_DISTRIBUTION_ID (OpenTofu outputs deploy_role_arn / bucket_name / distribution_id). Until they exist the deploy
+# job is skipped. The role can only be assumed by runs on main and can only replace the site files.
 
 on:
   push:
@@ -40,8 +40,11 @@ jobs:
 
   deploy:
     needs: test-build
-    if: ${{ vars.STATUS_BUCKET != '' && vars.STATUS_DISTRIBUTION_ID != '' }}
+    if: ${{ vars.STATUS_DEPLOY_ROLE_ARN != '' && vars.STATUS_BUCKET != '' && vars.STATUS_DISTRIBUTION_ID != '' }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # request the OIDC token
     env:
       BUCKET: ${{ vars.STATUS_BUCKET }}
       DISTRIBUTION: ${{ vars.STATUS_DISTRIBUTION_ID }}
@@ -54,8 +57,7 @@ jobs:
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:
-          aws-access-key-id: ${{ secrets.STATUS_AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.STATUS_AWS_SECRET_ACCESS_KEY }}
+          role-to-assume: ${{ vars.STATUS_DEPLOY_ROLE_ARN }}
           aws-region: ap-northeast-1
 
       # The bucket also holds status.json, incidents.json, override.json and feed.xml, written by the

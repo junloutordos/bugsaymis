@@ -4,6 +4,16 @@ terraform {
     aws     = { source = "hashicorp/aws", version = "~> 5.0" }
     archive = { source = "hashicorp/archive", version = "~> 2.4" }
   }
+
+  # State lives in the existing Atlas OpenTofu state bucket (versioned), under its own key.
+  # S3-native locking: that bucket has no DynamoDB lock table.
+  backend "s3" {
+    bucket       = "crcmis-tofu-state"
+    key          = "status-page/terraform.tfstate"
+    region       = "ap-southeast-1"
+    use_lockfile = true
+    encrypt      = true
+  }
 }
 
 # Prober + aggregator + table live in Tokyo (independent of the ap-southeast-1 web stack).
@@ -193,6 +203,9 @@ resource "aws_lambda_function" "aggregator" {
 resource "aws_cloudwatch_event_rule" "minute" {
   name                = "${local.name}-minute"
   schedule_expression = "rate(1 minute)"
+  # Off until the MIS routes (/api/ping, /api/_probe) are deployed and the WAF rule exists; otherwise the
+  # prober would record false outages in the 90-day history.
+  state = var.monitoring_enabled ? "ENABLED" : "DISABLED"
 }
 
 resource "aws_cloudwatch_event_target" "prober" {
@@ -377,4 +390,73 @@ resource "aws_s3_bucket_policy" "site" {
   count  = var.enable_cdn ? 1 : 0
   bucket = aws_s3_bucket.site.id
   policy = data.aws_iam_policy_document.bucket[0].json
+}
+
+# ── Site deploy from CI via OIDC (no long-lived keys) ────────────────────────
+resource "aws_iam_openid_connect_provider" "ci" {
+  count           = var.create_oidc_provider ? 1 : 0
+  url             = "https://token.actions.githubusercontent.com"
+  client_id_list  = ["sts.amazonaws.com"]
+  thumbprint_list = ["6938fd4d98bab03faadb97b34396831e3780aea1"]
+}
+
+data "aws_iam_openid_connect_provider" "ci" {
+  count = var.create_oidc_provider ? 0 : 1
+  url   = "https://token.actions.githubusercontent.com"
+}
+
+locals {
+  oidc_arn = var.create_oidc_provider ? aws_iam_openid_connect_provider.ci[0].arn : data.aws_iam_openid_connect_provider.ci[0].arn
+}
+
+# Only workflow runs on the main branch of the configured repository can assume the role.
+data "aws_iam_policy_document" "site_deploy_assume" {
+  statement {
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+    principals {
+      type        = "Federated"
+      identifiers = [local.oidc_arn]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:aud"
+      values   = ["sts.amazonaws.com"]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:sub"
+      values   = ["repo:${var.deploy_repo}:ref:refs/heads/main"]
+    }
+  }
+}
+
+resource "aws_iam_role" "site_deploy" {
+  name               = "${local.name}-site-deploy"
+  assume_role_policy = data.aws_iam_policy_document.site_deploy_assume.json
+}
+
+# The role can replace the site files only. It cannot touch status.json, incidents.json, override.json or feed.xml.
+resource "aws_iam_role_policy" "site_deploy" {
+  name = "deploy"
+  role = aws_iam_role.site_deploy.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = concat(
+      [
+        { Effect = "Allow", Action = ["s3:ListBucket"], Resource = aws_s3_bucket.site.arn },
+        {
+          Effect = "Allow"
+          Action = ["s3:PutObject", "s3:DeleteObject"]
+          Resource = [
+            "${aws_s3_bucket.site.arn}/assets/*",
+            "${aws_s3_bucket.site.arn}/index.html",
+            "${aws_s3_bucket.site.arn}/atlas-logo.png",
+            "${aws_s3_bucket.site.arn}/atlas-logo-white.png",
+            "${aws_s3_bucket.site.arn}/favicon.png",
+          ]
+        },
+      ],
+      var.enable_cdn ? [{ Effect = "Allow", Action = ["cloudfront:CreateInvalidation"], Resource = aws_cloudfront_distribution.site[0].arn }] : [],
+    )
+  })
 }

@@ -19,3 +19,8 @@ output "bucket_name" {
 output "distribution_id" {
   value = var.enable_cdn ? aws_cloudfront_distribution.site[0].id : null
 }
+
+output "deploy_role_arn" {
+  description = "Set as the repository variable STATUS_DEPLOY_ROLE_ARN."
+  value       = aws_iam_role.site_deploy.arn
+}

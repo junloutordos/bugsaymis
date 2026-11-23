@@ -30,3 +30,21 @@ variable "alert_email" {
   default     = ""
   description = "Email that receives alarm notifications (prober or aggregator failing). Empty = no notifications. AWS sends a confirmation mail to click once."
 }
+
+variable "monitoring_enabled" {
+  type        = bool
+  default     = false
+  description = "Run the prober and aggregator every minute. Keep false until the MIS probe routes are deployed and the Cloudflare WAF rule exists."
+}
+
+variable "deploy_repo" {
+  type        = string
+  default     = "junloutordos/bugsaymis"
+  description = "Repository (owner/name) whose main branch may deploy the status site through OIDC."
+}
+
+variable "create_oidc_provider" {
+  type        = bool
+  default     = true
+  description = "Create the account-wide OIDC provider for CI. Set false if one already exists in the account."
+}
