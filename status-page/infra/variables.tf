@@ -37,6 +37,12 @@ variable "monitoring_enabled" {
   description = "Run the prober and aggregator every minute. Keep false until the MIS probe routes are deployed and the Cloudflare WAF rule exists."
 }
 
+variable "mis_task_role_name" {
+  type        = string
+  default     = "crcmisECSTaskRole"
+  description = "Existing ECS task role of the production MIS; receives a small StatusPageAccess inline policy."
+}
+
 variable "deploy_repo" {
   type        = string
   default     = "junloutordos/bugsaymis"

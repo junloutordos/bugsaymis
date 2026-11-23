@@ -394,6 +394,26 @@ resource "aws_s3_bucket_policy" "site" {
   policy = data.aws_iam_policy_document.bucket[0].json
 }
 
+# ── Let the production MIS publish incidents.json ────────────────────────────
+# The MIS task role (managed in the Atlas IaC) gets ONE extra inline policy from this module: write the single
+# incidents.json key in the status bucket, and invalidate this one distribution. It cannot touch status.json,
+# override.json, feed.xml or the site files.
+data "aws_iam_role" "mis_task" {
+  name = var.mis_task_role_name
+}
+
+resource "aws_iam_role_policy" "mis_status_publish" {
+  name = "StatusPageAccess"
+  role = data.aws_iam_role.mis_task.name
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = concat(
+      [{ Effect = "Allow", Action = ["s3:PutObject"], Resource = "${aws_s3_bucket.site.arn}/incidents.json" }],
+      var.enable_cdn ? [{ Effect = "Allow", Action = ["cloudfront:CreateInvalidation"], Resource = aws_cloudfront_distribution.site[0].arn }] : [],
+    )
+  })
+}
+
 # ── Site deploy from CI via OIDC (no long-lived keys) ────────────────────────
 resource "aws_iam_openid_connect_provider" "ci" {
   count           = var.create_oidc_provider ? 1 : 0
