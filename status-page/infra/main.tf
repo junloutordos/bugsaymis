@@ -182,6 +182,7 @@ resource "aws_lambda_function" "aggregator" {
       STATUS_TABLE      = aws_dynamodb_table.checks.name
       STATUS_BUCKET     = aws_s3_bucket.site.bucket
       STATUS_COMPONENTS = jsonencode(local.components)
+      STATUS_PUBLIC_URL = "https://${var.domain_name}"
     }
   }
 }

@@ -1,4 +1,5 @@
 import { buildDays, buildStatusJson } from './uptime.js'
+import { buildAtom } from './feed.js'
 
 const manilaToday = (now) => new Date(now.getTime() + 8 * 3600 * 1000).toISOString().slice(0, 10)
 
@@ -39,4 +40,14 @@ export async function runAggregation(deps) {
 
   await deps.putStatus(buildStatusJson(components, now))
   for (const [id, day] of todayRollups) await deps.writeRollup(id, day)
+
+  // The feed is a nicety: its failure must never undo or block the status data above.
+  if (deps.readIncidents && deps.putFeed) {
+    try {
+      const incidents = await deps.readIncidents()
+      if (incidents) await deps.putFeed(buildAtom(incidents, { now, baseUrl: deps.baseUrl ?? 'https://status.bugsaymis.online' }))
+    } catch (e) {
+      console.error('Status feed not updated:', e.message)
+    }
+  }
 }

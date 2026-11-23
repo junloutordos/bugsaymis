@@ -4,6 +4,7 @@ import { runAggregation } from '../src/aggregate.js'
 
 const NOW = new Date('2026-11-23T04:00:00.000Z') // 12:00 PHT, 2026-11-23
 const components = [{ id: 'web', name: 'Atlas Web (MIS)', group: 'Core' }]
+const ago = (min) => new Date(NOW.getTime() - min * 60000).toISOString()
 
 function fakeDeps(over = {}) {
   const written = { rollups: [], status: null }
@@ -46,6 +47,31 @@ test('if reading fails the previous status.json is left alone (no write, error p
   const d = fakeDeps({ readStates: async () => { throw new Error('dynamo down') } })
   await assert.rejects(() => runAggregation(d), /dynamo down/)
   assert.equal(d.written.status, null)
+})
+
+test('publishes feed.xml built from the incidents document', async () => {
+  const fed = []
+  const d = fakeDeps({
+    readIncidents: async () => [{ id: '1', title: 'Slow', status: 'resolved', impact: 'minor', componentIds: [], startedAt: ago(60), resolvedAt: ago(30), auto: false, updates: [{ status: 'resolved', body: 'Fixed', at: ago(30) }] }],
+    putFeed: async (xml) => { fed.push(xml) },
+  })
+  await runAggregation(d)
+  assert.equal(fed.length, 1)
+  assert.match(fed[0], /<entry>/)
+  assert.match(fed[0], /Slow/)
+})
+
+test('no incidents document yet means no feed is written', async () => {
+  const fed = []
+  await runAggregation(fakeDeps({ readIncidents: async () => null, putFeed: async (x) => { fed.push(x) } }))
+  assert.equal(fed.length, 0)
+})
+
+test('a feed failure never stops the status.json and rollups from being published', async () => {
+  const d = fakeDeps({ readIncidents: async () => [], putFeed: async () => { throw new Error('s3 feed fail') } })
+  await runAggregation(d)
+  assert.ok(d.written.status)
+  assert.equal(d.written.rollups.length, 1)
 })
 
 test('a component with no state yet is reported operational with nodata days', async () => {

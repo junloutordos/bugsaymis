@@ -19,6 +19,17 @@ export async function handler() {
     ExpressionAttributeValues: { ':pk': { S: pk }, ':a': { S: from }, ':b': { S: to } },
   }))).Items ?? []
 
+  // incidents.json is written by the MIS; absent until the first incident or maintenance is posted.
+  const readIncidentsDoc = async () => {
+    try {
+      const obj = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: 'incidents.json' }))
+      return JSON.parse(await obj.Body.transformToString())
+    } catch (e) {
+      if (e.name === 'NoSuchKey') return null
+      throw e
+    }
+  }
+
   await runAggregation({
     components: COMPONENTS,
     now: () => new Date(),
@@ -47,15 +58,15 @@ export async function handler() {
     },
 
     readMaintenances: async () => {
-      try {
-        const obj = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: 'incidents.json' }))
-        const json = JSON.parse(await obj.Body.transformToString())
-        return (json.maintenances ?? []).map(m => ({ startsAt: m.startsAt, endsAt: m.endsAt }))
-      } catch (e) {
-        if (e.name === 'NoSuchKey') return []
-        throw e
-      }
+      const json = await readIncidentsDoc()
+      return (json?.maintenances ?? []).map(m => ({ startsAt: m.startsAt, endsAt: m.endsAt }))
     },
+
+    readIncidents: async () => (await readIncidentsDoc())?.incidents ?? null,
+    baseUrl: process.env.STATUS_PUBLIC_URL,
+    putFeed: (xml) => s3.send(new PutObjectCommand({
+      Bucket: bucket, Key: 'feed.xml', Body: xml, ContentType: 'application/atom+xml; charset=utf-8', CacheControl: 'max-age=60',
+    })),
 
     writeRollup: (id, day) => db.send(new PutItemCommand({ TableName: table, Item: {
       pk: { S: `d#${id}` }, sk: { S: day.date }, state: { S: day.state },

@@ -7,6 +7,7 @@ import StatusBanner from './components/StatusBanner.vue'
 import ComponentList from './components/ComponentList.vue'
 import IncidentCard from './components/IncidentCard.vue'
 import MaintenanceList from './components/MaintenanceList.vue'
+import ArchiveList from './components/ArchiveList.vue'
 
 const MIS_URL = 'https://mis.crc.pshs.edu.ph'
 
@@ -80,6 +81,7 @@ onUnmounted(() => stop?.())
             <h3 class="mb-2 text-sm font-semibold text-slate-600 dark:text-slate-300">{{ g.heading }}</h3>
             <div class="space-y-4"><IncidentCard v-for="i in g.items" :key="i.id" :incident="i" :component-names="names" /></div>
           </div>
+          <ArchiveList :incidents="vm.archivedIncidents" :component-names="names" />
         </section>
       </template>
     </main>
@@ -87,6 +89,7 @@ onUnmounted(() => stop?.())
     <footer class="border-t border-slate-200 dark:border-white/10">
       <p class="mx-auto max-w-[880px] px-5 py-6 text-sm text-slate-500 dark:text-slate-400">
         Atlas is the campus information system of the Philippine Science High School, Caraga Region Campus. This page is hosted separately so it stays available when Atlas is not. Times are in Philippine time (PHT).
+        <a href="/feed.xml" class="ml-1 rounded text-atlas underline outline-none focus-visible:ring-2 focus-visible:ring-atlas dark:text-blue-400">Subscribe to updates with an Atom feed</a>.
       </p>
     </footer>
   </div>

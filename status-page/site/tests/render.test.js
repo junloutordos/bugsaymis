@@ -4,6 +4,7 @@ import UptimeBar from '../src/components/UptimeBar.vue'
 import StatusBanner from '../src/components/StatusBanner.vue'
 import IncidentCard from '../src/components/IncidentCard.vue'
 import StaleNotice from '../src/components/StaleNotice.vue'
+import ArchiveList from '../src/components/ArchiveList.vue'
 import ComponentList from '../src/components/ComponentList.vue'
 
 const days = Array.from({ length: 90 }, (_, i) => ({
@@ -68,6 +69,26 @@ describe('IncidentCard', () => {
     expect(w.find('b').exists()).toBe(false)
     expect(w.text()).toContain('<script>alert(1)</script> we are looking')
     expect(w.text()).toContain('Sign-in')
+  })
+})
+
+describe('ArchiveList', () => {
+  const old = (n) => ({
+    id: `o${n}`, title: `Old incident ${n}`, status: 'resolved', impact: 'minor', componentIds: [],
+    startedAt: '2026-10-01T03:00:00.000Z', resolvedAt: '2026-10-01T04:00:00.000Z', auto: false,
+    updates: [{ status: 'resolved', body: 'Done.', at: '2026-10-01T04:00:00.000Z' }],
+  })
+
+  it('renders nothing when there are no older incidents', () => {
+    expect(mount(ArchiveList, { props: { incidents: [] } }).find('details').exists()).toBe(false)
+  })
+
+  it('collapses older incidents behind a summary that shows the count', () => {
+    const w = mount(ArchiveList, { props: { incidents: [old(1), old(2)] } })
+    expect(w.find('details').exists()).toBe(true)
+    expect(w.find('summary').text()).toContain('Older incidents (2)')
+    expect(w.find('details').attributes('open')).toBeUndefined()
+    expect(w.text()).toContain('Old incident 1')
   })
 })
 
