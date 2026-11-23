@@ -39,6 +39,9 @@ use Illuminate\Support\Facades\Route;
 | FCM token:     PUT  /api/mobile/fcm-token
 */
 
+// Static liveness ping for the external status prober (proves the API routing stack answers; reveals nothing).
+Route::get('ping', fn () => response()->json(['status' => 'ok']))->name('api.ping')->middleware('throttle:60,1');
+
 // SNS → SES bounce/complaint events. Authenticated by SNS signature + topic ARN, not a session.
 Route::post('webhooks/ses', SesWebhookController::class)->name('webhooks.ses')->middleware('throttle:60,1');
 

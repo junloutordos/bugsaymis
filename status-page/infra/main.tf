@@ -24,8 +24,8 @@ locals {
     { id = "web", name = "Atlas Web (MIS)", group = "Core" },
     { id = "signin", name = "Sign-in", group = "Core" },
     { id = "realtime", name = "Chat & live notifications", group = "Services" },
+    { id = "mobile-api", name = "AtlasGo mobile API", group = "Services" },
     { id = "storage", name = "File storage", group = "Services" },
-    { id = "biometric", name = "Biometric attendance sync", group = "Services" },
   ]
 }
 

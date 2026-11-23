@@ -114,6 +114,11 @@ return [
         'agent_token_hash' => env('SOFTWARE_REQUEST_AGENT_TOKEN_SHA256'),
     ],
 
+    'status_probe' => [
+        // Shared secret for GET /_probe (header X-Atlas-Probe). Unset = endpoint answers 404 to everyone.
+        'secret' => env('STATUS_PROBE_SECRET'),
+    ],
+
     'bedrock' => [
         'region' => env('BEDROCK_REGION', 'us-east-1'),
         // Cross-region inference profile ID for Claude Sonnet 5, e.g. 'us.anthropic.claude-sonnet-5-...-v1:0'
