@@ -21,6 +21,36 @@ describe('light by default', () => {
   })
 })
 
+describe('Open Atlas button uses the logo blue', () => {
+  // WCAG relative luminance / contrast against white
+  const lum = (hex) => {
+    const ch = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }
+    const n = (i) => parseInt(hex.slice(i, i + 2), 16)
+    return 0.2126 * ch(n(1)) + 0.7152 * ch(n(3)) + 0.0722 * ch(n(5))
+  }
+  const contrastOnWhite = (hex) => 1.05 / (lum(hex) + 0.05)
+
+  const config = read('../tailwind.config.js')
+  const brand = config.match(/brand:\s*'(#[0-9A-Fa-f]{6})'/)?.[1]
+  const brandDark = config.match(/'brand-dark':\s*'(#[0-9A-Fa-f]{6})'/)?.[1]
+
+  it('defines the brand color as the logo blue, tuned only enough to keep white text readable', () => {
+    expect(brand).toBe('#0077D8')
+    // The logo itself is #0084F0 (3.78:1 with white, too low for button text).
+    expect(contrastOnWhite('#0084F0')).toBeLessThan(4.5)
+    expect(contrastOnWhite(brand)).toBeGreaterThanOrEqual(4.5)
+    expect(contrastOnWhite(brandDark)).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('applies it to the Open Atlas button, with a darker hover state', () => {
+    const app = read('../src/App.vue')
+    const link = app.match(/<a :href="MIS_URL"[^>]*>/)[0]
+    expect(link).toContain('bg-brand')
+    expect(link).toContain('hover:bg-brand-dark')
+    expect(link).not.toContain('bg-atlas')
+  })
+})
+
 describe('404.html', () => {
   const html = read('404.html')
 

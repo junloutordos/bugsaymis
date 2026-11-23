@@ -8,6 +8,7 @@ import ComponentList from './components/ComponentList.vue'
 import IncidentCard from './components/IncidentCard.vue'
 import MaintenanceList from './components/MaintenanceList.vue'
 import ArchiveList from './components/ArchiveList.vue'
+import FeedCopy from './components/FeedCopy.vue'
 
 const MIS_URL = 'https://mis.crc.pshs.edu.ph'
 
@@ -48,7 +49,7 @@ onUnmounted(() => stop?.())
         <picture>
           <img src="/atlas-logo.png" alt="Atlas" class="h-8 w-auto sm:h-9" width="97" height="36" />
         </picture>
-        <a :href="MIS_URL" class="rounded-lg bg-atlas px-4 py-2 text-sm font-medium text-white outline-none hover:bg-[#1A43A3] focus-visible:ring-2 focus-visible:ring-atlas focus-visible:ring-offset-2 dark:focus-visible:ring-offset-night-raised">Open Atlas</a>
+        <a :href="MIS_URL" class="inline-flex min-h-[44px] items-center rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white outline-none hover:bg-brand-dark focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 sm:min-h-0 dark:focus-visible:ring-offset-night-raised">Open Atlas</a>
       </div>
     </header>
 
@@ -86,10 +87,10 @@ onUnmounted(() => stop?.())
     </main>
 
     <footer class="border-t border-slate-200 dark:border-white/10">
-      <p class="mx-auto max-w-[880px] px-5 py-6 text-sm text-slate-500 dark:text-slate-400">
-        Atlas is the campus information system of the Philippine Science High School, Caraga Region Campus. This page is hosted separately so it stays available when Atlas is not. Times are in Philippine time (PHT).
-        <a href="/feed.xml" class="ml-1 rounded text-atlas underline outline-none focus-visible:ring-2 focus-visible:ring-atlas dark:text-blue-400">Atom feed for feed readers</a>.
-      </p>
+      <div class="mx-auto max-w-[880px] px-5 py-6 text-sm text-slate-500 dark:text-slate-400">
+        <p>Atlas is the campus information system of the Philippine Science High School, Caraga Region Campus. This page is hosted separately so it stays available when Atlas is not. Times are in Philippine time (PHT).</p>
+        <p class="mt-3"><FeedCopy /></p>
+      </div>
     </footer>
   </div>
 </template>

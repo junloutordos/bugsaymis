@@ -133,6 +133,38 @@ describe('ComponentList', () => {
     expect(t).toContain('99.98%')
   })
 
+  const oneDay = days.map((d, i) => (i === 89 ? { ...d, uptime: 100, state: 'up' } : { ...d, uptime: null, state: 'nodata' }))
+
+  it('does not imply 90 days of history when only some days have data: says "since" the first day', () => {
+    const young = [{ ...components[0], uptime30: 100, uptime90: 100, days: oneDay }]
+    const t = mount(ComponentList, { props: { components: young } }).text()
+    expect(t).toContain('100% uptime since Nov 23')
+    expect(t).not.toMatch(/100% uptime(?! since)/)
+  })
+
+  it('keeps the plain "uptime" wording once a full 90 days of data exist', () => {
+    const t = mount(ComponentList, { props: { components } }).text()
+    expect(t).toContain('99.98% uptime')
+    expect(t).not.toContain('since')
+  })
+
+  it('in the expanded detail, shows one "Since" row instead of claiming 30 and 90 days for a young service', async () => {
+    const young = [{ ...components[0], uptime30: 100, uptime90: 100, days: oneDay }]
+    const w = mount(ComponentList, { props: { components: young } })
+    await w.find('button').trigger('click')
+    const t = w.text()
+    expect(t).toContain('Since Nov 23')
+    expect(t).not.toContain('Last 30 days')
+    expect(t).not.toContain('Last 90 days')
+  })
+
+  it('shows both 30 and 90 day rows when there is enough history', async () => {
+    const w = mount(ComponentList, { props: { components } })
+    await w.find('button').trigger('click')
+    expect(w.text()).toContain('Last 30 days')
+    expect(w.text()).toContain('Last 90 days')
+  })
+
   it('says "No uptime data yet" instead of the garbled "No data uptime"', () => {
     const noData = [{ ...components[0], uptime90: null }]
     const t = mount(ComponentList, { props: { components: noData } }).text()

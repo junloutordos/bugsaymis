@@ -38,6 +38,11 @@ export function formatDay(key) {
   return new Date(`${key}T00:00:00Z`).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
 }
 
+// "Nov 23": a calendar-day key shown without the year (used for "since" wording).
+export function formatShortDay(key) {
+  return new Date(`${key}T00:00:00Z`).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', timeZone: 'UTC' })
+}
+
 export function formatTime(iso) {
   if (!iso) return ''
   const t = new Date(iso).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit', timeZone: TZ })
