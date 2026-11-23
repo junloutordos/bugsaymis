@@ -18,6 +18,7 @@ class AuthenticatedSessionController extends Controller
     {
         return Inertia::render('Auth/Login', [
             'status' => session('status'),
+            'statusPageUrl' => config('services.status.public_url'),
         ]);
     }
 

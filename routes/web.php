@@ -111,6 +111,22 @@ Route::get('/_status', [\App\Http\Controllers\HealthController::class, 'check'])
     ->middleware(['auth', 'throttle:30,1'])
     ->name('system.health');
 
+// ── Public status page lives on its own domain so it survives outages of this one ──
+Route::get('/status', fn () => redirect()->away(config('services.status.public_url')))->name('status.public');
+
+// ── Public status page: admin side (incidents, maintenance) ───────────────────
+Route::middleware(['auth'])->prefix('admin/status')->name('admin.status.')->group(function () {
+    $c = \App\Http\Controllers\Admin\StatusAdminController::class;
+    Route::get('/', [$c, 'index'])->middleware('permission:status.view|status.manage')->name('index');
+    Route::middleware('permission:status.manage')->group(function () use ($c) {
+        Route::post('/incidents', [$c, 'storeIncident'])->name('incidents.store');
+        Route::patch('/incidents/{incident}', [$c, 'updateIncident'])->name('incidents.update')->whereNumber('incident');
+        Route::post('/incidents/{incident}/updates', [$c, 'storeIncidentUpdate'])->name('incidents.updates.store')->whereNumber('incident');
+        Route::post('/maintenances', [$c, 'storeMaintenance'])->name('maintenances.store');
+        Route::delete('/maintenances/{maintenance}', [$c, 'destroyMaintenance'])->name('maintenances.destroy')->whereNumber('maintenance');
+    });
+});
+
 // Office QR survey — read-only view/print, also accessible to CSM Feedback viewers (Evaluation Committee)
 Route::middleware(['auth','permission:roles.assign|csm.view'])->group(function(){
     Route::get('/data-management/offices/{office}/qr-survey/pdf', [App\Http\Controllers\OfficeController::class, 'qrSurveyPdf'])->name('offices.qr-survey.pdf');

@@ -1,0 +1,80 @@
+name: Status site deploy
+
+# Publishes the static status page (status-page/site) to the independent status bucket.
+# Authenticates to AWS with OIDC (no stored keys). Needs repository variables STATUS_DEPLOY_ROLE_ARN, STATUS_BUCKET and
+# STATUS_DISTRIBUTION_ID (OpenTofu outputs deploy_role_arn / bucket_name / distribution_id). Until they exist the deploy
+# job is skipped. The role can only be assumed by runs on main and can only replace the site files.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'status-page/site/**'
+      - '.github/workflows/status-site.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: status-page/site
+    steps:
+      - uses: actions/checkout@v6.1.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: status-page/site/package-lock.json
+      - run: npm ci
+      - run: npx vitest run
+      - run: npx vite build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: status-site-dist
+          path: status-page/site/dist
+          retention-days: 1
+
+  deploy:
+    needs: test-build
+    if: ${{ vars.STATUS_DEPLOY_ROLE_ARN != '' && vars.STATUS_BUCKET != '' && vars.STATUS_DISTRIBUTION_ID != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # request the OIDC token
+    env:
+      BUCKET: ${{ vars.STATUS_BUCKET }}
+      DISTRIBUTION: ${{ vars.STATUS_DISTRIBUTION_ID }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: status-site-dist
+          path: dist
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ vars.STATUS_DEPLOY_ROLE_ARN }}
+          aws-region: ap-northeast-1
+
+      # The bucket also holds status.json, incidents.json, override.json and feed.xml, written by the
+      # aggregator / MIS / break-glass script. They are excluded so --delete never removes them.
+      - name: Upload hashed assets (long cache)
+        run: |
+          aws s3 sync dist/assets "s3://$BUCKET/assets" --delete \
+            --cache-control "public, max-age=31536000, immutable"
+
+      - name: Upload logos, favicon and 404 page (short cache)
+        run: |
+          for f in atlas-logo.png atlas-logo-white.png favicon.png 404.html; do
+            aws s3 cp "dist/$f" "s3://$BUCKET/$f" --cache-control "public, max-age=3600"
+          done
+
+      - name: Upload index.html (never cached)
+        run: aws s3 cp dist/index.html "s3://$BUCKET/index.html" --cache-control "no-cache" --content-type "text/html; charset=utf-8"
+
+      - name: Invalidate index.html
+        run: aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION" --paths "/index.html"

@@ -10,6 +10,7 @@
  * see the gating logic in AdminLayout.vue.
  */
 import {
+  SignalIcon,
   PencilSquareIcon,
   HomeIcon,
   UsersIcon,
@@ -325,6 +326,13 @@ export const menuItems = [
         href: route("atlas.watchtower.index"),
         icon: LighthouseIcon,
         permissions: ["atlas.watchtower.view"],
+      },
+      {
+        label: "Status Page",
+        routeName: "admin.status.index",
+        href: route("admin.status.index"),
+        icon: SignalIcon,
+        permissions: ["status.view"],
       },
       {
         label: "Workspace Sync",

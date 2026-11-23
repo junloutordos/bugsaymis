@@ -79,6 +79,9 @@ jobs:
             --push .
 
       - name: Update ECS task definition and deploy
+        env:
+          STATUS_BUCKET: ${{ vars.STATUS_BUCKET }}
+          STATUS_DISTRIBUTION_ID: ${{ vars.STATUS_DISTRIBUTION_ID }}
         run: |
           # Get the current task definition used by the service
           CURRENT_TASK_DEF=$(aws ecs describe-services \
@@ -96,11 +99,34 @@ jobs:
             --output json | \
             jq --arg app "$ECR/crcmis/app:${{ github.sha }}" \
                --arg nginx "$ECR/crcmis/nginx:${{ github.sha }}" \
+               --arg statusBucket "$STATUS_BUCKET" \
+               --arg statusDist "$STATUS_DISTRIBUTION_ID" \
             '.containerDefinitions |= map(
               if (.image | contains("crcmis/app")) then .image = $app
               elif (.image | contains("crcmis/nginx")) then .image = $nginx
               else . end
-            ) | del(
+            )
+            # Status page: the independent status site is published from the MIS. Idempotent, and skipped until the
+            # repository variables exist. The probe secret is injected from SSM like every other secret.
+            | if $statusBucket != "" and $statusDist != "" then
+                .containerDefinitions |= map(
+                  if .name == "nginx" then
+                    (((.secrets[] | select(.name == "APP_KEY") | .valueFrom) // error("APP_KEY secret not found on the nginx container"))
+                      | sub("/crcmis/prod/APP_KEY$"; "/crcmis/prod/STATUS_PROBE_SECRET")) as $probeSecretArn
+                    # Fail the deploy rather than wire the wrong parameter if the path could not be derived.
+                    | (if ($probeSecretArn | endswith("/crcmis/prod/STATUS_PROBE_SECRET")) then . else error("STATUS_PROBE_SECRET path could not be derived from APP_KEY") end)
+                    | .environment = ((.environment // [])
+                      | map(select(.name | IN("STATUS_BUCKET","STATUS_BUCKET_REGION","STATUS_DISTRIBUTION_ID","STATUS_PUBLIC_URL") | not))
+                      + [{name:"STATUS_BUCKET", value:$statusBucket},
+                         {name:"STATUS_BUCKET_REGION", value:"ap-northeast-1"},
+                         {name:"STATUS_DISTRIBUTION_ID", value:$statusDist},
+                         {name:"STATUS_PUBLIC_URL", value:"https://status.bugsaymis.online"}])
+                    | .secrets = ((.secrets // [])
+                      | map(select(.name != "STATUS_PROBE_SECRET"))
+                      + [{name:"STATUS_PROBE_SECRET", valueFrom:$probeSecretArn}])
+                  else . end)
+              else . end
+            | del(
               .taskDefinitionArn, .revision, .status,
               .requiresAttributes, .compatibilities,
               .registeredAt, .registeredBy

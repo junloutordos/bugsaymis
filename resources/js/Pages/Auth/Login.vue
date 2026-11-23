@@ -217,6 +217,10 @@ const googleLogin = () => {
             <span>v{{ appVersion }}</span>
             <span class="form-foot-sep" />
             <a href="/developer" class="dev-link">Developers' Information</a>
+            <template v-if="page.props.statusPageUrl">
+              <span class="form-foot-sep" />
+              <a :href="page.props.statusPageUrl" class="dev-link" target="_blank" rel="noopener">System status</a>
+            </template>
           </div>
         </div>
       </div>
