@@ -35,6 +35,11 @@ class AuditLogPresenter
     public const PHRASES = [
         'user.suspended' => 'Suspended a user account',
         'system_setting.updated' => 'Changed a system setting',
+        'status.incident_opened' => 'Posted a status page incident',
+        'status.incident_updated' => 'Updated a status page incident',
+        'status.incident_resolved' => 'Resolved a status page incident',
+        'status.maintenance_scheduled' => 'Scheduled a status page maintenance window',
+        'status.maintenance_cancelled' => 'Cancelled a status page maintenance window',
         'user.unsuspended' => 'Reinstated a suspended user account',
         'signature.pin_set' => 'Set a digital signature PIN',
         'signature.pin_changed' => 'Changed their digital signature PIN',

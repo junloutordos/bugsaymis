@@ -111,6 +111,19 @@ Route::get('/_status', [\App\Http\Controllers\HealthController::class, 'check'])
     ->middleware(['auth', 'throttle:30,1'])
     ->name('system.health');
 
+// ── Public status page: admin side (incidents, maintenance) ───────────────────
+Route::middleware(['auth'])->prefix('admin/status')->name('admin.status.')->group(function () {
+    $c = \App\Http\Controllers\Admin\StatusAdminController::class;
+    Route::get('/', [$c, 'index'])->middleware('permission:status.view|status.manage')->name('index');
+    Route::middleware('permission:status.manage')->group(function () use ($c) {
+        Route::post('/incidents', [$c, 'storeIncident'])->name('incidents.store');
+        Route::patch('/incidents/{incident}', [$c, 'updateIncident'])->name('incidents.update')->whereNumber('incident');
+        Route::post('/incidents/{incident}/updates', [$c, 'storeIncidentUpdate'])->name('incidents.updates.store')->whereNumber('incident');
+        Route::post('/maintenances', [$c, 'storeMaintenance'])->name('maintenances.store');
+        Route::delete('/maintenances/{maintenance}', [$c, 'destroyMaintenance'])->name('maintenances.destroy')->whereNumber('maintenance');
+    });
+});
+
 // ── Deep probe for the external status prober (secret header, 404 otherwise) ──
 Route::get('/_probe', \App\Http\Controllers\ProbeController::class)
     ->middleware('throttle:30,1')
