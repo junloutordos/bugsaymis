@@ -50,15 +50,20 @@ const uid = `atlas-loader-${useId()}`
   to { opacity: 1; transform: scale(1); }
 }
 
+/* Even pixel sizes so 58% / 21% land on whole pixels (no half-pixel blur) */
 .atlas-loader-stage {
   position: relative;
-  width: 4.5rem;
-  height: 4.5rem;
+  width: 72px;
+  height: 72px;
+  --mark: 42px;
+  --mark-inset: 15px;
 }
 
 .atlas-loader-lg .atlas-loader-stage {
-  width: 5.75rem;
-  height: 5.75rem;
+  width: 96px;
+  height: 96px;
+  --mark: 56px;
+  --mark-inset: 20px;
 }
 
 .atlas-loader-ring {
@@ -72,17 +77,20 @@ const uid = `atlas-loader-${useId()}`
 .atlas-loader-glow,
 .atlas-loader-fill {
   position: absolute;
-  inset: 17%;
-  width: 66%;
-  height: 66%;
+  /* ~58% of the stage keeps the squared corner clear of the ring. */
+  inset: var(--mark-inset);
+  width: var(--mark);
+  height: var(--mark);
   object-fit: contain;
 }
 
-/* The mark's square corner and tail pull its visual centre ~4% right of its
-   bounding box; nudge it back so it sits optically centred in the ring. */
+/* The squared corner + flange put the mark's centre of mass 4.2% of its width
+   right of its bounding box (measured on the PNG: centroid 54.2%). Shift it
+   left by that amount so the visual weight, not the bbox, sits at the ring
+   centre. translate (not transform) so the beat's scale is unaffected. */
 .atlas-loader-glow,
 .atlas-loader-fill {
-  translate: -1.5% 0.4%;
+  translate: -4.2% 0;
   transform-origin: 50% 50%;
   animation: atlas-loader-beat 1.6s ease-in-out infinite;
 }
@@ -104,7 +112,7 @@ const uid = `atlas-loader-${useId()}`
 
 .atlas-loader-ripple {
   position: absolute;
-  inset: 17%;
+  inset: var(--mark-inset);
   border: 1.5px solid #0088f0;
   border-radius: 50%;
   opacity: 0;
