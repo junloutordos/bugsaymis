@@ -85,6 +85,17 @@ return [
 
     'links' => [
         public_path('storage') => storage_path('app/public'),
+
+        // Independent status-page bucket (separate from the MIS storage bucket). No static keys:
+        // the ECS task role is used through the default credential chain.
+        'status' => [
+            'driver' => 's3',
+            'region' => env('STATUS_BUCKET_REGION', 'ap-northeast-1'),
+            'bucket' => env('STATUS_BUCKET'),
+            'throw' => false,
+            'report' => false,
+        ],
+
     ],
 
 ];
