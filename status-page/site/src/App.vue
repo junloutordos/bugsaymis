@@ -57,7 +57,7 @@ onUnmounted(() => stop?.())
       <p v-if="!vm" class="text-slate-600 dark:text-slate-300" role="status">Loading status…</p>
 
       <template v-else>
-        <StatusBanner :overall="vm.overall" :stale="vm.stale" :generated-at="vm.generatedAt" />
+        <StatusBanner :overall="vm.overall" :stale="vm.stale" :generated-at="vm.generatedAt" :blocked-count="vm.blockedCount" />
 
         <section v-if="vm.activeIncidents.length" class="mt-10" aria-labelledby="active-heading">
           <h2 id="active-heading" class="text-lg font-semibold">Current incidents</h2>

@@ -49,6 +49,20 @@ describe('StatusBanner', () => {
     expect(t).toContain('may be out of date')
   })
 
+  it('unknown status is neutral and never says everything is fine', () => {
+    const t = mount(StatusBanner, { props: { overall: 'unknown', stale: false, generatedAt: '2026-11-23T04:00:00.000Z' } }).text()
+    expect(t).toContain("We can't confirm the current status")
+    expect(t).not.toContain('running normally')
+    expect(t).not.toContain('operational')
+  })
+
+  it('when some services cannot be checked it does not claim every service is operational', () => {
+    const t = mount(StatusBanner, { props: { overall: 'operational', stale: false, generatedAt: '2026-11-23T04:00:00.000Z', blockedCount: 2 } }).text()
+    expect(t).not.toContain('Every service is operational')
+    expect(t).not.toContain('running normally')
+    expect(t).toContain("can't be checked")
+  })
+
   it('shows the update time in Philippine time', () => {
     const t = mount(StatusBanner, { props: { overall: 'operational', stale: false, generatedAt: '2026-11-23T04:00:00.000Z' } }).text()
     expect(t).toContain('12:00')

@@ -85,6 +85,69 @@ describe('mergeFeed', () => {
     expect(vm.maintenances).toHaveLength(1)
   })
 
+  it('maintenance state comes from the clock, not from the status frozen at publish time', () => {
+    const published = { id: 'm1', title: 'DB upgrade', body: '', componentIds: ['web'], startsAt: iso(10), endsAt: new Date(NOW.getTime() + 3600000).toISOString(), status: 'scheduled' }
+    const vm = mergeFeed(status(), feed({ maintenances: [published] }), null, NOW)
+    expect(vm.maintenances[0].status).toBe('in_progress')
+    expect(vm.components.find(c => c.id === 'web').status).toBe('maintenance')
+  })
+
+  it('a window that has already ended is dropped even if it was published as scheduled', () => {
+    const ended = { id: 'm2', title: 'Old', body: '', componentIds: ['web'], startsAt: iso(300), endsAt: iso(60), status: 'scheduled' }
+    const vm = mergeFeed(status(), feed({ maintenances: [ended] }), null, NOW)
+    expect(vm.maintenances).toHaveLength(0)
+    expect(vm.components.find(c => c.id === 'web').status).toBe('operational')
+  })
+
+  it('a future window stays scheduled and does not change any component', () => {
+    const later = { id: 'm3', title: 'Later', body: '', componentIds: ['web'], startsAt: new Date(NOW.getTime() + 86400000).toISOString(), endsAt: new Date(NOW.getTime() + 90000000).toISOString(), status: 'in_progress' }
+    const vm = mergeFeed(status(), feed({ maintenances: [later] }), null, NOW)
+    expect(vm.maintenances[0].status).toBe('scheduled')
+    expect(vm.components.find(c => c.id === 'web').status).toBe('operational')
+  })
+
+  it('planned maintenance overrides an outage on its components (planned work is not an incident)', () => {
+    const m = { id: 'm4', title: 'DB upgrade', body: '', componentIds: ['web'], startsAt: iso(10), endsAt: new Date(NOW.getTime() + 3600000).toISOString(), status: 'in_progress' }
+    const vm = mergeFeed(status({ components: [comp('web', 'major_outage'), comp('signin')] }), feed({ maintenances: [m] }), null, NOW)
+    expect(vm.components.find(c => c.id === 'web').status).toBe('maintenance')
+    expect(vm.overall).toBe('maintenance')
+  })
+
+  it('when every component is unavailable the overall status is unknown, never operational', () => {
+    const vm = mergeFeed(status({ components: [comp('web', 'probe_blocked'), comp('signin', 'probe_blocked')] }), feed(), null, NOW)
+    expect(vm.overall).toBe('unknown')
+    expect(vm.blockedCount).toBe(2)
+  })
+
+  it('with no status data at all the overall status is unknown', () => {
+    expect(mergeFeed(null, feed(), null, NOW).overall).toBe('unknown')
+  })
+
+  it('some unavailable components are counted so the banner cannot claim everything is checked', () => {
+    const vm = mergeFeed(status({ components: [comp('web', 'probe_blocked'), comp('signin')] }), feed(), null, NOW)
+    expect(vm.overall).toBe('operational')
+    expect(vm.blockedCount).toBe(1)
+  })
+
+  it('a confirmed outage with no incident gets a live automatic incident', () => {
+    const vm = mergeFeed(status({ components: [comp('web', 'major_outage'), comp('signin')] }), feed(), null, NOW)
+    expect(vm.activeIncidents).toHaveLength(1)
+    expect(vm.activeIncidents[0]).toMatchObject({ auto: true, title: 'web is unavailable', componentIds: ['web'], impact: 'major' })
+  })
+
+  it('no automatic incident when an active incident already covers that component', () => {
+    const vm = mergeFeed(status({ components: [comp('web', 'major_outage')] }), feed({ incidents: [incident({ componentIds: ['web'] })] }), null, NOW)
+    expect(vm.activeIncidents).toHaveLength(1)
+    expect(vm.activeIncidents[0].auto).toBe(false)
+  })
+
+  it('no automatic incident for degraded or partial outages, for stale data, or during maintenance', () => {
+    expect(mergeFeed(status({ components: [comp('web', 'degraded'), comp('signin', 'partial_outage')] }), feed(), null, NOW).activeIncidents).toHaveLength(0)
+    expect(mergeFeed(status({ generatedAt: iso(30), components: [comp('web', 'major_outage')] }), feed(), null, NOW).activeIncidents).toHaveLength(0)
+    const m = { id: 'm5', title: 'x', body: '', componentIds: ['web'], startsAt: iso(10), endsAt: new Date(NOW.getTime() + 3600000).toISOString(), status: 'in_progress' }
+    expect(mergeFeed(status({ components: [comp('web', 'major_outage')] }), feed({ maintenances: [m] }), null, NOW).activeIncidents).toHaveLength(0)
+  })
+
   it('probe_blocked components never turn the overall banner red', () => {
     const vm = mergeFeed(status({ components: [comp('web', 'probe_blocked'), comp('signin')] }), feed(), null, NOW)
     expect(vm.overall).toBe('operational')

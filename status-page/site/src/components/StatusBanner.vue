@@ -7,6 +7,7 @@ const props = defineProps({
   overall: { type: String, required: true },
   stale: { type: Boolean, default: false },
   generatedAt: { type: String, default: null },
+  blockedCount: { type: Number, default: 0 }, // services the monitor could not check
 })
 
 const COPY = {
@@ -15,9 +16,11 @@ const COPY = {
   degraded: ['Some services are slower than usual.', 'Atlas is working, but you may notice delays.'],
   partial_outage: ['Some services are not working.', 'We are working on it. The rest of Atlas is available.'],
   major_outage: ['Atlas is currently unavailable.', 'We are working to restore it.'],
+  unknown: ["We can't confirm the current status.", "Our monitor can't check Atlas right now. Atlas may still be working normally."],
 }
 
 const TONE = {
+  unknown: 'bg-slate-400',
   operational: 'bg-ok',
   maintenance: 'bg-maint',
   degraded: 'bg-warn',
@@ -25,10 +28,20 @@ const TONE = {
   major_outage: 'bg-bad',
 }
 
-const headline = computed(() => (props.stale ? "We can't confirm the current status." : (COPY[props.overall] ?? COPY.operational)[0]))
-const subline = computed(() => (props.stale ? null : (COPY[props.overall] ?? COPY.operational)[1]))
-const tone = computed(() => (props.stale ? 'bg-slate-400' : (TONE[props.overall] ?? 'bg-ok')))
-const good = computed(() => !props.stale && props.overall === 'operational')
+// Green and "running normally" are only for when every service was actually checked.
+const partlyChecked = computed(() => props.overall === 'operational' && props.blockedCount > 0)
+const headline = computed(() => {
+  if (props.stale) return "We can't confirm the current status."
+  if (partlyChecked.value) return 'No problems found.'
+  return (COPY[props.overall] ?? COPY.unknown)[0]
+})
+const subline = computed(() => {
+  if (props.stale) return null
+  if (partlyChecked.value) return "Some services can't be checked right now, so they are not counted."
+  return (COPY[props.overall] ?? COPY.unknown)[1]
+})
+const tone = computed(() => (props.stale || partlyChecked.value ? 'bg-slate-400' : (TONE[props.overall] ?? 'bg-slate-400')))
+const good = computed(() => !props.stale && !partlyChecked.value && props.overall === 'operational')
 </script>
 
 <template>
