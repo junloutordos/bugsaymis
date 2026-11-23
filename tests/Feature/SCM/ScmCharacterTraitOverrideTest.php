@@ -143,18 +143,24 @@ class ScmCharacterTraitOverrideTest extends TestCase
         ])->assertForbidden();
     }
 
-    public function test_the_printed_sheet_marks_the_adjusted_mode_and_footnotes_it(): void
+    public function test_the_screen_marks_the_adjusted_mode_but_no_sheet_footnotes_the_student_or_reason(): void
     {
         $this->teacher('Math 1', 'VG');
         $this->setMode('NI')->assertOk();
 
         $vm = app(ScmPacketService::class)->buildLive($this->packet);
-        $tables = json_encode(ScmDocumentTables::build('character_rating', $vm['documents']['character_rating'], $vm['meta']));
+        $doc = $vm['documents']['character_rating'];
+        $screen = json_encode(ScmDocumentTables::build('character_rating', $doc, $vm['meta']));
+        $print = json_encode(ScmDocumentTables::build('character_rating', $doc, $vm['meta'], true));
 
-        $this->assertStringContainsString('NI*', $tables);
-        $this->assertStringContainsString('trait A mode', $tables);
-        $this->assertStringContainsString('Per the guidance counsellor', $tables);
-        $this->assertSame('NI', $vm['adjustments']['character_traits'][0]['rating']);
+        $this->assertStringContainsString('NI*', $screen);                                  // the adviser still sees the marker
+        $this->assertStringNotContainsString('NI*', $print);                                // the printed sheet and the Excel export do not
+        foreach ([$screen, $print] as $json) {
+            $this->assertStringNotContainsString('trait A mode', $json);                    // no per-student note ...
+            $this->assertStringNotContainsString('Per the guidance counsellor', $json);     // ... and no reason, on any rendering
+            $this->assertStringContainsString('Physical Well-being', $json);                // the A-G legend stays
+        }
+        $this->assertSame('NI', $vm['adjustments']['character_traits'][0]['rating']);       // the audit record keeps it
         $this->assertSame('VG', $vm['adjustments']['character_traits'][0]['computed']);
     }
 }

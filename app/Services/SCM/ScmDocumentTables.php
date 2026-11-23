@@ -6,19 +6,20 @@ use App\Support\StudentOrder;
 
 class ScmDocumentTables
 {
-    public static function forViewModel(array $vm): array
+    /** @param bool $print the PDF/Excel rendering (no adjustment markers); false is the on-screen sheet */
+    public static function forViewModel(array $vm, bool $print = false): array
     {
         $out = [];
         foreach (ScmDocuments::ORDER as $key) {
             if (isset($vm['documents'][$key])) {
-                $out[$key] = self::build($key, $vm['documents'][$key], $vm['meta']);
+                $out[$key] = self::build($key, $vm['documents'][$key], $vm['meta'], $print);
             }
         }
 
         return $out;
     }
 
-    public static function build(string $key, array $doc, array $meta): array
+    public static function build(string $key, array $doc, array $meta, bool $print = false): array
     {
         return match ($key) {
             'class_profile' => self::classProfile($doc),
@@ -33,7 +34,7 @@ class ScmDocumentTables
             'smct_gwa_summary' => self::smctGwaSummary($doc),
             'anecdotal_report' => self::anecdotalReport($doc),
             'academic_behavior_summary' => self::academicBehaviorSummary($doc),
-            'character_rating' => self::characterRating($doc),
+            'character_rating' => self::characterRating($doc, $print),
             default => [],
         };
     }
@@ -451,7 +452,11 @@ class ScmDocumentTables
         )];
     }
 
-    private static function characterRating(array $doc): array
+    /**
+     * The adviser's adjustments are marked with * on screen only; the printed sheet and the Excel export carry neither the
+     * marker nor the per-student reasons (those live on the packet's "Adjustments to System Data" page, the audit record).
+     */
+    private static function characterRating(array $doc, bool $print = false): array
     {
         $cols = [self::col('no', '#', 'int', 'center'), self::col('name', 'Name')];
         foreach ($doc['traits'] as $t) {
@@ -464,15 +469,15 @@ class ScmDocumentTables
             $cols[] = self::col("{$t['code']}_mode", "{$t['code']} mode", 'text', 'center');
         }
 
-        $map = function (array $r) use ($doc): array {
+        $map = function (array $r) use ($doc, $print): array {
             $row = ['no' => $r['no'], 'name' => $r['name']];
             foreach ($doc['traits'] as $t) {
                 foreach ($r['traits'][$t['code']]['ratings'] as $i => $rating) {
                     $adjusted = ! empty($r['traits'][$t['code']]['cells'][$i]['override']);
-                    $row[$t['code'].($i + 1)] = $rating.($adjusted && $rating !== null ? '*' : '');
+                    $row[$t['code'].($i + 1)] = $rating.(! $print && $adjusted && $rating !== null ? '*' : '');
                 }
                 $mode = $r['traits'][$t['code']]['mode'];
-                $row["{$t['code']}_mode"] = $mode.(! empty($r['traits'][$t['code']]['override']) && $mode !== null ? '*' : '');
+                $row["{$t['code']}_mode"] = $mode.(! $print && ! empty($r['traits'][$t['code']]['override']) && $mode !== null ? '*' : '');
             }
 
             return $row;
@@ -480,18 +485,6 @@ class ScmDocumentTables
 
         $notes = array_map(fn ($t) => "{$t['code']} — {$t['name']}", $doc['traits']);
         $min = (int) ($doc['min_raters'] ?? 5);
-        foreach (array_merge($doc['males'], $doc['females']) as $r) {
-            foreach ($r['cell_adjustments'] ?? [] as $a) {
-                $was = $a['teacher'] === null ? 'no rating from the teacher' : "the teacher rated {$a['teacher']}";
-                $notes[] = "* {$r['name']}, trait {$a['trait']} — {$a['by']}: {$was}; set by the adviser to {$a['rating']}: {$a['reason']}";
-            }
-        }
-        foreach (array_merge($doc['males'], $doc['females']) as $r) {
-            foreach ($r['trait_adjustments'] ?? [] as $a) {
-                $was = $a['computed'] === null ? 'no computed mode' : "computed mode {$a['computed']}";
-                $notes[] = "* {$r['name']}, trait {$a['trait']} mode — {$was}; set by the adviser to {$a['rating']}: {$a['reason']}";
-            }
-        }
         $notes[] = "Each trait's mode is the single most frequent rating across all of its subject teachers, at least {$min} (CIM 4.6 §3.4.2.2). Only the first 7 raters are printed; every rater counts toward the mode.";
 
         return [self::table($cols, self::sexRows($doc['males'], $doc['females'], $map), null, $notes, true)];

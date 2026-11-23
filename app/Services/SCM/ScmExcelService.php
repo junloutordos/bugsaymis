@@ -22,7 +22,7 @@ class ScmExcelService
         $book = new Spreadsheet();
         $book->removeSheetByIndex(0);
 
-        foreach (ScmDocumentTables::forViewModel($vm) as $key => $tables) {
+        foreach (ScmDocumentTables::forViewModel($vm, true) as $key => $tables) {
             $sheet = $book->createSheet();
             $sheet->setTitle(ScmDocuments::SHEET_NAMES[$key]);
             $this->fill($sheet, $key, $tables, $vm['meta']);

@@ -46,7 +46,7 @@ class ScmPdfService
         $first = in_array($keys[0], ScmDocuments::LANDSCAPE, true) ? 'L' : 'P';
 
         $html = view('scm.packet', [
-            'vm' => $vm, 'keys' => $keys, 'tables' => ScmDocumentTables::forViewModel($vm), 'signatures' => $signatures,
+            'vm' => $vm, 'keys' => $keys, 'tables' => ScmDocumentTables::forViewModel($vm, true), 'signatures' => $signatures,
             'letterhead' => $letterhead, 'withAdjustments' => $docKey === null, 'sigFooter' => $footer, 'signed' => $signed,
         ])->render();
 

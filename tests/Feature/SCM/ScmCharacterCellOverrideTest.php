@@ -167,18 +167,27 @@ class ScmCharacterCellOverrideTest extends TestCase
         $this->assertSame('E', $this->packet->fresh()->snapshot['documents']['character_rating']['males'][0]['traits']['A']['mode']);
     }
 
-    public function test_the_printed_table_marks_the_cell_and_footnotes_the_reason(): void
+    public function test_the_screen_marks_the_cell_but_no_sheet_footnotes_the_student_or_reason(): void
     {
         [$s1] = $this->teacher('Math 1', 'VG');
         $this->setCell($s1, 'NI')->assertOk();
 
         $vm = app(ScmPacketService::class)->buildLive($this->packet);
-        $tables = json_encode(ScmDocumentTables::build('character_rating', $vm['documents']['character_rating'], $vm['meta']));
+        $doc = $vm['documents']['character_rating'];
+        $screen = json_encode(ScmDocumentTables::build('character_rating', $doc, $vm['meta']));
+        $print = json_encode(ScmDocumentTables::build('character_rating', $doc, $vm['meta'], true));
 
-        $this->assertStringContainsString('NI*', $tables);
-        $this->assertStringContainsString('Verified against the anecdotal record', $tables);
-        $this->assertStringContainsString('the teacher rated VG', $tables);
-        $this->assertSame('NI', $vm['adjustments']['character_cells'][0]['rating']);
+        $this->assertStringContainsString('NI*', $screen);                                  // the adviser still sees the marker
+        $this->assertStringNotContainsString('NI*', $print);                                // the printed sheet and the Excel export do not
+        foreach ([$screen, $print] as $json) {
+            $this->assertStringNotContainsString('Verified against the anecdotal record', $json);
+            $this->assertStringNotContainsString('the teacher rated VG', $json);
+        }
+        foreach ([false, true] as $print) {
+            $notes = implode(' ', ScmDocumentTables::build('character_rating', $doc, $vm['meta'], $print)[0]['notes']);
+            $this->assertStringNotContainsString('ALPHA', $notes);                           // no student name in the notes
+        }
+        $this->assertSame('NI', $vm['adjustments']['character_cells'][0]['rating']);        // the audit record keeps it
         $this->assertSame('VG', $vm['adjustments']['character_cells'][0]['teacher']);
         $this->assertSame('ALPHA', explode(',', $vm['adjustments']['character_cells'][0]['name'])[0]);
     }
