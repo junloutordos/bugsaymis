@@ -111,6 +111,9 @@ Route::get('/_status', [\App\Http\Controllers\HealthController::class, 'check'])
     ->middleware(['auth', 'throttle:30,1'])
     ->name('system.health');
 
+// ── Public status page lives on its own domain so it survives outages of this one ──
+Route::get('/status', fn () => redirect()->away(config('services.status.public_url')))->name('status.public');
+
 // ── Public status page: admin side (incidents, maintenance) ───────────────────
 Route::middleware(['auth'])->prefix('admin/status')->name('admin.status.')->group(function () {
     $c = \App\Http\Controllers\Admin\StatusAdminController::class;
