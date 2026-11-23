@@ -35,7 +35,7 @@ function deps(routes = {}, over = {}) {
 
 const byId = (results, id) => results.find(r => r.id === id)
 const goodProbe = { status: 200, text: JSON.stringify({ database: 'ok', redis: 'ok', queue: 'ok', storage: 'ok' }) }
-const allOk = { '/health': { status: 200, text: '{"status":"ok"}' }, '/login': { status: 200, text: '' }, '/app/status': { status: 426, text: '' }, '/_probe': goodProbe }
+const allOk = { '/health': { status: 200, text: '{"status":"ok"}' }, '/login': { status: 200, text: '' }, '/app/status': { status: 426, text: '' }, '/api/_probe': goodProbe }
 
 test('200 on the expected path is ok and carries latency and timestamp', async () => {
   const r = byId(await runChecks(config, deps(allOk)), 'web')
@@ -85,7 +85,7 @@ test('a certificate expiring in under 14 days degrades web only', async () => {
 
 test('probe database:fail fails only the components that depend on it', async () => {
   const bad = { status: 200, text: JSON.stringify({ database: 'fail', redis: 'ok', storage: 'ok' }) }
-  const results = await runChecks(config, deps({ ...allOk, '/_probe': bad }))
+  const results = await runChecks(config, deps({ ...allOk, '/api/_probe': bad }))
   assert.equal(byId(results, 'signin').ok, false)
   assert.equal(byId(results, 'signin').cause, 'app')
   assert.equal(byId(results, 'web').ok, true)
@@ -94,20 +94,47 @@ test('probe database:fail fails only the components that depend on it', async ()
 
 test('probe storage:fail fails the storage component', async () => {
   const bad = { status: 200, text: JSON.stringify({ database: 'ok', redis: 'ok', storage: 'fail' }) }
-  const results = await runChecks(config, deps({ ...allOk, '/_probe': bad }))
+  const results = await runChecks(config, deps({ ...allOk, '/api/_probe': bad }))
   assert.equal(byId(results, 'storage').ok, false)
 })
 
 test('a 404 from /_probe (wrong or missing secret) makes probe components blocked, not down', async () => {
-  const results = await runChecks(config, deps({ ...allOk, '/_probe': { status: 404, text: '' } }))
+  const results = await runChecks(config, deps({ ...allOk, '/api/_probe': { status: 404, text: '' } }))
   assert.equal(byId(results, 'storage').blocked, true)
   assert.equal(byId(results, 'signin').ok, true)
+})
+
+test('a 5xx or a network error from /api/_probe means the app is unhealthy: probe components and dependents fail', async () => {
+  for (const bad of [{ status: 503, text: '' }, new Error('timeout')]) {
+    const results = await runChecks(config, deps({ ...allOk, '/api/_probe': bad }))
+    assert.equal(byId(results, 'storage').ok, false)
+    assert.equal(byId(results, 'storage').cause, 'app')
+    assert.equal(byId(results, 'signin').ok, false)
+    assert.equal(byId(results, 'web').ok, true)
+  }
+})
+
+test('the http checks run concurrently so one hanging endpoint cannot starve the rest of the minute', async () => {
+  let inflight = 0
+  let peak = 0
+  const d = deps(allOk, {
+    fetch: async (url) => {
+      inflight++
+      peak = Math.max(peak, inflight)
+      await new Promise(r => setTimeout(r, 15))
+      inflight--
+      const path = new URL(url).pathname
+      return allOk[path] ?? { status: 200, text: '{}' }
+    },
+  })
+  await runChecks(config, d)
+  assert.ok(peak >= 3, `expected concurrent requests, saw a peak of ${peak}`)
 })
 
 test('the probe request sends the secret header and the secret is never in a result', async () => {
   const d = deps(allOk)
   const results = await runChecks(config, d)
-  const probeCall = d.calls.find(c => c.url.endsWith('/_probe'))
+  const probeCall = d.calls.find(c => c.url.endsWith('/api/_probe'))
   assert.equal(probeCall.opts.headers['X-Atlas-Probe'], 's3cret')
   assert.equal(JSON.stringify(results).includes('s3cret'), false)
 })

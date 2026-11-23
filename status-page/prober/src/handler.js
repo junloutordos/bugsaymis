@@ -1,6 +1,6 @@
 // Lambda entrypoint (EventBridge, 1/min). Item shapes (table STATUS_TABLE):
 //   minute item: pk "c#<id>", sk "<ISO minute>", status up|degraded|down|blocked, latencyMs, ttl
-//   state item:  pk "state#<id>", sk "current", status, consecutiveFails, since, cause?
+//   state item:  pk "state#<id>", sk "current", status, consecutiveFails, since, checkedAt, cause?
 import { baseUrl, components } from './config.js'
 import { runChecks } from './checks.js'
 import { evaluate, initialState } from './state.js'
@@ -36,11 +36,11 @@ export async function handler() {
 
     await db.send(new PutItemCommand({ TableName: table, Item: {
       pk: { S: `c#${r.id}` }, sk: { S: r.at.slice(0, 16) },
-      status: { S: minuteStatus(r, next) }, latencyMs: { N: String(r.latencyMs ?? 0) }, ttl: { N: String(ttl) },
+      status: { S: minuteStatus(r, next) }, latencyMs: { N: String(r.ok === true ? (r.latencyMs ?? 0) : 0) }, ttl: { N: String(ttl) },
     } }))
     await db.send(new PutItemCommand({ TableName: table, Item: {
       pk: { S: `state#${r.id}` }, sk: { S: 'current' },
-      status: { S: next.status }, consecutiveFails: { N: String(next.consecutiveFails) }, since: { S: next.since },
+      status: { S: next.status }, consecutiveFails: { N: String(next.consecutiveFails) }, since: { S: next.since }, checkedAt: { S: r.at },
       ...(next.cause ? { cause: { S: next.cause } } : {}),
     } }))
   }

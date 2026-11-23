@@ -3,7 +3,7 @@
 // Components with no honest external check are deliberately omitted (see spec section 6):
 //   portal (no safe public GET), email, documents, dyna, biometric (only signal is
 //   biometric_devices.last_relay_at, which covers relay mode, not direct ADMS pushes).
-// /api/ping is added by Task 1 (static public JSON) and is NOT live on prod until deployed.
+// /api/ping and /api/_probe are added by this branch (static public JSON / secret-guarded) and are NOT live on prod until deployed.
 export const baseUrl = process.env.STATUS_BASE_URL ?? 'https://mis.crc.pshs.edu.ph'
 
 export const components = [

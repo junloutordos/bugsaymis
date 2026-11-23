@@ -5,7 +5,7 @@ export const realDeps = {
   now: () => new Date(),
   resolveDns: (host) => resolve4(host),
   fetch: async (url, opts = {}) => {
-    const res = await fetch(url, { ...opts, redirect: 'manual', signal: AbortSignal.timeout(10000) })
+    const res = await fetch(url, { ...opts, redirect: 'manual', signal: AbortSignal.timeout(8000) })
     return { status: res.status, text: await res.text() }
   },
   certExpiry: (host) => new Promise((resolve, reject) => {
