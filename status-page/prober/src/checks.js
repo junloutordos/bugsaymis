@@ -63,7 +63,7 @@ async function checkOne(c, ctx) {
   }
 
   try {
-    const { value: res, latencyMs } = await timed(() => deps.fetch(`${config.baseUrl}${c.path}`, { headers: {} }))
+    const { value: res, latencyMs } = await timed(() => deps.fetch(`${config.baseUrl}${c.path}`, { headers: { 'X-Atlas-Probe': config.probeSecret } }))
     if (looksBlocked(res)) return { id: c.id, ok: null, blocked: true, latencyMs, at }
 
     let ok = res.status === c.expect

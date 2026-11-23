@@ -131,6 +131,13 @@ test('the http checks run concurrently so one hanging endpoint cannot starve the
   assert.ok(peak >= 3, `expected concurrent requests, saw a peak of ${peak}`)
 })
 
+test('every request carries the identification header so a single WAF rule can allow the prober', async () => {
+  const d = deps(allOk)
+  await runChecks(config, d)
+  assert.ok(d.calls.length >= 4)
+  for (const call of d.calls) assert.equal(call.opts.headers['X-Atlas-Probe'], 's3cret', call.url)
+})
+
 test('the probe request sends the secret header and the secret is never in a result', async () => {
   const d = deps(allOk)
   const results = await runChecks(config, d)
