@@ -160,10 +160,26 @@ class ScmGradeSource
             'tentative' => $qModel ? $this->tentativeGrade($record, $qModel, $row, $running, $quarter) : null,
             'final' => $running[$quarter] ?? null,
             'teacher' => $record->teacher ? app(PersonNameFormatter::class)->formal($record->teacher) : null,
+            'teachers' => $this->teachersOf($record),
             'unit_head' => $unit['name'],
             'teacher_is_unit_head' => $unit['is_head'],
             'breakdown' => $breakdown,
         ];
+    }
+
+    /**
+     * Everyone who teaches the record (co-teachers included) as id + formal name: the same people the Summary of Grading
+     * Sheet asks to sign, so a signature given there prints on the Report on Low Grade.
+     *
+     * @return list<array{id:int,name:string}>
+     */
+    public function teachersOf(ClassRecord $record): array
+    {
+        $ids = $record->allTeacherIds();
+        $users = User::whereIn('id', $ids)->get()->keyBy('id');
+        $names = app(PersonNameFormatter::class);
+
+        return array_values(array_map(fn ($id) => ['id' => (int) $id, 'name' => $users->get($id) ? $names->formal($users->get($id)) : ''], array_filter($ids, fn ($id) => $users->has($id))));
     }
 
     /** @var array<int, array{name:?string, is_head:bool}> */

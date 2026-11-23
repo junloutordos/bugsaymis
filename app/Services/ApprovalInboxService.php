@@ -1196,7 +1196,10 @@ class ApprovalInboxService
             $label = 'Grade '.($packet->section?->levelid ?? '?').' '.($packet->section?->sectionname ?? "#{$packet->section_id}");
             $as = implode(', ', array_map(fn ($r) => ucwords(str_replace('_', ' ', $r)), $roles));
             $subjects = '';
+            $lowCount = 0;
             if ($teacher) {
+                $lowCount = collect($packet->snapshot['documents']['low_grade_report']['entries'] ?? [])
+                    ->filter(fn ($en) => collect($en['teachers'] ?? [])->contains(fn ($t) => (int) ($t['id'] ?? 0) === (int) $user->id))->count();
                 $mine = collect($packet->teacher_roster ?? [])->first(fn ($e) => (int) ($e['user_id'] ?? 0) === (int) $user->id);
                 $subjects = implode(', ', $mine['subjects'] ?? []);
                 $as = trim($as.($as !== '' ? ', ' : '').'Subject Teacher');
@@ -1212,7 +1215,7 @@ class ApprovalInboxService
                 'status' => "Waiting for your signature as {$as}",
                 'approve_label' => $teacher && $roles === [] ? 'Sign grading sheet' : 'Sign packet',
                 'summary' => $teacher && $roles === []
-                    ? "{$label} · Q{$packet->quarter} Summary of Grading Sheet ({$subjects})"
+                    ? "{$label} · Q{$packet->quarter} Summary of Grading Sheet ({$subjects})".($lowCount ? " and {$lowCount} Report(s) on Low Grade" : '')
                     : "{$label} · Q{$packet->quarter} SCM packet",
                 'view_url' => $teacher && $roles === []
                     ? route('scm.packets.pdf', [$packet->id, 'grading_sheet'])
@@ -1225,6 +1228,7 @@ class ApprovalInboxService
                         ['label' => 'Quarter', 'value' => "Q{$packet->quarter}"],
                         ['label' => 'You sign as', 'value' => $as],
                         $teacher ? ['label' => 'Your subjects', 'value' => $subjects] : null,
+                        $teacher ? ['label' => 'Your signature prints on', 'value' => 'The Summary of Grading Sheet'.($lowCount ? " and {$lowCount} Report(s) on Low Grade for your subjects" : '')] : null,
                     ])),
                 ]],
             ];

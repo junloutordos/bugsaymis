@@ -43,7 +43,7 @@ class ScmPdfService
 
         $html = view('scm.packet', [
             'vm' => $vm, 'keys' => $keys, 'tables' => ScmDocumentTables::forViewModel($vm), 'signatures' => $signatures,
-            'letterhead' => $letterhead, 'withAdjustments' => $docKey === null, 'sigFooter' => $footer,
+            'letterhead' => $letterhead, 'withAdjustments' => $docKey === null, 'sigFooter' => $footer, 'signed' => $signed,
         ])->render();
 
         // Full-bleed letterhead pages: margins are 0 and each document pads its own content.

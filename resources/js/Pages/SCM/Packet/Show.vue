@@ -220,6 +220,7 @@ const when = (d) => (d ? new Date(d).toLocaleString('en-PH', { year: 'numeric', 
             <h2 class="text-sm font-semibold text-slate-800">Subject teachers — Summary of Grading Sheet</h2>
             <span class="text-xs text-slate-500">{{ signing.teachers.filter((t) => t.signed).length }} of {{ signing.teachers.length }} signed</span>
           </div>
+          <p class="px-5 pb-3 text-xs text-slate-500">A teacher's one signature also prints on the Reports on Low Grade for their subjects.</p>
           <ul class="divide-y divide-slate-100 border-t border-slate-100">
             <li v-for="(t, i) in signing.teachers" :key="t.user_id ?? `none-${i}`" class="flex flex-wrap items-center justify-between gap-2 px-5 py-2.5 text-sm">
               <div>

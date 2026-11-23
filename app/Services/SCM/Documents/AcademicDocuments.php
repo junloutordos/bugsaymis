@@ -135,6 +135,7 @@ class AcademicDocuments
                     'student_id' => $s['id'], 'subject_key' => $label, 'name' => $s['name'],
                     'subject' => $g['subject'] ?? $label,
                     'present_grade' => $g['grade'], 'previous_grade' => $detail['previous'], 'breakdown' => $detail['breakdown'],
+                    'teachers' => $detail['teachers'] ?? [],
                     'observable' => [
                         'academic' => $field('observable_academic'), 'behavioral' => $field('observable_behavioral'), 'attendance' => $field('observable_attendance'),
                     ],

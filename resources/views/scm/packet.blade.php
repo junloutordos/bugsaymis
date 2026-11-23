@@ -50,7 +50,7 @@
   <div class="{{ $o }}">
     @include('scm._header', ['title' => $docs::TITLES[$key]])
     @if (view()->exists('scm.docs.'.$key))
-      @include('scm.docs.'.$key, ['doc' => $vm['documents'][$key]])
+      @include('scm.docs.'.$key, ['doc' => $vm['documents'][$key], 'signed' => $signed ?? [], 'adviserName' => (string) ($vm['meta']['adviser'] ?? '')])
     @else
       @include('scm._tables', ['tables' => $tables[$key]])
     @endif
