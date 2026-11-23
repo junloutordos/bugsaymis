@@ -1,0 +1,105 @@
+import { describe, it, expect } from 'vitest'
+import { mount } from '@vue/test-utils'
+import UptimeBar from '../src/components/UptimeBar.vue'
+import StatusBanner from '../src/components/StatusBanner.vue'
+import IncidentCard from '../src/components/IncidentCard.vue'
+import StaleNotice from '../src/components/StaleNotice.vue'
+import ComponentList from '../src/components/ComponentList.vue'
+
+const days = Array.from({ length: 90 }, (_, i) => ({
+  date: new Date(Date.UTC(2026, 7, 26 + i)).toISOString().slice(0, 10),
+  uptime: i === 89 ? 98.2 : 100,
+  state: i === 89 ? 'down' : 'up',
+}))
+
+describe('UptimeBar', () => {
+  it('renders 90 segments, each labelled with its date, state and uptime', () => {
+    const w = mount(UptimeBar, { props: { days } })
+    const segs = w.findAll('li')
+    expect(segs).toHaveLength(90)
+    const last = segs[89].attributes('aria-label')
+    expect(last).toContain('Nov 23, 2026')
+    expect(last).toContain('98.2%')
+    expect(last.toLowerCase()).toContain('outage')
+  })
+
+  it('labels nodata and maintenance days in words, not just color', () => {
+    const w = mount(UptimeBar, { props: { days: [
+      { date: '2026-11-20', uptime: null, state: 'nodata' },
+      { date: '2026-11-21', uptime: null, state: 'maintenance' },
+    ] } })
+    const labels = w.findAll('li').map(l => l.attributes('aria-label').toLowerCase())
+    expect(labels[0]).toContain('no data')
+    expect(labels[1]).toContain('maintenance')
+  })
+})
+
+describe('StatusBanner', () => {
+  it('states the overall status as a sentence', () => {
+    expect(mount(StatusBanner, { props: { overall: 'operational', stale: false, generatedAt: '2026-11-23T04:00:00.000Z' } }).text())
+      .toContain('Atlas is running normally')
+    expect(mount(StatusBanner, { props: { overall: 'major_outage', stale: false, generatedAt: '2026-11-23T04:00:00.000Z' } }).text())
+      .toContain('Atlas is currently unavailable')
+  })
+
+  it('never claims everything is fine when the data is stale', () => {
+    const t = mount(StatusBanner, { props: { overall: 'operational', stale: true, generatedAt: '2026-11-23T04:00:00.000Z' } }).text()
+    expect(t).not.toContain('running normally')
+    expect(t).toContain('may be out of date')
+  })
+
+  it('shows the update time in Philippine time', () => {
+    const t = mount(StatusBanner, { props: { overall: 'operational', stale: false, generatedAt: '2026-11-23T04:00:00.000Z' } }).text()
+    expect(t).toContain('12:00')
+    expect(t).toContain('PHT')
+  })
+})
+
+describe('IncidentCard', () => {
+  const incident = {
+    id: 'i1', title: 'Slow <b>sign-in</b>', status: 'investigating', impact: 'major', componentIds: ['signin'],
+    startedAt: '2026-11-23T03:00:00.000Z', resolvedAt: null, auto: false,
+    updates: [{ status: 'investigating', body: '<script>alert(1)</script> we are looking', at: '2026-11-23T03:00:00.000Z' }],
+  }
+
+  it('renders incident text as plain text, never as HTML', () => {
+    const w = mount(IncidentCard, { props: { incident, componentNames: { signin: 'Sign-in' } } })
+    expect(w.find('script').exists()).toBe(false)
+    expect(w.find('b').exists()).toBe(false)
+    expect(w.text()).toContain('<script>alert(1)</script> we are looking')
+    expect(w.text()).toContain('Sign-in')
+  })
+})
+
+describe('StaleNotice', () => {
+  it('tells people the data may be out of date and when it was last updated', () => {
+    const t = mount(StaleNotice, { props: { generatedAt: '2026-11-23T03:50:00.000Z' } }).text()
+    expect(t).toContain('may be out of date')
+    expect(t).toContain('11:50')
+  })
+
+  it('copes with no data at all', () => {
+    expect(mount(StaleNotice, { props: { generatedAt: null } }).text()).toContain('may be out of date')
+  })
+})
+
+describe('ComponentList', () => {
+  const components = [
+    { id: 'web', name: 'Atlas Web (MIS)', group: 'Core', status: 'operational', uptime30: 100, uptime90: 99.98, days, latency: [] },
+    { id: 'storage', name: 'File storage', group: 'Services', status: 'partial_outage', uptime30: 97.1, uptime90: 99.1, days, latency: [] },
+  ]
+
+  it('groups components, shows status in words and uptime with two decimals', () => {
+    const t = mount(ComponentList, { props: { components } }).text()
+    expect(t).toContain('Core')
+    expect(t).toContain('Services')
+    expect(t).toContain('Operational')
+    expect(t).toContain('Partial outage')
+    expect(t).toContain('99.98%')
+  })
+
+  it('shows a dash instead of a percentage when there is no data', () => {
+    const noData = [{ ...components[0], uptime90: null }]
+    expect(mount(ComponentList, { props: { components: noData } }).text()).toContain('No data')
+  })
+})

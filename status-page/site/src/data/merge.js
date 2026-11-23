@@ -34,7 +34,8 @@ export function mergeFeed(status, incidentsFeed, override, now = new Date()) {
   const underMaintenance = new Set(maintenances.filter(m => m.status === 'in_progress').flatMap(m => m.componentIds))
 
   const components = (status?.components ?? []).map(c => {
-    let shown = c.status
+    // Stale data must never be shown as a confident "operational".
+    let shown = stale ? 'probe_blocked' : c.status
     for (const i of activeIncidents) {
       if (i.componentIds.includes(c.id)) shown = worse(shown, IMPACT_STATUS[i.impact] ?? 'degraded')
     }

@@ -18,6 +18,18 @@ describe('mergeFeed', () => {
     expect(mergeFeed(status({ generatedAt: iso(4) }), feed(), null, NOW).stale).toBe(false)
   })
 
+  it('when stale, no component is shown as operational (no false green)', () => {
+    const vm = mergeFeed(status({ generatedAt: iso(30) }), feed(), null, NOW)
+    expect(vm.stale).toBe(true)
+    expect(vm.components.every(c => c.status === 'probe_blocked')).toBe(true)
+  })
+
+  it('when stale, an active incident still shows its worse status', () => {
+    const vm = mergeFeed(status({ generatedAt: iso(30) }), feed({ incidents: [incident({ impact: 'critical' })] }), null, NOW)
+    expect(vm.components.find(c => c.id === 'signin').status).toBe('major_outage')
+    expect(vm.components.find(c => c.id === 'web').status).toBe('probe_blocked')
+  })
+
   it('still renders status when incidents.json is unreachable, and flags it', () => {
     const vm = mergeFeed(status(), null, null, NOW)
     expect(vm.components).toHaveLength(2)
