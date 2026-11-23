@@ -445,12 +445,40 @@ class DocumentVerificationController extends Controller
             $entries = $entries->concat($this->officerFormEntries($studentRows, $doc))->values();
         }
 
+        // The accreditation cover QR also vouches for the officers' e-signatures on the cycle's forms. They are
+        // students, so (unlike the employee chain) they appear only on the signed URL the printed QR carries.
+        if ($type === 'alp-cycle' && request()->hasValidSignature()) {
+            $entries = $entries->concat($this->cycleOfficerEntries($id))->values();
+        }
+
         return view('documents.verify', [
             'documentLabel' => $config['label'],
             'documentTitle' => $documentTitle,
             'documentMeta'  => $documentMeta,
             'entries'       => $entries,
         ]);
+    }
+
+    /** Every ALP officer e-signature on the cycle's forms and reports, each labelled with its form ("DSA-24 · ALP President"). */
+    private function cycleOfficerEntries(int $cycleId)
+    {
+        $forms = AlpDocument::where('alp_program_cycle_id', $cycleId)->get()->concat(AlpReport::where('alp_program_cycle_id', $cycleId)->get())
+            ->sortBy('form_code');
+        $rows = DigitalSignature::signedByStudents()
+            ->where(fn ($q) => $q->where(fn ($w) => $w->where('signable_type', AlpDocument::class)->whereIn('signable_id', $forms->filter(fn ($f) => $f instanceof AlpDocument)->pluck('id')))
+                ->orWhere(fn ($w) => $w->where('signable_type', AlpReport::class)->whereIn('signable_id', $forms->filter(fn ($f) => $f instanceof AlpReport)->pluck('id'))))
+            ->orderBy('signed_at')->get();
+
+        return $forms->flatMap(function ($form) use ($rows) {
+            $mine = $rows->filter(fn ($r) => $r->signable_type === $form::class && (int) $r->signable_id === (int) $form->id);
+            $code = preg_replace('/^PSHS-00-F-/', '', (string) $form->form_code);
+
+            return $mine->isEmpty() ? [] : $this->officerFormEntries($mine, $form)->map(function ($e) use ($code) {
+                $e['stage'] = $code.' · '.$e['stage'];
+
+                return $e;
+            })->all();
+        })->values();
     }
 
     /**

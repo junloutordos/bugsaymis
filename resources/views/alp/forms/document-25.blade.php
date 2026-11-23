@@ -53,7 +53,6 @@
 <div class="article-heading article-heading-centered">Article VI. Amendments</div>
 <div class="article-section"><span class="section-label">Section 1: Procedure of amendments</span>@include('alp.forms._rich', ['value' => data_get($content, 'a6_amendments')])</div>
 
-@include('alp.forms._officer-footer')
 @include('alp.forms._signatures', ['rows' => [
     [['action' => 'Prepared by:', 'name' => $signatories['president'] ?? null, 'role' => $signatories['president_title'] ?? 'ALP President', 'signature' => $officerSignatures['president']['image'] ?? null, 'signed_at' => $officerSignatures['president']['signed_at'] ?? null]],
     [

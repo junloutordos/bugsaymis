@@ -42,7 +42,6 @@
 <h2>IV. Operating Funds Available (end of the present school year)</h2>
 <p>(Beginning Balance + Total Income - Total Expenses): <strong>{{ $peso(data_get($data, 'ending_balance', 0)) }}</strong></p>
 
-@include('alp.forms._officer-footer')
 @include('alp.forms._signatures', ['rows' => [
     [
         ['action' => 'Prepared by:', 'name' => $signatories['treasurer'] ?? null, 'role' => 'ALP Treasurer', 'signature' => $officerSignatures['treasurer']['image'] ?? null, 'signed_at' => $officerSignatures['treasurer']['signed_at'] ?? null, 'date' => true],

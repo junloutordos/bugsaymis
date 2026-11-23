@@ -78,16 +78,17 @@ class AlpPdfService
         $view = self::DOCUMENT_VIEWS[$document->document_type] ?? null;
         abort_unless($view, 404, 'No form template registered for this document type.');
 
+        $officerMap = $this->officerForms->signaturesFor($cycle); // one query, shared by the form's signatures and the cover QR
         $data = [
             'document' => $document,
             'cycle' => $cycle,
             'signatories' => $this->resolveSignatories($cycle),
             'signatureImages' => $this->resolveSignatureImages($cycle),
             'signatureDates' => $this->resolveSignatureDates($cycle),
-            'sigFooter' => $this->sigFooter($cycle),
+            'sigFooter' => $this->sigFooter($cycle, $officerMap),
             'formCode' => $this->formCode($document->form_code, $document->version_no, $document->revision_no),
         ];
-        $data += $this->officerSignatureData($document);
+        $data += $this->officerSignatureData($document, $officerMap);
         if ($document->document_type === 'class_list') {
             $data['memberSignatures'] = $this->classList->signedMap($cycle);
             $data['classListFooter'] = $this->classListFooter($cycle);
@@ -97,33 +98,21 @@ class AlpPdfService
     }
 
     /**
-     * The President's/Treasurer's e-signatures on a form (DSA-24/25/26/30/34): the valid ones only, plus a footer with
-     * a QR to the signed verification page. Forms without an officer slot get nothing.
+     * The President's/Treasurer's e-signatures on a form (DSA-24/25/26/30/34): the valid ones only. Their verification
+     * is the cycle QR (sigFooter()), never a per-form QR. Forms without an officer slot get nothing.
      *
-     * @return array{officerSignatures: array<string, array{image: ?string, signed_at: mixed}>, officerFooter: ?array}
+     * @return array{officerSignatures: array<string, array{image: ?string, signed_at: mixed}>}
      */
-    private function officerSignatureData(AlpDocument|AlpReport $form): array
+    private function officerSignatureData(AlpDocument|AlpReport $form, ?array $map = null): array
     {
         if (! $this->officerForms->slotsOn($form)) {
-            return ['officerSignatures' => [], 'officerFooter' => null];
+            return ['officerSignatures' => []];
         }
 
-        $entries = $this->officerForms->signaturesFor($form->cycle)[\App\Services\StudentSignature\OfficerFormSigningService::key($form)] ?? [];
+        $entries = ($map ?? $this->officerForms->signaturesFor($form->cycle))[\App\Services\StudentSignature\OfficerFormSigningService::key($form)] ?? [];
         $valid = array_filter($entries, fn ($e) => $e['valid'] && $e['image']);
-        $signatures = array_map(fn ($e) => ['image' => $e['image'], 'signed_at' => $e['signed_at']], $valid);
 
-        $footer = null;
-        if ($valid) {
-            $url = \Illuminate\Support\Facades\URL::signedRoute('document.verify.doc', [
-                'type' => $form instanceof AlpDocument ? 'alp-document' : 'alp-report', 'id' => $form->id,
-            ]);
-            $footer = [
-                'qr' => base64_encode(\SimpleSoftwareIO\QrCode\Facades\QrCode::format('svg')->size(120)->margin(1)->generate($url)),
-                'url' => $url,
-            ];
-        }
-
-        return ['officerSignatures' => $signatures, 'officerFooter' => $footer];
+        return ['officerSignatures' => array_map(fn ($e) => ['image' => $e['image'], 'signed_at' => $e['signed_at']], $valid)];
     }
 
     /** "N of M members e-signed" + a QR to the public verification page; null until at least one student has signed. */
@@ -309,6 +298,8 @@ class AlpPdfService
             return view('alp.report', ['report' => $report, 'cycle' => $report->cycle])->render();
         }
 
+        $officerMap = $this->officerForms->signaturesFor($report->cycle);
+
         return view($view, [
             'report' => $report,
             'cycle' => $report->cycle,
@@ -322,9 +313,9 @@ class AlpPdfService
             // separate alp-report verify page, just not printed here.
             'signatureImages' => $this->resolveSignatureImages($report->cycle),
             'signatureDates' => $this->resolveSignatureDates($report->cycle),
-            'sigFooter' => $this->sigFooter($report->cycle),
+            'sigFooter' => $this->sigFooter($report->cycle, $officerMap),
             'formCode' => $this->formCode($report->form_code, $report->version_no, $report->revision_no),
-        ] + $this->officerSignatureData($report))->render();
+        ] + $this->officerSignatureData($report, $officerMap))->render();
     }
 
     /**
@@ -518,14 +509,27 @@ class AlpPdfService
         ];
     }
 
-    /** Uniform "Digitally Signed Document" footer data (QR → the cycle's multi-stage verification page), or null while unsigned. */
-    private function sigFooter(AlpProgramCycle $cycle): ?array
+    /**
+     * Uniform "Digitally Signed Document" footer data (QR → the cycle's verification page), or null while unsigned.
+     * The count and the page also cover the ALP officers' e-signatures on the cycle's forms; those are students, so
+     * once any exist the QR carries a signed URL (the page lists their names only for a valid signature).
+     */
+    private function sigFooter(AlpProgramCycle $cycle, ?array $officerMap = null): ?array
     {
-        return $this->signatureService->documentFooter(
-            AlpProgramCycle::class,
-            $cycle->id,
-            route('document.verify.doc', ['type' => 'alp-cycle', 'id' => $cycle->id]),
-        );
+        $officers = collect($officerMap ?? $this->officerForms->signaturesFor($cycle))->flatten(1)->where('valid', true)->count();
+        $params = ['type' => 'alp-cycle', 'id' => $cycle->id];
+        $url = $officers > 0 ? \Illuminate\Support\Facades\URL::signedRoute('document.verify.doc', $params) : route('document.verify.doc', $params);
+
+        $footer = $this->signatureService->documentFooter(AlpProgramCycle::class, $cycle->id, $url);
+        if ($officers === 0) {
+            return $footer;
+        }
+
+        return [
+            'qr' => $footer['qr'] ?? base64_encode(\SimpleSoftwareIO\QrCode\Facades\QrCode::format('svg')->size(120)->margin(1)->generate($url)),
+            'url' => $url,
+            'count' => ($footer['count'] ?? 0) + $officers,
+        ];
     }
 
     /**

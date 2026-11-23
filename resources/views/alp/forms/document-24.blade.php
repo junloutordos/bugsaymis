@@ -22,7 +22,6 @@
 @endforeach
 <p class="grid-line">Respectfully,</p>
 
-@include('alp.forms._officer-footer')
 @include('alp.forms._signatures', ['gapLines' => 2, 'rowGap' => 4, 'rows' => [
     [['action' => '', 'name' => $signatories['president'] ?? null, 'role' => $signatories['president_title'] ?? 'ALP President', 'signature' => $officerSignatures['president']['image'] ?? null, 'signed_at' => $officerSignatures['president']['signed_at'] ?? null]],
     [

@@ -89,7 +89,9 @@ class AlpPackageAndRegistrarTest extends TestCase
         $html = $service->packageHtml($cycle->fresh());
 
         $this->assertSame($baseline + 1, substr_count($html, self::IMG));
-        $this->assertStringContainsString('E-signed by the ALP officer', $html);
+        // the officer's verification is the cover/cycle QR now, never a per-form QR above the signature
+        $this->assertStringNotContainsString('E-signed by the ALP officer', $html);
+        $this->assertStringContainsString('Digitally Signed Document', $html);
         $this->assertStringStartsWith('%PDF', $service->package($cycle->fresh()));
     }
 

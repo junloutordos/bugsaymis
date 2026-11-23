@@ -154,4 +154,38 @@ class OfficerFormVerifyTest extends TestCase
         $plain = $this->report($cycle2);
         $this->get(route('document.verify.doc', ['type' => 'alp-report', 'id' => $plain->id]))->assertOk();
     }
+
+    public function test_the_cycle_cover_qr_page_lists_officer_signatures_only_on_the_signed_url(): void
+    {
+        $cycle = $this->alpCycle();
+        $pres = $this->officer($cycle, 'Prez', 'President', true);
+        $doc = $this->doc($cycle, 'application');
+        app(OfficerFormSigningService::class)->sign($pres, $doc, 'president', '123456');
+
+        $entries = collect($this->get($this->signedUrl('alp-cycle', $cycle->id))->assertOk()->viewData('entries'));
+        $this->assertCount(1, $entries);
+        $this->assertStringContainsString($doc->form_code ? preg_replace('/^PSHS-00-F-/', '', $doc->form_code) : '', $entries[0]['stage']);
+        $this->assertStringContainsString('ALP President', $entries[0]['stage']);
+        $this->assertTrue($entries[0]['valid']);
+
+        // an older plain cover QR still opens, but never names the minor
+        $this->assertCount(0, $this->get(route('document.verify.doc', ['type' => 'alp-cycle', 'id' => $cycle->id]))->assertOk()->viewData('entries'));
+    }
+
+    public function test_the_package_has_no_per_form_qr_and_the_cover_counts_the_officers(): void
+    {
+        $cycle = $this->alpCycle();
+        $pres = $this->officer($cycle, 'Prez', 'President', true);
+        $doc = $this->doc($cycle, 'application');
+        app(\App\Services\ALP\AlpPdfService::class)->packageHtml($cycle); // warm: no signatures yet
+        $before = app(\App\Services\ALP\AlpPdfService::class)->packageHtml($cycle);
+        $this->assertStringNotContainsString('Digitally Signed Document', $before);
+
+        app(OfficerFormSigningService::class)->sign($pres, $doc, 'president', '123456');
+        $html = app(\App\Services\ALP\AlpPdfService::class)->packageHtml($cycle->fresh());
+
+        $this->assertStringNotContainsString('Scan the QR code to verify the signatures', $html);
+        $this->assertStringContainsString('Digitally Signed Document', $html);
+        $this->assertStringContainsString('1 digital signature on record', $html);
+    }
 }

@@ -89,7 +89,9 @@ class OfficerSignatureRenderTest extends TestCase
 
         $this->assertSame($baseline + 1, substr_count($html, self::IMG));
         $this->assertStringContainsString('Digitally signed', $html);
-        $this->assertStringContainsString('E-signed by the ALP officer', $html);
+        // the officer's verification is the cover/cycle QR now, never a per-form QR above the signature
+        $this->assertStringNotContainsString('E-signed by the ALP officer', $html);
+        $this->assertStringContainsString('Digitally Signed Document', $html);
     }
 
     public function test_the_financial_report_prints_the_treasurer_and_president_cells_independently(): void
