@@ -55,9 +55,10 @@ class AlpPdfService
     /**
      * Letters whose five/three 400-character justified sections plus the
      * six-name signature block must still fit one sheet in DejaVu Sans, so
-     * they print with 12mm top / 15mm bottom margins instead of 25.4mm.
+     * they print with 12mm top / 15mm bottom margins instead of 25.4mm. The
+     * landscape officers list (DSA-27) shares them: its height is the scarcest.
      */
-    private const COMPACT_MARGIN_DOCUMENT_TYPES = ['application', 'adviser_acceptance'];
+    private const COMPACT_MARGIN_DOCUMENT_TYPES = ['application', 'adviser_acceptance', 'officers'];
     private const COMPACT_MARGIN_TOP_MM = 12;
     private const COMPACT_MARGIN_BOTTOM_MM = 15;
 
