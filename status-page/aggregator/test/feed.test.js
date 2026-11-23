@@ -31,6 +31,13 @@ test('is an Atom feed with id, title, updated and a self link', () => {
   assert.match(xml, /<entry>/)
 })
 
+test('has no XSLT stylesheet reference: Chrome is removing XSLT and shows visitors a warning banner for it', () => {
+  const xml = buildAtom([incident(1)], { now: NOW, baseUrl: BASE })
+  assert.ok(!xml.includes('xml-stylesheet'))
+  assert.equal(xml.split('\n')[0], '<?xml version="1.0" encoding="utf-8"?>')
+  assert.equal(xml.split('\n')[1], '<feed xmlns="http://www.w3.org/2005/Atom">')
+})
+
 test('includes only the latest 20 incidents, newest first', () => {
   const many = Array.from({ length: 25 }, (_, i) => incident(i + 1))
   const xml = buildAtom(many, { now: NOW, baseUrl: BASE })

@@ -1,6 +1,8 @@
 export default {
   content: ['./index.html', './src/**/*.{vue,js}'],
-  darkMode: 'media',
+  // Light by default for everyone. Dark styles stay in the components and only apply if a `dark` class is ever
+  // added to <html> (a future toggle); they no longer follow the visitor's device setting.
+  darkMode: 'class',
   theme: {
     extend: {
       fontFamily: { sans: ['"Public Sans Variable"', 'system-ui', '-apple-system', '"Segoe UI"', 'sans-serif'] },

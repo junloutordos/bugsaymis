@@ -356,7 +356,22 @@ resource "aws_cloudfront_distribution" "site" {
     response_headers_policy_id = aws_cloudfront_response_headers_policy.security[0].id
   }
 
-  # No SPA fallback on purpose: a missing JSON file must stay a 404, not become HTML.
+  # A private bucket answers a missing file with 403 AccessDenied XML (no ListBucket). Show a friendly page instead,
+  # but keep the 404 STATUS so a missing JSON file stays "missing" for the page and for scripts (no SPA fallback to 200).
+  # Short error caching so a file published a moment later (e.g. feed.xml) is served almost immediately.
+  custom_error_response {
+    error_code            = 403
+    response_code         = 404
+    response_page_path    = "/404.html"
+    error_caching_min_ttl = 10
+  }
+
+  custom_error_response {
+    error_code            = 404
+    response_code         = 404
+    response_page_path    = "/404.html"
+    error_caching_min_ttl = 10
+  }
 
   restrictions {
     geo_restriction {
@@ -475,6 +490,8 @@ resource "aws_iam_role_policy" "site_deploy" {
             "${aws_s3_bucket.site.arn}/atlas-logo.png",
             "${aws_s3_bucket.site.arn}/atlas-logo-white.png",
             "${aws_s3_bucket.site.arn}/favicon.png",
+            "${aws_s3_bucket.site.arn}/404.html",
+            "${aws_s3_bucket.site.arn}/feed.xsl",
           ]
         },
       ],

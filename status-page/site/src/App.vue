@@ -46,7 +46,6 @@ onUnmounted(() => stop?.())
     <header class="border-b border-slate-200 bg-white dark:border-white/10 dark:bg-night-raised">
       <div class="mx-auto flex max-w-[880px] items-center justify-between gap-4 px-5 py-4">
         <picture>
-          <source srcset="/atlas-logo-white.png" media="(prefers-color-scheme: dark)" />
           <img src="/atlas-logo.png" alt="Atlas" class="h-8 w-auto sm:h-9" width="97" height="36" />
         </picture>
         <a :href="MIS_URL" class="rounded-lg bg-atlas px-4 py-2 text-sm font-medium text-white outline-none hover:bg-[#1A43A3] focus-visible:ring-2 focus-visible:ring-atlas focus-visible:ring-offset-2 dark:focus-visible:ring-offset-night-raised">Open Atlas</a>
@@ -89,7 +88,7 @@ onUnmounted(() => stop?.())
     <footer class="border-t border-slate-200 dark:border-white/10">
       <p class="mx-auto max-w-[880px] px-5 py-6 text-sm text-slate-500 dark:text-slate-400">
         Atlas is the campus information system of the Philippine Science High School, Caraga Region Campus. This page is hosted separately so it stays available when Atlas is not. Times are in Philippine time (PHT).
-        <a href="/feed.xml" class="ml-1 rounded text-atlas underline outline-none focus-visible:ring-2 focus-visible:ring-atlas dark:text-blue-400">Subscribe to updates with an Atom feed</a>.
+        <a href="/feed.xml" class="ml-1 rounded text-atlas underline outline-none focus-visible:ring-2 focus-visible:ring-atlas dark:text-blue-400">Atom feed for feed readers</a>.
       </p>
     </footer>
   </div>
