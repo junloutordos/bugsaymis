@@ -89,3 +89,8 @@ test('overall is the worst component status and ignores probe_blocked', () => {
   assert.equal(sj2.overall, 'operational')
   assert.equal(sj2.generatedAt, NOW.toISOString())
 })
+
+test('buildStatusJson uses an explicit generatedAt when given', () => {
+  const sj = buildStatusJson([], NOW, { generatedAt: '2026-11-23T03:50:00.000Z' })
+  assert.equal(sj.generatedAt, '2026-11-23T03:50:00.000Z')
+})

@@ -12,7 +12,7 @@ function fakeDeps(over = {}) {
     written,
     components,
     now: () => NOW,
-    readStates: async () => ({ web: { status: 'operational' } }),
+    readStates: async () => ({ web: { status: 'operational', checkedAt: ago(1) } }),
     readTodayMinutes: async () => [{ ts: '2026-11-23T00:00:00.000Z', status: 'up' }],
     readRollups: async () => [{ date: '2026-11-22', uptime: 99.5, state: 'down' }],
     readMaintenances: async () => [],
@@ -74,10 +74,67 @@ test('a feed failure never stops the status.json and rollups from being publishe
   assert.equal(d.written.rollups.length, 1)
 })
 
-test('a component with no state yet is reported operational with nodata days', async () => {
+test('a component with no state yet is reported as unavailable (never operational) with nodata days', async () => {
   const d = fakeDeps({ readStates: async () => ({}), readTodayMinutes: async () => [], readRollups: async () => [] })
   await runAggregation(d)
   const web = d.written.status.components[0]
-  assert.equal(web.status, 'operational')
+  assert.equal(web.status, 'probe_blocked')
   assert.equal(web.days.at(-1).state, 'nodata')
+})
+
+test('a state last checked more than 3 minutes ago is published as unavailable, not as its old status', async () => {
+  const d = fakeDeps({ readStates: async () => ({ web: { status: 'operational', checkedAt: ago(10) } }) })
+  await runAggregation(d)
+  assert.equal(d.written.status.components[0].status, 'probe_blocked')
+})
+
+test('a fresh state keeps its status', async () => {
+  const d = fakeDeps({ readStates: async () => ({ web: { status: 'major_outage', checkedAt: ago(2) } }) })
+  await runAggregation(d)
+  assert.equal(d.written.status.components[0].status, 'major_outage')
+})
+
+test('generatedAt is the OLDEST check time so the page can tell when the prober has stopped', async () => {
+  const two = [{ id: 'web', name: 'Web', group: 'Core' }, { id: 'signin', name: 'Sign-in', group: 'Core' }]
+  const d = fakeDeps({
+    components: two,
+    readStates: async () => ({ web: { status: 'operational', checkedAt: ago(1) }, signin: { status: 'operational', checkedAt: ago(9) } }),
+    readRollups: async () => [],
+  })
+  await runAggregation(d)
+  assert.equal(d.written.status.generatedAt, ago(9))
+})
+
+test('with no state at all generatedAt is now', async () => {
+  const d = fakeDeps({ readStates: async () => ({}) })
+  await runAggregation(d)
+  assert.equal(d.written.status.generatedAt, NOW.toISOString())
+})
+
+test('a failing maintenance read never blocks status.json', async () => {
+  const d = fakeDeps({ readMaintenances: async () => { throw new Error('AccessDenied') } })
+  await runAggregation(d)
+  assert.ok(d.written.status)
+  assert.equal(d.written.rollups.length, 1)
+})
+
+test('maintenance only excludes minutes for the components it names (empty list means all)', async () => {
+  const two = [{ id: 'web', name: 'Web', group: 'Core' }, { id: 'storage', name: 'Storage', group: 'Services' }]
+  const down = Array.from({ length: 30 }, (_, i) => ({ ts: new Date(Date.parse('2026-11-23T01:00:00.000Z') + i * 60000).toISOString(), status: 'down' }))
+  const window = { startsAt: '2026-11-23T00:00:00.000Z', endsAt: '2026-11-23T03:00:00.000Z', componentIds: ['storage'] }
+  const d = fakeDeps({
+    components: two,
+    readStates: async () => ({ web: { status: 'operational', checkedAt: ago(1) }, storage: { status: 'operational', checkedAt: ago(1) } }),
+    readTodayMinutes: async () => down,
+    readMaintenances: async () => [window],
+    readRollups: async () => [],
+  })
+  await runAggregation(d)
+  const [web, storage] = d.written.status.components
+  assert.equal(web.days.at(-1).state, 'down')
+  assert.equal(storage.days.at(-1).state, 'maintenance')
+
+  const all = fakeDeps({ components: two, readStates: d.readStates, readTodayMinutes: async () => down, readMaintenances: async () => [{ ...window, componentIds: [] }], readRollups: async () => [] })
+  await runAggregation(all)
+  assert.equal(all.written.status.components[0].days.at(-1).state, 'maintenance')
 })

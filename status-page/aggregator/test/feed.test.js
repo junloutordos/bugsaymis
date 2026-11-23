@@ -68,3 +68,11 @@ test('the entry content lists the updates with their status, newest first', () =
   const xml = buildAtom([incident(2)], { now: NOW, baseUrl: BASE })
   assert.ok(xml.indexOf('Resolved: Fixed 2.') < xml.indexOf('Investigating: Looking at 2.'))
 })
+
+test('characters that are invalid in XML are stripped so one odd paste cannot break the whole feed', () => {
+  const odd = incident(1, { title: 'Bell\u0007 and null\u0000 ok', updates: [{ status: 'investigating', body: 'tab\there\u001b', at: NOW.toISOString() }] })
+  const xml = buildAtom([odd], { now: NOW, baseUrl: BASE })
+  assert.ok(!/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/.test(xml))
+  assert.ok(xml.includes('Bell and null ok'))
+  assert.ok(xml.includes('tab\there'))
+})

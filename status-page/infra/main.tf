@@ -146,6 +146,8 @@ resource "aws_iam_role_policy" "aggregator" {
     Statement = [
       { Effect = "Allow", Action = ["dynamodb:Query", "dynamodb:BatchGetItem", "dynamodb:PutItem"], Resource = aws_dynamodb_table.checks.arn },
       { Effect = "Allow", Action = ["s3:GetObject", "s3:PutObject"], Resource = "${aws_s3_bucket.site.arn}/*" },
+      # Without ListBucket, S3 answers a missing key (e.g. incidents.json before the first post) with AccessDenied.
+      { Effect = "Allow", Action = ["s3:ListBucket"], Resource = aws_s3_bucket.site.arn },
     ]
   })
 }
@@ -219,6 +221,23 @@ resource "aws_lambda_permission" "aggregator" {
   source_arn    = aws_cloudwatch_event_rule.minute.arn
 }
 
+# Alerts: an alarm that notifies nobody is decoration. Set alert_email to receive them (confirm the subscription mail).
+resource "aws_sns_topic" "alerts" {
+  count = var.alert_email == "" ? 0 : 1
+  name  = "${local.name}-alerts"
+}
+
+resource "aws_sns_topic_subscription" "alerts_email" {
+  count     = var.alert_email == "" ? 0 : 1
+  topic_arn = aws_sns_topic.alerts[0].arn
+  protocol  = "email"
+  endpoint  = var.alert_email
+}
+
+locals {
+  alarm_actions = var.alert_email == "" ? [] : [aws_sns_topic.alerts[0].arn]
+}
+
 resource "aws_cloudwatch_metric_alarm" "prober_errors" {
   alarm_name          = "${local.name}-prober-errors"
   namespace           = "AWS/Lambda"
@@ -230,6 +249,21 @@ resource "aws_cloudwatch_metric_alarm" "prober_errors" {
   threshold           = 3
   comparison_operator = "GreaterThanOrEqualToThreshold"
   treat_missing_data  = "notBreaching"
+  alarm_actions       = local.alarm_actions
+}
+
+resource "aws_cloudwatch_metric_alarm" "aggregator_errors" {
+  alarm_name          = "${local.name}-aggregator-errors"
+  namespace           = "AWS/Lambda"
+  metric_name         = "Errors"
+  dimensions          = { FunctionName = aws_lambda_function.aggregator.function_name }
+  statistic           = "Sum"
+  period              = 300
+  evaluation_periods  = 2
+  threshold           = 3
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = local.alarm_actions
 }
 
 # ── Certificate (two-step: DNS validation is added by hand in Cloudflare) ────

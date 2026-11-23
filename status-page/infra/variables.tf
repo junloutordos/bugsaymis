@@ -24,3 +24,9 @@ variable "enable_cdn" {
   default     = false
   description = "Step 1: false (creates the certificate, outputs the DNS validation record). Step 2: true after the validation CNAME is in Cloudflare."
 }
+
+variable "alert_email" {
+  type        = string
+  default     = ""
+  description = "Email that receives alarm notifications (prober or aggregator failing). Empty = no notifications. AWS sends a confirmation mail to click once."
+}

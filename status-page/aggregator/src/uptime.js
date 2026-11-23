@@ -49,13 +49,13 @@ export function summarize(days, n) {
 }
 
 // components: [{ id, name, group, status, days, latency }]
-export function buildStatusJson(components, now) {
+export function buildStatusJson(components, now, { generatedAt } = {}) {
   const worst = components
     .map(c => SEVERITY.indexOf(c.status))
     .filter(i => i >= 0) // probe_blocked is not in SEVERITY, so it is ignored
     .reduce((a, b) => Math.max(a, b), 0)
   return {
-    generatedAt: now.toISOString(),
+    generatedAt: generatedAt ?? now.toISOString(),
     overall: SEVERITY[worst],
     components: components.map(c => ({
       ...c,

@@ -1,7 +1,11 @@
 // Atom feed of the latest incidents. Pure: all user text is XML-escaped here.
 const MAX_ENTRIES = 20
 
+// Control characters other than tab/newline/carriage return are illegal in XML 1.0 and would make the whole feed invalid.
+const INVALID_XML = /[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g
+
 const esc = (s) => String(s)
+  .replace(INVALID_XML, '')
   .replace(/&/g, '&amp;')
   .replace(/</g, '&lt;')
   .replace(/>/g, '&gt;')
