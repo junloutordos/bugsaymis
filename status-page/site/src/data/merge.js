@@ -83,6 +83,8 @@ export function mergeFeed(status, incidentsFeed, override, now = new Date()) {
   return {
     generatedAt: status?.generatedAt ?? null,
     overall, stale, incidentsUnavailable, blockedCount,
+    // "Status above is current" is only true when the status itself is fresh.
+    incidentsNotice: incidentsUnavailable && !stale,
     components, activeIncidents, pastIncidents, archivedIncidents, maintenances,
   }
 }

@@ -70,7 +70,7 @@ onUnmounted(() => stop?.())
 
         <div class="mt-10"><ComponentList :components="vm.components" /></div>
 
-        <p v-if="vm.incidentsUnavailable" class="mt-4 text-sm text-slate-500 dark:text-slate-400" role="status">
+        <p v-if="vm.incidentsNotice" class="mt-4 text-sm text-slate-500 dark:text-slate-400" role="status">
           Incident details could not be loaded. Service status above is still current.
         </p>
 

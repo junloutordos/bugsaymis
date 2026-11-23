@@ -350,7 +350,9 @@ resource "aws_cloudfront_distribution" "site" {
     allowed_methods            = ["GET", "HEAD"]
     cached_methods             = ["GET", "HEAD"]
     compress                   = true
-    cache_policy_id            = "83da9c7e-98b4-4e11-a168-04f0df8e2c65" # UseOriginCacheControlHeaders
+    # Managed-CachingOptimized: honors the origin's Cache-Control (min TTL 1s, max 1 year) and, unlike
+    # UseOriginCacheControlHeaders, does NOT forward the viewer's Host header (S3 answers NotFound to a foreign Host).
+    cache_policy_id            = "658327ea-f89d-4fab-a63d-7e88639e58f6"
     response_headers_policy_id = aws_cloudfront_response_headers_policy.security[0].id
   }
 

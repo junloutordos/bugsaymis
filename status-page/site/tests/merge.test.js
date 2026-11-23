@@ -30,6 +30,13 @@ describe('mergeFeed', () => {
     expect(vm.components.find(c => c.id === 'web').status).toBe('probe_blocked')
   })
 
+  it('only says incident details are missing while the service status itself is fresh', () => {
+    expect(mergeFeed(status(), null, null, NOW).incidentsNotice).toBe(true)
+    expect(mergeFeed(status({ generatedAt: iso(30) }), null, null, NOW).incidentsNotice).toBe(false)
+    expect(mergeFeed(null, null, null, NOW).incidentsNotice).toBe(false)
+    expect(mergeFeed(status(), feed(), null, NOW).incidentsNotice).toBe(false)
+  })
+
   it('still renders status when incidents.json is unreachable, and flags it', () => {
     const vm = mergeFeed(status(), null, null, NOW)
     expect(vm.components).toHaveLength(2)
