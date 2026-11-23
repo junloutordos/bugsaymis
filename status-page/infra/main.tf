@@ -1,0 +1,345 @@
+terraform {
+  required_version = ">= 1.6"
+  required_providers {
+    aws     = { source = "hashicorp/aws", version = "~> 5.0" }
+    archive = { source = "hashicorp/archive", version = "~> 2.4" }
+  }
+}
+
+# Prober + aggregator + table live in Tokyo (independent of the ap-southeast-1 web stack).
+provider "aws" {
+  region = var.region
+}
+
+# CloudFront certificates must be in us-east-1.
+provider "aws" {
+  alias  = "use1"
+  region = "us-east-1"
+}
+
+locals {
+  name = "atlas-status"
+  # Keep in sync with status-page/prober/src/config.js (id, name, group only).
+  components = [
+    { id = "web", name = "Atlas Web (MIS)", group = "Core" },
+    { id = "signin", name = "Sign-in", group = "Core" },
+    { id = "realtime", name = "Chat & live notifications", group = "Services" },
+    { id = "storage", name = "File storage", group = "Services" },
+    { id = "biometric", name = "Biometric attendance sync", group = "Services" },
+  ]
+}
+
+# ── Storage for the published JSON + static site ─────────────────────────────
+resource "aws_s3_bucket" "site" {
+  bucket = "${local.name}-site-${data.aws_caller_identity.me.account_id}"
+}
+
+data "aws_caller_identity" "me" {}
+
+resource "aws_s3_bucket_public_access_block" "site" {
+  bucket                  = aws_s3_bucket.site.id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+# ── Time-series table ────────────────────────────────────────────────────────
+resource "aws_dynamodb_table" "checks" {
+  name         = local.name
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "pk"
+  range_key    = "sk"
+
+  attribute {
+    name = "pk"
+    type = "S"
+  }
+  attribute {
+    name = "sk"
+    type = "S"
+  }
+
+  ttl {
+    attribute_name = "ttl"
+    enabled        = true
+  }
+
+  point_in_time_recovery {
+    enabled = true
+  }
+}
+
+# ── Probe secret (value is set by hand; Tofu never overwrites it) ────────────
+resource "aws_ssm_parameter" "probe_secret" {
+  name  = var.probe_secret_param
+  type  = "SecureString"
+  value = "CHANGE_ME"
+
+  lifecycle {
+    ignore_changes = [value]
+  }
+}
+
+# ── Lambdas ──────────────────────────────────────────────────────────────────
+data "archive_file" "prober" {
+  type        = "zip"
+  source_dir  = "${path.module}/../prober"
+  excludes    = ["test", "node_modules"]
+  output_path = "${path.module}/.build/prober.zip"
+}
+
+data "archive_file" "aggregator" {
+  type        = "zip"
+  source_dir  = "${path.module}/../aggregator"
+  excludes    = ["test", "node_modules"]
+  output_path = "${path.module}/.build/aggregator.zip"
+}
+
+data "aws_iam_policy_document" "assume_lambda" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "Service"
+      identifiers = ["lambda.amazonaws.com"]
+    }
+  }
+}
+
+resource "aws_iam_role" "prober" {
+  name               = "${local.name}-prober"
+  assume_role_policy = data.aws_iam_policy_document.assume_lambda.json
+}
+
+resource "aws_iam_role" "aggregator" {
+  name               = "${local.name}-aggregator"
+  assume_role_policy = data.aws_iam_policy_document.assume_lambda.json
+}
+
+resource "aws_iam_role_policy_attachment" "prober_logs" {
+  role       = aws_iam_role.prober.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+}
+
+resource "aws_iam_role_policy_attachment" "aggregator_logs" {
+  role       = aws_iam_role.aggregator.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+}
+
+resource "aws_iam_role_policy" "prober" {
+  name = "access"
+  role = aws_iam_role.prober.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      { Effect = "Allow", Action = ["dynamodb:GetItem", "dynamodb:PutItem"], Resource = aws_dynamodb_table.checks.arn },
+      { Effect = "Allow", Action = ["ssm:GetParameter"], Resource = aws_ssm_parameter.probe_secret.arn },
+    ]
+  })
+}
+
+resource "aws_iam_role_policy" "aggregator" {
+  name = "access"
+  role = aws_iam_role.aggregator.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      { Effect = "Allow", Action = ["dynamodb:Query", "dynamodb:BatchGetItem", "dynamodb:PutItem"], Resource = aws_dynamodb_table.checks.arn },
+      { Effect = "Allow", Action = ["s3:GetObject", "s3:PutObject"], Resource = "${aws_s3_bucket.site.arn}/*" },
+    ]
+  })
+}
+
+resource "aws_lambda_function" "prober" {
+  function_name    = "${local.name}-prober"
+  role             = aws_iam_role.prober.arn
+  runtime          = "nodejs22.x"
+  handler          = "src/handler.handler"
+  timeout          = 50
+  filename         = data.archive_file.prober.output_path
+  source_code_hash = data.archive_file.prober.output_base64sha256
+
+  environment {
+    variables = {
+      STATUS_TABLE       = aws_dynamodb_table.checks.name
+      PROBE_SECRET_PARAM = aws_ssm_parameter.probe_secret.name
+      STATUS_BASE_URL    = var.monitored_base_url
+    }
+  }
+}
+
+resource "aws_lambda_function" "aggregator" {
+  function_name    = "${local.name}-aggregator"
+  role             = aws_iam_role.aggregator.arn
+  runtime          = "nodejs22.x"
+  handler          = "src/handler.handler"
+  timeout          = 50
+  filename         = data.archive_file.aggregator.output_path
+  source_code_hash = data.archive_file.aggregator.output_base64sha256
+
+  environment {
+    variables = {
+      STATUS_TABLE      = aws_dynamodb_table.checks.name
+      STATUS_BUCKET     = aws_s3_bucket.site.bucket
+      STATUS_COMPONENTS = jsonencode(local.components)
+    }
+  }
+}
+
+# ── Schedules (every minute) ─────────────────────────────────────────────────
+resource "aws_cloudwatch_event_rule" "minute" {
+  name                = "${local.name}-minute"
+  schedule_expression = "rate(1 minute)"
+}
+
+resource "aws_cloudwatch_event_target" "prober" {
+  rule = aws_cloudwatch_event_rule.minute.name
+  arn  = aws_lambda_function.prober.arn
+}
+
+resource "aws_cloudwatch_event_target" "aggregator" {
+  rule = aws_cloudwatch_event_rule.minute.name
+  arn  = aws_lambda_function.aggregator.arn
+}
+
+resource "aws_lambda_permission" "prober" {
+  statement_id  = "AllowEventBridge"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.prober.function_name
+  principal     = "events.amazonaws.com"
+  source_arn    = aws_cloudwatch_event_rule.minute.arn
+}
+
+resource "aws_lambda_permission" "aggregator" {
+  statement_id  = "AllowEventBridge"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.aggregator.function_name
+  principal     = "events.amazonaws.com"
+  source_arn    = aws_cloudwatch_event_rule.minute.arn
+}
+
+resource "aws_cloudwatch_metric_alarm" "prober_errors" {
+  alarm_name          = "${local.name}-prober-errors"
+  namespace           = "AWS/Lambda"
+  metric_name         = "Errors"
+  dimensions          = { FunctionName = aws_lambda_function.prober.function_name }
+  statistic           = "Sum"
+  period              = 300
+  evaluation_periods  = 2
+  threshold           = 3
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+}
+
+# ── Certificate (two-step: DNS validation is added by hand in Cloudflare) ────
+resource "aws_acm_certificate" "site" {
+  provider          = aws.use1
+  domain_name       = var.domain_name
+  validation_method = "DNS"
+
+  lifecycle {
+    create_before_destroy = true
+  }
+}
+
+# Step 2 (set enable_cdn = true after the validation CNAME exists in Cloudflare).
+resource "aws_acm_certificate_validation" "site" {
+  count           = var.enable_cdn ? 1 : 0
+  provider        = aws.use1
+  certificate_arn = aws_acm_certificate.site.arn
+}
+
+# ── CloudFront (private bucket via OAC) ──────────────────────────────────────
+resource "aws_cloudfront_origin_access_control" "site" {
+  count                             = var.enable_cdn ? 1 : 0
+  name                              = local.name
+  origin_access_control_origin_type = "s3"
+  signing_behavior                  = "always"
+  signing_protocol                  = "sigv4"
+}
+
+resource "aws_cloudfront_response_headers_policy" "security" {
+  count = var.enable_cdn ? 1 : 0
+  name  = "${local.name}-security"
+
+  security_headers_config {
+    strict_transport_security {
+      access_control_max_age_sec = 31536000
+      include_subdomains         = true
+      override                   = true
+    }
+    content_type_options {
+      override = true
+    }
+    frame_options {
+      frame_option = "DENY"
+      override     = true
+    }
+    referrer_policy {
+      referrer_policy = "strict-origin-when-cross-origin"
+      override        = true
+    }
+  }
+}
+
+resource "aws_cloudfront_distribution" "site" {
+  count               = var.enable_cdn ? 1 : 0
+  enabled             = true
+  aliases             = [var.domain_name]
+  default_root_object = "index.html"
+  price_class         = "PriceClass_All" # Philippines is served from Asia edges; PriceClass_100 would not include them.
+  comment             = "Atlas status page"
+
+  origin {
+    domain_name              = aws_s3_bucket.site.bucket_regional_domain_name
+    origin_id                = "site"
+    origin_access_control_id = aws_cloudfront_origin_access_control.site[0].id
+  }
+
+  default_cache_behavior {
+    target_origin_id           = "site"
+    viewer_protocol_policy     = "redirect-to-https"
+    allowed_methods            = ["GET", "HEAD"]
+    cached_methods             = ["GET", "HEAD"]
+    compress                   = true
+    cache_policy_id            = "83da9c7e-98b4-4e11-a168-04f0df8e2c65" # UseOriginCacheControlHeaders
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.security[0].id
+  }
+
+  # No SPA fallback on purpose: a missing JSON file must stay a 404, not become HTML.
+
+  restrictions {
+    geo_restriction {
+      restriction_type = "none"
+    }
+  }
+
+  viewer_certificate {
+    acm_certificate_arn      = aws_acm_certificate_validation.site[0].certificate_arn
+    ssl_support_method       = "sni-only"
+    minimum_protocol_version = "TLSv1.2_2021"
+  }
+}
+
+data "aws_iam_policy_document" "bucket" {
+  count = var.enable_cdn ? 1 : 0
+  statement {
+    actions   = ["s3:GetObject"]
+    resources = ["${aws_s3_bucket.site.arn}/*"]
+    principals {
+      type        = "Service"
+      identifiers = ["cloudfront.amazonaws.com"]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "AWS:SourceArn"
+      values   = [aws_cloudfront_distribution.site[0].arn]
+    }
+  }
+}
+
+resource "aws_s3_bucket_policy" "site" {
+  count  = var.enable_cdn ? 1 : 0
+  bucket = aws_s3_bucket.site.id
+  policy = data.aws_iam_policy_document.bucket[0].json
+}
