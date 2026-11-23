@@ -21,7 +21,7 @@ export function evaluate(prev, result) {
     cause = result.cause
     // Below the threshold we hold the previous verdict (a single bad minute is not an outage).
     status = consecutiveFails >= FAILS_TO_DOWN ? 'major_outage' : holdPrevious(prev)
-  } else if (result.latencyMs > DEGRADED_MS) {
+  } else if (result.degraded || result.latencyMs > DEGRADED_MS) {
     status = 'degraded'
   } else {
     status = 'operational'

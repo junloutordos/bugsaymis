@@ -50,6 +50,11 @@ test('a slow but successful result over the threshold gives degraded', () => {
   assert.equal(s.consecutiveFails, 0)
 })
 
+test('an explicit degraded flag on a successful check gives degraded', () => {
+  const s = evaluate(initialState(T0), { id: 'web', ok: true, degraded: true, latencyMs: 100, at: T1 })
+  assert.equal(s.status, 'degraded')
+})
+
 test('status since only changes when the status changes', () => {
   const s1 = evaluate(initialState(T0), ok(T1))
   const s2 = evaluate(s1, ok(T2))
