@@ -20,7 +20,7 @@ class StatusAdminController extends Controller
 {
     private const IMPACTS = ['minor', 'major', 'critical'];
 
-    public function index(): Response
+    public function index(Request $request): Response
     {
         $incidents = Incident::with(['components:id,slug,name', 'updates'])
             ->where(fn ($q) => $q->whereNull('resolved_at')->orWhere('started_at', '>=', now()->subDays(30)))
@@ -35,6 +35,7 @@ class StatusAdminController extends Controller
             'maintenances' => $maintenances,
             'components' => Component::where('active', true)->orderBy('sort_order')->get(['id', 'slug', 'name', 'group']),
             'publicUrl' => config('services.status.public_url'),
+            'canManage' => $request->user()->isSuperAdmin() || $request->user()->hasPermission('status.manage'),
         ]);
     }
 

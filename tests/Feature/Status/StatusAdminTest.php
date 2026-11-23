@@ -59,6 +59,16 @@ class StatusAdminTest extends TestCase
         $this->actingAs($this->userWith(['status.view']))->get(route('admin.status.index'))->assertOk();
     }
 
+    public function test_the_index_tells_the_page_whether_the_viewer_can_manage(): void
+    {
+        config(['inertia.testing.ensure_pages_exist' => false]);
+
+        $this->actingAs($this->userWith(['status.view']))->get(route('admin.status.index'))
+            ->assertInertia(fn ($page) => $page->where('canManage', false)->has('components', 5));
+        $this->actingAs($this->userWith(['status.manage']))->get(route('admin.status.index'))
+            ->assertInertia(fn ($page) => $page->where('canManage', true));
+    }
+
     public function test_opening_an_incident_creates_it_with_a_first_update_audits_and_publishes(): void
     {
         $this->publisherExpectingCalls(1);
