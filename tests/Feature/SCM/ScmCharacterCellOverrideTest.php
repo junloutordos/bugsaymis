@@ -190,19 +190,56 @@ class ScmCharacterCellOverrideTest extends TestCase
         ], $o));
     }
 
-    public function test_fill_empty_cells_never_overrides_a_teacher_who_is_still_rating(): void
+    /** ERR-2026-0210 (supersedes the ERR-0180 "skip unfinished teachers" rule): their blanks are filled, provisionally. */
+    public function test_fill_empty_cells_fills_a_teacher_who_is_still_rating_provisionally_without_touching_their_sheet(): void
     {
         [$s1] = $this->teacher('Math 1', 'E');
-        [$draft] = $this->teacher('Science', 'E', complete: false);   // draft sheet with real ratings (ERR-2026-0180)
+        [$draft] = $this->teacher('Science', 'E', complete: false);   // draft sheet with real ratings
         [$none] = $this->teacher('English', null);                     // never started
         $this->setCell($s1, 'NI')->assertOk();
 
-        $this->fillBlank()->assertOk()->assertJson(['ok' => true, 'count' => 0, 'waiting' => 2]);   // Science (draft) + English (not started)
+        $this->fillBlank()->assertOk()->assertJson(['ok' => true, 'count' => 14, 'waiting' => 2, 'provisional' => 14]);
 
-        $this->assertSame(1, \App\Models\SCM\ScmCharacterCellOverride::count(), 'only the adviser\'s own earlier override exists');
-        $this->assertSame('NI', \App\Models\SCM\ScmCharacterCellOverride::where('trait', 'A')->where('rater_id', explode(':', $s1)[1])->value('rating'), 'the adviser\'s earlier override is kept');
-        $this->assertSame(0, \App\Models\SCM\ScmCharacterCellOverride::whereIn('rater_id', [explode(':', $draft)[1], explode(':', $none)[1]])->count());
+        $this->assertSame(15, \App\Models\SCM\ScmCharacterCellOverride::count(), "the adviser's earlier override + 7 traits x 2 unfinished teachers");
+        $this->assertSame('NI', \App\Models\SCM\ScmCharacterCellOverride::where('trait', 'A')->where('rater_id', explode(':', $s1)[1])->value('rating'), "the adviser's earlier override is kept");
+        $this->assertSame(0, \App\Models\SCM\ScmCharacterCellOverride::where('rater_id', explode(':', $s1)[1])->where('is_provisional', true)->count());
+        $this->assertSame(14, \App\Models\SCM\ScmCharacterCellOverride::whereIn('rater_id', [explode(':', $draft)[1], explode(':', $none)[1]])->where('is_provisional', true)->where('rating', 'VG')->count());
         $this->assertSame(['E', 'E'], Rating::orderBy('id')->pluck('trait_a')->all(), "the teachers' own sheets are untouched");
+        $this->assertContains('VG', $this->effective('A'), 'the provisional VG counts as a rater until the teacher submits');
+    }
+
+    public function test_a_provisional_fill_yields_to_the_teachers_own_rating_once_they_submit(): void
+    {
+        [$s1] = $this->teacher('Math 1', 'E');
+        [$draft, $draftTeacher] = $this->teacher('Science', 'NI', complete: false);
+        $this->fillBlank()->assertOk();
+        $this->assertSame(['E', 'VG'], $this->effective('A'));
+
+        Submission::where('class_record_quarter_id', (int) explode(':', $draft)[0])->where('rater_id', $draftTeacher->id)->update(['status' => 'complete']);
+
+        $this->assertSame(['E', 'NI'], $this->effective('A'), "the teacher's NI replaces the provisional VG");
+        $this->assertSame(1, \App\Models\SCM\ScmCharacterCellOverride::where('rater_id', $draftTeacher->id)->where('trait', 'A')->count(), 'the provisional row is kept but ignored');
+    }
+
+    public function test_an_explicit_adviser_override_beats_the_teacher_and_is_never_provisional(): void
+    {
+        [$s1] = $this->teacher('Math 1', 'E');
+        [$draft, $draftTeacher] = $this->teacher('Science', 'NI', complete: false);
+        $this->fillBlank()->assertOk();
+
+        $this->setCell($draft, 'E')->assertOk();   // adviser edits the provisional cell on purpose
+        Submission::where('class_record_quarter_id', (int) explode(':', $draft)[0])->where('rater_id', $draftTeacher->id)->update(['status' => 'complete']);
+
+        $this->assertFalse((bool) \App\Models\SCM\ScmCharacterCellOverride::where('rater_id', $draftTeacher->id)->where('trait', 'A')->value('is_provisional'));
+        $this->assertSame(['E', 'E'], $this->effective('A'), "an explicit override still beats the teacher's NI");
+    }
+
+    /** @return list<string> every effective teacher rating of trait $code for ALPHA, in column order */
+    private function effective(string $code): array
+    {
+        $out = app(\App\Services\SCM\ScmCharacterRatingSource::class)->forSection($this->packet->section_id, $this->packet->school_year_id, $this->packet->quarter, [$this->a]);
+
+        return array_values($out['ratings'][$this->a][$code] ?? []);
     }
 
     public function test_fill_empty_cells_fills_a_completed_teachers_blank_cell_and_keeps_what_is_set(): void

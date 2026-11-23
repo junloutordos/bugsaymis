@@ -383,7 +383,7 @@ class ScmOverrideService
                 'class_record_quarter_id' => $crqId, 'rater_id' => $raterId];
             $rating === null
                 ? ScmCharacterCellOverride::where($key)->delete()
-                : ScmCharacterCellOverride::updateOrCreate($key, ['rating' => $rating, 'reason' => $reason, 'updated_by' => $userId]);
+                : ScmCharacterCellOverride::updateOrCreate($key, ['rating' => $rating, 'reason' => $reason, 'is_provisional' => false, 'updated_by' => $userId]);
             AuditLogger::log([
                 'user_id' => $userId, 'action' => 'scm.adjustments.character_cell',
                 'auditable_type' => ScmPacket::class, 'auditable_id' => $p->id,
@@ -395,20 +395,23 @@ class ScmOverrideService
     /** @return list<string> YYYY-MM from the school year's first quarter start through the packet quarter's end */
     /**
      * "Fill empty cells": every blank Character Rating cell of the given students gets $rating. A trait some subject
-     * teacher has rated is filled per blank column of teachers who have COMPLETED their sheet, through a cell override
-     * (the teacher's sheet is never touched and existing overrides are kept); teachers still rating are left alone. A
-     * trait no teacher has rated is filled in the adviser's manual grid.
+     * teacher has rated is filled per blank column through a cell override (the teacher's sheet is never touched and
+     * existing overrides are kept). A column of a teacher who has NOT finished their sheet is filled PROVISIONALLY
+     * (ERR-2026-0210): the fill counts until the teacher submits, then their own rating replaces it — an unflagged
+     * override would beat whatever they enter later (ERR-2026-0180). A trait no teacher has rated is filled in the
+     * adviser's manual grid.
      *
      * @param  list<int>  $studentIds  already checked to be on the section roster
      * @param  bool  $includeTeacherCells  false when the user may edit the manual grid but not override teachers' cells
-     * @return array{teacher:int,manual:int,waiting:int}  cells filled; teachers whose sheet is not Complete
+     * @return array{teacher:int,manual:int,waiting:int,provisional:int}  cells filled (provisional ones included in
+     *                                                                    `teacher`); teachers whose sheet is not Complete
      */
     public function fillBlankCharacterCells(ScmPacket $p, array $studentIds, string $rating, string $reason, int $userId, bool $includeTeacherCells = true): array
     {
         $source = $this->characterSource->forSection($p->section_id, $p->school_year_id, $p->quarter, $studentIds);
-        // Only a teacher whose sheet is Complete can have a genuinely blank cell (e.g. a student added afterwards), and only for a teacher whose record includes that student. A draft or
-        // unstarted sheet is not "blank" — the teacher is still rating, and an override would overwrite what they enter.
-        $slots = array_column(array_filter($source['board'], fn ($b) => $b['status'] === 'complete'), 'slot');
+        // Only for a teacher whose record includes the student. A slot whose teacher has not completed is filled provisionally.
+        $slots = array_column($source['board'], 'slot');
+        $unfinished = array_column(array_filter($source['board'], fn ($b) => $b['status'] !== 'complete'), 'slot');
         $now = now();
         $manual = [];
         $teacher = [];
@@ -428,18 +431,26 @@ class ScmOverrideService
                 $applicable = array_filter($slots, fn ($slot) => isset($source['roster'][$sid][$slot]));
                 foreach ($includeTeacherCells ? array_diff($applicable, $rated) : [] as $slot) {
                     [$crqId, $raterId] = array_map('intval', explode(':', $slot));
+                    $provisional = in_array($slot, $unfinished, true);
                     $teacher[] = ['school_year_id' => $p->school_year_id, 'quarter' => $p->quarter, 'student_id' => $sid, 'trait' => $t['code'],
-                        'class_record_quarter_id' => $crqId, 'rater_id' => $raterId, 'rating' => $rating, 'reason' => $reason,
-                        'updated_by' => $userId, 'created_at' => $now, 'updated_at' => $now];
+                        'class_record_quarter_id' => $crqId, 'rater_id' => $raterId, 'rating' => $rating,
+                        'reason' => $provisional ? "Provisional {$rating} filled by the adviser; replaced by the teacher's own rating once submitted" : $reason,
+                        'is_provisional' => $provisional, 'updated_by' => $userId, 'created_at' => $now, 'updated_at' => $now];
                 }
             }
         }
 
         // teachers still rating — their blank cells are left to them (reported so the adviser knows why cells stay empty)
-        $filled = ['teacher' => 0, 'manual' => 0, 'waiting' => count(array_filter($source['board'], fn ($b) => $b['status'] !== 'complete'))];
+        $filled = ['teacher' => 0, 'manual' => 0, 'waiting' => count($unfinished), 'provisional' => 0];
         DB::transaction(function () use ($p, $manual, $teacher, $rating, $userId, &$filled) {
-            foreach (array_chunk($teacher, 500) as $chunk) {
-                $filled['teacher'] += ScmCharacterCellOverride::insertOrIgnore($chunk);
+            // two inserts so each count is exact (insertOrIgnore reports only a total, and keeps cells already overridden)
+            foreach ([false, true] as $provisional) {
+                $rows = array_values(array_filter($teacher, fn ($r) => $r['is_provisional'] === $provisional));
+                foreach (array_chunk($rows, 500) as $chunk) {
+                    $inserted = ScmCharacterCellOverride::insertOrIgnore($chunk);
+                    $filled['teacher'] += $inserted;
+                    $filled['provisional'] += $provisional ? $inserted : 0;
+                }
             }
             foreach (array_chunk($manual, 500) as $chunk) {
                 $filled['manual'] += ScmCharacterRating::insertOrIgnore($chunk);

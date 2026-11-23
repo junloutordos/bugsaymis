@@ -94,7 +94,7 @@ async function save(sid) {
 // Blank cells in a trait the subject teachers rated are filled on their behalf (a cell override); the rest go to the manual grid.
 const fillNote = reactive({ message: '' })
 async function fillBlankVG() {
-  if (!(await confirmAction({ title: 'Fill empty cells with VG?', text: 'Existing ratings are not changed, and teachers who have not finished their sheet are left to rate their own cells.', confirmText: 'Fill with VG' }))) return
+  if (!(await confirmAction({ title: 'Fill empty cells with VG?', text: 'Existing ratings are not changed. Cells of teachers who have not finished their sheet are filled provisionally — their own ratings replace them once they submit.', confirmText: 'Fill with VG' }))) return
   fillNote.message = ''
   try {
     const { data } = await axios.post(route('scm.packets.ratings.fill', props.packetId), {
@@ -103,8 +103,9 @@ async function fillBlankVG() {
     router.reload({ preserveScroll: true })
     error.message = ''
     const done = data.count ? `Filled ${data.count} empty cell${data.count === 1 ? '' : 's'} with VG.` : 'There are no empty cells to fill.'
+    const p = data.provisional ?? 0
     const w = data.waiting ?? 0
-    fillNote.message = w ? `${done} ${w} teacher${w === 1 ? ' has' : 's have'} not finished their sheet — their cells are left for them to rate.` : done
+    fillNote.message = p ? `${done} ${p} ${p === 1 ? 'is' : 'are'} provisional: ${w} teacher${w === 1 ? ' has' : 's have'} not finished their sheet, and their own ratings replace these once submitted.` : done
   } catch (e) {
     error.message = e.response?.data?.message || 'Could not fill the empty cells. Try again.'
   }
