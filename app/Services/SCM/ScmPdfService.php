@@ -21,9 +21,10 @@ class ScmPdfService
     /**
      * @param  array<string,array{image:?string,signed_at:string,name:string}>  $signed  role → signature (ScmSigningService::printData)
      * @param  array{qr:string,url:string,count:int}|null  $footer  verification QR for the packet's signatures
+     * @param  list<array{user_id:?int,name:string,subjects:list<string>}>  $teachers  ScmSigningService::teacherRoster — printed on the Summary of Grading Sheet
      * @return string PDF bytes
      */
-    public function render(array $vm, ?string $docKey = null, array $signed = [], ?array $footer = null): string
+    public function render(array $vm, ?string $docKey = null, array $signed = [], ?array $footer = null, array $teachers = []): string
     {
         $available = array_values(array_filter(ScmDocuments::ORDER, fn ($k) => isset($vm['documents'][$k])));
         $keys = $docKey === null ? $available : [$docKey];
@@ -31,7 +32,7 @@ class ScmPdfService
 
         $signatures = [];
         foreach ($keys as $k) {
-            $signatures[$k] = $this->signatureBlocks($vm, $k, $signed);
+            $signatures[$k] = $this->signatureBlocks($vm, $k, $signed, $k === 'grading_sheet' ? $teachers : []);
         }
 
         $letterhead = [
@@ -165,7 +166,7 @@ class ScmPdfService
      *
      * @return array{prepared:array,checked:list<list<array>>}
      */
-    private function signatureBlocks(array $vm, string $key, array $signed = []): array
+    private function signatureBlocks(array $vm, string $key, array $signed = [], array $teachers = []): array
     {
         $by = collect($vm['signatories'] ?? [])->keyBy('role_key');
         $person = function (string $role) use ($by, $signed) {
@@ -189,9 +190,17 @@ class ScmPdfService
 
         $adviser = $signed['adviser'] ?? null;
 
+        // Subject teachers (Summary of Grading Sheet): their own drawn signature once signed, else a blank line under the roster name.
+        $subjectTeachers = array_map(function ($t) use ($signed) {
+            $sig = $t['user_id'] ? ($signed[ScmSigningService::teacherKey((int) $t['user_id'])] ?? null) : null;
+
+            return ['name' => $sig['name'] ?? ($t['user_id'] ? $t['name'] : ''), 'title' => implode(', ', $t['subjects']), 'sig' => $sig];
+        }, $teachers);
+
         return [
             'prepared' => ['name' => $adviser['name'] ?? (string) ($vm['meta']['adviser'] ?? ''), 'title' => 'Homeroom Adviser', 'sig' => $adviser],
             'checked' => $checked,
+            'teachers' => $subjectTeachers,
         ];
     }
 

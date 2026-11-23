@@ -120,6 +120,7 @@ class ScmPacketService
 
         return $this->move($p, 'submit', 'submitted', [
             'snapshot' => $snapshot, 'snapshot_at' => now(), 'submitted_by' => $userId, 'submitted_at' => now(),
+            'teacher_roster' => $this->collector->gradeTeachers($p),
         ], $userId);
     }
 
@@ -174,7 +175,7 @@ class ScmPacketService
     private function clearedStamps(ScmPacket $p): array
     {
         return [
-            'sign_cycle' => (int) $p->sign_cycle + 1,
+            'sign_cycle' => (int) $p->sign_cycle + 1, 'teacher_roster' => null,
             'snapshot' => null, 'snapshot_at' => null, 'submitted_by' => null, 'submitted_at' => null,
             'checked_by' => null, 'checked_at' => null, 'locked_by' => null, 'locked_at' => null,
             'released_at' => null, 'released_by' => null, 'release_notified_at' => null,

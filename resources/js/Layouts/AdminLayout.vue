@@ -54,6 +54,7 @@ const roleNames = computed(() => {
     ...(page.props.isClassRecordApprover ? ['ClassRecordApprover'] : []),
     ...(page.props.hasAdvisoryScheduleScope ? ['ScheduleAdvisory'] : []),
     ...(page.props.isAdmissionSlipSigner ? ['SlipSigner'] : []),
+    ...(page.props.isScmTeacherSigner ? ['ScmTeacherSigner'] : []),
   ];
 });
 

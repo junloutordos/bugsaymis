@@ -195,6 +195,7 @@ class AuditLogPresenter
         'teacher_eval.late_submit' => 'Submitted a late teacher evaluation',
         'scm.packet.signoff' => 'Signed an SCM packet',
         'scm.packet.lock_override' => 'Locked an SCM packet without every sign-off',
+        'scm.packet.check_override' => 'Marked an SCM packet checked without every subject teacher signature',
         'scm.adjustments.attendance' => 'Adjusted attendance in a student conduct record',
         'scm.adjustments.case.create' => 'Added a discipline case adjustment',
         'scm.adjustments.case.update' => 'Updated a discipline case adjustment',

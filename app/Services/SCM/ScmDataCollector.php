@@ -199,6 +199,21 @@ class ScmDataCollector
         return $out;
     }
 
+    /**
+     * The people whose grades fill the Summary of Grading Sheet: one entry per teacher (all the columns they teach), plus
+     * one with no user for any column whose class record has no teacher. Frozen on the packet at Submit.
+     *
+     * @return list<array{user_id:?int,subjects:list<string>}>
+     */
+    public function gradeTeachers(ScmPacket $packet): array
+    {
+        $section = Section::findOrFail($packet->section_id);
+        $items = $this->resolveGroup($section, $packet->school_year_id)->items;
+        $ids = $this->roster->studentsForSection($section->id, $packet->school_year_id)->pluck('id')->map(fn ($i) => (int) $i)->all();
+
+        return $this->grades->teachersFor($this->grades->forSection($section->id, $packet->school_year_id, $packet->quarter, $items, $ids), $items);
+    }
+
     private function resolveGroup(Section $section, int $schoolYearId): ScmSubjectGroup
     {
         $group = ScmSubjectGroup::with('items')

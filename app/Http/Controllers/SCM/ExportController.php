@@ -19,8 +19,8 @@ class ExportController extends Controller
 
     public function pdf(Request $request, ScmPacket $packet, ScmPdfService $pdf, ?string $docKey = null)
     {
-        $vm = $this->viewModel($request, $packet);
-        $bytes = $pdf->render($vm, $docKey, $this->signing->printData($packet), $this->signing->footer($packet));
+        $vm = $this->viewModel($request, $packet, $docKey);
+        $bytes = $pdf->render($vm, $docKey, $this->signing->printData($packet), $this->signing->footer($packet), $this->signing->teacherRoster($packet));
 
         return response($bytes, 200, [
             'Content-Type' => 'application/pdf',
@@ -53,9 +53,11 @@ class ExportController extends Controller
         ])->deleteFileAfterSend(true);
     }
 
-    private function viewModel(Request $request, ScmPacket $packet): array
+    /** A subject teacher on the packet may read the Summary of Grading Sheet they are asked to sign — nothing else. */
+    private function viewModel(Request $request, ScmPacket $packet, ?string $docKey = null): array
     {
-        abort_unless($this->access->canViewSection($request->user(), $packet->section_id, $packet->school_year_id), 403);
+        $teacherReading = $docKey === 'grading_sheet' && $this->signing->isRosterTeacher($request->user(), $packet);
+        abort_unless($teacherReading || $this->access->canViewSection($request->user(), $packet->section_id, $packet->school_year_id), 403);
 
         try {
             return $this->packets->viewModel($packet);

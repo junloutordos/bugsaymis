@@ -514,6 +514,7 @@ class ApprovalInboxController extends Controller
             || $this->holdsAcademicUnitHeadship($user)
             || $this->holdsClassRecordApproval($user)
             || app(\App\Services\SCM\ScmSigningService::class)->isSignatory($user)
+            || app(\App\Services\SCM\ScmSigningService::class)->isTeacherSigner($user)
             || \App\Models\WorkSubstitution\WorkSubstitutionPlan::where('status', 'submitted')
                 ->where('approver_user_id', $user->id)->exists();
     }
@@ -932,7 +933,8 @@ class ApprovalInboxController extends Controller
 
             case 'scm_packet_signatures':
                 // Only the people the packet is waiting on; a packet that already moved on falls through to the 409.
-                if ($record->status !== 'checked' || app(\App\Services\SCM\ScmSigningService::class)->rolesFor($user, $record) !== []) {
+                $signing = app(\App\Services\SCM\ScmSigningService::class);
+                if (! in_array($record->status, ['submitted', 'checked'], true) || $signing->rolesFor($user, $record) !== [] || $signing->teacherPending($user, $record)) {
                     break;
                 }
                 abort(403, 'This packet is not waiting for your signature.');
@@ -1015,7 +1017,7 @@ class ApprovalInboxController extends Controller
             'work_substitution_plans' => ['submitted'],
             'hr_document_requests' => ['pending_ocd_approval'],
             'coa_requests' => ['requested'],
-            'scm_packet_signatures' => ['checked'],
+            'scm_packet_signatures' => ['submitted', 'checked'],
             'alp_cycles' => ['pending_coordinator', 'reviewed', 'recommended'],
             'alp_activities' => ['submitted'],
         ];

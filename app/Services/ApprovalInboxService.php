@@ -1176,41 +1176,56 @@ class ApprovalInboxService
         ];
     }
 
-    /** Checked SCM packets that wait on a role this user holds. */
+    /**
+     * SCM packets that wait on this user: a sign-off role they hold (checked packets) and/or their signature as a subject
+     * teacher on the Summary of Grading Sheet (submitted or checked packets).
+     */
     private function scmSignatureItems(User $user): array
     {
         $signing = app(\App\Services\SCM\ScmSigningService::class);        // one instance: office lookups are memoised across packets
-        if (! $signing->isSignatory($user)) {
-            return [];
-        }
+        $signatory = $signing->isSignatory($user);
         $items = [];
-        $packets = \App\Models\SCM\ScmPacket::with('section:id,levelid,sectionname')->where('status', 'checked')
-            ->orderBy('checked_at')->get();
+        $packets = \App\Models\SCM\ScmPacket::with('section:id,levelid,sectionname')->whereIn('status', ['submitted', 'checked'])
+            ->orderBy('submitted_at')->get();
         foreach ($packets as $packet) {
-            $roles = $signing->rolesFor($user, $packet);
-            if ($roles === []) {
+            $roles = $signatory ? $signing->rolesFor($user, $packet) : [];
+            $teacher = $signing->teacherPending($user, $packet);
+            if ($roles === [] && ! $teacher) {
                 continue;
             }
             $label = 'Grade '.($packet->section?->levelid ?? '?').' '.($packet->section?->sectionname ?? "#{$packet->section_id}");
             $as = implode(', ', array_map(fn ($r) => ucwords(str_replace('_', ' ', $r)), $roles));
+            $subjects = '';
+            if ($teacher) {
+                $mine = collect($packet->teacher_roster ?? [])->first(fn ($e) => (int) ($e['user_id'] ?? 0) === (int) $user->id);
+                $subjects = implode(', ', $mine['subjects'] ?? []);
+                $as = trim($as.($as !== '' ? ', ' : '').'Subject Teacher');
+            }
+            $filed = $roles !== [] ? $packet->checked_at : $packet->submitted_at;
+            $by = $roles !== [] ? $packet->checked_by : $packet->submitted_by;
             $items[] = [
                 'id' => $packet->id,
                 'type' => 'scm_packet_signatures',
                 'reference_no' => "SCM · {$label}",
-                'requester_name' => $packet->checked_by ? (User::find($packet->checked_by)?->name ?? '—') : '—',
-                'filed_at' => $packet->checked_at?->toISOString(),
+                'requester_name' => $by ? (User::find($by)?->name ?? '—') : '—',
+                'filed_at' => $filed?->toISOString(),
                 'status' => "Waiting for your signature as {$as}",
-                'approve_label' => 'Sign packet',
-                'summary' => "{$label} · Q{$packet->quarter} SCM packet",
-                'view_url' => route('scm.packets.pdf', $packet->id),
-                'overdue' => $packet->checked_at !== null && $packet->checked_at->lt(now()->subDays(3)),
+                'approve_label' => $teacher && $roles === [] ? 'Sign grading sheet' : 'Sign packet',
+                'summary' => $teacher && $roles === []
+                    ? "{$label} · Q{$packet->quarter} Summary of Grading Sheet ({$subjects})"
+                    : "{$label} · Q{$packet->quarter} SCM packet",
+                'view_url' => $teacher && $roles === []
+                    ? route('scm.packets.pdf', [$packet->id, 'grading_sheet'])
+                    : route('scm.packets.pdf', $packet->id),
+                'overdue' => $filed !== null && $filed->lt(now()->subDays(3)),
                 'sections' => [[
-                    'title' => 'SCM packet',
-                    'fields' => [
+                    'title' => $teacher && $roles === [] ? 'Summary of Grading Sheet' : 'SCM packet',
+                    'fields' => array_values(array_filter([
                         ['label' => 'Section', 'value' => $label],
                         ['label' => 'Quarter', 'value' => "Q{$packet->quarter}"],
                         ['label' => 'You sign as', 'value' => $as],
-                    ],
+                        $teacher ? ['label' => 'Your subjects', 'value' => $subjects] : null,
+                    ])),
                 ]],
             ];
         }

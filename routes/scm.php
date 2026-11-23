@@ -41,7 +41,6 @@ Route::middleware(['auth'])->prefix('scm')->name('scm.')->group(function () {
         Route::post('/packets/{packet}/submit', [\App\Http\Controllers\SCM\PacketController::class, 'submit'])->name('packets.submit');
         Route::post('/packets/{packet}/check', [\App\Http\Controllers\SCM\PacketController::class, 'check'])->name('packets.check');
         Route::post('/packets/{packet}/lock', [\App\Http\Controllers\SCM\PacketController::class, 'lock'])->name('packets.lock');
-        Route::post('/packets/{packet}/sign', [PacketController::class, 'sign'])->name('packets.sign');
         Route::post('/packets/{packet}/release', [PacketController::class, 'release'])->name('packets.release');
         Route::post('/packets/{packet}/retract', [PacketController::class, 'retract'])->name('packets.retract');
         Route::post('/release-bulk', [PacketController::class, 'releaseBulk'])->name('release-bulk');
@@ -59,6 +58,12 @@ Route::middleware(['auth'])->prefix('scm')->name('scm.')->group(function () {
         Route::put('/packets/{packet}/character-ratings/trait', [CharacterRatingController::class, 'trait'])->name('packets.ratings.trait');
     });
 
+    // Auth only: a subject teacher needs no SCM permission to sign (or read) the grading sheet they are asked to sign.
+    // PacketController::sign and ExportController::viewModel enforce who may.
+    Route::post('/packets/{packet}/sign', [PacketController::class, 'sign'])->name('packets.sign');
+    Route::get('/packets/{packet}/pdf/{docKey?}', [ExportController::class, 'pdf'])
+        ->where('docKey', implode('|', ScmDocuments::ORDER))->name('packets.pdf');
+
     Route::put('/packets/{packet}/narratives', [NarrativeController::class, 'upsert'])
         ->middleware('permission:scm.packet.edit')->name('packets.narratives.upsert');
     Route::put('/packets/{packet}/form-interventions', [FormInterventionController::class, 'upsert'])
@@ -71,8 +76,6 @@ Route::middleware(['auth'])->prefix('scm')->name('scm.')->group(function () {
     });
 
     Route::middleware('permission:scm.packet.view|scm.packet.view-all')->group(function () {
-        Route::get('/packets/{packet}/pdf/{docKey?}', [ExportController::class, 'pdf'])
-            ->where('docKey', implode('|', ScmDocuments::ORDER))->name('packets.pdf');
         Route::get('/packets/{packet}/forms/pdf', [ExportController::class, 'forms'])->name('packets.forms.pdf');
         Route::get('/packets/{packet}/xlsx', [ExportController::class, 'xlsx'])->name('packets.xlsx');
     });

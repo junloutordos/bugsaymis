@@ -417,6 +417,18 @@ class HandleInertiaRequests extends Middleware
                 return Cache::remember('badge.auh.u'.$user->id, 300, fn () => AcademicUnit::where('head_user_id', $user->id)->where('is_active', true)->exists()
                 );
             },
+            'isScmTeacherSigner' => function () use ($request) {
+                $user = $request->user();
+                if (! $user) {
+                    return false;
+                }
+
+                try {
+                    return app(\App\Services\SCM\ScmSigningService::class)->isTeacherSigner($user);
+                } catch (\Throwable) {
+                    return false;
+                }
+            },
             'isAdmissionSlipSigner' => function () use ($request) {
                 $user = $request->user();
                 if (! $user) {

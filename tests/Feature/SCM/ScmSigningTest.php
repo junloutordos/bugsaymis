@@ -62,6 +62,12 @@ class ScmSigningTest extends TestCase
 
     private function check(): void
     {
+        // Check waits for the subject teachers of the Summary of Grading Sheet: they sign first.
+        foreach (app(ScmSigningService::class)->teacherRoster($this->packet->fresh()) as $t) {
+            $teacher = User::find($t['user_id']);
+            $this->readyToSign($teacher);
+            $this->actingAs($teacher)->postJson(route('scm.packets.sign', $this->packet), $this->pin)->assertOk();
+        }
         $this->actingAs($this->coordinator)->postJson(route('scm.packets.check', $this->packet), $this->pin)->assertOk();
     }
 
@@ -167,14 +173,14 @@ class ScmSigningTest extends TestCase
         $this->submit();
         $this->check();
         $svc = app(ScmSigningService::class);
-        $this->assertCount(2, $svc->current($this->packet->fresh()));
+        $this->assertCount(3, $svc->current($this->packet->fresh()));                  // adviser, the subject teacher, coordinator
 
         $this->actingAs($this->coordinator)->postJson(route('scm.packets.return', $this->packet), ['reason' => 'Fix the narrative'])->assertOk();
 
         $fresh = $this->packet->fresh();
         $this->assertSame(2, $fresh->sign_cycle);
         $this->assertCount(0, $svc->current($fresh));
-        $this->assertCount(2, $this->signs());                                            // history is kept
+        $this->assertCount(3, $this->signs());                                            // history is kept
         $this->actingAs($this->adviser)->postJson(route('scm.packets.submit', $fresh), ['acknowledge_incomplete' => true] + $this->pin)->assertOk();
         $this->assertSame(2, $this->signs()->filter(fn ($s) => $s->metadata['cycle'] === 2)->count() + 1);
     }

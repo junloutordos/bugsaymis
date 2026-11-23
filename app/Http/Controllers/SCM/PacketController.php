@@ -106,8 +106,9 @@ class PacketController extends Controller
             $this->packets->submit($packet, $user->id);
             $this->signing->sign($packet, $user, ScmSigningService::STAGE_SUBMIT, 'adviser');
         });
+        $this->signing->notifyTeachers($packet->fresh());
 
-        return $request->expectsJson() ? response()->json(['ok' => true]) : back()->with('success', 'Packet submitted and signed. Its numbers are now frozen.');
+        return $request->expectsJson() ? response()->json(['ok' => true]) : back()->with('success', 'Packet submitted and signed. Its numbers are now frozen; the subject teachers have been asked to sign the Summary of Grading Sheet.');
     }
 
     public function unlock(Request $request, ScmPacket $packet)
@@ -195,14 +196,33 @@ class PacketController extends Controller
         }
     }
 
+    /** Check needs every subject teacher's signature on the Summary of Grading Sheet — or a reason, recorded in the audit log. */
     public function check(Request $request, ScmPacket $packet)
     {
         abort_unless($this->access->canCheck($request->user(), $packet->section_id, $packet->school_year_id), 403);
         $user = $request->user();
+        $data = $request->validate(['override_reason' => ['nullable', 'string', 'max:500']]);
+
+        $pending = $packet->status === 'submitted' ? $this->signing->pendingTeacherTitles($packet) : [];
+        $override = trim((string) ($data['override_reason'] ?? ''));
+        if ($pending !== [] && $override === '') {
+            return response()->json([
+                'message' => count($pending).' subject teacher signature(s) are still missing on the Summary of Grading Sheet. Wait for them, or check anyway with a reason.',
+                'pending' => $pending,
+            ], 422);
+        }
+
         $this->signing->assertReadyToSign($user, $request->input('pin'));
-        DB::transaction(function () use ($packet, $user) {
+        DB::transaction(function () use ($packet, $user, $pending, $override) {
             $this->packets->check($packet, $user->id);
             $this->signing->sign($packet, $user, ScmSigningService::STAGE_CHECK, 'homeroom_coordinator');
+            if ($pending !== []) {
+                AuditLogger::log([
+                    'user_id' => $user->id, 'action' => 'scm.packet.check_override',
+                    'auditable_type' => ScmPacket::class, 'auditable_id' => $packet->id,
+                    'new_values' => ['missing' => $pending, 'reason' => $override],
+                ]);
+            }
         });
         $this->signing->notifySigners($packet->fresh());
 
@@ -244,7 +264,7 @@ class PacketController extends Controller
     /** The signatory sign-off: one PIN signs every role the user holds on this checked packet. */
     public function sign(Request $request, ScmPacket $packet)
     {
-        abort_unless($this->access->canViewSection($request->user(), $packet->section_id, $packet->school_year_id), 403);
+        abort_unless($this->access->canViewSection($request->user(), $packet->section_id, $packet->school_year_id) || $this->signing->isRosterTeacher($request->user(), $packet), 403);
         $roles = $this->signing->signOff($packet, $request->user(), $request->input('pin'));
         $message = 'Signed as '.implode(', ', array_map(fn ($r) => str_replace('_', ' ', $r), $roles)).'.';
 
@@ -257,8 +277,10 @@ class PacketController extends Controller
         return [
             'cycle' => (int) $packet->sign_cycle,
             'roster' => $packet->status === 'draft' ? [] : $this->signing->roster($packet),
-            'my_roles' => $this->signing->rolesFor($user, $packet),
+            'teachers' => $packet->status === 'draft' ? [] : $this->signing->teacherRoster($packet),
+            'my_roles' => [...($this->signing->teacherPending($user, $packet) ? ['subject_teacher'] : []), ...$this->signing->rolesFor($user, $packet)],
             'pending' => $packet->status === 'checked' ? $this->signing->pendingTitles($packet) : [],
+            'pending_teachers' => $packet->status === 'submitted' ? $this->signing->pendingTeacherTitles($packet) : [],
         ] + $this->signing->readiness($user);
     }
 
@@ -281,7 +303,7 @@ class PacketController extends Controller
             'release' => $packet->status === 'locked' && ! $packet->isReleased() && $this->access->canRelease($user, $packet->section_id, $packet->school_year_id),
             'retract' => $packet->isReleased() && $this->access->canRelease($user, $packet->section_id, $packet->school_year_id),
             'unlock' => $packet->status === 'locked' && $this->can($user, 'scm.packet.unlock'),
-            'signoff' => $this->signing->rolesFor($user, $packet) !== [],
+            'signoff' => $this->signing->rolesFor($user, $packet) !== [] || $this->signing->teacherPending($user, $packet),
             'return' => in_array($packet->status, ['submitted', 'checked'], true) && $this->access->canCheck($user, $packet->section_id, $packet->school_year_id),
             'settings' => $this->can($user, 'scm.config.manage'),
             'override' => $draft && $this->access->canOverrideSection($user, $packet->section_id, $packet->school_year_id),

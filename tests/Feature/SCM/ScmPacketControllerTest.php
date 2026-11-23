@@ -102,8 +102,8 @@ class ScmPacketControllerTest extends TestCase
         $this->readyToSign($coordinator);
         $pin = ['pin' => '123456'];
         $this->actingAs($coordinator)->post(route('scm.packets.lock', $packet->fresh()), $pin)->assertStatus(422);   // must be checked first
-        $this->actingAs($coordinator)->post(route('scm.packets.check', $packet->fresh()), $pin)->assertRedirect();
-        $this->actingAs($coordinator)->post(route('scm.packets.lock', $packet->fresh()), $pin)->assertRedirect();
+        $this->actingAs($coordinator)->post(route('scm.packets.check', $packet->fresh()), $pin + ['override_reason' => 'Teachers verified offline'])->assertRedirect();
+        $this->actingAs($coordinator)->post(route('scm.packets.lock', $packet->fresh()), $pin + ['override_reason' => 'Test'])->assertRedirect();
         $this->assertSame('locked', $packet->fresh()->status);
     }
 

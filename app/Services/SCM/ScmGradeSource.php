@@ -75,6 +75,47 @@ class ScmGradeSource
     }
 
     /**
+     * Who teaches each sheet column, from the class records the grades were read from (co-teachers included). A column
+     * whose record has no teacher yields an entry with a null user, so it shows up as "no teacher assigned".
+     *
+     * @param  array<int, array<string, array{class_record_id:int}>>  $gradeMap  forSection() output
+     * @return list<array{user_id:?int,subjects:list<string>}>
+     */
+    public function teachersFor(array $gradeMap, iterable $items): array
+    {
+        $labelsByRecord = [];
+        foreach ($gradeMap as $byLabel) {
+            foreach ($byLabel as $label => $entry) {
+                $labelsByRecord[$entry['class_record_id']][$label] = true;
+            }
+        }
+        $order = collect($items)->pluck('label')->values()->flip();
+        $records = ClassRecord::with('coTeachers')->whereIn('id', array_keys($labelsByRecord))->get();
+
+        $byUser = [];
+        foreach ($records as $record) {
+            $labels = array_keys($labelsByRecord[$record->id]);
+            $teachers = $record->allTeacherIds() ?: [null];
+            foreach ($teachers as $uid) {
+                foreach ($labels as $label) {
+                    $byUser[$uid ?? 0][$label] = true;
+                }
+            }
+        }
+
+        $out = [];
+        foreach ($byUser as $uid => $labels) {
+            $labels = array_keys($labels);
+            usort($labels, fn ($a, $b) => ($order[$a] ?? 999) <=> ($order[$b] ?? 999));
+            $out[] = ['user_id' => $uid === 0 ? null : (int) $uid, 'subjects' => $labels];
+        }
+        // Unassigned columns last, so the people who can sign come first.
+        usort($out, fn ($a, $b) => [$a['user_id'] === null, $a['subjects'][0] ?? ''] <=> [$b['user_id'] === null, $b['subjects'][0] ?? '']);
+
+        return $out;
+    }
+
+    /**
      * Previous-quarter running grade and the current quarter's category breakdown, for the Low Grade Report and the
      * Academic Performance Form. `tentative` is the cumulative average before the final grade is truncated or
      * transmuted; `final` is the running grade the packet prints.

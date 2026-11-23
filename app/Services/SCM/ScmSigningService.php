@@ -25,6 +25,7 @@ class ScmSigningService
     public const STAGE_CHECK = 'check';
     public const STAGE_SIGNOFF = 'signoff';
     public const STAGE_LOCK = 'lock';
+    public const STAGE_TEACHER = 'teacher';
 
     /** Roles that sign a checked packet, in the order they print. */
     public const SIGNOFF_ROLES = ['registrar', 'acid_aa', 'acid_sa', 'student_conduct_officer', 'sco_chair', 'cid_chief', 'campus_director'];
@@ -121,7 +122,9 @@ class ScmSigningService
     /** Titles of the sign-off roles still unsigned. @return list<string> */
     public function pendingTitles(ScmPacket $packet): array
     {
-        return array_values(array_map(fn ($r) => $r['title'].' ('.$r['name'].')', array_filter($this->roster($packet), fn ($r) => ! $r['signed'])));
+        $roles = array_map(fn ($r) => $r['title'].' ('.$r['name'].')', array_filter($this->roster($packet), fn ($r) => ! $r['signed']));
+
+        return array_values([...$this->pendingTeacherTitles($packet), ...$roles]);
     }
 
     /** Sign-off roles this user can sign on a checked packet right now. @return list<string> */
@@ -137,26 +140,140 @@ class ScmSigningService
         )));
     }
 
-    /** One PIN signs every sign-off role the user holds on this packet. @return list<string> the roles signed */
+    /**
+     * One PIN signs everything the user owes on this packet: the sign-off roles they hold (checked packets) and their own
+     * Summary of Grading Sheet signature as a subject teacher (submitted or checked packets).
+     *
+     * @return list<string> the roles signed; `subject_teacher` for the grading sheet
+     */
     public function signOff(ScmPacket $packet, User $user, ?string $pin): array
     {
-        abort_unless($packet->status === 'checked', 422, 'This packet is not waiting for signatures.');
+        abort_unless(in_array($packet->status, ['submitted', 'checked'], true), 422, 'This packet is not waiting for signatures.');
         $roles = $this->rolesFor($user, $packet);
-        abort_if($roles === [], 403, 'There is nothing for you to sign on this packet.');
+        $teacher = $this->teacherPending($user, $packet);
+        abort_if($roles === [] && ! $teacher, 403, 'There is nothing for you to sign on this packet.');
         $this->assertReadyToSign($user, $pin);
 
-        DB::transaction(function () use ($packet, $user, $roles) {
+        DB::transaction(function () use ($packet, $user, $roles, $teacher) {
             foreach ($roles as $role) {
                 $this->sign($packet, $user, self::STAGE_SIGNOFF, $role);
             }
+            $teacher && $this->sign($packet, $user, self::STAGE_TEACHER, self::teacherKey($user->id));
             AuditLogger::log([
                 'user_id' => $user->id, 'action' => 'scm.packet.signoff',
                 'auditable_type' => ScmPacket::class, 'auditable_id' => $packet->id,
-                'new_values' => ['roles' => $roles, 'cycle' => $packet->sign_cycle],
+                'new_values' => ['roles' => $teacher ? [...$roles, 'subject_teacher'] : $roles, 'cycle' => $packet->sign_cycle],
             ]);
         });
 
-        return $roles;
+        return $teacher ? [...$roles, 'subject_teacher'] : $roles;
+    }
+
+    // ── Subject teachers (Summary of Grading Sheet) ─────────────────────────────────────────────────────────────
+
+    /** Role key a teacher's signature is stored under. */
+    public static function teacherKey(int $userId): string
+    {
+        return 'teacher:'.$userId;
+    }
+
+    /**
+     * The frozen teacher roster. A packet submitted before this existed has none: it is derived once from the class
+     * records and kept, so the same people are asked for the rest of the round.
+     *
+     * @return list<array{user_id:?int,subjects:list<string>}>
+     */
+    public function teacherEntries(ScmPacket $packet): array
+    {
+        if (! in_array($packet->status, ['submitted', 'checked'], true)) {
+            return is_array($packet->teacher_roster) ? $packet->teacher_roster : [];
+        }
+        if (! is_array($packet->teacher_roster)) {
+            try {
+                $entries = app(ScmDataCollector::class)->gradeTeachers($packet);
+            } catch (\Throwable) {
+                return [];
+            }
+            ScmPacket::whereKey($packet->id)->whereNull('teacher_roster')->update(['teacher_roster' => json_encode($entries)]);
+            $packet->setAttribute('teacher_roster', $entries);
+        }
+
+        return $packet->teacher_roster;
+    }
+
+    /**
+     * Who has to sign the Summary of Grading Sheet, who has, and the subjects each teaches.
+     *
+     * @return list<array{user_id:?int,name:string,subjects:list<string>,signed:bool,signed_at:?string}>
+     */
+    public function teacherRoster(ScmPacket $packet): array
+    {
+        $entries = $this->teacherEntries($packet);
+        if ($entries === []) {
+            return [];
+        }
+        $done = $this->current($packet);
+        $users = User::whereIn('id', array_filter(array_column($entries, 'user_id')))->get()->keyBy('id');
+
+        return array_map(function ($e) use ($done, $users) {
+            $uid = $e['user_id'] ?? null;
+            $sig = $uid ? $done->get(self::teacherKey($uid)) : null;
+
+            return [
+                'user_id' => $uid,
+                'name' => $uid ? ($users->get($uid) ? $this->names->formal($users->get($uid)) : 'Unknown teacher') : 'No teacher assigned',
+                'subjects' => $e['subjects'],
+                'signed' => $sig !== null, 'signed_at' => $sig?->signed_at?->toISOString(),
+            ];
+        }, $entries);
+    }
+
+    /** Teachers (and unassigned columns) still unsigned, as "Name (subjects)". @return list<string> */
+    public function pendingTeacherTitles(ScmPacket $packet): array
+    {
+        return array_values(array_map(
+            fn ($r) => $r['name'].' ('.implode(', ', $r['subjects']).')',
+            array_filter($this->teacherRoster($packet), fn ($r) => ! $r['signed']),
+        ));
+    }
+
+    /** Is this user a teacher on the packet who has not signed yet? Only while the packet is submitted or checked. */
+    public function teacherPending(User $user, ScmPacket $packet): bool
+    {
+        if (! in_array($packet->status, ['submitted', 'checked'], true)) {
+            return false;
+        }
+
+        return collect($this->teacherEntries($packet))->contains(fn ($e) => (int) ($e['user_id'] ?? 0) === (int) $user->id)
+            && ! $this->current($packet)->has(self::teacherKey($user->id));
+    }
+
+    /** Is this user on the roster of any submitted/checked packet that is still waiting for them? (Inbox access and sidebar link.) */
+    public function isTeacherSigner(User $user): bool
+    {
+        return ScmPacket::whereIn('status', ['submitted', 'checked'])
+            ->whereJsonContains('teacher_roster', ['user_id' => $user->id])->exists();
+    }
+
+    /** On the roster at all (signed or not): may read this packet's Summary of Grading Sheet, nothing more. */
+    public function isRosterTeacher(User $user, ScmPacket $packet): bool
+    {
+        return collect($packet->teacher_roster ?? [])->contains(fn ($e) => (int) ($e['user_id'] ?? 0) === (int) $user->id);
+    }
+
+    /** Tell each teacher (once) that a submitted packet's grading sheet is waiting for their signature. */
+    public function notifyTeachers(ScmPacket $packet): void
+    {
+        try {
+            $section = $packet->section;
+            $label = 'Grade '.($section?->levelid ?? '').' '.($section?->sectionname ?? '').' Q'.$packet->quarter;
+            $ids = collect($this->teacherRoster($packet))->where('signed', false)->pluck('user_id')->filter()->unique();
+            foreach (User::whereIn('id', $ids)->get() as $u) {
+                NotificationService::notifyUser($u, 'SCM Packet', "SCM-{$packet->id}", 'Summary of Grading Sheet waiting for your signature', route('approvals.inbox'), $label);
+            }
+        } catch (\Throwable) {
+            // a failed notification must never undo the workflow step
+        }
     }
 
     /** Tell each sign-off role holder (once) that a checked packet is waiting for them. */

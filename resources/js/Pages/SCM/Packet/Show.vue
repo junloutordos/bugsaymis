@@ -19,7 +19,7 @@ import { CheckCircleIcon, ClockIcon, PencilSquareIcon } from '@heroicons/vue/24/
 const props = defineProps({
   packet: Object, viewModel: Object, blocked: String, abilities: Object, docOrder: Array, docTitles: Object, tables: Object,
   adjustmentsPanel: { type: Object, default: null },
-  signing: { type: Object, default: () => ({ roster: [], my_roles: [], pending: [], has_pin: false, signature_uri: null }) },
+  signing: { type: Object, default: () => ({ roster: [], teachers: [], my_roles: [], pending: [], pending_teachers: [], has_pin: false, signature_uri: null }) },
 })
 
 const primary = 'bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50'
@@ -67,7 +67,9 @@ const pinModal = reactive({ show: false, loading: false, error: '', action: null
 const setupMissing = ref(false)
 const acknowledge = ref(false)
 const lockPanel = ref(false)
+const checkPanel = ref(false)
 const overrideReason = ref('')
+const checkReason = ref('')
 const PIN_ROUTES = { submit: 'scm.packets.submit', check: 'scm.packets.check', lock: 'scm.packets.lock', sign: 'scm.packets.sign' }
 const PIN_LABELS = { submit: 'Sign and submit', check: 'Sign and mark checked', lock: 'Sign and lock', sign: 'Sign packet' }
 const roleLabel = (r) => r.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
@@ -81,19 +83,24 @@ function lockClick() {
   if (props.signing.pending.length) { lockPanel.value = true; return }
   startSign('lock')
 }
+function checkClick() {
+  if (props.signing.pending_teachers?.length) { checkPanel.value = true; return }
+  startSign('check')
+}
 async function confirmPin(pin) {
   pinModal.loading = true; pinModal.error = ''
   try {
     const body = { pin }
     if (pinModal.action === 'submit') body.acknowledge_incomplete = acknowledge.value
     if (pinModal.action === 'lock' && overrideReason.value.trim()) body.override_reason = overrideReason.value.trim()
+    if (pinModal.action === 'check' && checkReason.value.trim()) body.override_reason = checkReason.value.trim()
     await axios.post(route(PIN_ROUTES[pinModal.action], props.packet.id), body)
-    pinModal.show = false; lockPanel.value = false; overrideReason.value = ''; acknowledge.value = false; missing.value = []
+    pinModal.show = false; lockPanel.value = false; checkPanel.value = false; overrideReason.value = ''; checkReason.value = ''; acknowledge.value = false; missing.value = []
     router.reload({ preserveScroll: true })
   } catch (e) {
     const d = e.response?.data
     if (e.response?.status === 422 && d?.missing) { pinModal.show = false; missing.value = d.missing }
-    else if (e.response?.status === 422 && d?.pending) { pinModal.show = false; lockPanel.value = true }
+    else if (e.response?.status === 422 && d?.pending) { pinModal.show = false; pinModal.action === 'check' ? (checkPanel.value = true) : (lockPanel.value = true) }
     else pinModal.error = d?.errors?.pin?.[0] || d?.message || 'Could not sign.'
   } finally { pinModal.loading = false }
 }
@@ -166,7 +173,7 @@ const when = (d) => (d ? new Date(d).toLocaleString('en-PH', { year: 'numeric', 
                 </template>
               </div>
               <button v-if="abilities.submit" :class="primary" :disabled="busy" @click="acknowledge = false; startSign('submit')">Sign and submit</button>
-              <button v-if="abilities.check" :class="primary" :disabled="busy" @click="startSign('check')">Sign and mark checked</button>
+              <button v-if="abilities.check" :class="primary" :disabled="busy" @click="checkClick">Sign and mark checked</button>
               <button v-if="abilities.signoff" :class="primary" :disabled="busy" @click="startSign('sign')">Sign as {{ signing.my_roles.map(roleLabel).join(' + ') }}</button>
               <button v-if="abilities.lock" :class="primary" :disabled="busy" @click="lockClick">Sign and lock</button>
               <button v-if="abilities.release" :class="primary" :disabled="busy" @click="releaseGrades">Release grades to students</button>
@@ -193,12 +200,37 @@ const when = (d) => (d ? new Date(d).toLocaleString('en-PH', { year: 'numeric', 
           <span>Signing this packet needs your <strong>signature PIN</strong> and <strong>signature image</strong>. {{ !signing.has_pin ? 'You have not set a PIN yet.' : 'You have not added a signature image yet.' }}</span>
           <Link :href="route('profile.edit')" class="font-medium text-indigo-700 underline">Open Profile → Digital Signature</Link>
         </div>
+        <div v-if="checkPanel" class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          <div class="flex items-center gap-2 font-medium"><ExclamationTriangleIcon class="h-4 w-4" /> {{ signing.pending_teachers.length }} subject teacher signature(s) are still missing on the Summary of Grading Sheet</div>
+          <ul class="mt-1 list-disc pl-5"><li v-for="t in signing.pending_teachers" :key="t">{{ t }}</li></ul>
+          <label class="mt-3 block text-sm font-medium">Check anyway — reason (recorded in the audit log)</label>
+          <textarea v-model="checkReason" rows="2" maxlength="500" class="app-input mt-1" placeholder="e.g. Teacher is on leave; the grades were verified with the class record" />
+          <div class="mt-2 flex gap-2"><button :class="ghost" @click="checkPanel = false">Wait for the teachers</button><button :class="primary" :disabled="!checkReason.trim()" @click="startSign('check')">Check anyway</button></div>
+        </div>
         <div v-if="lockPanel" class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
           <div class="flex items-center gap-2 font-medium"><ExclamationTriangleIcon class="h-4 w-4" /> {{ signing.pending.length }} sign-off(s) are still missing</div>
           <ul class="mt-1 list-disc pl-5"><li v-for="t in signing.pending" :key="t">{{ t }}</li></ul>
           <label class="mt-3 block text-sm font-medium">Lock anyway — reason (recorded in the audit log)</label>
           <textarea v-model="overrideReason" rows="2" maxlength="500" class="app-input mt-1" placeholder="e.g. Registrar is on leave; grades must be released today" />
           <div class="mt-2 flex gap-2"><button :class="ghost" @click="lockPanel = false">Wait for the signatures</button><button :class="primary" :disabled="!overrideReason.trim()" @click="startSign('lock')">Lock anyway</button></div>
+        </div>
+
+        <div v-if="signing.teachers?.length" class="rounded-xl border border-slate-200 bg-white">
+          <div class="flex items-center justify-between px-5 py-3">
+            <h2 class="text-sm font-semibold text-slate-800">Subject teachers — Summary of Grading Sheet</h2>
+            <span class="text-xs text-slate-500">{{ signing.teachers.filter((t) => t.signed).length }} of {{ signing.teachers.length }} signed</span>
+          </div>
+          <ul class="divide-y divide-slate-100 border-t border-slate-100">
+            <li v-for="(t, i) in signing.teachers" :key="t.user_id ?? `none-${i}`" class="flex flex-wrap items-center justify-between gap-2 px-5 py-2.5 text-sm">
+              <div>
+                <div class="font-medium text-slate-800">{{ t.name }}</div>
+                <div class="text-xs text-slate-500">{{ t.subjects.join(', ') }}</div>
+              </div>
+              <span v-if="t.signed" class="inline-flex items-center gap-1 text-xs font-medium text-emerald-700"><CheckCircleIcon class="h-4 w-4" /> Signed {{ when(t.signed_at) }}</span>
+              <span v-else-if="!t.user_id" class="inline-flex items-center gap-1 text-xs font-medium text-amber-700"><PencilSquareIcon class="h-4 w-4" /> No teacher on the class record — fix it, or check with a reason</span>
+              <span v-else class="inline-flex items-center gap-1 text-xs text-slate-500"><ClockIcon class="h-4 w-4" /> Waiting</span>
+            </li>
+          </ul>
         </div>
 
         <div v-if="signing.roster.length" class="rounded-xl border border-slate-200 bg-white">
