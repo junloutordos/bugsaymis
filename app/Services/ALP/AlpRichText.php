@@ -131,15 +131,64 @@ class AlpRichText
 
         $attr = '';
         if ($tag === 'p') {
-            $align = null;
-            if (preg_match('/text-align\s*:\s*([a-z]+)/i', $node->getAttribute('style'), $m)) {
-                $align = strtolower($m[1]);
-            }
-            if ($align && in_array($align, self::ALIGNMENTS, true)) {
-                $attr = ' style="text-align:'.$align.'"';
-            }
+            $attr = self::alignAttr($node);
+        }
+        if ($tag === 'li') {
+            [$inner, $attr] = self::listItem($node, $inner);
         }
 
         return "<{$tag}{$attr}>{$inner}</{$tag}>";
+    }
+
+    private static function alignAttr(DOMElement $node): string
+    {
+        if (preg_match('/text-align\s*:\s*([a-z]+)/i', $node->getAttribute('style'), $m)
+            && in_array(strtolower($m[1]), self::ALIGNMENTS, true)) {
+            return ' style="text-align:'.strtolower($m[1]).'"';
+        }
+
+        return '';
+    }
+
+    /**
+     * The editor wraps every list item's text in <p>. mPDF prints a block <p> inside <li> on its own line,
+     * apart from the bullet, so the paragraphs are unwrapped (joined by <br>) and the first one's alignment
+     * moves onto the <li>.
+     *
+     * @return array{0: string, 1: string} inner HTML and attribute string
+     */
+    private static function listItem(DOMElement $li, string $inner): array
+    {
+        $attr = '';
+        $parts = [];
+        $unwrapped = false;
+        foreach ($li->childNodes as $child) {
+            if ($child instanceof DOMElement && strtolower($child->tagName) === 'p') {
+                if (! $unwrapped) {
+                    $attr = self::alignAttr($child);
+                }
+                $unwrapped = true;
+                $parts[] = ['text', self::children($child)];
+            } else {
+                $parts[] = ['other', self::node($child)];
+            }
+        }
+        if (! $unwrapped) {
+            return [$inner, ''];
+        }
+
+        $html = '';
+        $previousWasText = false;
+        foreach ($parts as [$kind, $chunk]) {
+            if ($kind === 'text') {
+                $html .= ($previousWasText ? '<br>' : '').$chunk;
+                $previousWasText = true;
+            } else {
+                $html .= $chunk;
+                $previousWasText = false;
+            }
+        }
+
+        return [$html, $attr];
     }
 }

@@ -580,6 +580,19 @@ class AlpController extends Controller
         return back()->with('success', 'Officer certification updated.');
     }
 
+    /** One row of a rich row list: formatted cells are sanitized; a risk `level` is a fixed choice, not text. */
+    private function cleanRichRow(array $row): array
+    {
+        $clean = [];
+        foreach ($row as $key => $cell) {
+            $clean[$key] = $key === 'level'
+                ? (in_array($cell, AlpComplianceService::RISK_ROW_LEVELS, true) ? $cell : '')
+                : AlpRichText::clean($cell);
+        }
+
+        return $clean;
+    }
+
     public function saveDocument(Request $request, AlpProgramCycle $cycle, AlpDocument $document)
     {
         $this->access->authorizeManage($request->user(), $cycle);
@@ -595,7 +608,7 @@ class AlpController extends Controller
                 }
                 // A row list (e.g. risk mitigations) holds formatted text in each cell.
                 $incoming[$field] = is_array($incoming[$field])
-                    ? array_map(fn ($row) => is_array($row) ? array_map(fn ($cell) => AlpRichText::clean($cell), $row) : AlpRichText::clean($row), $incoming[$field])
+                    ? array_map(fn ($row) => is_array($row) ? $this->cleanRichRow($row) : AlpRichText::clean($row), $incoming[$field])
                     : AlpRichText::clean($incoming[$field]);
             }
             $request->merge(['content' => $incoming]);

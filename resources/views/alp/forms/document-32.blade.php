@@ -20,7 +20,8 @@
 <p class="field-line">ALP Name: <span class="fill">{{ $cycle->program->name }}</span></p>
 <p class="field-line">ALP Adviser: <span class="fill">{{ $signatories['adviser'] ?? '' }}</span></p>
 <p class="field-line">{{ $signatories['president_title'] ?? 'ALP President' }}: <span class="fill">{{ $signatories['president'] ?? '' }}</span></p>
-<p class="field-line">Location/Venue: <span class="fill">{{ data_get($content, 'venue_details') }}</span></p>
+<p class="field-line">Location/Venue:@if(! filled(data_get($content, 'venue_details'))) <span class="fill"></span>@endif</p>
+@if(filled(data_get($content, 'venue_details')))<div class="boxed">@include('alp.forms._rich', ['value' => data_get($content, 'venue_details')])</div>@endif
 <p class="field-line">Time Schedule: <span class="fill"></span></p>
 <p class="field-line">Number of participants (male/female): <span class="fill"></span></p>
 <p><strong class="inline-label">Nature and Purpose:</strong></p>
@@ -53,17 +54,18 @@
 
 <p class="section-label">Safety and Risk Management (based on the identified risk/s, outline strategies for mitigation)</p>
 <table class="bordered">
-    <thead><tr><th>Identified risk/s:</th><th>Mitigation/s:</th></tr></thead>
+    <thead><tr><th>Identified risk/s:</th><th>Mitigation/s:</th><th style="width:14%">Risk level</th></tr></thead>
     <tbody>
     @foreach($mitigations as $row)
-        <tr><td>@include('alp.forms._rich', ['value' => data_get($row, 'risk')])</td><td>@include('alp.forms._rich', ['value' => data_get($row, 'mitigation')])</td></tr>
+        <tr><td>@include('alp.forms._rich', ['value' => data_get($row, 'risk')])</td><td>@include('alp.forms._rich', ['value' => data_get($row, 'mitigation')])</td><td>{{ ucfirst((string) data_get($row, 'level')) }}</td></tr>
     @endforeach
     </tbody>
 </table>
 
 <div class="page-break"></div>
 <h2>IV. ALP Safety Preparations</h2>
-<p class="field-line">Participants with medical needs: <span class="fill">{{ data_get($content, 'participants_with_medical_needs') }}</span></p>
+<p class="field-line">Participants with medical needs:@if(! filled(data_get($content, 'participants_with_medical_needs'))) <span class="fill"></span>@endif</p>
+@if(filled(data_get($content, 'participants_with_medical_needs')))<div class="boxed">@include('alp.forms._rich', ['value' => data_get($content, 'participants_with_medical_needs')])</div>@endif
 <p class="field-line">Emergency Contact of ALP: <span class="fill">{{ data_get($content, 'emergency_contact') }}</span></p>
 <p class="field-line">Mobile Number: <span class="fill">{{ data_get($content, 'emergency_mobile') }}</span></p>
 <p class="field-line">School Clinic/Nurse: <span class="fill">{{ data_get($content, 'school_clinic_nurse') }}</span></p>
@@ -76,11 +78,14 @@
     {!! data_get($content, 'venue_inspected') ? '&#9746;' : '&#9744;' !!} Yes
     &nbsp;&nbsp; {!! data_get($content, 'venue_inspected') ? '&#9744;' : '&#9746;' !!} No
 </p>
-<p class="field-line">Details: <span class="fill">{{ data_get($content, 'venue_details') }}</span></p>
+<p class="field-line">Details:@if(! filled(data_get($content, 'venue_details'))) <span class="fill"></span>@endif</p>
+@if(filled(data_get($content, 'venue_details')))<div class="boxed">@include('alp.forms._rich', ['value' => data_get($content, 'venue_details')])</div>@endif
 
 <h2>VI. Incident Report Procedure</h2>
-<p class="field-line">Person responsible: <span class="fill">{{ data_get($content, 'incident_person_responsible') }}</span></p>
-<p class="field-line">Where to submit report: <span class="fill">{{ data_get($content, 'incident_submit_to') }}</span></p>
+<p class="field-line">Person responsible:@if(! filled(data_get($content, 'incident_person_responsible'))) <span class="fill"></span>@endif</p>
+@if(filled(data_get($content, 'incident_person_responsible')))<div class="boxed">@include('alp.forms._rich', ['value' => data_get($content, 'incident_person_responsible')])</div>@endif
+<p class="field-line">Where to submit report:@if(! filled(data_get($content, 'incident_submit_to'))) <span class="fill"></span>@endif</p>
+@if(filled(data_get($content, 'incident_submit_to')))<div class="boxed">@include('alp.forms._rich', ['value' => data_get($content, 'incident_submit_to')])</div>@endif
 
 @if($riskActivities->isNotEmpty())
 <h2>VII. Risk Assessment of Planned Activities</h2>
