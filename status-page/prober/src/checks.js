@@ -4,10 +4,13 @@ const CERT_WARN_DAYS = 14
 const BLOCK_MARKERS = ['just a moment', 'cf-chl', 'attention required']
 const PROBE_ERROR = Symbol('probe-error')
 
-function looksBlocked(res) {
-  if (res.status === 403) return true
+// Why was this response a WAF/bot block rather than a real answer? null = it was a real answer.
+function blockReason(res) {
+  if (res.mitigated) return `cf-mitigated:${res.mitigated}`
+  if (res.status === 403) return 'http-403'
   const body = (res.text ?? '').toLowerCase().slice(0, 2000)
-  return BLOCK_MARKERS.some(m => body.includes(m))
+  if (BLOCK_MARKERS.some(m => body.includes(m))) return 'challenge-page'
+  return null
 }
 
 async function timed(fn) {
@@ -16,26 +19,28 @@ async function timed(fn) {
   return { value, latencyMs: Date.now() - t0 }
 }
 
-// Returns the probe object, null (no data: WAF block, wrong secret, odd reply) or PROBE_ERROR (the app is unhealthy:
-// 5xx or the request itself failed). A 5xx must count as a failure, not as "we learned nothing".
+// Returns { data } (the probe object), { none: reason } (no data: WAF block, wrong secret, odd reply) or PROBE_ERROR
+// (the app is unhealthy: 5xx or the request itself failed). A 5xx must count as a failure, not as "learned nothing".
 async function fetchProbe(config, deps) {
   try {
     const res = await deps.fetch(`${config.baseUrl}/api/_probe`, { headers: { 'X-Atlas-Probe': config.probeSecret } })
-    if (looksBlocked(res) || res.status === 404) return null
+    const blocked = blockReason(res)
+    if (blocked) return { none: `probe-${blocked}`, ray: res.ray }
+    if (res.status === 404) return { none: 'probe-secret-rejected', ray: res.ray }
     if (res.status >= 500) return PROBE_ERROR
-    if (res.status !== 200) return null
-    try { return JSON.parse(res.text) } catch { return null }
+    if (res.status !== 200) return { none: `probe-http-${res.status}` }
+    try { return { data: JSON.parse(res.text) } } catch { return { none: 'probe-bad-json' } }
   } catch {
     return PROBE_ERROR
   }
 }
 
-// Combine the probe verdicts a component depends on into { ok, degraded } or null (no data).
+// Combine the probe verdicts a component depends on into { ok, degraded } or { none: reason } (no data).
 function probeVerdict(probe, keys) {
   if (probe === PROBE_ERROR) return { ok: false }
-  if (!probe) return null
-  const vals = keys.map(k => probe[k])
-  if (vals.some(v => v === undefined)) return null
+  if (!probe || probe.none) return { none: probe?.none ?? 'probe-not-run', ray: probe?.ray }
+  const vals = keys.map(k => probe.data[k])
+  if (vals.some(v => v === undefined)) return { none: 'probe-missing-key' }
   if (vals.includes('fail')) return { ok: false }
   if (vals.includes('degraded')) return { ok: true, degraded: true }
   return { ok: true }
@@ -58,20 +63,21 @@ async function checkOne(c, ctx) {
 
   if (c.kind === 'probe') {
     const v = probeVerdict(probe, c.probeKeys)
-    if (!v) return { id: c.id, ok: null, blocked: true, latencyMs: 0, at }
+    if (v.none) return { id: c.id, ok: null, blocked: true, reason: v.none, ray: v.ray, latencyMs: 0, at }
     return { id: c.id, ...v, ...(v.ok ? {} : { cause: 'app' }), latencyMs: 0, at }
   }
 
   try {
     const { value: res, latencyMs } = await timed(() => deps.fetch(`${config.baseUrl}${c.path}`, { headers: { 'X-Atlas-Probe': config.probeSecret } }))
-    if (looksBlocked(res)) return { id: c.id, ok: null, blocked: true, latencyMs, at }
+    const blocked = blockReason(res)
+    if (blocked) return { id: c.id, ok: null, blocked: true, reason: blocked, httpStatus: res.status, ray: res.ray, latencyMs, at }
 
     let ok = res.status === c.expect
     let degraded = ok && c.tls && certWarn
     if (ok && c.probeKeys?.length) {
       const v = probeVerdict(probe, c.probeKeys)
-      if (v && !v.ok) ok = false
-      if (v?.degraded) degraded = true
+      if (!v.none && !v.ok) ok = false
+      if (v.degraded) degraded = true
     }
     return { id: c.id, ok, latencyMs, at, ...(ok ? {} : { cause: 'app' }), ...(degraded ? { degraded: true } : {}) }
   } catch {

@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { STATUS_LABEL, formatPct } from '../format.js'
+import { STATUS_LABEL, formatPct, formatShortDay } from '../format.js'
 import UptimeBar from './UptimeBar.vue'
 import LatencyChart from './LatencyChart.vue'
 
@@ -32,6 +32,18 @@ const groups = computed(() => {
   }
   return order.map(name => ({ name, items: map.get(name) }))
 })
+
+// A young service has fewer than 90 (or 30) days of history. Say "since <first day>" instead of implying the
+// percentage covers the whole window.
+const history = (c) => {
+  const withData = c.days.filter(d => d.uptime !== null)
+  return { count: withData.length, since: withData.length ? formatShortDay(withData[0].date) : null }
+}
+const uptimeLabel = (c) => {
+  if (c.uptime90 === null) return 'No uptime data yet'
+  const h = history(c)
+  return h.count < 90 ? `${formatPct(c.uptime90)} uptime since ${h.since}` : `${formatPct(c.uptime90)} uptime`
+}
 
 const open = ref(new Set())
 const toggle = (id) => {
@@ -66,14 +78,17 @@ const toggle = (id) => {
             <div class="mt-3.5"><UptimeBar :days="c.days" /></div>
             <div class="mt-2 flex items-center justify-between text-xs tabular-nums text-slate-500 dark:text-slate-400">
               <span>90 days ago</span>
-              <span class="font-medium text-slate-700 dark:text-slate-200">{{ c.uptime90 === null ? 'No uptime data yet' : `${formatPct(c.uptime90)} uptime` }}</span>
+              <span class="font-medium text-slate-700 dark:text-slate-200">{{ uptimeLabel(c) }}</span>
               <span>Today</span>
             </div>
 
             <div v-if="open.has(c.id)" :id="`detail-${c.id}`" class="mt-4 grid gap-5 border-t border-slate-100 pt-4 sm:grid-cols-[auto_1fr] dark:border-white/5">
               <dl class="grid grid-cols-2 gap-x-8 gap-y-1 text-sm tabular-nums sm:block">
-                <div><dt class="text-slate-500 dark:text-slate-400">Last 30 days</dt><dd class="font-semibold text-ink dark:text-white">{{ formatPct(c.uptime30) }}</dd></div>
-                <div class="sm:mt-3"><dt class="text-slate-500 dark:text-slate-400">Last 90 days</dt><dd class="font-semibold text-ink dark:text-white">{{ formatPct(c.uptime90) }}</dd></div>
+                <div v-if="history(c).count >= 30"><dt class="text-slate-500 dark:text-slate-400">Last 30 days</dt><dd class="font-semibold text-ink dark:text-white">{{ formatPct(c.uptime30) }}</dd></div>
+                <div :class="history(c).count >= 30 ? 'sm:mt-3' : ''">
+                  <dt class="text-slate-500 dark:text-slate-400">{{ history(c).count >= 90 ? 'Last 90 days' : (history(c).since ? `Since ${history(c).since}` : 'Last 90 days') }}</dt>
+                  <dd class="font-semibold text-ink dark:text-white">{{ formatPct(c.uptime90) }}</dd>
+                </div>
               </dl>
               <LatencyChart :points="c.latency ?? []" />
             </div>

@@ -10,6 +10,9 @@ export default {
         ink: '#0F1F3D',
         paper: '#F6F8FC',
         atlas: '#1F4FBF',
+        // The logo blue (#0084F0 in atlas-logo.png), darkened just enough for white button text to reach 4.5:1.
+        brand: '#0077D8',
+        'brand-dark': '#0066BE',
         ok: '#1E9E6A',
         warn: '#D9951A',
         bad: '#D4463F',

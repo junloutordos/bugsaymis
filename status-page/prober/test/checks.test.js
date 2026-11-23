@@ -66,6 +66,47 @@ test('403 or a Cloudflare challenge body is blocked, never a failure', async () 
   assert.equal(byId(rch, 'web').blocked, true)
 })
 
+test('a blocked result records WHY: the HTTP status for a 403', async () => {
+  const r = byId(await runChecks(config, deps({ ...allOk, '/health': { status: 403, text: '' } })), 'web')
+  assert.equal(r.blocked, true)
+  assert.equal(r.httpStatus, 403)
+  assert.equal(r.reason, 'http-403')
+})
+
+test('a blocked result records WHY: a challenge page body', async () => {
+  const r = byId(await runChecks(config, deps({ ...allOk, '/health': { status: 200, text: '<title>Just a moment...</title>' } })), 'web')
+  assert.equal(r.reason, 'challenge-page')
+  assert.equal(r.httpStatus, 200)
+})
+
+test('a Cloudflare mitigation header marks the request blocked even on a 200, and is recorded', async () => {
+  const r = byId(await runChecks(config, deps({ ...allOk, '/health': { status: 200, text: '{}', mitigated: 'challenge' } })), 'web')
+  assert.equal(r.blocked, true)
+  assert.equal(r.reason, 'cf-mitigated:challenge')
+})
+
+test('a blocked result carries the Cloudflare Ray ID so DOST can look the request up', async () => {
+  const r = byId(await runChecks(config, deps({ ...allOk, '/health': { status: 403, text: '', ray: '9a1b2c3d4e5f6071-NRT' } })), 'web')
+  assert.equal(r.ray, '9a1b2c3d4e5f6071-NRT')
+})
+
+test('a blocked /api/_probe carries its Ray ID on the probe components', async () => {
+  const r = byId(await runChecks(config, deps({ ...allOk, '/api/_probe': { status: 403, text: '', ray: 'aaaabbbbccccdddd-SIN' } })), 'storage')
+  assert.equal(r.ray, 'aaaabbbbccccdddd-SIN')
+})
+
+test('a blocked /api/_probe is explained too, on the probe components', async () => {
+  const r = byId(await runChecks(config, deps({ ...allOk, '/api/_probe': { status: 403, text: '' } })), 'storage')
+  assert.equal(r.blocked, true)
+  assert.equal(r.reason, 'probe-http-403')
+})
+
+test('a probe 404 (wrong or missing secret) is explained as a secret problem, not a WAF block', async () => {
+  const r = byId(await runChecks(config, deps({ ...allOk, '/api/_probe': { status: 404, text: '' } })), 'storage')
+  assert.equal(r.blocked, true)
+  assert.equal(r.reason, 'probe-secret-rejected')
+})
+
 test('DNS failure marks every http component ok:false with cause dns and skips fetching', async () => {
   const d = deps(allOk, { resolveDns: async () => { throw new Error('ENOTFOUND') } })
   const results = await runChecks(config, d)
