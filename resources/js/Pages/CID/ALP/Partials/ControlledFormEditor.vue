@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import AppButton from '@/Components/AppButton.vue'
 import AppIconButton from '@/Components/AppIconButton.vue'
+import AppSelect from '@/Components/AppSelect.vue'
 import AppTextarea from '@/Components/AppTextarea.vue'
 import AlpRichField from './AlpRichField.vue'
 import { plainLength } from '@/Utils/alpRichText'
@@ -113,7 +114,8 @@ const removeArrayItem = (key, items, index) => update(key, items.filter((_, item
         <div v-for="(item, index) in value" :key="index" class="flex gap-2 rounded-xl bg-slate-50/80 p-3 ring-1 ring-slate-200/70">
           <div v-if="item && typeof item === 'object'" class="grid min-w-0 flex-1 gap-3 sm:grid-cols-2">
             <template v-for="(_, field) in item" :key="field">
-              <div v-if="isRich(key)">
+              <template v-if="field === 'level'" />
+              <div v-else-if="isRich(key)">
                 <p class="mb-1 text-xs font-medium text-slate-600">{{ title(field) }}</p>
                 <AlpRichField compact :model-value="item[field]" :disabled="disabled" @update:model-value="updateArrayItem(key, index, { ...item, [field]: $event })" />
               </div>
@@ -126,6 +128,18 @@ const removeArrayItem = (key, items, index) => update(key, items.filter((_, item
                 @update:model-value="updateArrayItem(key, index, { ...item, [field]: $event })"
               />
             </template>
+            <!-- Each identified risk carries its own Low/Medium/High level (rows saved before this existed have no level key yet). -->
+            <AppSelect
+              v-if="key === 'mitigations'"
+              :model-value="item.level || ''"
+              :disabled="disabled"
+              label="Risk level"
+              @update:model-value="updateArrayItem(key, index, { ...item, level: $event })"
+            >
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high">High</option>
+            </AppSelect>
           </div>
           <AppTextarea
             v-else

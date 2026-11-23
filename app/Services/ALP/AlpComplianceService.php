@@ -75,7 +75,7 @@ class AlpComplianceService
             'a5_schedule', 'a5_meeting_process', 'a5_absenteeism',
             'a6_amendments',
         ],
-        'risk_plan' => ['nature_and_purpose', 'emergency_procedure', 'mitigations'],
+        'risk_plan' => ['nature_and_purpose', 'emergency_procedure', 'mitigations', 'participants_with_medical_needs', 'venue_details', 'incident_person_responsible', 'incident_submit_to'],
     ];
 
     /**
@@ -105,6 +105,9 @@ class AlpComplianceService
             'closing' => ['label' => 'Closing statement', 'hint' => "Express appreciation for the prospected adviser's consideration; mention willingness to discuss the matter for further clarification (if necessary); formal closing line/s."],
         ],
     ];
+
+    /** Allowed per-row risk levels in the Risk Assessment's "Identified risk/s" table (DSA-32). */
+    public const RISK_ROW_LEVELS = ['low', 'medium', 'high'];
 
     /** Fields rendered as a fixed set of radio options instead of free text. */
     public const RADIO_FIELDS = [
@@ -136,7 +139,7 @@ class AlpComplianceService
                 'nature_and_purpose' => '',
                 'hazards' => [], 'other_hazard' => '',
                 'risk_level' => 'low',
-                'mitigations' => [['risk' => '', 'mitigation' => '']],
+                'mitigations' => [['risk' => '', 'mitigation' => '', 'level' => '']],
                 'participants_with_medical_needs' => '',
                 'emergency_contact' => '', 'emergency_mobile' => '', 'school_clinic_nurse' => '', 'clinic_contact_information' => '',
                 'emergency_procedure' => '',
