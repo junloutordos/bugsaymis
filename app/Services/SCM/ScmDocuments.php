@@ -27,7 +27,7 @@ final class ScmDocuments
         'smct_gwa_summary' => 'SMCT / GWA Below Standard',
         'anecdotal_report' => 'Anecdotal Report',
         'academic_behavior_summary' => 'Academic & Behavioral Problems',
-        'character_rating' => 'Character Rating',
+        'character_rating' => 'Consolidated Character Rating Report',
         'academic_performance_form' => 'Academic Performance Form',
     ];
 

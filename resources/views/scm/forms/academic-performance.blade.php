@@ -91,7 +91,8 @@
     </tr>
   </table>
   @if (! empty($sigFooter))
-    <div style="margin-top:2mm; font-size:6.5pt; color:#52657a;">Digitally signed — verify at {{ $sigFooter['url'] }}</div>
+    <div style="margin-top:3mm;">@include('scm._qr')</div>
+    <div style="clear:both; margin-top:1mm; font-size:6.5pt; color:#52657a;">Digitally signed — verify at {{ $sigFooter['url'] }}</div>
   @endif
 @endforeach
 </body>

@@ -7,16 +7,7 @@
     @if (! empty($blocks['prepared']['name']))
       <tr class="sigs-gap"><td colspan="6">&nbsp;</td></tr>
       <tr><td colspan="6" class="sigs-lbl">Prepared by</td></tr>
-      <tr>@include('scm._signature_slot', ['p' => $blocks['prepared'], 'span' => 3])
-        <td colspan="3" style="vertical-align:bottom; text-align:right; padding-right:8mm;">
-          @if (! empty($sigFooter))
-            {{-- The verification QR sits in the free half of this row, so it never costs the page extra height. --}}
-            <table align="right" style="border-collapse:collapse;"><tr>
-              <td style="border:none; padding:0 2mm 0 0; vertical-align:middle; text-align:right;"><div style="font-size:7pt; font-weight:bold; color:#0b2545;">Digitally signed document</div><div style="font-size:6pt; color:#52657a;">{{ $sigFooter['count'] }} signature{{ $sigFooter['count'] === 1 ? '' : 's' }} · scan to verify</div></td>
-              <td style="border:none; padding:0; vertical-align:middle;"><img src="data:image/svg+xml;base64,{{ $sigFooter['qr'] }}" style="width:14mm; height:14mm;" alt="Verification QR"></td>
-            </tr></table>
-          @endif
-        </td></tr>
+      <tr>@include('scm._signature_slot', ['p' => $blocks['prepared'], 'span' => 3])<td colspan="3">&nbsp;</td></tr>
     @endif
     @if (! empty($blocks['teachers']))
       <tr class="sigs-gap"><td colspan="6">&nbsp;</td></tr>
@@ -49,6 +40,11 @@
         @php($n = min(count($row), 3))
         <tr>@foreach (array_slice($row, 0, 3) as $p)@include('scm._signature_slot', ['p' => $p, 'span' => intdiv(6, $n)])@endforeach</tr>
       @endforeach
+    @endif
+    @if (! empty($sigFooter))
+      {{-- Below every signatory block, so it never sits between signatures. --}}
+      <tr class="sigs-gap"><td colspan="6">&nbsp;</td></tr>
+      <tr><td colspan="6" style="text-align:right; padding-right:8mm;">@include('scm._qr')</td></tr>
     @endif
   </table>
 @endif

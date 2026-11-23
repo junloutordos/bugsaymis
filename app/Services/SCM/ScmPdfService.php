@@ -16,6 +16,10 @@ class ScmPdfService
         'academic_behavior_summary' => [
             ['homeroom_coordinator', 'student_conduct_officer', 'sco_chair'], ['acid_sa', 'acid_aa'], ['ssd_chief', 'cid_chief', 'campus_director'],
         ],
+        // The Student Conduct Officer (by grade level) and the SCO Chairperson sign the consolidated rating too.
+        'character_rating' => [
+            ['homeroom_coordinator', 'student_conduct_officer', 'sco_chair'], ['acid_aa', 'acid_sa'], ['ssd_chief', 'cid_chief'], ['campus_director'],
+        ],
     ];
 
     /**
