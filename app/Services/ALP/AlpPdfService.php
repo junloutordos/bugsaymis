@@ -229,6 +229,12 @@ class AlpPdfService
 
     public function package(AlpProgramCycle $cycle): string
     {
+        return $this->render($this->packageHtml($cycle));
+    }
+
+    /** The accreditation package's HTML (before it becomes a PDF). */
+    public function packageHtml(AlpProgramCycle $cycle): string
+    {
         $cycle->loadMissing($this->cycleRelations());
         $signatories = $this->resolveSignatories($cycle);
         $signatureImages = $this->resolveSignatureImages($cycle);
@@ -251,7 +257,7 @@ class AlpPdfService
                     'signatureImages' => $signatureImages,
                     'signatureDates' => $signatureDates,
                     'formCode' => $this->formCode($document->form_code, $document->version_no, $document->revision_no),
-                ])->renderSections();
+                ] + $this->officerSignatureData($document))->renderSections();
 
                 return [
                     'html' => $rendered['content'] ?? '',
@@ -265,7 +271,7 @@ class AlpPdfService
 
         $sigFooter = $this->sigFooter($cycle);
 
-        return $this->render(view('alp.forms._bundle', compact('cycle', 'sections', 'sigFooter'))->render());
+        return view('alp.forms._bundle', compact('cycle', 'sections', 'sigFooter'))->render();
     }
 
     private const REPORT_VIEWS = [
@@ -420,8 +426,9 @@ class AlpPdfService
         $officers = $cycle->officers->sortBy('sort_order');
         $president = $this->officerResolver->officerFor($cycle, 'president');
         $treasurer = $this->officerResolver->officerFor($cycle, 'treasurer');
-        $registrarOfficer = $officers->whereNotNull('certified_at')->sortByDesc('certified_at')->first();
-        $registrar = $registrarOfficer?->certifier ?? $this->campusRegistrar();
+        $registrarOfficer = $this->registrarCertifiedOfficer($officers);
+        // The printed name is always the pinned Campus Registrar, whichever of her accounts (or a stand-in) certified.
+        $registrar = $this->campusRegistrar() ?? $registrarOfficer?->certifier;
 
         $dsaChief = $this->dsaChiefHolder();
         $campusDirector = $this->campusDirector();
@@ -488,11 +495,13 @@ class AlpPdfService
             ->get()
             ->keyBy(fn (DigitalSignature $sig) => $sig->metadata['stage'] ?? null);
 
-        $registrarOfficer = $cycle->officers->whereNotNull('certified_at')->sortByDesc('certified_at')->first();
+        $registrarOfficer = $this->registrarCertifiedOfficer($cycle->officers);
         $registrarSignature = $registrarOfficer
             ? DigitalSignature::where('signable_type', AlpOfficer::class)
                 ->where('signable_id', $registrarOfficer->id)
+                ->where('signer_id', $registrarOfficer->certified_by)
                 ->with('signer:id,electronic_signature')
+                ->orderByDesc('id')
                 ->get()
                 ->first(fn (DigitalSignature $sig) => ($sig->metadata['stage'] ?? null) === 'registrar_certification')
             : null;
@@ -505,7 +514,7 @@ class AlpPdfService
             'coordinator' => $matching($cycleSignatures->get('alp_coordinator'), $cycle->coordinator),
             'dsa_chief' => $matching($cycleSignatures->get('acid_student_affairs'), $this->dsaChiefHolder()),
             'campus_director' => $matching($cycleSignatures->get('campus_director'), $this->campusDirector()),
-            'registrar' => $matching($registrarSignature, $registrarOfficer?->certifier),
+            'registrar' => $registrarSignature?->signer ? $registrarSignature : null,
         ];
     }
 
@@ -517,6 +526,22 @@ class AlpPdfService
             $cycle->id,
             route('document.verify.doc', ['type' => 'alp-cycle', 'id' => $cycle->id]),
         );
+    }
+
+    /**
+     * The officer whose certification counts as the Campus Registrar's own — the latest one certified by the Registrar's
+     * personal or office account (config alp.registrar_signer_emails). A certification by anyone else (e.g. an
+     * Administrator) is never presented as the Registrar's.
+     *
+     * @param  \Illuminate\Support\Collection<int, AlpOfficer>  $officers
+     */
+    private function registrarCertifiedOfficer($officers): ?AlpOfficer
+    {
+        $emails = (array) config('alp.registrar_signer_emails', []);
+        $ids = $emails ? User::whereIn('email', $emails)->pluck('id')->map(fn ($id) => (int) $id)->all() : [];
+
+        return $officers->filter(fn ($o) => $o->certified_at && in_array((int) $o->certified_by, $ids, true))
+            ->sortByDesc('certified_at')->first();
     }
 
     /** The pinned Campus Registrar signatory — several accounts hold the Registrar role, so it is looked up by configured email. */
