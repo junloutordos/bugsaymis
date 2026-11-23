@@ -76,6 +76,7 @@ import {
   BoltIcon,
 } from "@heroicons/vue/24/outline";
 import LighthouseIcon from '@/Components/Icons/LighthouseIcon.vue';
+import ExtracurricularIcon from '@/Components/Icons/ExtracurricularIcon.vue';
 import DynaIcon from '@/Components/Dyna/DynaIcon.vue';
 
 export const menuItems = [
@@ -143,20 +144,6 @@ export const menuItems = [
         href: route("admin.access"),
         icon: ShieldCheckIcon,
         permissions: ["roles.assign"],
-      },
-      {
-        label: "System Settings",
-        routeName: "admin.settings",
-        href: "/admin/settings",
-        icon: Cog6ToothIcon,
-        roles: ["Administrator"],
-      },
-      {
-        label: "Two-step Sign-in",
-        routeName: "admin.mfa-policy.index",
-        href: route("admin.mfa-policy.index"),
-        icon: ShieldCheckIcon,
-        permissions: ["mfa.policy.manage", "users.mfa.reset"],
       },
       {
         label: "Division",
@@ -289,6 +276,20 @@ export const menuItems = [
         href: route("computer-labs.index"),
         icon: ComputerDesktopIcon,
         permissions: ["it.equipment.view", "computer_labs.book", "computer_labs.manage"],
+      },
+      {
+        label: "System Settings",
+        routeName: "admin.settings",
+        href: "/admin/settings",
+        icon: Cog6ToothIcon,
+        roles: ["Administrator"],
+      },
+      {
+        label: "Two-step Sign-in",
+        routeName: "admin.mfa-policy.index",
+        href: route("admin.mfa-policy.index"),
+        icon: ShieldCheckIcon,
+        permissions: ["mfa.policy.manage", "users.mfa.reset"],
       },
       {
         label: "Sentinel",
@@ -1561,7 +1562,7 @@ export const menuItems = [
     label: "Alternative Learning Program",
     routeName: "alp.index",
     href: route("alp.index"),
-    icon: SparklesIcon,
+    icon: ExtracurricularIcon,
     permissions: ["alp.view", "alp.manage", "alp.advise", "alp.coordinate", "alp.registrar-certify", "alp.approve", "alp.reports", "alp.audit"],
   },
 
