@@ -133,8 +133,16 @@ describe('ComponentList', () => {
     expect(t).toContain('99.98%')
   })
 
-  it('shows a dash instead of a percentage when there is no data', () => {
+  it('says "No uptime data yet" instead of the garbled "No data uptime"', () => {
     const noData = [{ ...components[0], uptime90: null }]
-    expect(mount(ComponentList, { props: { components: noData } }).text()).toContain('No data')
+    const t = mount(ComponentList, { props: { components: noData } }).text()
+    expect(t).toContain('No uptime data yet')
+    expect(t).not.toContain('No data uptime')
+  })
+
+  it('shows no percentage at all when there is no data', () => {
+    const empty = days.map(d => ({ ...d, uptime: null, state: 'nodata' }))
+    const noData = [{ ...components[0], uptime30: null, uptime90: null, days: empty }]
+    expect(mount(ComponentList, { props: { components: noData } }).text()).not.toMatch(/\d%/)
   })
 })

@@ -66,7 +66,7 @@ const toggle = (id) => {
             <div class="mt-3.5"><UptimeBar :days="c.days" /></div>
             <div class="mt-2 flex items-center justify-between text-xs tabular-nums text-slate-500 dark:text-slate-400">
               <span>90 days ago</span>
-              <span class="font-medium text-slate-700 dark:text-slate-200">{{ formatPct(c.uptime90) }} uptime</span>
+              <span class="font-medium text-slate-700 dark:text-slate-200">{{ c.uptime90 === null ? 'No uptime data yet' : `${formatPct(c.uptime90)} uptime` }}</span>
               <span>Today</span>
             </div>
 

@@ -94,3 +94,10 @@ test('buildStatusJson uses an explicit generatedAt when given', () => {
   const sj = buildStatusJson([], NOW, { generatedAt: '2026-11-23T03:50:00.000Z' })
   assert.equal(sj.generatedAt, '2026-11-23T03:50:00.000Z')
 })
+
+test('overall is unknown, never operational, when no component could be checked', () => {
+  const comp = (id, status) => ({ id, name: id, group: 'g', status, days: [], latency: [] })
+  assert.equal(buildStatusJson([comp('a', 'probe_blocked'), comp('b', 'probe_blocked')], NOW).overall, 'unknown')
+  assert.equal(buildStatusJson([], NOW).overall, 'unknown')
+  assert.equal(buildStatusJson([comp('a', 'probe_blocked'), comp('b', 'operational')], NOW).overall, 'operational')
+})

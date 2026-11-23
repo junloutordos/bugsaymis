@@ -54,9 +54,11 @@ export function buildStatusJson(components, now, { generatedAt } = {}) {
     .map(c => SEVERITY.indexOf(c.status))
     .filter(i => i >= 0) // probe_blocked is not in SEVERITY, so it is ignored
     .reduce((a, b) => Math.max(a, b), 0)
+  // If nothing could be checked, say so instead of reporting a green "operational".
+  const checkable = components.some(c => c.status !== 'probe_blocked')
   return {
     generatedAt: generatedAt ?? now.toISOString(),
-    overall: SEVERITY[worst],
+    overall: checkable ? SEVERITY[worst] : 'unknown',
     components: components.map(c => ({
       ...c,
       uptime30: summarize(c.days, 30),
