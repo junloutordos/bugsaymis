@@ -44,6 +44,15 @@ class StatusPublisherTest extends TestCase
         return json_decode(Storage::disk('status')->get('incidents.json'), true);
     }
 
+    public function test_the_status_disk_is_really_configured_as_s3_and_storage_link_is_untouched(): void
+    {
+        // Storage::fake() would hide a missing disk, so read the real config.
+        $this->assertSame('s3', config('filesystems.disks.status.driver'));
+        foreach (array_keys(config('filesystems.links')) as $target) {
+            $this->assertNotSame('status', $target);
+        }
+    }
+
     public function test_the_document_matches_the_public_contract_exactly(): void
     {
         $this->incident();

@@ -127,11 +127,6 @@ Route::middleware(['auth'])->prefix('admin/status')->name('admin.status.')->grou
     });
 });
 
-// ── Deep probe for the external status prober (secret header, 404 otherwise) ──
-Route::get('/_probe', \App\Http\Controllers\ProbeController::class)
-    ->middleware('throttle:30,1')
-    ->name('system.probe');
-
 // Office QR survey — read-only view/print, also accessible to CSM Feedback viewers (Evaluation Committee)
 Route::middleware(['auth','permission:roles.assign|csm.view'])->group(function(){
     Route::get('/data-management/offices/{office}/qr-survey/pdf', [App\Http\Controllers\OfficeController::class, 'qrSurveyPdf'])->name('offices.qr-survey.pdf');

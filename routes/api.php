@@ -39,6 +39,10 @@ use Illuminate\Support\Facades\Route;
 | FCM token:     PUT  /api/mobile/fcm-token
 */
 
+// Deep probe for the external status prober (secret header, 404 otherwise). Lives in the stateless api group on
+// purpose: no session, so it keeps answering (with 'fail' values) when the database or Redis is down.
+Route::get('_probe', \App\Http\Controllers\ProbeController::class)->middleware('throttle:30,1')->name('system.probe');
+
 // Static liveness ping for the external status prober (proves the API routing stack answers; reveals nothing).
 Route::get('ping', fn () => response()->json(['status' => 'ok']))->name('api.ping')->middleware('throttle:60,1');
 

@@ -103,6 +103,21 @@ class StatusAdminTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'status.incident_resolved', 'auditable_id' => $incident->id]);
     }
 
+    public function test_posting_another_resolved_update_keeps_the_original_resolution_time(): void
+    {
+        $this->publisherExpectingCalls(3);
+        $manager = $this->userWith(['status.manage']);
+        $this->openIncident($manager);
+        $incident = Incident::firstOrFail();
+
+        $this->actingAs($manager)->post(route('admin.status.incidents.updates.store', $incident), ['status' => 'resolved', 'body' => 'Fixed.']);
+        $first = $incident->fresh()->resolved_at;
+        $this->travel(2)->hours();
+        $this->actingAs($manager)->post(route('admin.status.incidents.updates.store', $incident), ['status' => 'resolved', 'body' => 'Postmortem note.']);
+
+        $this->assertTrue($incident->fresh()->resolved_at->equalTo($first));
+    }
+
     public function test_a_non_resolving_update_changes_status_but_keeps_it_active(): void
     {
         $this->publisherExpectingCalls(2);

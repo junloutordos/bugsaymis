@@ -96,7 +96,8 @@ class StatusAdminController extends Controller
             IncidentUpdate::create(['incident_id' => $incident->id, 'status' => $data['status'], 'body' => $data['body'], 'created_by' => $request->user()->id, 'created_at' => now()]);
             $incident->update([
                 'status' => $data['status'],
-                'resolved_at' => $data['status'] === 'resolved' ? now() : null,
+                // Keep the first resolution time when another "resolved" note is added later.
+                'resolved_at' => $data['status'] === 'resolved' ? ($incident->resolved_at ?? now()) : null,
             ]);
         });
 

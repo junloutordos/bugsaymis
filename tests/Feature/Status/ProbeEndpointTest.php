@@ -14,7 +14,7 @@ class ProbeEndpointTest extends TestCase
 
     private function probe(?string $secret = 's3cret')
     {
-        return $this->withHeaders($secret === null ? [] : ['X-Atlas-Probe' => $secret])->getJson('/_probe');
+        return $this->withHeaders($secret === null ? [] : ['X-Atlas-Probe' => $secret])->getJson('/api/_probe');
     }
 
     protected function setUp(): void
@@ -22,6 +22,13 @@ class ProbeEndpointTest extends TestCase
         parent::setUp();
         config(['services.status_probe.secret' => 's3cret']);
         Storage::fake('s3');
+    }
+
+    public function test_the_probe_is_stateless_so_it_never_opens_a_session(): void
+    {
+        $response = $this->probe()->assertOk();
+        $response->assertCookieMissing(config('session.cookie'));
+        $this->assertSame(0, \DB::table('sessions')->count());
     }
 
     public function test_missing_header_returns_404(): void
