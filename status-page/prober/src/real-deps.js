@@ -7,7 +7,7 @@ export const realDeps = {
   fetch: async (url, opts = {}) => {
     const res = await fetch(url, { ...opts, redirect: 'manual', signal: AbortSignal.timeout(8000) })
     // cf-mitigated: Cloudflare sets it (e.g. "challenge") when its WAF/bot rules intercepted the request.
-    return { status: res.status, text: await res.text(), mitigated: res.headers.get('cf-mitigated') ?? undefined }
+    return { status: res.status, text: await res.text(), mitigated: res.headers.get('cf-mitigated') ?? undefined, ray: res.headers.get('cf-ray') ?? undefined }
   },
   certExpiry: (host) => new Promise((resolve, reject) => {
     const socket = tls.connect({ host, port: 443, servername: host, timeout: 8000 }, () => {

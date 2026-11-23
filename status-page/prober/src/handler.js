@@ -35,7 +35,7 @@ export async function handler() {
     // One log line per component that is not simply healthy, so "why is it blocked/failing" is answerable from
     // CloudWatch. Contains only the id, status codes and reason: never the probe secret or any response body.
     if (r.blocked || r.ok === false) {
-      console.log(JSON.stringify({ id: r.id, blocked: r.blocked ?? false, reason: r.reason, httpStatus: r.httpStatus, cause: r.cause, status: next.status }))
+      console.log(JSON.stringify({ id: r.id, blocked: r.blocked ?? false, reason: r.reason, httpStatus: r.httpStatus, ray: r.ray, cause: r.cause, status: next.status }))
     }
     const ttl = Math.floor(Date.now() / 1000) + TTL_SECONDS
 

@@ -25,8 +25,8 @@ async function fetchProbe(config, deps) {
   try {
     const res = await deps.fetch(`${config.baseUrl}/api/_probe`, { headers: { 'X-Atlas-Probe': config.probeSecret } })
     const blocked = blockReason(res)
-    if (blocked) return { none: `probe-${blocked}` }
-    if (res.status === 404) return { none: 'probe-secret-rejected' }
+    if (blocked) return { none: `probe-${blocked}`, ray: res.ray }
+    if (res.status === 404) return { none: 'probe-secret-rejected', ray: res.ray }
     if (res.status >= 500) return PROBE_ERROR
     if (res.status !== 200) return { none: `probe-http-${res.status}` }
     try { return { data: JSON.parse(res.text) } } catch { return { none: 'probe-bad-json' } }
@@ -38,7 +38,7 @@ async function fetchProbe(config, deps) {
 // Combine the probe verdicts a component depends on into { ok, degraded } or { none: reason } (no data).
 function probeVerdict(probe, keys) {
   if (probe === PROBE_ERROR) return { ok: false }
-  if (!probe || probe.none) return { none: probe?.none ?? 'probe-not-run' }
+  if (!probe || probe.none) return { none: probe?.none ?? 'probe-not-run', ray: probe?.ray }
   const vals = keys.map(k => probe.data[k])
   if (vals.some(v => v === undefined)) return { none: 'probe-missing-key' }
   if (vals.includes('fail')) return { ok: false }
@@ -63,14 +63,14 @@ async function checkOne(c, ctx) {
 
   if (c.kind === 'probe') {
     const v = probeVerdict(probe, c.probeKeys)
-    if (v.none) return { id: c.id, ok: null, blocked: true, reason: v.none, latencyMs: 0, at }
+    if (v.none) return { id: c.id, ok: null, blocked: true, reason: v.none, ray: v.ray, latencyMs: 0, at }
     return { id: c.id, ...v, ...(v.ok ? {} : { cause: 'app' }), latencyMs: 0, at }
   }
 
   try {
     const { value: res, latencyMs } = await timed(() => deps.fetch(`${config.baseUrl}${c.path}`, { headers: { 'X-Atlas-Probe': config.probeSecret } }))
     const blocked = blockReason(res)
-    if (blocked) return { id: c.id, ok: null, blocked: true, reason: blocked, httpStatus: res.status, latencyMs, at }
+    if (blocked) return { id: c.id, ok: null, blocked: true, reason: blocked, httpStatus: res.status, ray: res.ray, latencyMs, at }
 
     let ok = res.status === c.expect
     let degraded = ok && c.tls && certWarn

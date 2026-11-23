@@ -85,6 +85,16 @@ test('a Cloudflare mitigation header marks the request blocked even on a 200, an
   assert.equal(r.reason, 'cf-mitigated:challenge')
 })
 
+test('a blocked result carries the Cloudflare Ray ID so DOST can look the request up', async () => {
+  const r = byId(await runChecks(config, deps({ ...allOk, '/health': { status: 403, text: '', ray: '9a1b2c3d4e5f6071-NRT' } })), 'web')
+  assert.equal(r.ray, '9a1b2c3d4e5f6071-NRT')
+})
+
+test('a blocked /api/_probe carries its Ray ID on the probe components', async () => {
+  const r = byId(await runChecks(config, deps({ ...allOk, '/api/_probe': { status: 403, text: '', ray: 'aaaabbbbccccdddd-SIN' } })), 'storage')
+  assert.equal(r.ray, 'aaaabbbbccccdddd-SIN')
+})
+
 test('a blocked /api/_probe is explained too, on the probe components', async () => {
   const r = byId(await runChecks(config, deps({ ...allOk, '/api/_probe': { status: 403, text: '' } })), 'storage')
   assert.equal(r.blocked, true)
