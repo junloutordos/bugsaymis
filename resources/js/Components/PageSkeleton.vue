@@ -2,9 +2,11 @@
   <div role="status" aria-label="Loading..." class="animate-skeleton relative w-full">
 
     <!-- Branded focal indicator over the skeleton -->
-    <div class="pointer-events-none absolute inset-x-0 top-24 z-10 flex justify-center">
-      <AtlasMarkLoader caption="Wayfinding" />
-    </div>
+    <Teleport to="body">
+      <div class="pointer-events-none fixed inset-0 z-10 flex items-center justify-center">
+        <AtlasMarkLoader caption="Wayfinding" />
+      </div>
+    </Teleport>
 
     <!-- Page header -->
     <div class="mb-6 space-y-2">

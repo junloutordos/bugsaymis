@@ -10,8 +10,11 @@
           </linearGradient>
         </defs>
         <circle cx="50" cy="50" r="46" pathLength="100" class="atlas-loader-outline" />
+        <circle cx="50" cy="50" r="46" pathLength="100" class="atlas-loader-tail" :stroke="`url(#${uid}-spark)`" />
         <circle cx="50" cy="50" r="46" pathLength="100" class="atlas-loader-orbit" :stroke="`url(#${uid}-spark)`" />
       </svg>
+      <!-- Ripple that leaves the mark on each beat -->
+      <span class="atlas-loader-ripple" />
       <!-- Soft glow copy behind the mark, breathing with the heartbeat -->
       <img src="/images/atlas-mark.png?v=2" alt="" class="atlas-loader-glow" />
       <!-- The mark, softly beating -->
@@ -39,6 +42,12 @@ const uid = `atlas-loader-${useId()}`
   flex-direction: column;
   align-items: center;
   gap: 0.875rem;
+  animation: atlas-loader-enter 0.16s ease-out both;
+}
+
+@keyframes atlas-loader-enter {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
 }
 
 .atlas-loader-stage {
@@ -69,8 +78,11 @@ const uid = `atlas-loader-${useId()}`
   object-fit: contain;
 }
 
+/* The mark's square corner and tail pull its visual centre ~4% right of its
+   bounding box; nudge it back so it sits optically centred in the ring. */
 .atlas-loader-glow,
 .atlas-loader-fill {
+  translate: -1.5% 0.4%;
   transform-origin: 50% 50%;
   animation: atlas-loader-beat 1.6s ease-in-out infinite;
 }
@@ -88,6 +100,38 @@ const uid = `atlas-loader-${useId()}`
   stroke-width: 2;
   stroke-linecap: round;
   opacity: 0.25;
+}
+
+.atlas-loader-ripple {
+  position: absolute;
+  inset: 17%;
+  border: 1.5px solid #0088f0;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  animation: atlas-loader-ripple 1.6s ease-out infinite;
+}
+
+@keyframes atlas-loader-ripple {
+  0%, 10% { transform: scale(1); opacity: 0; }
+  12% { transform: scale(1); opacity: 0.45; }
+  60% { transform: scale(1.38); opacity: 0; }
+  100% { transform: scale(1.38); opacity: 0; }
+}
+
+/* Fainter, thinner arc trailing just behind the bright one */
+.atlas-loader-tail {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 24 76;
+  opacity: 0.35;
+  animation: atlas-loader-tail 1.9s linear infinite;
+}
+
+@keyframes atlas-loader-tail {
+  from { stroke-dashoffset: 24; }
+  to { stroke-dashoffset: -76; }
 }
 
 .atlas-loader-orbit {
@@ -118,12 +162,23 @@ const uid = `atlas-loader-${useId()}`
 }
 
 .atlas-loader-caption {
+  position: relative;
   margin: 0;
+  /* cancel the trailing letter-spacing so the text is truly centred */
+  padding-left: 0.14em;
   font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: #64748b;
+}
+
+/* dots hang off the right edge so they never shift the centred text */
+.atlas-loader-dots {
+  position: absolute;
+  left: 100%;
+  top: 0;
+  white-space: nowrap;
 }
 
 .atlas-loader-dots::after {
@@ -145,6 +200,9 @@ const uid = `atlas-loader-${useId()}`
     animation: none;
   }
   .atlas-loader-fill { animation: atlas-loader-breathe 2s ease-in-out infinite; }
-  .atlas-loader-orbit { display: none; }
+  .atlas-loader-orbit,
+  .atlas-loader-tail,
+  .atlas-loader-ripple { display: none; }
+  .atlas-loader { animation: none; }
 }
 </style>
