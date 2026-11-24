@@ -129,7 +129,23 @@ class PDSController extends Controller
             'canEdit'   => $pds->canBeEditedBy(auth()->user()),
             'isOwner'   => auth()->id() === $pds->user_id,
             'isOverdue' => $pds->isOverdue(),
+            'signature' => $this->signatureSummary($pds),
+            'hasPin' => ! empty(auth()->user()->signature_pin),
+            'signatureUri' => auth()->id() === $pds->user_id ? app(DigitalSignatureService::class)->getSignatureDataUri(auth()->user()) : null,
         ]);
+    }
+
+    /** What the sign panel shows: unsigned | valid | changed, with the signing time and the public verify link. */
+    private function signatureSummary(Pds $pds): array
+    {
+        $status = app(PdsSigningService::class)->status($pds);
+        $sig = $status['signature'];
+
+        return [
+            'state' => $status['state'],
+            'signed_at' => $sig?->signed_at?->timezone('Asia/Manila')->format('M j, Y · g:i A'),
+            'verify_url' => $sig ? route('document.verify', $sig->verification_token) : null,
+        ];
     }
 
     /* =====================================================
@@ -471,7 +487,7 @@ private function embedImage(Worksheet $sheet, ?string $imageData, string $coordi
             'htmlUrl' => route('pds.print.html', $pds),
             'pdfUrl' => route('pds.export.pdf', $pds),
             'excelUrl' => route('pds.export', $pds),
-            'backUrl' => route($pds->user_id === auth()->id() ? 'pds.my' : 'pds.show', $pds->user_id === auth()->id() ? [] : $pds),
+            'backUrl' => route('pds.edit', $pds),
         ]);
     }
 

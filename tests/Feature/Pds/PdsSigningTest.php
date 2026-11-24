@@ -140,4 +140,14 @@ class PdsSigningTest extends TestCase
         $this->get(route('document.verify', $token))->assertOk()
             ->assertInertia(fn ($p) => $p->where('signatures.0.valid', false)->where('record.metadata.Status', 'Edited after signing — this signature no longer matches the current document'));
     }
+
+    public function test_edit_page_exposes_the_signature_state_and_pin_flag_to_the_owner(): void
+    {
+        $u = $this->owner();
+        $pds = $this->pds($u);
+        $this->actingAs($u)->get(route('pds.edit', $pds))->assertInertia(fn ($p) => $p->where('signature.state', 'unsigned')->where('hasPin', true));
+
+        $this->sign($u, $pds)->assertOk();
+        $this->actingAs($u)->get(route('pds.edit', $pds))->assertInertia(fn ($p) => $p->where('signature.state', 'valid')->has('signature.verify_url'));
+    }
 }
