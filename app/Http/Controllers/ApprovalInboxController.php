@@ -99,7 +99,18 @@ class ApprovalInboxController extends Controller
 
         $canPrintAllStages = $user->isSuperAdmin();
 
-        return Inertia::render('Approvals/Inbox', compact('tabs', 'totalCount', 'filters', 'hasPin', 'signatureUri', 'canPrintAllStages'));
+        // ?tab=<type> (the sign-in reminder's row links) opens the inbox on that tab, only if it is one of this user's.
+        $initialTab = in_array($request->query('tab'), array_column($tabs, 'type'), true) ? $request->query('tab') : null;
+
+        return Inertia::render('Approvals/Inbox', compact('tabs', 'totalCount', 'filters', 'hasPin', 'signatureUri', 'canPrintAllStages', 'initialTab'));
+    }
+
+    /** POST /inbox/reminder/seen: the sign-in reminder modal is on screen, so it is not shown again today. */
+    public function reminderSeen(Request $request)
+    {
+        app(\App\Services\ApprovalReminderService::class)->markShown($request->user());
+
+        return response()->noContent();
     }
 
     /**

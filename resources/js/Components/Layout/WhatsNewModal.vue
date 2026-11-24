@@ -8,6 +8,8 @@ import { CHANGE_GROUPS } from '@/Constants/changelogGroups'
 import PreviewNotice from '@/Components/Changelog/PreviewNotice.vue'
 import { XMarkIcon } from '@heroicons/vue/24/outline'
 
+const emit = defineEmits(['dismissed'])
+
 const page = usePage()
 const unseen = computed(() => page.props.appVersion?.unseen ?? null)
 
@@ -54,6 +56,7 @@ function onHeroMove(e) {
 
 function dismiss() {
   show.value = false
+  emit('dismissed')
   const id = entry.value?.id
   if (id) {
     axios.post(route('notices.acknowledge', { type: 'app-version', id })).catch(() => {
