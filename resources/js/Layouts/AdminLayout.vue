@@ -20,6 +20,7 @@ import ReportDateRangeModal from '@/Components/Layout/ReportDateRangeModal.vue';
 import SessionExpiredOverlay from '@/Components/Layout/SessionExpiredOverlay.vue';
 import VersionHistoryModal from '@/Components/Layout/VersionHistoryModal.vue';
 import WhatsNewModal from '@/Components/Layout/WhatsNewModal.vue';
+import ApprovalReminderModal from '@/Components/Layout/ApprovalReminderModal.vue';
 import SignatureSetupModal from '@/Components/Layout/SignatureSetupModal.vue';
 import EmployeeIdSetupModal from '@/Components/Layout/EmployeeIdSetupModal.vue';
 import EssentialInfoSetupModal from '@/Components/Layout/EssentialInfoSetupModal.vue';
@@ -467,6 +468,7 @@ const sidebarSearchResultCount = computed(() =>
       />
 
       <WhatsNewModal />
+      <ApprovalReminderModal :blocked="showEmployeeIdSetupModal || showEssentialInfoSetupModal || showSignatureSetupModal || !!page.props.appVersion?.unseen" />
 
       <!-- Main -->
       <div class="flex min-w-0 flex-1 flex-col">
