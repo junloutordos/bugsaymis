@@ -10,7 +10,6 @@ namespace App\Services\Pds;
 final class PdsTemplateMap
 {
     public const TEMPLATE_PATH = 'templates/pds_template2026.xlsx';
-    public const S3_TEMPLATE_KEY = 'templates/pds_template2026.xlsx';
 
     public const SHEETS = [
         'C1', 'C2', 'C3', 'C4', 'C5_L&D cont.', 'C6_Work Exp cont.', 'C7_Family Background cont. ',
@@ -111,7 +110,7 @@ final class PdsTemplateMap
 
     /** Signature box anchor (the empty box between the SIGNATURE and DATE labels) and date value cell, per page. */
     public const SIGN = [
-        'C1' => ['sig' => 'D61', 'date' => 'K61'],
+        'C1' => ['sig' => 'D61', 'date' => 'L61'],
         'C2' => ['sig' => 'D43', 'date' => 'J43'],
         'C3' => ['sig' => 'C47', 'date' => 'I47'],
         'C4' => ['sig' => 'G60', 'date' => 'G64'],
