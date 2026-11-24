@@ -99,6 +99,8 @@ class GoogleAuthController extends Controller
             \App\Services\Impersonation\ImpersonationService::KEY_STUDENT_IMPERSONATOR,
         ]);
         Auth::login($user, true);
+        // A fresh sign-in always gets today's approvals reminder again.
+        app(\App\Services\ApprovalReminderService::class)->forgetToday($user);
         // A fresh Google sign-in must pass the second factor again (or present a trusted-device cookie).
         session()->forget(['mfa_verified_at', 'mfa_fresh_at']);
         $this->securityLog('info', 'Socialite login success', ['email' => $email, 'ip' => $ip, 'role' => $user->role ?? 'staff']);

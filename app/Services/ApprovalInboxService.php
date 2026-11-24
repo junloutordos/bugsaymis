@@ -63,6 +63,49 @@ class ApprovalInboxService
     }
 
     /**
+     * Counts-only digest of what is waiting, for the sign-in reminder modal. Never carries item details.
+     *
+     * @return null|array{total:int,overdue:int,oldest_at:?string,tabs:list<array{type:string,label:string,count:int,overdue:int,oldest_at:?string}>}
+     */
+    public function reminderSummary(): ?array
+    {
+        $tabs = [];
+        $total = 0;
+        $overdue = 0;
+        $oldest = null;
+
+        foreach ($this->getPendingItems() as $tab) {
+            $tabOverdue = 0;
+            $tabOldest = null;
+            foreach ($tab['items'] as $item) {
+                $tabOverdue += ! empty($item['overdue']) ? 1 : 0;
+                try {
+                    $filed = ! empty($item['filed_at']) ? Carbon::parse($item['filed_at']) : null;
+                } catch (\Throwable) {
+                    $filed = null;
+                }
+                if ($filed && (! $tabOldest || $filed->lt($tabOldest))) {
+                    $tabOldest = $filed;
+                }
+            }
+
+            $tabs[] = [
+                'type' => $tab['type'], 'label' => $tab['label'], 'count' => $tab['count'],
+                'overdue' => $tabOverdue, 'oldest_at' => $tabOldest?->toISOString(),
+            ];
+            $total += $tab['count'];
+            $overdue += $tabOverdue;
+            if ($tabOldest && (! $oldest || $tabOldest->lt($oldest))) {
+                $oldest = $tabOldest;
+            }
+        }
+
+        return $total > 0
+            ? ['total' => $total, 'overdue' => $overdue, 'oldest_at' => $oldest?->toISOString(), 'tabs' => $tabs]
+            : null;
+    }
+
+    /**
      * Build the full tabs array with normalised items for each role.
      * Tabs with zero items are excluded.
      */

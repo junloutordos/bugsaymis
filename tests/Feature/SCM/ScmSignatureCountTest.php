@@ -119,13 +119,15 @@ class ScmSignatureCountTest extends TestCase
     {
         $pdf = app(ScmPdfService::class);
         $vm = ['documents' => ['low_grade_report' => ['entries' => [
-            ['teachers' => [['id' => 5], ['id' => 6]]], ['teachers' => [['id' => 5]]],
+            ['student_id' => 1, 'sex' => 'F', 'dormer' => false, 'teachers' => [['id' => 5], ['id' => 6]]],
+            ['student_id' => 2, 'sex' => 'F', 'dormer' => false, 'teachers' => [['id' => 5]]],
         ]]]];
         $blocks = ['prepared' => ['name' => 'A'], 'checked' => [[['role' => 'registrar']]], 'teachers' => []];
 
         $keys = $pdf->pageSignatories($vm, 'low_grade_report', $blocks);
 
-        $this->assertEqualsCanonicalizing(['adviser', 'registrar', ScmSigningService::teacherKey(5), ScmSigningService::teacherKey(6)], $keys);
+        // The adviser and registrar once each, each teacher once, and the Life Coach (non-dormers add no Dorm Manager).
+        $this->assertEqualsCanonicalizing(['adviser', 'registrar', 'life_coach', ScmSigningService::teacherKey(5), ScmSigningService::teacherKey(6)], $keys);
     }
 
     public function test_the_caption_reads_signed_of_total_until_complete(): void

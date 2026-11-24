@@ -44,7 +44,22 @@
       <div class="signame">@if ($adviserShown !== ''){{ $adviserShown }}@else&nbsp;@endif</div>
       <div class="sigrole">Adviser</div>
     </td>
-    @foreach (['Life Coach', 'Dorm Manager'] as $role)<td width="25%"><br><br><br><br><div class="signame">&nbsp;</div><div class="sigrole">{{ $role }}</div></td>@endforeach
+    {{-- Life Coach: the grade level's life coach. Dorm Manager: the manager for this dormer's sex; a non-dormer has none. --}}
+    @php($coachRole = \App\Services\SCM\Documents\LowGradeSigners::LIFE_COACH)
+    @php($dormRole = \App\Services\SCM\Documents\LowGradeSigners::dormRole($e))
+    @foreach ([['Life Coach', $coachRole], ['Dorm Manager', $dormRole]] as [$label, $role])
+      @php($sig = $role ? ($signed[$role] ?? null) : null)
+      @php($who = $role ? ($sig['name'] ?? ($signatories[$role]['name'] ?? '')) : '')
+      <td width="25%">
+        @if ($role)
+          <div style="height:11mm;">@if ($sig)@include('partials.signature.signed-image', ['image' => $sig['image'], 'signedAt' => $sig['signed_at'], 'signed' => true, 'center' => true, 'imgHeight' => '9mm', 'imgWidth' => '26mm', 'boxHeight' => '11mm'])@else&nbsp;@endif</div>
+          <div class="signame">@if ($who !== ''){{ $who }}@else&nbsp;@endif</div>
+        @else
+          <div style="height:11mm;">&nbsp;</div><div class="signame" style="font-weight:normal; font-style:italic;">Not applicable — non-dormer</div>
+        @endif
+        <div class="sigrole">{{ $label }}</div>
+      </td>
+    @endforeach
   </tr></table>
 @empty
   <p class="c" style="margin-top:8mm;">NONE</p>

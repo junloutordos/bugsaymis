@@ -21,7 +21,7 @@
     .tbl-title { font-weight: bold; margin-top: 4.5mm; font-size: 8.5pt; color: #0b2545; border-bottom: 0.4pt solid #93a6bb; padding-bottom: 0.6mm; }
     .notes { font-size: 7pt; color: #52657a; margin-top: 1.5mm; }
     table.sig { width: 100%; margin-top: 7mm; page-break-inside: avoid; }
-    table.sig td { vertical-align: top; padding: 0 3mm 0 0; }
+    table.sig td { vertical-align: bottom; padding: 0 3mm 0 0; }
     .signame { font-weight: bold; font-size: 8pt; color: #0b2545; }
     .sigrole { font-size: 7.5pt; color: #52657a; }
     .siglbl { font-size: 7.5pt; font-weight: bold; color: #1f4e79; text-transform: uppercase; letter-spacing: 0.3pt; }
@@ -50,7 +50,7 @@
   <div class="{{ $o }}">
     @include('scm._header', ['title' => $docs::TITLES[$key]])
     @if (view()->exists('scm.docs.'.$key))
-      @include('scm.docs.'.$key, ['doc' => $vm['documents'][$key], 'signed' => $signed ?? [], 'adviserName' => (string) ($vm['meta']['adviser'] ?? '')])
+      @include('scm.docs.'.$key, ['doc' => $vm['documents'][$key], 'signed' => $signed ?? [], 'adviserName' => (string) ($vm['meta']['adviser'] ?? ''), 'signatories' => collect($vm['signatories'] ?? [])->keyBy('role_key')->all()])
     @else
       @include('scm._tables', ['tables' => $tables[$key]])
     @endif

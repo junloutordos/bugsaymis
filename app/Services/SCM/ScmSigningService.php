@@ -2,6 +2,7 @@
 
 namespace App\Services\SCM;
 
+use App\Services\SCM\Documents\LowGradeSigners;
 use App\Models\DigitalSignature;
 use App\Models\SCM\ScmPacket;
 use App\Models\User;
@@ -103,8 +104,10 @@ class ScmSigningService
         $by = collect($this->resolver->resolve($packet->section_id, $packet->school_year_id))->keyBy('role_key');
         $done = $this->current($packet);
 
+        // The Life Coach and the Dorm Manager(s) sign only when the Report on Low Grade has entries that need them.
+        $roles = [...self::SIGNOFF_ROLES, ...LowGradeSigners::needed($packet->snapshot ?? [])];
         $rows = [];
-        foreach (self::SIGNOFF_ROLES as $role) {
+        foreach ($roles as $role) {
             if (! isset($by[$role])) {
                 continue;
             }
