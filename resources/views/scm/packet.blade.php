@@ -54,7 +54,7 @@
     @else
       @include('scm._tables', ['tables' => $tables[$key]])
     @endif
-    @include('scm._signatures', ['blocks' => $signatures[$key]])
+    @include('scm._signatures', ['blocks' => $signatures[$key], 'sigFooter' => $docFooters[$key] ?? null])
   </div>
 @endforeach
 @php($adj = $vm['adjustments'] ?? [])
