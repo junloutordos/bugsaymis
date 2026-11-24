@@ -21,10 +21,8 @@ Artisan::command('inspire', function () {
 */
 //Schedule::command('db:backup')->everyMinute();
 Schedule::command('mfa:cutover')->everyFiveMinutes()->withoutOverlapping(); // signs out old Dyna tokens once two-step sign-in becomes required
-Schedule::command('db:backup')->dailyAt('06:00'); // 6 AM — early window, survives fresh deploys
-Schedule::command('db:backup')->dailyAt('08:00'); // 8 AM
-Schedule::command('db:backup')->dailyAt('12:00'); // 12 NN
-Schedule::command('db:backup')->dailyAt('17:00'); // 5 PM
+// DB backups (06:00, 08:00, 12:00, 17:00 PHT) are NOT scheduled here: a mysqldump launched from PHP fails silently
+// in prod, so cron runs scripts/db-backup-dump.sh directly (/etc/cron.d/db-backup, see Dockerfile).
 
 // ── HR: auto-generate DTR records for yesterday at 12:05 AM ──────────────
 Schedule::command('hr:dtr:daily')->dailyAt('00:05')->withoutOverlapping();

@@ -11,7 +11,9 @@ use Illuminate\Support\Facades\Log;
 
 class BackupDatabase extends Command
 {
-    protected $signature   = 'db:backup';
+    protected $signature   = 'db:backup
+        {--file= : Upload an already-made .sql.gz (produced by scripts/db-backup-dump.sh) instead of dumping}
+        {--report-failure= : Only raise the failure alert with this message (used by scripts/db-backup-dump.sh)}';
     protected $description = 'Dump the database (gzip) to a temp file and upload it to Google Drive (no local copy retained)';
 
     // How many backups to retain on Google Drive
@@ -19,8 +21,13 @@ class BackupDatabase extends Command
 
     public function handle(DatabaseDumper $dumper, DriveBackupUploader $uploader): int
     {
-        $name   = 'backup_' . now()->format('Y-m-d_H-i-s') . '.sql.gz';
-        $tmpGz  = sys_get_temp_dir() . '/' . $name . '.' . bin2hex(random_bytes(4));
+        if ($failure = $this->option('report-failure')) {
+            return $this->reportFailure((string) $failure);
+        }
+
+        $name    = 'backup_' . now()->format('Y-m-d_H-i-s') . '.sql.gz';
+        $given   = $this->option('file');
+        $tmpGz   = $given ?: sys_get_temp_dir() . '/' . $name . '.' . bin2hex(random_bytes(4));
 
         $credentialsPath = env('GOOGLE_DRIVE_CREDENTIALS');
         $folderId        = env('GOOGLE_DRIVE_FOLDER_ID');
@@ -30,7 +37,9 @@ class BackupDatabase extends Command
                 return $this->reportFailure('Drive credentials or folder are not configured on this host — no offsite backup was made.');
             }
 
-            $result = $dumper->dump($tmpGz, [
+            // In prod the scheduler runs scripts/db-backup-dump.sh (bash), which dumps and then calls us with
+            // --file: a mysqldump launched from PHP exits 1 silently there, so PHP only uploads.
+            $result = $given ? ['ok' => is_file($tmpGz), 'error' => "backup file {$tmpGz} does not exist"] : $dumper->dump($tmpGz, [
                 'host'     => (string) config('database.connections.mysql.host', '127.0.0.1'),
                 'port'     => (string) config('database.connections.mysql.port', '3306'),
                 'user'     => (string) env('DB_BACKUP_USERNAME', config('database.connections.mysql.username')),
@@ -69,7 +78,9 @@ class BackupDatabase extends Command
 
             return self::SUCCESS;
         } finally {
-            @unlink($tmpGz);
+            if (! $given) { // a file handed to us belongs to the caller (the script removes it)
+                @unlink($tmpGz);
+            }
         }
     }
 

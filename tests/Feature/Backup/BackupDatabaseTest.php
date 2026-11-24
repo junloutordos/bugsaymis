@@ -171,4 +171,110 @@ SH);
         BackupAlert::send('Database backup FAILED', 'x');
         $this->addToAssertionCount(1);
     }
+
+    public function test_report_failure_option_only_alerts(): void
+    {
+        Mail::shouldReceive('raw')->once()->withArgs(fn ($body) => str_contains($body, 'mysqldump failed: exit 2'));
+
+        $this->artisan('db:backup', ['--report-failure' => 'mysqldump failed: exit 2: Access denied'])
+            ->expectsOutputToContain('Access denied')
+            ->assertExitCode(1);
+    }
+
+    public function test_file_option_uploads_the_given_file_and_leaves_it_for_the_script(): void
+    {
+        $gz = tempnam(sys_get_temp_dir(), 'given_') . '.gz';
+        file_put_contents($gz, gzencode('-- dump --'));
+        $seen = new \ArrayObject();
+        $this->app->instance(DriveBackupUploader::class, new class($seen) extends DriveBackupUploader {
+            public function __construct(private \ArrayObject $log) {}
+            public function service(string $c): GoogleDrive { return (new \ReflectionClass(GoogleDrive::class))->newInstanceWithoutConstructor(); }
+            public function upload(GoogleDrive $s, string $path, string $name, string $folderId): void
+            {
+                $this->log['path'] = $path;
+                $this->log['content'] = gzdecode(file_get_contents($path));
+            }
+        });
+
+        $this->artisan('db:backup', ['--file' => $gz])->assertExitCode(0);
+
+        $this->assertSame($gz, $seen['path']);
+        $this->assertSame('-- dump --', $seen['content']);
+        $this->assertFileExists($gz, 'the caller owns a --file input; the command must not delete it');
+        @unlink($gz);
+    }
+
+    public function test_file_option_fails_loudly_when_the_file_is_missing(): void
+    {
+        Mail::shouldReceive('raw')->once();
+
+        $this->artisan('db:backup', ['--file' => '/tmp/does-not-exist.gz'])->assertExitCode(1);
+    }
+
+    private function runScript(array $env): array
+    {
+        $script = base_path('scripts/db-backup-dump.sh');
+        $pre = '';
+        foreach ($env as $k => $v) {
+            $pre .= $k . '=' . escapeshellarg($v) . ' ';
+        }
+        exec($pre . 'bash ' . escapeshellarg($script) . ' 2>&1', $out, $rc);
+
+        return [$rc, implode("\n", $out)];
+    }
+
+    private function fakePhp(string $log): string
+    {
+        $php = tempnam(sys_get_temp_dir(), 'fakephp_');
+        file_put_contents($php, "#!/bin/bash\n"
+            . "echo \"ARGS: \$*\" >> " . escapeshellarg($log) . "\n"
+            . "for a in \"\$@\"; do case \"\$a\" in --file=*) f=\"\${a#--file=}\"; echo \"MODE: \$(stat -c %a \"\$f\" 2>/dev/null || stat -f %Lp \"\$f\")\" >> " . escapeshellarg($log) . "; echo \"CONTENT: \$(gzip -dc \"\$f\")\" >> " . escapeshellarg($log) . "; esac; done\n");
+        chmod($php, 0755);
+
+        return $php;
+    }
+
+    public function test_script_dumps_in_bash_then_hands_a_private_valid_gz_to_artisan(): void
+    {
+        $this->fakeMysqldump(<<<'SH'
+CNF="${1#--defaults-extra-file=}"
+grep -qF 'password="p\"a\\ss"' "$CNF" || { echo "bad cnf: $(cat "$CNF")" >&2; exit 9; }
+echo "CREATE TABLE ok;"
+SH);
+        $log = tempnam(sys_get_temp_dir(), 'phplog_');
+        $php = $this->fakePhp($log);
+
+        [$rc, $out] = $this->runScript([
+            'BACKUP_MYSQLDUMP_BIN' => $this->stub, 'BACKUP_PHP_BIN' => $php, 'BACKUP_ARTISAN' => 'artisan',
+            'DB_HOST' => 'h', 'DB_PORT' => '3306', 'DB_USERNAME' => 'u', 'DB_PASSWORD' => 'p"a\\ss', 'DB_DATABASE' => 'd',
+        ]);
+
+        $seen = file_get_contents($log);
+        $this->assertSame(0, $rc, $out . $seen);
+        $this->assertStringContainsString('db:backup --file=/tmp/backup_dump_', $seen);
+        $this->assertStringContainsString('MODE: 600', $seen);
+        $this->assertStringContainsString('CONTENT: CREATE TABLE ok;', $seen);
+        $this->assertEmpty(glob(sys_get_temp_dir() . '/backup_dump_*'), 'script must clean up its temp files');
+        @unlink($log); @unlink($php);
+    }
+
+    public function test_script_reports_the_real_mysqldump_error_to_artisan_and_exits_nonzero(): void
+    {
+        $this->fakeMysqldump("echo 'mysqldump: Got error: 1045: Access denied' >&2\nexit 2\n");
+        $log = tempnam(sys_get_temp_dir(), 'phplog_');
+        $php = $this->fakePhp($log);
+
+        [$rc, $out] = $this->runScript([
+            'BACKUP_MYSQLDUMP_BIN' => $this->stub, 'BACKUP_PHP_BIN' => $php, 'BACKUP_ARTISAN' => 'artisan',
+            'DB_HOST' => 'h', 'DB_USERNAME' => 'u', 'DB_PASSWORD' => 'x', 'DB_DATABASE' => 'd',
+        ]);
+
+        $seen = file_get_contents($log);
+        $this->assertNotSame(0, $rc);
+        $this->assertStringContainsString('--report-failure=mysqldump failed: exit 2:', $seen);
+        $this->assertStringContainsString('Access denied', $seen);
+        $this->assertStringNotContainsString('--file=', $seen);
+        $this->assertEmpty(glob(sys_get_temp_dir() . '/backup_dump_*'));
+        @unlink($log); @unlink($php);
+    }
 }
