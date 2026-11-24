@@ -18,6 +18,7 @@ final class PdsForm
      * @param  list<string>  $usedSheets
      * @param  array|null  $signature  see PdsSigningService::signaturePayload()
      * @param  array<string,array>  $overflow  table key => rows beyond the main sheet's capacity
+     * @param  array<string,array<string,bool>>  $checks  sheet => linked cell => ticked (the template's native checkboxes)
      */
     public function __construct(
         public readonly array $fields,
@@ -28,5 +29,6 @@ final class PdsForm
         public readonly array $usedSheets,
         public readonly ?array $signature = null,
         public readonly array $overflow = [],
+        public readonly array $checks = [],
     ) {}
 }

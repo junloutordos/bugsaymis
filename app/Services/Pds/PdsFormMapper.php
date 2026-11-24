@@ -62,9 +62,9 @@ final class PdsFormMapper
             }
         }
 
-        [$cells, $used] = $this->cells($fields, $info, $tables, $questions, $declaration, $signature);
+        [$cells, $used, $checks] = $this->cells($fields, $info, $tables, $questions, $declaration, $signature);
 
-        return new PdsForm($fields, $tables, $questions, $declaration, $cells, $used, $signature, $overflow);
+        return new PdsForm($fields, $tables, $questions, $declaration, $cells, $used, $signature, $overflow, $checks);
     }
 
     // ------------------------------------------------------------------ cells
@@ -72,12 +72,15 @@ final class PdsFormMapper
     private function cells(array $fields, $info, array $t, array $questions, array $decl, ?array $sig): array
     {
         $c = [];
+        $chk = [];
         $put = function (string $sheet, string $cell, $v) use (&$c) {
             if ($v !== null && $v !== '') {
                 $c[$sheet][$cell] = (string) $v;
             }
         };
-        $box = fn (bool $on, string $label) => ($on ? '☑ ' : '☐ ').$label;
+        $tick = function (string $sheet, string $cell, bool $on) use (&$chk) {
+            $chk[$sheet][$cell] = $on;
+        };
 
         foreach (M::C1_FIELDS as $key => $cell) {
             $put('C1', $cell, $fields[$key] ?? '');
@@ -85,20 +88,20 @@ final class PdsFormMapper
 
         $sex = (string) ($info?->sex_at_birth ?? '');
         foreach (M::SEX as $label => $cell) {
-            $put('C1', $cell, $box($sex === $label, $label));
+            $tick('C1', $cell, $sex === $label);
         }
         $civil = (string) ($info?->civil_status ?? '');
         foreach (M::CIVIL as $label => $cell) {
-            $put('C1', $cell, $box($civil === $label, $label === 'Others' ? 'Other/s:' : $label));
+            $tick('C1', $cell, $civil === $label);
         }
 
         $fil = $this->yes($info?->citizenship_filipino);
         $dual = $this->yes($info?->citizenship_dual);
         $dualType = strtolower((string) ($info?->citizenship_dual_type ?? ''));
-        $put('C1', M::CITIZEN_FILIPINO, $box($fil, 'Filipino'));
-        $put('C1', M::CITIZEN_DUAL, $box($dual, 'Dual Citizenship'));
-        $put('C1', M::CITIZEN_BY_BIRTH, $box($dual && $dualType === 'by birth', 'by birth'));
-        $put('C1', M::CITIZEN_BY_NATURALIZATION, $box($dual && $dualType === 'by naturalization', 'by naturalization'));
+        $tick('C1', M::CITIZEN_FILIPINO, $fil);
+        $tick('C1', M::CITIZEN_DUAL, $dual);
+        $tick('C1', M::CITIZEN_BY_BIRTH, $dual && $dualType === 'by birth');
+        $tick('C1', M::CITIZEN_BY_NATURALIZATION, $dual && $dualType === 'by naturalization');
         if ($dual) {
             $put('C1', M::CITIZEN_COUNTRY, (string) $info?->citizenship_dual_country);
         }
@@ -153,8 +156,8 @@ final class PdsFormMapper
         // questions
         foreach (M::QUESTIONS as $field => $q) {
             $a = $questions[$field];
-            $put('C4', $q['yes'], $box($a['answer'] === true, 'YES'));
-            $put('C4', $q['no'], $box($a['answer'] === false, 'NO'));
+            $tick('C4', $q['yes'], $a['answer'] === true);
+            $tick('C4', $q['no'], $a['answer'] === false);
             if ($a['answer'] === true) {
                 $d = $q['details'];
                 $text = (string) $a['details'];
@@ -186,7 +189,7 @@ final class PdsFormMapper
             }
         }
 
-        return [$c, $used];
+        return [$c, $used, $chk];
     }
 
     private function table(callable $put, string $sheet, int $firstRow, array $cols, array $rows, array $keys): void

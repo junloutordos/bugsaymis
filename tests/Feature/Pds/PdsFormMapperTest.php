@@ -35,13 +35,22 @@ class PdsFormMapperTest extends TestCase
 
     public function test_civil_status_and_sex_tick_exactly_one_box_each(): void
     {
-        $c1 = $this->map($this->pds())->cells['C1'];
-        $this->assertSame('☑ Single', $c1['D17']);
-        foreach (['E17' => '☐ Married', 'D18' => '☐ Widowed', 'E19' => '☐ Separated', 'D20' => '☐ Other/s:'] as $cell => $text) {
-            $this->assertSame($text, $c1[$cell]);
+        $checks = $this->map($this->pds())->checks['C1'];
+        $this->assertTrue($checks['D17']);
+        foreach (['E17', 'D18', 'E19', 'D20', 'E16'] as $cell) {
+            $this->assertFalse($checks[$cell], $cell);
         }
-        $this->assertSame('☑ Male', $c1['D16']);
-        $this->assertSame('☐ Female', $c1['E16']);
+        $this->assertTrue($checks['D16']);
+    }
+
+    public function test_dual_citizenship_ticks_dual_and_the_birth_box_and_carries_the_country(): void
+    {
+        $form = $this->map($this->pds(['citizenship_filipino' => 'No', 'citizenship_dual' => 'Yes', 'citizenship_dual_type' => 'By Birth', 'citizenship_dual_country' => 'Japan']));
+        $this->assertTrue($form->checks['C1']['K13']);
+        $this->assertFalse($form->checks['C1']['J13']);
+        $this->assertTrue($form->checks['C1']['L14']);
+        $this->assertFalse($form->checks['C1']['M14']);
+        $this->assertSame('Japan', $form->cells['C1']['J16']);
     }
 
     public function test_present_work_row_prints_PRESENT_and_salary_grade_step(): void
@@ -108,11 +117,13 @@ class PdsFormMapperTest extends TestCase
         $pds = $this->pds();
         $pds->questions()->create(['q34a_third_degree' => 1, 'q34a_details' => 'Cousin of Chief', 'q36_convicted' => 0, 'q36_details' => 'ignored']);
         $c4 = $this->map($pds)->cells['C4'];
-        $this->assertSame('☑ YES', $c4['H3']);
-        $this->assertSame('☐ NO', $c4['J3']);
+        $checks = $this->map($pds)->checks['C4'];
+        $this->assertTrue($checks['H3']);
+        $this->assertFalse($checks['J3']);
         $this->assertSame('Cousin of Chief', $c4['H5']);
-        $this->assertSame('☐ YES', $c4['H23']);
-        $this->assertSame('☑ NO', $c4['J23']);
+        $this->assertFalse($checks['H23']);
+        $this->assertTrue($checks['J23']);
+        $this->assertFalse($checks['H27'] || $checks['J27'], 'unanswered question ticks neither box');
         $this->assertArrayNotHasKey('H24', $c4);
     }
 

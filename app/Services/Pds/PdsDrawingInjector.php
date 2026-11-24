@@ -16,15 +16,20 @@ final class PdsDrawingInjector
     private const EMU = 9525;
     private const NS_REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 
-    public static function inject(string $xlsxPath, array $placements): void
+    /**
+     * @param  array<string,array<string,bool>>  $checks  sheet => linked cell => ticked (patched into the native checkbox controls)
+     * @param  array<string,int>  $dropSel  sheet => selected index of the sheet's dropdown control
+     */
+    public static function inject(string $xlsxPath, array $placements, array $checks = [], array $dropSel = []): void
     {
-        if (! $placements) {
+        if (! $placements && ! $checks && ! $dropSel) {
             return;
         }
         $zip = new ZipArchive();
         $zip->open($xlsxPath);
 
         $sheetFiles = self::sheetFiles($zip);
+        self::patchControls($zip, $sheetFiles, $checks, $dropSel);
         $seq = 0;
         $bySheet = [];
         foreach ($placements as $p) {
@@ -64,6 +69,95 @@ final class PdsDrawingInjector
 
         self::ensureContentTypes($zip);
         $zip->close();
+    }
+
+    /**
+     * PhpSpreadsheet keeps the template's form controls but not their state. A control shows ticked when its ctrlProp says
+     * checked="Checked" (Excel 2010+) and its legacy VML says <x:Checked>1</x:Checked>; the linked cell is written by the exporter.
+     */
+    private static function patchControls(ZipArchive $zip, array $sheetFiles, array $checks, array $dropSel): void
+    {
+        foreach (array_unique([...array_keys($checks), ...array_keys($dropSel)]) as $name) {
+            $sheetPath = $sheetFiles[$name] ?? null;
+            $rels = $sheetPath ? $zip->getFromName(dirname($sheetPath).'/_rels/'.basename($sheetPath).'.rels') : false;
+            if (! $rels) {
+                continue;
+            }
+            preg_match_all('#<Relationship [^>]*>#', $rels, $all);
+            foreach ($all[0] as $tag) {
+                if (! preg_match('#Target="([^"]+)"#', $tag, $t)) {
+                    continue;
+                }
+                $part = self::resolve(dirname($sheetPath), $t[1]);
+                if (str_contains($part, '/ctrlProps/')) {
+                    self::patchCtrlProp($zip, $part, $checks[$name] ?? [], $dropSel[$name] ?? null);
+                } elseif (str_ends_with($part, '.vml')) {
+                    self::patchVml($zip, $part, $checks[$name] ?? [], $dropSel[$name] ?? null);
+                }
+            }
+        }
+    }
+
+    private static function patchCtrlProp(ZipArchive $zip, string $part, array $states, ?int $sel): void
+    {
+        $xml = $zip->getFromName($part);
+        if (! $xml || ! preg_match('#fmlaLink="([A-Z]+\d+)"#', $xml, $m)) {
+            return;
+        }
+        if (str_contains($xml, 'objectType="CheckBox"') && array_key_exists($m[1], $states)) {
+            $xml = preg_replace('# checked="[^"]*"#', '', $xml);
+            if ($states[$m[1]]) {
+                $xml = str_replace('objectType="CheckBox"', 'objectType="CheckBox" checked="Checked"', $xml);
+            }
+            $zip->addFromString($part, $xml);
+        } elseif (str_contains($xml, 'objectType="Drop"') && $sel !== null) {
+            $zip->addFromString($part, preg_replace('# sel="\d+"#', ' sel="'.$sel.'"', $xml));
+        }
+    }
+
+    private static function patchVml(ZipArchive $zip, string $part, array $states, ?int $sel): void
+    {
+        $xml = $zip->getFromName($part);
+        if (! $xml) {
+            return;
+        }
+        $out = preg_replace_callback('#<v:shape\b.*?</v:shape>#s', function ($m) use ($states, $sel) {
+            $shape = $m[0];
+            if (! preg_match('#<x:FmlaLink>([A-Z]+\d+)</x:FmlaLink>#', $shape, $l)) {
+                return $shape;
+            }
+            if (str_contains($shape, 'ObjectType="Checkbox"') && array_key_exists($l[1], $states)) {
+                $shape = preg_replace('#\s*<x:Checked>\d*</x:Checked>#', '', $shape);
+                if ($states[$l[1]]) {
+                    $shape = str_replace($l[0], $l[0].'<x:Checked>1</x:Checked>', $shape);
+                }
+            } elseif (str_contains($shape, 'ObjectType="Drop"') && $sel !== null) {
+                $shape = preg_replace('#<x:Sel>\d+</x:Sel>#', '<x:Sel>'.$sel.'</x:Sel>', $shape);
+            }
+
+            return $shape;
+        }, $xml);
+        if ($out !== null && $out !== $xml) {
+            $zip->addFromString($part, $out);
+        }
+    }
+
+    /** Resolve a relationship target ("../ctrlProps/ctrlProp1.xml") against the part's directory. */
+    private static function resolve(string $dir, string $target): string
+    {
+        if (str_starts_with($target, '/')) {
+            return ltrim($target, '/');
+        }
+        $parts = explode('/', $dir);
+        foreach (explode('/', $target) as $seg) {
+            if ($seg === '..') {
+                array_pop($parts);
+            } elseif ($seg !== '.' && $seg !== '') {
+                $parts[] = $seg;
+            }
+        }
+
+        return implode('/', $parts);
     }
 
     /** @return array<string,string> sheet name => part path (xl/worksheets/sheetN.xml) */

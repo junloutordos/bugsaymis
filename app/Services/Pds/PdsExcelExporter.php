@@ -23,10 +23,26 @@ final class PdsExcelExporter
     {
         $book = IOFactory::load(base_path(M::TEMPLATE_PATH));
 
+        $dropSel = [];
         foreach ($form->cells as $sheetName => $cells) {
             $sheet = $book->getSheetByName($sheetName);
             foreach ($cells as $cell => $value) {
+                if ($sheetName === 'C1' && $cell === M::CITIZEN_COUNTRY) {
+                    continue; // linked to a dropdown control — handled below
+                }
                 $sheet->setCellValueExplicit($cell, $value, DataType::TYPE_STRING);
+            }
+        }
+        foreach ($form->checks as $sheetName => $cells) {
+            foreach ($cells as $cell => $on) {
+                $book->getSheetByName($sheetName)->setCellValueExplicit($cell, $on, DataType::TYPE_BOOL);
+            }
+        }
+        if (! empty($form->cells['C1'][M::CITIZEN_COUNTRY])) {
+            $index = $this->countryIndex($book->getSheetByName('C1'), $form->cells['C1'][M::CITIZEN_COUNTRY]);
+            if ($index) {
+                $book->getSheetByName('C1')->setCellValueExplicit(M::CITIZEN_COUNTRY, $index, DataType::TYPE_NUMERIC);
+                $dropSel['C1'] = $index;
             }
         }
 
@@ -47,10 +63,23 @@ final class PdsExcelExporter
         $path = tempnam(sys_get_temp_dir(), 'pds_xlsx_').'.xlsx';
         IOFactory::createWriter($book, 'Xlsx')->save($path);
         $book->disconnectWorksheets();
-        PdsDrawingInjector::inject($path, $this->placements);
+        PdsDrawingInjector::inject($path, $this->placements, $form->checks, $dropSel);
         $this->placements = [];
 
         return $path;
+    }
+
+    /** 1-based position of $country in the template's dropdown list (C1!Q11:Q217), 0 when it is not listed. */
+    private function countryIndex(Worksheet $sheet, string $country): int
+    {
+        $want = mb_strtolower(trim($country));
+        for ($row = 11; $row <= 217; $row++) {
+            if (mb_strtolower(trim((string) $sheet->getCell("Q$row")->getValue())) === $want) {
+                return $row - 10;
+            }
+        }
+
+        return 0;
     }
 
     private function stampSignature(Spreadsheet $book, array $sig): void

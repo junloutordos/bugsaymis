@@ -59,7 +59,8 @@ class PdsExcelExportTest extends TestCase
                 $this->assertSame($value, (string) $book->getSheetByName($sheet)->getCell($cell)->getValue(), "$sheet!$cell");
             }
         }
-        $this->assertSame('☑ Married', $book->getSheetByName('C1')->getCell('E17')->getValue());
+        $this->assertTrue($book->getSheetByName('C1')->getCell('E17')->getValue());
+        $this->assertFalse($book->getSheetByName('C1')->getCell('D17')->getValue());
         $this->assertSame('PRESENT', $book->getSheetByName('C2')->getCell('C18')->getValue());
     }
 
@@ -146,6 +147,60 @@ class PdsExcelExportTest extends TestCase
         $this->assertMatchesRegularExpression('#Extension="png"#i', $zip->getFromName('[Content_Types].xml'));
         $zip->close();
         @unlink($path);
+    }
+
+    /** @return array<string,string> part name => contents for every ctrlProp / vml part of an export */
+    private function controlParts(Pds $pds): array
+    {
+        $path = app(PdsExcelExporter::class)->build(app(PdsFormMapper::class)->map($pds));
+        $zip = new \ZipArchive();
+        $zip->open($path);
+        $out = [];
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $n = $zip->getNameIndex($i);
+            if (preg_match('#^xl/(ctrlProps/.*\.xml|drawings/vmlDrawing\d+\.vml)$#', $n)) {
+                $out[$n] = $zip->getFromIndex($i);
+            }
+        }
+        $zip->close();
+        @unlink($path);
+
+        return $out;
+    }
+
+    public function test_native_checkbox_controls_carry_the_ticked_state(): void
+    {
+        $parts = $this->controlParts($this->pds()); // Male, Married, Filipino, Q34a=Yes are ticked
+        $ctrl = array_filter($parts, fn ($v, $k) => str_contains($k, 'ctrlProps/'), ARRAY_FILTER_USE_BOTH);
+        $ticked = array_filter($ctrl, fn ($x) => str_contains($x, 'checked="Checked"'));
+        $links = array_map(fn ($x) => preg_match('/fmlaLink="([A-Z]+\d+)"/', $x, $m) ? $m[1] : '', $ticked);
+        sort($links);
+        $this->assertSame(['D16', 'E17', 'H3', 'J13'], $links);
+
+        $vmlTicks = 0;
+        foreach ($parts as $k => $v) {
+            $vmlTicks += substr_count($v, '<x:Checked>1</x:Checked>');
+        }
+        $this->assertGreaterThanOrEqual(4, $vmlTicks);
+    }
+
+    public function test_dual_citizenship_country_selects_the_dropdown_entry(): void
+    {
+        $pds = $this->pds();
+        $pds->personalInfo()->update(['citizenship_filipino' => 'No', 'citizenship_dual' => 'Yes', 'citizenship_dual_type' => 'By Birth', 'citizenship_dual_country' => 'Japan']);
+        $tpl = IOFactory::load(base_path('templates/pds_template2026.xlsx'))->getSheetByName('C1');
+        $expected = null;
+        for ($r = 11; $r <= 217; $r++) {
+            if ($tpl->getCell("Q$r")->getValue() === 'Japan') {
+                $expected = $r - 10;
+            }
+        }
+        $this->assertNotNull($expected);
+
+        [, $book] = $this->build($pds);
+        $this->assertSame($expected, (int) $book->getSheetByName('C1')->getCell('J16')->getValue());
+        $drop = array_values(array_filter($this->controlParts($pds), fn ($x) => str_contains($x, 'objectType="Drop"')));
+        $this->assertStringContainsString('sel="'.$expected.'"', $drop[0]);
     }
 
     public function test_photo_is_embedded_on_c4(): void
