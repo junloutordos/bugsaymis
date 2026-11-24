@@ -73,6 +73,7 @@ class HandleInertiaRequests extends Middleware
                 'promptSignatureSetup' => false,
                 'promptEmployeeIdSetup' => false,
                 'promptEssentialInfoSetup' => false,
+                'approvalReminder' => null,
             ]);
         }
 
@@ -531,6 +532,21 @@ class HandleInertiaRequests extends Middleware
                     });
                 } catch (\Throwable $e) {
                     return 0;
+                }
+            },
+            // Once-per-Manila-day summary of pending approvals for the sign-in reminder modal. Only on a full GET page
+            // render: never on partial reloads or the inbox itself, so the day's reminder isn't spent unseen.
+            'approvalReminder' => function () use ($request) {
+                try {
+                    $user = $request->user();
+                    if (! $user || ! $request->isMethod('GET') || $request->header('X-Inertia-Partial-Data')
+                        || $request->route()?->getName() === 'approvals.inbox') {
+                        return null;
+                    }
+
+                    return app(\App\Services\ApprovalReminderService::class)->dueFor($user);
+                } catch (\Throwable $e) {
+                    return null;
                 }
             },
             'softwareRequestQueueCount' => function () use ($request) {
