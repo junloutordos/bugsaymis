@@ -173,6 +173,10 @@ class DocumentVerificationController extends Controller
                 : Inertia::render('Verify/Show', ['valid' => false, 'record' => null, 'signerSignatureUri' => null]);
         }
 
+        if ($record->signable_type === \App\Models\Pds::class) {
+            return $this->showPds($record);
+        }
+
         $signerSignatureUri = $this->svc->getSignatureDataUri($record->signer);
 
         // Every signature on the same document (the scanned one included), so one QR
@@ -213,6 +217,45 @@ class DocumentVerificationController extends Controller
                 ],
             ],
             'signerSignatureUri' => $signerSignatureUri,
+        ]);
+    }
+
+    /**
+     * Verification page for a signed PDS: who signed and whether it still matches — never the PDS content (it holds
+     * government IDs and family data), the signer's badge number or signature image.
+     */
+    private function showPds(DigitalSignature $record)
+    {
+        $pds = \App\Models\Pds::find($record->signable_id);
+        $status = $pds ? app(\App\Services\Pds\PdsSigningService::class)->status($pds) : ['state' => 'invalid', 'signature' => null];
+        $isLatest = $status['signature']?->id === $record->id;
+        $current = $isLatest && $status['state'] === 'valid';
+
+        $statusText = match (true) {
+            $current => 'Matches the document the employee signed',
+            $isLatest && $status['state'] === 'changed' => 'Edited after signing — this signature no longer matches the current document',
+            default => 'Superseded — the employee signed a newer version of this PDS',
+        };
+
+        return Inertia::render('Verify/Show', [
+            'valid' => true,
+            'signatures' => [[
+                'stage' => 'Employee',
+                'name' => $record->signer?->name,
+                'position' => $record->signer?->position,
+                'signed_at' => $record->signed_at->toIso8601String(),
+                'image' => null,
+                'valid' => $current,
+                'scanned' => true,
+            ]],
+            'record' => [
+                'document_title' => $record->document_title,
+                'verification_token' => $record->verification_token,
+                'signed_at' => $record->signed_at->toIso8601String(),
+                'metadata' => ['Status' => $statusText],
+                'signer' => ['name' => $record->signer?->name, 'position' => $record->signer?->position, 'badge_id' => null],
+            ],
+            'signerSignatureUri' => null,
         ]);
     }
 

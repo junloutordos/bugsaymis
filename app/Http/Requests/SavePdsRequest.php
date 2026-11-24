@@ -113,6 +113,7 @@ class SavePdsRequest extends FormRequest
             'education.*.highest_level' => ['nullable', 'string', 'max:255'],
             'education.*.year_graduated' => ['nullable', 'string', 'max:255'],
             'education.*.honors' => ['nullable', 'string', 'max:255'],
+            'education.*.to_present' => ['nullable', 'boolean'],
 
             'eligibility' => ['present', 'array', 'max:100'],
             'eligibility.*.eligibility' => ['nullable', 'string', 'max:255'],
@@ -129,12 +130,17 @@ class SavePdsRequest extends FormRequest
             'work_experience.*.government_service' => ['nullable', 'string', 'max:255'],
             'work_experience.*.from_date' => ['nullable', 'date_format:Y-m-d'],
             'work_experience.*.to_date' => ['nullable', 'date_format:Y-m-d'],
+            'work_experience.*.to_present' => ['nullable', 'boolean'],
+            'work_experience.*.monthly_salary' => ['nullable', 'numeric', 'min:0', 'max:9999999999.99'],
+            'work_experience.*.salary_grade' => ['nullable', 'regex:/^\d{1,2}$/'],
+            'work_experience.*.salary_step' => ['nullable', 'regex:/^[1-8]$/'],
 
             'voluntary_work' => ['present', 'array', 'max:100'],
             'voluntary_work.*.organization' => ['nullable', 'required_with:voluntary_work.*.nature_of_work,voluntary_work.*.from_date,voluntary_work.*.to_date,voluntary_work.*.hours', 'string', 'max:255'],
             'voluntary_work.*.nature_of_work' => ['nullable', 'string', 'max:255'],
             'voluntary_work.*.from_date' => ['nullable', 'date_format:Y-m-d'],
             'voluntary_work.*.to_date' => ['nullable', 'date_format:Y-m-d'],
+            'voluntary_work.*.to_present' => ['nullable', 'boolean'],
             'voluntary_work.*.hours' => ['nullable', 'integer', 'min:0'],
 
             'trainings' => ['present', 'array', 'max:1000'],
@@ -204,6 +210,28 @@ class SavePdsRequest extends FormRequest
             'work_experience_sheets.*.summary_of_duties.*' => ['nullable', 'string', 'max:10000'],
             'work_experience_sheets.*.sort_order' => ['nullable', 'integer', 'min:0', 'max:255'],
         ];
+    }
+
+    public function withValidator($validator): void
+    {
+        $validator->after(function ($v) {
+            // CS Form 212 (2026): a row ends either on a date or "Present" — and only the latest row can still be running.
+            foreach (['work_experience' => 'to_date', 'voluntary_work' => 'to_date', 'education' => 'to'] as $section => $toField) {
+                $seen = false;
+                foreach ((array) $this->input($section, []) as $i => $row) {
+                    if (! is_array($row) || ! filter_var($row['to_present'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+                        continue;
+                    }
+                    if (filled($row[$toField] ?? null)) {
+                        $v->errors()->add("$section.$i.$toField", 'Remove the end date or untick Present.');
+                    }
+                    if ($seen) {
+                        $v->errors()->add("$section.$i.to_present", 'Only one row in this section can be marked Present.');
+                    }
+                    $seen = true;
+                }
+            }
+        });
     }
 
     public function attributes(): array

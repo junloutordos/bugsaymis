@@ -8,6 +8,7 @@ class Pds extends Model
 {
     protected $fillable = [
         'user_id', // or employee_id if applicable
+        'form_version',
         'submitted_at',
         'annual_reminder_sent_at',
     ];
@@ -49,5 +50,6 @@ class Pds extends Model
     public function questions() { return $this->hasOne(PDSQuestions::class); }
     public function references() { return $this->hasMany(PDSReference::class); }
     public function otherInfo() { return $this->hasOne(PDSOtherInfo::class); }
+    public function signatures() { return $this->morphMany(DigitalSignature::class, 'signable'); }
     public function workExperienceSheets() { return $this->hasMany(PDSWorkExperienceSheet::class)->orderBy('sort_order'); }
 }

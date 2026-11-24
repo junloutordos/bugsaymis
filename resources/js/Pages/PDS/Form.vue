@@ -17,6 +17,7 @@ import AddressPicker from '@/Components/AddressPicker.vue'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
 import AppButton from '@/Components/AppButton.vue'
 import AppCard from '@/Components/AppCard.vue'
+import DigitalSignaturePin from '@/Components/DigitalSignaturePin.vue'
 
 const passportPhotoUploading = ref(false)
 const passportPhotoError = ref(null)
@@ -46,6 +47,9 @@ const props = defineProps({
   canEdit: { type: Boolean, default: true },
   isOwner: { type: Boolean, default: true },
   isOverdue: { type: Boolean, default: false },
+  signature: { type: Object, default: () => ({ state: 'unsigned' }) },
+  hasPin: { type: Boolean, default: false },
+  signatureUri: { type: String, default: null },
 })
 const { isSubmitting: isUploading, submit: submitUpload } = useSubmit()
 
@@ -96,6 +100,32 @@ const formatErrorField = (key) => {
 
 // 🔹 Edit mode
 const editMode = ref(!props.pds)
+
+// Present tick (CS Form 212, 2026): a row ends on a date or on "Present", never both.
+const setPresent = (row, toField, on) => {
+  row.to_present = on
+  if (on) row[toField] = ''
+}
+
+// Digital signature (owner only; sealed over the saved PDS, so unsaved edits must be saved first)
+const showSignPin = ref(false)
+const signing = ref(false)
+const signError = ref('')
+const canSign = computed(() => !!props.pds && props.isOwner && props.canEdit && !editMode.value)
+async function signPds(pin) {
+  signing.value = true
+  signError.value = ''
+  try {
+    await axios.post(route('pds.sign', props.pds.id), { pin }, { headers: { Accept: 'application/json' } })
+    showSignPin.value = false
+    router.reload({ only: ['signature'] })
+    Swal.fire({ icon: 'success', title: 'Your PDS is signed', timer: 1800, showConfirmButton: false })
+  } catch (e) {
+    signError.value = e.response?.data?.errors?.pin?.[0] || e.response?.data?.message || 'Could not sign your PDS.'
+  } finally {
+    signing.value = false
+  }
+}
 
 // Initialize form
 const personalInfoFromDB = props.pds?.personal_info ?? {}
@@ -175,6 +205,7 @@ const form = useForm(
           year_graduated: '',
           degree: '',
           honors: '',
+          to_present: false,
         },
       ],
 
@@ -187,7 +218,7 @@ const form = useForm(
     })),
 
     work_experience: (props.pds?.work_experience ?? [
-      { position: '', agency: '', appointment_status: '', government_service: '', from_date: '', to_date: '' },
+      { position: '', agency: '', appointment_status: '', government_service: '', from_date: '', to_date: '', to_present: false, monthly_salary: '', salary_grade: '', salary_step: '' },
     ]).map((w) => ({
       ...w,
       from_date: normalizeDate(w.from_date),
@@ -195,7 +226,7 @@ const form = useForm(
     })),
 
     voluntary_work: (props.pds?.voluntary_work ?? [
-      { organization: '', nature_of_work: '', from_date: '', to_date: '', hours: '' },
+      { organization: '', nature_of_work: '', from_date: '', to_date: '', to_present: false, hours: '' },
     ]).map((v) => ({
       ...v,
       from_date: normalizeDate(v.from_date),
@@ -558,12 +589,49 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
             <DocumentArrowDownIcon class="h-4 w-4" />
             Export PDS XLSX
           </AppButton>
+          <AppButton v-if="props.pds && !editMode" as="link" :href="route('pds.print', props.pds.id)" variant="secondary">
+            <PrinterIcon class="h-4 w-4" />
+            Print / PDF
+          </AppButton>
           <AppButton v-if="props.pds && !editMode" as="a" :href="route('pds.wes.pdf', props.pds.id)" target="_blank" variant="success">
             <DocumentArrowDownIcon class="h-4 w-4" />
             Export WES PDF
           </AppButton>
         </template>
       </AppPageHeader>
+
+      <div v-if="props.pds && isOwner" class="mb-4 rounded-lg border bg-white px-4 py-3 text-sm flex flex-wrap items-center gap-3"
+           :class="signature.state === 'valid' ? 'border-success-200' : signature.state === 'changed' ? 'border-warning-200' : 'border-slate-200'">
+        <div class="flex-1 min-w-[16rem]">
+          <p class="font-semibold text-slate-800">
+            <span v-if="signature.state === 'valid'">Digitally signed</span>
+            <span v-else-if="signature.state === 'changed'">Changed since you signed</span>
+            <span v-else>Not signed yet</span>
+          </p>
+          <p class="text-slate-500 text-xs mt-0.5">
+            <template v-if="signature.state === 'valid'">Signed {{ signature.signed_at }}. Every printed page carries your signature and a verification QR.</template>
+            <template v-else-if="signature.state === 'changed'">Your last signature ({{ signature.signed_at }}) no longer matches this PDS, so it will not print. Sign again to restore it.</template>
+            <template v-else>Sign your PDS to stamp your e-signature and a verification QR on every page of the printed form.</template>
+          </p>
+        </div>
+        <a v-if="signature.verify_url && signature.state === 'valid'" :href="signature.verify_url" target="_blank" class="text-xs font-medium text-indigo-600 hover:underline">Open verification page</a>
+        <AppButton v-if="canSign" variant="primary" @click="signError = ''; showSignPin = true">
+          {{ signature.state === 'valid' ? 'Sign again' : 'Sign PDS' }}
+        </AppButton>
+        <p v-else-if="props.pds && editMode" class="text-xs text-slate-400">Save your changes to sign.</p>
+      </div>
+
+      <DigitalSignaturePin
+        v-if="showSignPin"
+        :show="showSignPin"
+        :has-pin="hasPin"
+        :signature-uri="signatureUri"
+        :loading="signing"
+        :server-error="signError"
+        confirm-label="Sign PDS"
+        @confirm="signPds"
+        @cancel="showSignPin = false"
+      />
 
       <div v-if="props.pds && !canEdit" class="mb-4 rounded-lg border border-slate-200 bg-slate-50 text-slate-600 px-4 py-3 text-sm">
         Viewing {{ form.personal_info.first_name || 'this employee' }}'s PDS — read only. HR cannot edit or submit on an employee's behalf.
@@ -953,12 +1021,19 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
             :readonly="!editMode"
             /> 
             
-            <input
-            v-model="edu.to"
-            placeholder="To"
-            class="input"
-            :readonly="!editMode"
-            />
+            <div class="space-y-1">
+              <input
+              v-model="edu.to"
+              placeholder="To"
+              class="input"
+              :readonly="!editMode"
+              :disabled="edu.to_present"
+              />
+              <label class="flex items-center gap-1.5 text-xs text-slate-500">
+                <input type="checkbox" :checked="edu.to_present" :disabled="!editMode" @change="setPresent(edu, 'to', $event.target.checked)" />
+                Present
+              </label>
+            </div>
 
             <input
             v-model="edu.highest_level"
@@ -1000,7 +1075,8 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
             to: '',
             highest_level: '',
             year_graduated: '',
-            honors: ''
+            honors: '',
+            to_present: false
             })"
             class="btn-icon h-10 w-10 mt-2"
         >
@@ -1082,7 +1158,13 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
             <input v-model="work.appointment_status" placeholder="Status" class="input" :readonly="!editMode" />
             <input v-model="work.government_service" placeholder="Govt Service?" class="input" :readonly="!editMode" />
             <input type="date" v-model="work.from_date" class="input" :readonly="!editMode" />
-            <input type="date" v-model="work.to_date" class="input" :readonly="!editMode" />
+            <div class="space-y-1">
+              <input type="date" v-model="work.to_date" class="input" :readonly="!editMode" :disabled="work.to_present" />
+              <label class="flex items-center gap-1.5 text-xs text-slate-500">
+                <input type="checkbox" :checked="work.to_present" :disabled="!editMode" @change="setPresent(work, 'to_date', $event.target.checked)" />
+                Present
+              </label>
+            </div>
 
             <button
             v-if="editMode"
@@ -1091,11 +1173,23 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
             >
             <TrashIcon class="h-5 w-5 text-white" />
             </button>
+
+            <div class="col-span-full grid grid-cols-3 gap-4 -mt-1 mb-2">
+              <label class="text-xs text-slate-500">Monthly salary (₱)
+                <input v-model="work.monthly_salary" type="number" min="0" step="0.01" placeholder="0.00" class="input mt-0.5" :readonly="!editMode" />
+              </label>
+              <label class="text-xs text-slate-500">Salary / job / pay grade (00)
+                <input v-model="work.salary_grade" maxlength="2" placeholder="e.g. 17" class="input mt-0.5" :readonly="!editMode" />
+              </label>
+              <label class="text-xs text-slate-500">Step increment (1–8)
+                <input v-model="work.salary_step" maxlength="1" placeholder="e.g. 2" class="input mt-0.5" :readonly="!editMode" />
+              </label>
+            </div>
         </div>
 
         <button
             v-if="editMode"
-            @click="addRow('work_experience', { position: '', agency: '', appointment_status: '', government_service: '', from_date: '', to_date: '' })"
+            @click="addRow('work_experience', { position: '', agency: '', appointment_status: '', government_service: '', from_date: '', to_date: '', to_present: false, monthly_salary: '', salary_grade: '', salary_step: '' })"
             class="btn-icon h-10 w-10 mt-2"
         >
             <PlusIcon class="h-5 w-5 text-white" />
@@ -1106,53 +1200,10 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
 
         <!-- ================= TAB 3 ================= -->
         <div v-show="activeTab === 3">
-          <section>
-        <h2 class="font-semibold text-lg mb-4">VI. Voluntary Work</h2>
-
-        <div class="grid grid-cols-[2fr_1fr_1fr_1fr_1fr_auto] gap-4 mb-1 px-1 text-xs font-medium text-slate-500">
-          <span>Organization</span>
-          <span>Position / Nature of Work</span>
-          <span>Date From</span>
-          <span>Date To</span>
-          <span>Hours</span>
-          <span></span>
-        </div>
-
-        <div
-            v-for="(vol, index) in form.voluntary_work"
-            :key="index"
-            class="grid grid-cols-[2fr_1fr_1fr_1fr_1fr_auto] gap-4 mb-2 items-center"
-            :class="{ 'pds-row-error': hasRowError('voluntary_work', index) }"
-        >
-            <input v-model="vol.organization" placeholder="Organization" class="input" :readonly="!editMode" />
-            <input v-model="vol.nature_of_work" placeholder="Position" class="input" :readonly="!editMode" />
-            <input type="date" v-model="vol.from_date" class="input" :readonly="!editMode" />
-            <input type="date" v-model="vol.to_date" class="input" :readonly="!editMode" />
-            <input v-model="vol.hours" placeholder="Hours" class="input" :readonly="!editMode" />
-
-            <button
-            v-if="editMode"
-            @click="removeRow('voluntary_work', index)"
-            class="btn-icon h-10 w-10"
-            >
-            <TrashIcon class="h-5 w-5 text-white" />
-            </button>
-        </div>
-
-        <button
-            v-if="editMode"
-            @click="addRow('voluntary_work', { organization: '', nature_of_work: '', from_date: '', to_date: '', hours: '' })"
-            class="btn-icon h-10 w-10 mt-2"
-        >
-            <PlusIcon class="h-5 w-5 text-white" />
-        </button>
-        </section>
-
-
-        <!-- VIII. Trainings -->
+          <!-- VIII. Trainings -->
         <section>
         <h2 class="font-semibold text-lg mb-4">
-          VII. Learning & Development / Trainings
+          VI. Learning &amp; Development (L&amp;D) Interventions / Training Programs Attended
         </h2>
 
         <!-- CSV Upload & Download (Only in Edit Mode) -->
@@ -1217,6 +1268,57 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
         </div>
       </section>
 
+
+
+
+
+        <section>
+        <h2 class="font-semibold text-lg mb-4">VII. Voluntary Work or Involvement in Civic / Non-Government / People / Voluntary Organization/s</h2>
+
+        <div class="grid grid-cols-[2fr_1fr_1fr_1fr_1fr_auto] gap-4 mb-1 px-1 text-xs font-medium text-slate-500">
+          <span>Organization</span>
+          <span>Position / Nature of Work</span>
+          <span>Date From</span>
+          <span>Date To</span>
+          <span>Hours</span>
+          <span></span>
+        </div>
+
+        <div
+            v-for="(vol, index) in form.voluntary_work"
+            :key="index"
+            class="grid grid-cols-[2fr_1fr_1fr_1fr_1fr_auto] gap-4 mb-2 items-center"
+            :class="{ 'pds-row-error': hasRowError('voluntary_work', index) }"
+        >
+            <input v-model="vol.organization" placeholder="Organization" class="input" :readonly="!editMode" />
+            <input v-model="vol.nature_of_work" placeholder="Position" class="input" :readonly="!editMode" />
+            <input type="date" v-model="vol.from_date" class="input" :readonly="!editMode" />
+            <div class="space-y-1">
+              <input type="date" v-model="vol.to_date" class="input" :readonly="!editMode" :disabled="vol.to_present" />
+              <label class="flex items-center gap-1.5 text-xs text-slate-500">
+                <input type="checkbox" :checked="vol.to_present" :disabled="!editMode" @change="setPresent(vol, 'to_date', $event.target.checked)" />
+                Present
+              </label>
+            </div>
+            <input v-model="vol.hours" placeholder="Hours" class="input" :readonly="!editMode" />
+
+            <button
+            v-if="editMode"
+            @click="removeRow('voluntary_work', index)"
+            class="btn-icon h-10 w-10"
+            >
+            <TrashIcon class="h-5 w-5 text-white" />
+            </button>
+        </div>
+
+        <button
+            v-if="editMode"
+            @click="addRow('voluntary_work', { organization: '', nature_of_work: '', from_date: '', to_date: '', to_present: false, hours: '' })"
+            class="btn-icon h-10 w-10 mt-2"
+        >
+            <PlusIcon class="h-5 w-5 text-white" />
+        </button>
+        </section>
 
 
 

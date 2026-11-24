@@ -34,6 +34,7 @@ class AuditLogPresenter
     /** Plain phrases for action codes that do not read well when auto-humanised. */
     public const PHRASES = [
         'user.suspended' => 'Suspended a user account',
+        'pds.signed' => 'Digitally signed their Personal Data Sheet',
         'system_setting.updated' => 'Changed a system setting',
         'status.incident_opened' => 'Posted a status page incident',
         'status.incident_updated' => 'Updated a status page incident',
