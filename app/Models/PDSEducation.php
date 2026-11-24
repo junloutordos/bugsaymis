@@ -18,6 +18,11 @@ class PDSEducation extends Model
         'highest_level',
         'year_graduated',
         'honors',
+        'to_present',
+    ];
+
+    protected $casts = [
+        'to_present' => 'boolean',
     ];
 
     public function pds()

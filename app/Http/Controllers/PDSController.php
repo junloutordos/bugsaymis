@@ -243,7 +243,8 @@ class PDSController extends Controller
                     }
                     continue;
                 }
-                if ($value !== null && $value !== '') {
+                // `false` (an unticked Present box) is not content — an otherwise blank row must still be dropped.
+                if ($value !== null && $value !== '' && $value !== false) {
                     return true;
                 }
             }

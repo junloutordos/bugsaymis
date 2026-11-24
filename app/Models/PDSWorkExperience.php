@@ -16,6 +16,15 @@ class PDSWorkExperience extends Model
         'agency',
         'appointment_status',
         'government_service',
+        'to_present',
+        'monthly_salary',
+        'salary_grade',
+        'salary_step',
+    ];
+
+    protected $casts = [
+        'to_present' => 'boolean',
+        'monthly_salary' => 'decimal:2',
     ];
 
     public function pds()

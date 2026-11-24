@@ -8,6 +8,7 @@ class Pds extends Model
 {
     protected $fillable = [
         'user_id', // or employee_id if applicable
+        'form_version',
         'submitted_at',
         'annual_reminder_sent_at',
     ];

@@ -15,10 +15,12 @@ class PDSVoluntaryWork extends Model
         'to_date',
         'hours',
         'nature_of_work',
+        'to_present',
     ];
 
     protected $casts = [
         'hours' => 'integer',
+        'to_present' => 'boolean',
     ];
 
     public function pds()
