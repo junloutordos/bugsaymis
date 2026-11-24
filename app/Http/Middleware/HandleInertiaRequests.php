@@ -534,13 +534,15 @@ class HandleInertiaRequests extends Middleware
                     return 0;
                 }
             },
-            // Once-per-Manila-day summary of pending approvals for the sign-in reminder modal. Only on a full GET page
-            // render: never on partial reloads or the inbox itself, so the day's reminder isn't spent unseen.
+            // Summary of pending approvals for the sign-in reminder modal while today's reminder is still unseen. Only
+            // on a full GET render, never on partial reloads, the inbox itself or a "View as" session. Rendering does not
+            // spend the day: the modal posts approvals.reminder.seen once it is on screen.
             'approvalReminder' => function () use ($request) {
                 try {
                     $user = $request->user();
                     if (! $user || ! $request->isMethod('GET') || $request->header('X-Inertia-Partial-Data')
-                        || $request->route()?->getName() === 'approvals.inbox') {
+                        || $request->route()?->getName() === 'approvals.inbox'
+                        || app(\App\Services\Impersonation\ImpersonationService::class)->isActive($request)) {
                         return null;
                     }
 

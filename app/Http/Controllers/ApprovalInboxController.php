@@ -105,6 +105,14 @@ class ApprovalInboxController extends Controller
         return Inertia::render('Approvals/Inbox', compact('tabs', 'totalCount', 'filters', 'hasPin', 'signatureUri', 'canPrintAllStages', 'initialTab'));
     }
 
+    /** POST /inbox/reminder/seen: the sign-in reminder modal is on screen, so it is not shown again today. */
+    public function reminderSeen(Request $request)
+    {
+        app(\App\Services\ApprovalReminderService::class)->markShown($request->user());
+
+        return response()->noContent();
+    }
+
     /**
      * GET /inbox/print[?type=vehicle_requests][&scope=all]
      *

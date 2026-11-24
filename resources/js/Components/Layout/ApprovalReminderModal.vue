@@ -1,6 +1,13 @@
+<script>
+// Module scope on purpose: it survives the layout remounting on every Inertia visit and on Back/Forward, which
+// restores old props (still carrying the reminder). Once shown in this tab it is never reopened.
+let shownThisSession = false
+</script>
+
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { Link, usePage } from '@inertiajs/vue3'
+import axios from 'axios'
 import AppModal from '@/Components/AppModal.vue'
 import AppButton from '@/Components/AppButton.vue'
 import { ageLabel } from '@/Pages/Approvals/inboxFormat.js'
@@ -15,19 +22,28 @@ const MAX_ROWS = 6
 
 const page = usePage()
 
-// Local copy so the modal survives a background prop change while it is open. The server hands this out at
-// most once per Manila day (and again after a fresh sign-in), so there is nothing to acknowledge here.
+// Local copy so the modal survives a background prop change while it is open. The server keeps sending the
+// summary until we tell it the modal was actually seen, so a page that never shows it cannot spend the day.
 const data = ref(null)
 const open = ref(false)
 
 watch(() => page.props.approvalReminder, (value) => {
-  if (value && !data.value) {
+  if (value && !data.value && !shownThisSession) {
     data.value = value
     open.value = true
   }
 }, { immediate: true })
 
 const show = computed(() => open.value && !props.blocked)
+
+watch(show, (visible) => {
+  if (visible && !shownThisSession) {
+    shownThisSession = true
+    axios.post(route('approvals.reminder.seen')).catch(() => {
+      // Worst case it shows again on the next page load.
+    })
+  }
+}, { immediate: true })
 
 const title = computed(() => {
   const n = data.value?.total ?? 0

@@ -83,6 +83,7 @@ const mainEl = ref(null);
 const showVersionModal = ref(false);
 const showProfileModal = ref(false);
 const showSignatureSetupModal = ref(false);
+const whatsNewDismissed = ref(false); // the release-notes modal closed itself (its prop stays set until the next load)
 const showEmployeeIdSetupModal = ref(false);
 const showEssentialInfoSetupModal = ref(false);
 
@@ -467,8 +468,8 @@ const sidebarSearchResultCount = computed(() =>
         @close="showVersionModal = false"
       />
 
-      <WhatsNewModal />
-      <ApprovalReminderModal :blocked="showEmployeeIdSetupModal || showEssentialInfoSetupModal || showSignatureSetupModal || !!page.props.appVersion?.unseen" />
+      <WhatsNewModal @dismissed="whatsNewDismissed = true" />
+      <ApprovalReminderModal :blocked="showEmployeeIdSetupModal || showEssentialInfoSetupModal || showSignatureSetupModal || (!!page.props.appVersion?.unseen && !whatsNewDismissed)" />
 
       <!-- Main -->
       <div class="flex min-w-0 flex-1 flex-col">
