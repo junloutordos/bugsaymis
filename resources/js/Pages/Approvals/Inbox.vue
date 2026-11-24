@@ -194,6 +194,7 @@ import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   tabs:         { type: Array,   default: () => [] },
+  initialTab:   { type: String,  default: null },
   totalCount:   { type: Number,  default: 0 },
   filters:      { type: Object,  default: () => ({}) },
   hasPin:       { type: Boolean, default: false },
@@ -206,7 +207,7 @@ const toast = Swal.mixin({ toast: true, position: 'bottom-start', showConfirmBut
 
 // ── Local state ───────────────────────────────────────────────────────────────
 const localTabs    = ref(props.tabs.map(t => ({ ...t, items: [...t.items] })))
-const activeTab    = ref(localTabs.value[0]?.type ?? null)
+const activeTab    = ref(props.initialTab ?? localTabs.value[0]?.type ?? null)
 const search       = ref(props.filters?.search ?? '')
 const selectedItem  = ref(null)      // the item open in the drawer
 const detailLoading = ref(false)
