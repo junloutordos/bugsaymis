@@ -41,7 +41,14 @@ const props = defineProps({
   filters: Object,
   hasPin: { type: Boolean, default: false },
   signatureUri: { type: String, default: null },
+  signatories: { type: Object, default: () => ({}) },
 })
+
+const signedDate = (iso) => {
+  if (!iso) return ''
+  const d = new Date(iso)
+  return isNaN(d) ? '' : d.toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' })
+}
 
 const {
   errors,
@@ -402,6 +409,28 @@ const totalPages       = computed(() => props.pmsSchedules?.last_page ?? 1)
           </div>
           <p><span class="font-medium text-slate-600">Status:</span> {{ selectedSchedule.status }}</p>
           <p><span class="font-medium text-slate-600">Remarks:</span> {{ selectedSchedule.remarks }}</p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-slate-200 pt-3">
+            <div v-for="slot in [
+              { key: 'prepared_by', label: 'Prepared By' },
+              { key: 'noted_by', label: 'Noted By' },
+            ]" :key="slot.key">
+              <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">{{ slot.label }}</p>
+              <template v-if="signatories[selectedSchedule.id]?.[slot.key]">
+                <div class="h-12 flex items-end">
+                  <img v-if="signatories[selectedSchedule.id][slot.key].signature_uri"
+                       :src="signatories[selectedSchedule.id][slot.key].signature_uri"
+                       alt="Signature" class="max-h-12 object-contain" />
+                </div>
+                <p class="font-semibold uppercase">{{ signatories[selectedSchedule.id][slot.key].name }}</p>
+                <p class="text-xs text-slate-500">{{ signatories[selectedSchedule.id][slot.key].position }}</p>
+                <p class="text-xs text-slate-500">Date: {{ signedDate(signatories[selectedSchedule.id][slot.key].signed_at) }}</p>
+              </template>
+              <p v-else class="text-xs italic text-slate-500">
+                {{ signatories[selectedSchedule.id]?.approval_status === 'declined' ? 'Declined' : 'Pending OCD Approval' }}
+              </p>
+            </div>
+          </div>
         </div>
 
         <!-- CREATE / EDIT FORM -->

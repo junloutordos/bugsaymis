@@ -234,7 +234,14 @@ const exportPDF = () => {
     html2canvas: { scale: 2, backgroundColor: null },
     jsPDF: { unit: "in", format: "a4", orientation: "landscape" }
   }
-  html2pdf().set(opt).from(content).save()
+  // Open the PDF in a browser tab (like the ITJR PDF) instead of auto-downloading it. The tab is opened
+  // synchronously on click so the popup blocker allows it; the PDF is rendered, then loaded into it.
+  const tab = window.open("", "_blank")
+  html2pdf().set(opt).from(content).outputPdf("blob").then((blob) => {
+    const url = URL.createObjectURL(new Blob([blob], { type: "application/pdf" }))
+    if (tab) tab.location.href = url
+    else window.location.href = url
+  }).catch(() => { if (tab) tab.close() })
 }
 
 // Scheduled map
@@ -365,7 +372,10 @@ const equipmentHistoryMap = computed(() => {
             <tbody>
               <tr>
                 <td class="border border-black px-2 py-2 align-top w-1/4">
-                  <p class="mb-2">Prepared By:</p><br />
+                  <p class="mb-2">Prepared By:</p>
+                  <div class="h-10 flex items-end justify-center">
+                    <img v-if="prepared_by?.signature_uri" :src="prepared_by.signature_uri" alt="Signature" class="max-h-10 object-contain" />
+                  </div>
                   <p class="font-semibold underline text-center uppercase">
                     {{ prepared_by?.name || "________________" }}
                   </p>
@@ -377,7 +387,10 @@ const equipmentHistoryMap = computed(() => {
                   <p>Date: {{ formatSignedDate(prepared_by?.signed_at) }}</p>
                 </td>
                 <td class="border border-black px-2 py-2 align-top w-1/4">
-                  <p class="mb-2">Noted By:</p><br />
+                  <p class="mb-2">Noted By:</p>
+                  <div class="h-10 flex items-end justify-center">
+                    <img v-if="noted_by?.signature_uri" :src="noted_by.signature_uri" alt="Signature" class="max-h-10 object-contain" />
+                  </div>
                   <template v-if="noted_by">
                     <p class="font-semibold underline text-center uppercase">{{ noted_by.name }}</p>
                     <p class="text-center">{{ noted_by.position || "________________" }}</p>

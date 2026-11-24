@@ -32,6 +32,8 @@ class PMSController extends Controller
 
         $query = PMS::with([
             'performedBy:id,name',
+            'createdBy:id,name,position,electronic_signature',
+            'approvedBy:id,name,position,electronic_signature',
             'equipments' => function ($q) {
                 $q->select(
                     'ict_equipments.id',
@@ -82,6 +84,7 @@ class PMSController extends Controller
             'equipments'        => $equipments,
             'rooms'             => Room::orderBy('name')->get(['id', 'name', 'code']),
             'currentSchoolYear' => SchoolYear::where('is_current', true)->first(['id', 'name']),
+            'signatories'       => $this->signatoriesFor($pmsSchedules->getCollection()),
             'filters'           => $request->only('search', 'status', 'frequency'),
             'hasPin'            => ! empty($user->signature_pin),
             'signatureUri'      => $this->sigService->getSignatureDataUri($user),
@@ -89,6 +92,51 @@ class PMSController extends Controller
     }
 
 
+
+    /**
+     * Prepared-By / Noted-By block per schedule on the page (keyed by PMS id): name, position, signed date and
+     * the signer's signature image. One signatures query for the page; each signer's image is read once.
+     */
+    private function signatoriesFor($schedules): array
+    {
+        $sigs = \App\Models\DigitalSignature::where('signable_type', PMS::class)
+            ->whereIn('signable_id', $schedules->pluck('id'))
+            ->get()
+            ->groupBy('signable_id');
+
+        $uris = [];
+        $uriOf = function ($user) use (&$uris) {
+            if (! $user) {
+                return null;
+            }
+            return $uris[$user->id] ??= $this->sigService->getSignatureDataUri($user);
+        };
+
+        $out = [];
+        foreach ($schedules as $pms) {
+            $byStage = ($sigs[$pms->id] ?? collect())->keyBy(fn ($s) => $s->metadata['stage'] ?? '');
+            $prep = $byStage['prepared_by'] ?? null;
+            $note = $byStage['noted_by'] ?? null;
+
+            $out[$pms->id] = [
+                'prepared_by' => [
+                    'name'          => $pms->createdBy?->name,
+                    'position'      => $pms->createdBy?->position,
+                    'signed_at'     => $prep?->signed_at?->toIso8601String(),
+                    'signature_uri' => $prep ? $uriOf($pms->createdBy) : null,
+                ],
+                'noted_by' => $pms->approval_status === 'approved' ? [
+                    'name'          => $pms->approvedBy?->name,
+                    'position'      => $pms->approvedBy?->position,
+                    'signed_at'     => ($note?->signed_at ?? $pms->approved_at)?->toIso8601String(),
+                    'signature_uri' => $note ? $uriOf($pms->approvedBy) : null,
+                ] : null,
+                'approval_status' => $pms->approval_status,
+            ];
+        }
+
+        return $out;
+    }
 
     public function store(Request $request)
     {
@@ -322,14 +370,16 @@ class PMSController extends Controller
             'pms'        => $pms,
             'equipments' => $equipments,
             'prepared_by' => [
-                'name'      => $pms->createdBy?->name,
-                'position'  => $pms->createdBy?->position,
-                'signed_at' => $sigs['prepared_by']['signed_at'] ?? null,
+                'name'          => $pms->createdBy?->name,
+                'position'      => $pms->createdBy?->position,
+                'signed_at'     => $sigs['prepared_by']['signed_at'] ?? null,
+                'signature_uri' => isset($sigs['prepared_by']) ? ($sigs['prepared_by']['uri'] ?? null) : null,
             ],
             'noted_by' => $pms->approval_status === 'approved' ? [
-                'name'      => $sigs['noted_by']['name'] ?? $pms->approvedBy?->name,
-                'position'  => $pms->approvedBy?->position,
-                'signed_at' => $sigs['noted_by']['signed_at'] ?? optional($pms->approved_at)->toIso8601String(),
+                'name'          => $sigs['noted_by']['name'] ?? $pms->approvedBy?->name,
+                'position'      => $pms->approvedBy?->position,
+                'signed_at'     => $sigs['noted_by']['signed_at'] ?? optional($pms->approved_at)->toIso8601String(),
+                'signature_uri' => isset($sigs['noted_by']) ? ($sigs['noted_by']['uri'] ?? null) : null,
             ] : null,
             'approval_status' => $pms->approval_status,
             'declined_reason' => $pms->declined_reason,
