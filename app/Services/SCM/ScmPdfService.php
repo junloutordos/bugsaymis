@@ -63,7 +63,7 @@ class ScmPdfService
         $mpdf->SetHTMLHeader('<img src="'.$letterhead[$first]['header'].'" style="width:100%; display:block;">');
         $mpdf->SetHTMLFooter(view('scm._footer', ['lh' => $letterhead[$first]])->render());
         $mpdf->SetTitle('SCM Documents — Grade '.$vm['meta']['level'].' '.$vm['meta']['section'].' — '.$vm['meta']['quarter_label']);
-        $mpdf->WriteHTML($html);
+        $this->writeSigned($mpdf, $html);
 
         return $mpdf->Output('', 'S');
     }
@@ -96,9 +96,24 @@ class ScmPdfService
         ]);
         $mpdf->SetTitle('Academic Performance Form — Grade '.$vm['meta']['level'].' '.$vm['meta']['section'].' — '.$vm['meta']['quarter_label']);
         $mpdf->SetHTMLFooter('<div style="font-size:7.5pt; font-family:freeserif;">PSHS-00-F-CID-12-Ver02-Rev0-02/01/20</div>');
-        $mpdf->WriteHTML($html);
+        $this->writeSigned($mpdf, $html);
 
         return $mpdf->Output('', 'S');
+    }
+
+    /**
+     * Every drawn signature is inlined as a base64 data URI in each slot, so a fully signed packet passes mPDF's
+     * default pcre.backtrack_limit (1 MB) in a single WriteHTML (ERR-2026-0212). Raised only for the call.
+     */
+    private function writeSigned(Mpdf $mpdf, string $html): void
+    {
+        $prev = ini_get('pcre.backtrack_limit');
+        ini_set('pcre.backtrack_limit', (string) (10 * 1000 * 1000));
+        try {
+            $mpdf->WriteHTML($html);
+        } finally {
+            ini_set('pcre.backtrack_limit', (string) $prev);
+        }
     }
 
     /** Pads the form's tables to the blank rows of the printed template and formats numbers (grades truncated, never rounded). */
