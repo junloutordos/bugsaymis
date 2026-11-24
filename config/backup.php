@@ -8,6 +8,9 @@ return [
     // Binary used for dumps (overridable in tests).
     'mysqldump_bin' => env('BACKUP_MYSQLDUMP_BIN', 'mysqldump'),
 
+    // CA bundle used to verify the RDS server certificate (baked into the image).
+    'ssl_ca' => env('BACKUP_SSL_CA', '/etc/ssl/certs/rds-global-bundle.pem'),
+
     // Resumable upload chunk size (bytes). Must be a multiple of 256 KiB.
     'upload_chunk_bytes' => 8 * 1024 * 1024,
 

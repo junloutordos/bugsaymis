@@ -6,13 +6,18 @@
 # (1.6 GB in ~50s). So the dump is done here in bash; PHP is only used afterwards to
 # upload the finished file to Google Drive (no process spawning) or to raise the alert.
 #
-# Overridable for tests: BACKUP_MYSQLDUMP_BIN, BACKUP_PHP_BIN, BACKUP_ARTISAN.
+# TLS: the connection to RDS is encrypted AND the server certificate is verified against the Amazon RDS
+# CA bundle baked into the image (BACKUP_SSL_CA). A missing bundle is a loud failure, never a silent fall
+# back to plaintext. Emergency override only: BACKUP_ALLOW_PLAINTEXT=1 (logged on every run).
+#
+# Overridable for tests: BACKUP_MYSQLDUMP_BIN, BACKUP_PHP_BIN, BACKUP_ARTISAN, BACKUP_SSL_CA.
 set -u -o pipefail
 umask 077   # the dump holds the entire database — owner-only from creation
 
 MYSQLDUMP=${BACKUP_MYSQLDUMP_BIN:-mysqldump}
 PHP=${BACKUP_PHP_BIN:-php}
 ARTISAN=${BACKUP_ARTISAN:-/var/www/artisan}
+SSL_CA=${BACKUP_SSL_CA:-/etc/ssl/certs/rds-global-bundle.pem}
 
 USER_=${DB_BACKUP_USERNAME:-${DB_USERNAME:-}}
 PASS_=${DB_BACKUP_PASSWORD:-${DB_PASSWORD:-}}
@@ -26,7 +31,17 @@ trap cleanup EXIT
 # option-file escaping inside double quotes: backslash -> \\ , double quote -> \"
 ESC=${PASS_//\\/\\\\}
 ESC=${ESC//\"/\\\"}
-printf '[client]\npassword="%s"\nskip_ssl\n' "$ESC" > "$CNF"
+if [ -s "$SSL_CA" ]; then
+    printf '[client]\npassword="%s"\nssl-ca=%s\nssl-verify-server-cert\n' "$ESC" "$SSL_CA" > "$CNF"
+elif [ "${BACKUP_ALLOW_PLAINTEXT:-0}" = "1" ]; then
+    echo "[$(date -u +%FT%TZ)] db-backup: WARNING BACKUP_ALLOW_PLAINTEXT=1 - dumping WITHOUT TLS (CA bundle $SSL_CA missing)"
+    printf '[client]\npassword="%s"\nskip_ssl\n' "$ESC" > "$CNF"
+else
+    MSG="TLS CA bundle not found at $SSL_CA - refusing to dump over an unverified connection (set BACKUP_ALLOW_PLAINTEXT=1 only as a temporary emergency override)"
+    echo "[$(date -u +%FT%TZ)] db-backup: $MSG"
+    "$PHP" "$ARTISAN" db:backup --report-failure="$MSG"
+    exit 3
+fi
 
 echo "[$(date -u +%FT%TZ)] db-backup: dumping ${DB_DATABASE:-?} from ${DB_HOST:-?}"
 "$MYSQLDUMP" --defaults-extra-file="$CNF" --single-transaction --quick \

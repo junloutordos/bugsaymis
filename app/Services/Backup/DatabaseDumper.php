@@ -21,7 +21,18 @@ class DatabaseDumper
         $cnf = tempnam($tmp, 'mysqldump_');
         $err = tempnam($tmp, 'mysqldump_err_');
 
-        file_put_contents($cnf, "[client]\npassword=\"" . str_replace(['\\', '"'], ['\\\\', '\\"'], $db['password']) . "\"\nskip_ssl\n");
+        $ca  = (string) config('backup.ssl_ca');
+        $tls = is_file($ca) && filesize($ca) > 0
+            ? "ssl-ca={$ca}\nssl-verify-server-cert\n"
+            : (app()->environment('production') ? null : "skip_ssl\n"); // plaintext only outside production (local dev DB)
+        if ($tls === null) {
+            @unlink($cnf);
+            @unlink($err);
+
+            return ['ok' => false, 'error' => "TLS CA bundle not found at {$ca} — refusing to dump over an unverified connection"];
+        }
+
+        file_put_contents($cnf, "[client]\npassword=\"" . str_replace(['\\', '"'], ['\\\\', '\\"'], $db['password']) . "\"\n" . $tls);
         chmod($cnf, 0600);
 
         // umask 077: the dump holds the entire database — the output file must be owner-only from creation.

@@ -165,6 +165,11 @@ RUN { \
 RUN echo "* * * * * root . /etc/environment; cd /var/www && php artisan schedule:run >> /var/log/cron.log 2>&1" > /etc/cron.d/laravel-scheduler \
     && chmod 0644 /etc/cron.d/laravel-scheduler
 
+# Amazon RDS CA bundle: lets the backup's mysqldump verify the RDS server certificate over TLS instead of skipping SSL.
+RUN curl -fsSL https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem -o /etc/ssl/certs/rds-global-bundle.pem \
+    && grep -q 'BEGIN CERTIFICATE' /etc/ssl/certs/rds-global-bundle.pem \
+    && chmod 0644 /etc/ssl/certs/rds-global-bundle.pem
+
 # DB backups run from cron directly (bash dumps, PHP only uploads) — a mysqldump spawned by PHP exits 1 silently in prod.
 # Cron runs in UTC: 22:00,00:00,04:00,09:00 UTC = 06:00,08:00,12:00,17:00 PHT. Output goes to the container log (CloudWatch).
 RUN echo "0 22,0,4,9 * * * root set -a; . /etc/environment; set +a; bash /var/www/scripts/db-backup-dump.sh >> /proc/1/fd/1 2>&1" > /etc/cron.d/db-backup \

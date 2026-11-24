@@ -211,8 +211,17 @@ SH);
         $this->artisan('db:backup', ['--file' => '/tmp/does-not-exist.gz'])->assertExitCode(1);
     }
 
+    private function caFile(): string
+    {
+        $ca = tempnam(sys_get_temp_dir(), 'fakeca_');
+        file_put_contents($ca, "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n");
+
+        return $ca;
+    }
+
     private function runScript(array $env): array
     {
+        $env += ['BACKUP_SSL_CA' => $this->caFile()];
         $script = base_path('scripts/db-backup-dump.sh');
         $pre = '';
         foreach ($env as $k => $v) {
@@ -276,5 +285,100 @@ SH);
         $this->assertStringNotContainsString('--file=', $seen);
         $this->assertEmpty(glob(sys_get_temp_dir() . '/backup_dump_*'));
         @unlink($log); @unlink($php);
+    }
+
+    public function test_script_uses_verified_tls_with_the_ca_bundle_and_never_skip_ssl(): void
+    {
+        $ca = $this->caFile();
+        $this->fakeMysqldump(<<<'SH'
+CNF="${1#--defaults-extra-file=}"
+grep -q '^ssl-verify-server-cert$' "$CNF" || { echo "no verify: $(cat "$CNF")" >&2; exit 9; }
+grep -q "^ssl-ca=$EXPECT_CA\$" "$CNF" || { echo "no ca: $(cat "$CNF")" >&2; exit 8; }
+grep -qi 'skip.ssl' "$CNF" && { echo "skip_ssl present" >&2; exit 7; }
+echo ok
+SH);
+        $log = tempnam(sys_get_temp_dir(), 'phplog_');
+        $php = $this->fakePhp($log);
+
+        [$rc, $out] = $this->runScript([
+            'BACKUP_MYSQLDUMP_BIN' => $this->stub, 'BACKUP_PHP_BIN' => $php, 'BACKUP_ARTISAN' => 'artisan',
+            'BACKUP_SSL_CA' => $ca, 'EXPECT_CA' => $ca,
+            'DB_HOST' => 'h', 'DB_USERNAME' => 'u', 'DB_PASSWORD' => 'x', 'DB_DATABASE' => 'd',
+        ]);
+
+        $this->assertSame(0, $rc, $out . file_get_contents($log));
+        $this->assertStringContainsString('--file=', file_get_contents($log));
+        @unlink($log); @unlink($php); @unlink($ca);
+    }
+
+    public function test_script_refuses_to_dump_without_a_ca_bundle_and_alerts(): void
+    {
+        $this->fakeMysqldump("echo should-not-run >&2\nexit 5\n");
+        $log = tempnam(sys_get_temp_dir(), 'phplog_');
+        $php = $this->fakePhp($log);
+
+        [$rc] = $this->runScript([
+            'BACKUP_MYSQLDUMP_BIN' => $this->stub, 'BACKUP_PHP_BIN' => $php, 'BACKUP_ARTISAN' => 'artisan',
+            'BACKUP_SSL_CA' => '/nonexistent/ca.pem',
+            'DB_HOST' => 'h', 'DB_USERNAME' => 'u', 'DB_PASSWORD' => 'x', 'DB_DATABASE' => 'd',
+        ]);
+
+        $seen = file_get_contents($log);
+        $this->assertSame(3, $rc);
+        $this->assertStringContainsString('--report-failure=TLS CA bundle not found', $seen);
+        $this->assertStringNotContainsString('should-not-run', $seen);
+        @unlink($log); @unlink($php);
+    }
+
+    public function test_script_plaintext_requires_the_explicit_override(): void
+    {
+        $this->fakeMysqldump(<<<'SH'
+CNF="${1#--defaults-extra-file=}"
+grep -q '^skip_ssl$' "$CNF" || { echo "expected skip_ssl" >&2; exit 9; }
+echo ok
+SH);
+        $log = tempnam(sys_get_temp_dir(), 'phplog_');
+        $php = $this->fakePhp($log);
+
+        [$rc, $out] = $this->runScript([
+            'BACKUP_MYSQLDUMP_BIN' => $this->stub, 'BACKUP_PHP_BIN' => $php, 'BACKUP_ARTISAN' => 'artisan',
+            'BACKUP_SSL_CA' => '/nonexistent/ca.pem', 'BACKUP_ALLOW_PLAINTEXT' => '1',
+            'DB_HOST' => 'h', 'DB_USERNAME' => 'u', 'DB_PASSWORD' => 'x', 'DB_DATABASE' => 'd',
+        ]);
+
+        $this->assertSame(0, $rc, $out);
+        $this->assertStringContainsString('WARNING BACKUP_ALLOW_PLAINTEXT=1', $out);
+        @unlink($log); @unlink($php);
+    }
+
+    public function test_dumper_verifies_tls_when_the_ca_bundle_exists(): void
+    {
+        $ca = $this->caFile();
+        config(['backup.ssl_ca' => $ca]);
+        $this->fakeMysqldump(<<<'SH'
+CNF="${1#--defaults-extra-file=}"
+grep -q '^ssl-verify-server-cert$' "$CNF" && grep -q '^ssl-ca=' "$CNF" && ! grep -qi 'skip.ssl' "$CNF" || { echo "bad tls cnf: $(cat "$CNF")" >&2; exit 9; }
+echo ok
+SH);
+        $out = sys_get_temp_dir() . '/dump_tls_' . uniqid() . '.gz';
+
+        $r = (new DatabaseDumper())->dump($out, $this->dbArgs());
+
+        $this->assertTrue($r['ok'], $r['error']);
+        @unlink($out); @unlink($ca);
+    }
+
+    public function test_dumper_refuses_plaintext_in_production_without_a_ca_bundle(): void
+    {
+        config(['backup.ssl_ca' => '/nonexistent/ca.pem']);
+        $this->app->detectEnvironment(fn () => 'production');
+        $this->fakeMysqldump("echo should-not-run >&2\nexit 5\n");
+        $out = sys_get_temp_dir() . '/dump_prod_' . uniqid() . '.gz';
+
+        $r = (new DatabaseDumper())->dump($out, $this->dbArgs());
+
+        $this->assertFalse($r['ok']);
+        $this->assertStringContainsString('TLS CA bundle not found', $r['error']);
+        $this->assertStringNotContainsString('should-not-run', $r['error']);
     }
 }
