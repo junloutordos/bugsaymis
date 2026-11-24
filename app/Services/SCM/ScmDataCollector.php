@@ -133,7 +133,7 @@ class ScmDataCollector
                 'last' => $last, 'first' => $first, 'mi' => $mi,
                 'sex' => strtoupper(substr((string) $st->sex, 0, 1)) === 'M' ? 'M' : 'F',
                 'scholar' => $scholar,
-                'dormer' => $this->isDormer($st->dormer, $st->dormer1 ?? null),
+                'dormer' => self::isDormer($st->dormer, $st->dormer1 ?? null),
                 'grades' => $grades,
                 'smct' => $smct, 'gwa' => $gwa,
                 'gwa_display' => $gwa === null ? null : $this->compute->trunc($gwa, 2),
@@ -230,7 +230,7 @@ class ScmDataCollector
     }
 
     /** `students.dormer` is free text from the intake form ("Intern"/"Extern"); `dormer1` is the normalised "Dormer"/"Non-dormer". */
-    private function isDormer(?string $dormer, ?string $dormer1): bool
+    public static function isDormer(?string $dormer, ?string $dormer1): bool
     {
         return str_contains(mb_strtolower((string) $dormer), 'intern') || mb_strtolower((string) $dormer1) === 'dormer';
     }

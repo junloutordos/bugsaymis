@@ -2,6 +2,7 @@
 
 namespace App\Services\SCM;
 
+use App\Services\SCM\Documents\LowGradeSigners;
 use Mpdf\Mpdf;
 
 class ScmPdfService
@@ -30,6 +31,10 @@ class ScmPdfService
      */
     public function render(array $vm, ?string $docKey = null, array $signed = [], ?array $footer = null, array $teachers = []): string
     {
+        // Entries of snapshots frozen before they carried the student's sex/dormer status are filled in (Life Coach / Dorm Manager).
+        if (isset($vm['documents']['low_grade_report'])) {
+            $vm['documents']['low_grade_report']['entries'] = LowGradeSigners::entries($vm);
+        }
         $available = array_values(array_filter(ScmDocuments::ORDER, fn ($k) => isset($vm['documents'][$k])));
         $keys = $docKey === null ? $available : [$docKey];
         abort_if($keys === [] || ($docKey !== null && ! in_array($docKey, $available, true)), 404, 'Unknown document.');
@@ -214,6 +219,7 @@ class ScmPdfService
                     $keys[] = ScmSigningService::teacherKey((int) $t['id']);
                 }
             }
+            array_push($keys, ...LowGradeSigners::needed($vm));   // the Life Coach and the Dorm Manager(s) of dormer students
         }
 
         return array_values(array_unique($keys));

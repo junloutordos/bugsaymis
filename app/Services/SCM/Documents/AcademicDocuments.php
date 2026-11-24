@@ -132,7 +132,7 @@ class AcademicDocuments
                 $detail = $s['low_details'][$label] ?? ['previous' => null, 'breakdown' => []];
                 $field = fn (string $k) => (string) ($n[$k] ?? '');
                 $entries[] = [
-                    'student_id' => $s['id'], 'subject_key' => $label, 'name' => $s['name'],
+                    'student_id' => $s['id'], 'subject_key' => $label, 'name' => $s['name'], 'sex' => $s['sex'], 'dormer' => (bool) ($s['dormer'] ?? false),
                     'subject' => $g['subject'] ?? $label,
                     'present_grade' => $g['grade'], 'previous_grade' => $detail['previous'], 'breakdown' => $detail['breakdown'],
                     'teachers' => $detail['teachers'] ?? [],
