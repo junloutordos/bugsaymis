@@ -10,6 +10,8 @@ use App\Services\DigitalSignatureService;
 use App\Services\Pds\PdsExcelExporter;
 use App\Services\Pds\PdsFormMapper;
 use App\Services\Pds\PdsPdfService;
+use App\Services\Pds\PdsSigningService;
+use App\Services\AuditLogger;
 use App\Services\PdsTrainingContinuationService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -347,10 +349,27 @@ class PDSController extends Controller
             ->deleteFileAfterSend(true);
     }
 
-    /** Signature payload for the printed/exported form (null = unsigned or changed since signing). Wired in the signing task. */
+    /** Signature payload for the printed/exported form (null = unsigned or changed since signing). */
     private function signatureFor(Pds $pds): ?array
     {
-        return null;
+        return app(PdsSigningService::class)->signaturePayload($pds);
+    }
+
+    /** Owner signs their PDS with the digital-signature PIN (or a passkey tap). */
+    public function sign(Request $request, Pds $pds)
+    {
+        $this->authorizeEdit($pds);
+        $request->validate(['pin' => ['nullable', 'string', 'max:64']]);
+
+        app(PdsSigningService::class)->sign($request->user(), $pds, $request->input('pin'));
+        AuditLogger::log([
+            'action' => 'pds.signed',
+            'model_type' => Pds::class,
+            'model_id' => $pds->id,
+            'description' => 'Digitally signed the Personal Data Sheet (CS Form 212 Rev. 2026)',
+        ]);
+
+        return $request->expectsJson() ? response()->json(['status' => 'signed']) : back()->with('success', 'Your PDS is digitally signed.');
     }
 
     private function photoBinary(?string $key): ?string

@@ -399,6 +399,8 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/pds/overlay/save', [PDSController::class, 'saveOverlayCoordinates'])
         ->name('pds.overlay.save');
     
+    Route::post('/pds/{pds}/sign', [PDSController::class, 'sign'])->middleware('throttle:10,1')->name('pds.sign');
+
     Route::get('/pds/{pds}/print-html', [PDSController::class, 'printHtml'])
         ->name('pds.print.html');
 
