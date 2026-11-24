@@ -47,9 +47,10 @@ RUN NODE_OPTIONS=--max-old-space-size=4096 npm run build
 # ---------------------------------------------------------------------------
 # Stage 3 — Runtime image (PHP-FPM + nginx). No Node.js.
 # ---------------------------------------------------------------------------
-# Pinned to the exact patch release (not the floating 8.4-fpm tag) so we always know what runs in prod.
+# Pinned to the exact patch release AND the Debian release (trixie, the OS prod runs today), so the OS and its
+# mysqldump client can't change on a rebuild — a Debian bump must be a deliberate edit here.
 # 8.4.27 fixes PHP2Shell (CVE-2026-109618/109619). Bump deliberately; --pull the base on every build.
-FROM php:8.4.27-fpm
+FROM php:8.4.27-fpm-trixie
 
 RUN apt-get update && apt-get install -y \
     git curl zip unzip libpng-dev libonig-dev libxml2-dev libzip-dev libfreetype6-dev libjpeg-dev \

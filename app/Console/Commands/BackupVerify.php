@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Services\Backup\BackupAlert;
 use Google\Client as GoogleClient;
 use Google\Service\Drive as GoogleDrive;
 use Illuminate\Console\Command;
@@ -23,6 +24,7 @@ class BackupVerify extends Command
         if (! $credentialsPath || ! $folderId || ! file_exists($credentialsPath)) {
             $this->warn('Google Drive credentials not configured — cannot verify backup.');
             Log::channel('security')->warning('Backup verification skipped: Drive credentials not configured');
+            BackupAlert::send('Database backup cannot be verified', 'Google Drive credentials are not configured, so backup freshness could not be checked.');
             return self::FAILURE;
         }
 
@@ -46,6 +48,7 @@ class BackupVerify extends Command
             if (empty($files)) {
                 $this->error('FAIL: No backup files found in Google Drive folder.');
                 Log::channel('security')->error('Backup verification failed: no backups found in Drive');
+                BackupAlert::send('Database backup MISSING', 'No backup files were found in the Google Drive backup folder.');
                 return self::FAILURE;
             }
 
@@ -63,6 +66,7 @@ class BackupVerify extends Command
                     'age_hours'   => $ageHours,
                     'created_utc' => $createdTime,
                 ]);
+                BackupAlert::send('Database backup is STALE', "The newest Drive backup is {$ageHours} hours old (limit 25h): {$latest->getName()}, uploaded {$createdTime}. Scheduled backups are failing — check the db:backup command output.");
                 return self::FAILURE;
             }
 
@@ -77,6 +81,7 @@ class BackupVerify extends Command
         } catch (\Throwable $e) {
             $this->error('Backup verification error: ' . $e->getMessage());
             Log::channel('security')->error('Backup verification error', ['error' => $e->getMessage()]);
+            BackupAlert::send('Database backup check errored', 'backup:verify could not query Google Drive: ' . $e->getMessage());
             return self::FAILURE;
         }
     }
