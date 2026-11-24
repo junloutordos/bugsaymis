@@ -61,6 +61,22 @@ class PdsPrintTest extends TestCase
         }
     }
 
+    public function test_overflowing_work_experience_adds_a_continuation_page_and_loses_nothing(): void
+    {
+        $pds = $this->pds();
+        for ($i = 1; $i <= 30; $i++) {
+            $pds->workExperience()->create(['position' => "Past job $i", 'agency' => 'X', 'from_date' => '1999-01-01', 'to_date' => '2000-01-01']);
+        }
+        $user = User::find($pds->user_id);
+        $html = $this->actingAs($user)->get(route('pds.print.html', $pds))->getContent();
+        $this->assertSame(5, substr_count($html, 'class="page"'));
+        $this->assertStringContainsString('WORK EXPERIENCE (Continuation)', $html);
+        $this->assertStringContainsString('Past job 30', $html);
+
+        $pdf = $this->actingAs($user)->get(route('pds.export.pdf', $pds))->getContent();
+        $this->assertSame(5, preg_match_all('#/Type\s*/Page\b(?!s)#', $pdf));
+    }
+
     public function test_print_page_renders_the_inertia_preview_for_the_owner(): void
     {
         $pds = $this->pds();

@@ -20,10 +20,6 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
-use PhpOffice\PhpSpreadsheet\IOFactory;
-use PhpOffice\PhpSpreadsheet\Worksheet\MemoryDrawing;
-use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
-use PhpOffice\PhpSpreadsheet\Writer\Pdf\Mpdf as PdfWriter;
 
 class PDSController extends Controller
 {
@@ -399,64 +395,6 @@ class PDSController extends Controller
             return null; // a missing photo must not block the export
         }
     }
-
-private function formatDate($value): string
-{
-    if (empty($value)) {
-        return '';
-    }
-
-    try {
-        return Carbon::parse($value)->format('m-d-Y');
-    } catch (\Exception $e) {
-        return '';
-    }
-}
-
-private function setCheck(Worksheet $sheet, string $cell, bool $checked, string $label): void
-{
-    $sheet->setCellValue($cell, $checked ? "☑ {$label}" : "☐ {$label}");
-}
-
-private function markYesNo(Worksheet $sheet, string $yesCell, string $noCell, $value): void
-{
-    $isYes = in_array($value, [1, '1', 'yes', 'Yes', true], true);
-    $sheet->setCellValue($yesCell, $isYes ? '☑ Yes' : '☐ Yes');
-    $sheet->setCellValue($noCell,  $isYes ? '☐ No'  : '☑ No');
-}
-
-/**
- * Draw image bytes into a sheet, scaled to fit (preserving aspect ratio)
- * and centered inside a maxWidth x maxHeight box anchored at $coordinate.
- */
-private function embedImage(Worksheet $sheet, ?string $imageData, string $coordinate, int $maxWidth, int $maxHeight): void
-{
-    if (empty($imageData)) {
-        return;
-    }
-
-    $gd = @imagecreatefromstring($imageData);
-    if (!$gd) {
-        return;
-    }
-
-    $padding = 4;
-    $scale = min(($maxWidth - $padding * 2) / imagesx($gd), ($maxHeight - $padding * 2) / imagesy($gd));
-    $width = (int) round(imagesx($gd) * $scale);
-    $height = (int) round(imagesy($gd) * $scale);
-
-    $drawing = new MemoryDrawing();
-    $drawing->setImageResource($gd);
-    $drawing->setRenderingFunction(MemoryDrawing::RENDERING_PNG);
-    $drawing->setMimeType(MemoryDrawing::MIMETYPE_DEFAULT);
-    $drawing->setCoordinates($coordinate);
-    $drawing->setOffsetX((int) round(($maxWidth - $width) / 2));
-    $drawing->setOffsetY((int) round(($maxHeight - $height) / 2));
-    $drawing->setWidth($width);
-    $drawing->setHeight($height);
-    $drawing->setWorksheet($sheet);
-}
-
 
     /** The filled form + photo shared by the Excel export, the print view and the PDF. */
     private function formFor(Pds $pds): array
