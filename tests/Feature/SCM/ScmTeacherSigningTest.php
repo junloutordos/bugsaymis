@@ -4,10 +4,12 @@ namespace Tests\Feature\SCM;
 
 use App\Models\AuditLog;
 use App\Models\ClassRecord\ClassRecord;
+use App\Models\ClassRecord\ClassRecordStudent;
 use App\Models\ClassRecord\ClassRecordTeacher;
 use App\Models\DigitalSignature;
 use App\Models\SCM\ScmPacket;
 use App\Models\User;
+use App\Services\SCM\ScmDataCollector;
 use App\Services\SCM\ScmPdfService;
 use App\Services\SCM\ScmSigningService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -30,6 +32,8 @@ class ScmTeacherSigningTest extends TestCase
 
     private ScmPacket $packet;
 
+    private int $sid;
+
     private array $pin = ['pin' => '123456'];
 
     protected function setUp(): void
@@ -38,7 +42,7 @@ class ScmTeacherSigningTest extends TestCase
         $this->buildScmWorld(7);
         $this->addSubjectItem('MATH 1', 'math 1', 1.0, true);
         $this->addSubjectItem('SCI 1', 'sci 1', 1.0, true, 1);
-        $sid = $this->makeScmStudent('ALPHA', 'Al', 'M');
+        $sid = $this->sid = $this->makeScmStudent('ALPHA', 'Al', 'M');
         $this->enrollScm($sid);
         $this->math = $this->makeScmClassRecord('Math 1', [$sid => 90]);
         $this->science = $this->makeScmClassRecord('Sci 1', [$sid => 88]);
@@ -248,6 +252,47 @@ class ScmTeacherSigningTest extends TestCase
         $this->assertStringContainsString('MATH 1', $html);
         $this->assertStringContainsString('SCI 1', $html);
         $this->assertStringContainsString('Digitally signed', $html);                       // the Math teacher's stamp
+    }
+
+    /**
+     * ERR-2026-0215: a Grade 7-Opal student kept an inactive Q1 row in a Turquoise Earth Science record. That one row
+     * pulled the whole Turquoise record in, so every Turquoise student's entry put the Turquoise teacher on Opal's roster.
+     */
+    public function test_roster_ignores_a_record_pulled_in_only_by_one_students_inactive_enrollment(): void
+    {
+        $sid = $this->sid;
+        $other = $this->makeScmSection(7);
+        $b1 = $this->makeScmStudent('BRAVO', 'Bo', 'M');
+        $b2 = $this->makeScmStudent('CHARLIE', 'Cy', 'F');
+        $this->enrollScm($b1, $other);
+        $this->enrollScm($b2, $other);
+        // The other section's own Sci 1 record, holding our student's stale (inactive, ungraded) row.
+        $stray = $this->makeScmClassRecord('Sci 1', [$b1 => 80, $b2 => 85, $sid => null]);
+        $stray->update(['section_id' => $other->id]);
+        ClassRecordStudent::where('student_id', $sid)->whereHas('quarter', fn ($q) => $q->where('class_record_id', $stray->id))
+            ->update(['is_active' => false]);
+
+        $ids = collect(app(ScmDataCollector::class)->gradeTeachers($this->packet))->pluck('user_id')->all();
+
+        $this->assertEqualsCanonicalizing([$this->mathTeacher->id, $this->science->teacher_id], $ids);
+        $this->assertNotContains($stray->teacher_id, $ids);
+    }
+
+    /** Guard: a pooled record in another section that really supplies this section's student keeps its teacher on the roster. */
+    public function test_roster_keeps_the_teacher_of_a_pooled_record_that_grades_a_section_student(): void
+    {
+        $sid = $this->sid;
+        $other = $this->makeScmSection(7);
+        $b1 = $this->makeScmStudent('BRAVO', 'Bo', 'M');
+        $this->enrollScm($b1, $other);
+        $this->addSubjectItem('ELEC 1', 'elec 1', 1.0, true, 2);
+        $pooled = $this->makeScmClassRecord('Elec 1', [$sid => 91, $b1 => 84]);
+        $pooled->update(['section_id' => $other->id]);
+
+        $roster = collect(app(ScmDataCollector::class)->gradeTeachers($this->packet));
+
+        $this->assertSame(['ELEC 1'], $roster->firstWhere('user_id', $pooled->teacher_id)['subjects']);
+        $this->assertCount(3, $roster);
     }
 
     private function renderSignatureHtml(ScmPdfService $pdf, array $vm, array $signed, array $teachers): string

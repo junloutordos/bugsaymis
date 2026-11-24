@@ -211,7 +211,12 @@ class ScmDataCollector
         $items = $this->resolveGroup($section, $packet->school_year_id)->items;
         $ids = $this->roster->studentsForSection($section->id, $packet->school_year_id)->pluck('id')->map(fn ($i) => (int) $i)->all();
 
-        return $this->grades->teachersFor($this->grades->forSection($section->id, $packet->school_year_id, $packet->quarter, $items, $ids), $items);
+        $gradeMap = $this->grades->forSection($section->id, $packet->school_year_id, $packet->quarter, $items, $ids);
+
+        // forSection() returns every student of each record it read, and reads a record when ANY of our students has a
+        // row in it (even an inactive one). Only this section's own students say who teaches its columns — otherwise a
+        // stray enrollment drags another section's teacher onto the roster (ERR-2026-0215).
+        return $this->grades->teachersFor(array_intersect_key($gradeMap, array_flip($ids)), $items);
     }
 
     private function resolveGroup(Section $section, int $schoolYearId): ScmSubjectGroup
