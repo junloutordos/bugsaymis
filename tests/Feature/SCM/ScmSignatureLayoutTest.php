@@ -108,4 +108,30 @@ class ScmSignatureLayoutTest extends TestCase
             $this->assertSame($without, $with, "{$key}: the QR pushed the signatures onto another page");
         }
     }
+
+    /** A fully signed packet repeats every drawn signature on every document; that HTML passes mPDF's 1 MB pcre.backtrack_limit (ERR-2026-0212). */
+    public function test_a_heavily_signed_packet_renders_past_the_default_pcre_backtrack_limit(): void
+    {
+        $im = imagecreatetruecolor(140, 140);
+        for ($x = 0; $x < 140; $x++) {
+            for ($y = 0; $y < 140; $y++) {
+                imagesetpixel($im, $x, $y, imagecolorallocate($im, random_int(0, 255), random_int(0, 255), random_int(0, 255)));
+            }
+        }
+        ob_start();
+        imagepng($im, null, 0);
+        $uri = 'data:image/png;base64,'.base64_encode(ob_get_clean());
+
+        $packet = $this->packet->fresh();
+        $signed = array_map(fn ($s) => ['image' => $uri] + $s, app(ScmSigningService::class)->printData($packet));
+        foreach (['registrar', 'cid_chief', 'adviser', 'student_conduct_officer', 'sco_chair', 'guidance_counselor'] as $role) {
+            $signed[$role] ??= ['image' => $uri, 'signed_at' => now()->toISOString(), 'name' => strtoupper($role)];
+        }
+
+        $before = ini_get('pcre.backtrack_limit');
+        $bytes = app(ScmPdfService::class)->render($packet->snapshot, null, $signed, null, []);
+
+        $this->assertStringStartsWith('%PDF', $bytes);
+        $this->assertSame($before, ini_get('pcre.backtrack_limit'), 'the raised limit is restored');
+    }
 }
