@@ -399,7 +399,10 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/pds/overlay/save', [PDSController::class, 'saveOverlayCoordinates'])
         ->name('pds.overlay.save');
     
-    Route::get('/pds/{pds}/export-pdf', [PdsController::class, 'exportPDSPdf'])
+    Route::get('/pds/{pds}/print-html', [PDSController::class, 'printHtml'])
+        ->name('pds.print.html');
+
+    Route::get('/pds/{pds}/export-pdf', [PDSController::class, 'exportPDSPdf'])
      ->name('pds.export.pdf');
 
     Route::get('/pds/{pds}/wes/pdf', [PDSController::class, 'exportWesPdf'])

@@ -558,6 +558,10 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
             <DocumentArrowDownIcon class="h-4 w-4" />
             Export PDS XLSX
           </AppButton>
+          <AppButton v-if="props.pds && !editMode" as="link" :href="route('pds.print', props.pds.id)" variant="secondary">
+            <PrinterIcon class="h-4 w-4" />
+            Print / PDF
+          </AppButton>
           <AppButton v-if="props.pds && !editMode" as="a" :href="route('pds.wes.pdf', props.pds.id)" target="_blank" variant="success">
             <DocumentArrowDownIcon class="h-4 w-4" />
             Export WES PDF
