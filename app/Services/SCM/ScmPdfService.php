@@ -39,6 +39,12 @@ class ScmPdfService
             $signatures[$k] = $this->signatureBlocks($vm, $k, $signed, $k === 'grading_sheet' ? $teachers : []);
         }
 
+        // The verification QR sits under each document's signatories, and its caption counts THAT page's signatories only.
+        $docFooters = [];
+        foreach ($keys as $k) {
+            $docFooters[$k] = $footer ? $this->pageFooter($footer, $this->pageSignatories($vm, $k, $signatures[$k]), $signed) : null;
+        }
+
         $letterhead = [
             'P' => $this->letterhead('report_header.jpeg', 'report_footer.jpeg', 210),
             'L' => $this->letterhead('report_header_landscape.jpg', 'report_footer_landscape.jpg', 297),
@@ -47,7 +53,7 @@ class ScmPdfService
 
         $html = view('scm.packet', [
             'vm' => $vm, 'keys' => $keys, 'tables' => ScmDocumentTables::forViewModel($vm, true), 'signatures' => $signatures,
-            'letterhead' => $letterhead, 'withAdjustments' => $docKey === null, 'sigFooter' => $footer, 'signed' => $signed,
+            'letterhead' => $letterhead, 'withAdjustments' => $docKey === null, 'docFooters' => $docFooters, 'signed' => $signed,
         ])->render();
 
         // Full-bleed letterhead pages: margins are 0 and each document pads its own content.
@@ -86,7 +92,7 @@ class ScmPdfService
             'campus' => 'Caraga Region',
             'cidChief' => $signed['cid_chief']['name'] ?? $by['cid_chief']['name'] ?? '',
             'cidSig' => $signed['cid_chief'] ?? null,
-            'sigFooter' => $footer,
+            'sigFooter' => $footer ? $this->pageFooter($footer, ['cid_chief'], $signed) : null,
         ])->render();
 
         $mpdf = new Mpdf([
@@ -180,6 +186,46 @@ class ScmPdfService
     }
 
     /**
+     * Role keys of everyone who signs a document page (each counted once, however many lines they appear on): the adviser,
+     * the "Checked by" roles, the subject teachers of the Summary of Grading Sheet, and the adviser and teachers printed
+     * inside the Report on Low Grade. Unlinked or unassigned lines still count — they are printed signature lines.
+     *
+     * @param  array{prepared:array,checked:list<list<array>>,teachers:list<array>}  $blocks  signatureBlocks() of the page
+     * @return list<string>
+     */
+    public function pageSignatories(array $vm, string $key, array $blocks): array
+    {
+        $keys = [];
+        if (! empty($blocks['prepared']['name'])) {
+            $keys[] = 'adviser';
+        }
+        foreach ($blocks['checked'] as $row) {
+            foreach (array_slice($row, 0, 3) as $p) {   // the template prints at most three to a row
+                $keys[] = $p['role'];
+            }
+        }
+        foreach ($blocks['teachers'] as $t) {
+            $keys[] = $t['key'];
+        }
+        if ($key === 'low_grade_report') {
+            foreach ($vm['documents'][$key]['entries'] ?? [] as $e) {
+                $keys[] = 'adviser';
+                foreach ($e['teachers'] ?? [] as $t) {
+                    $keys[] = ScmSigningService::teacherKey((int) $t['id']);
+                }
+            }
+        }
+
+        return array_values(array_unique($keys));
+    }
+
+    /** The packet footer with this page's own tally: `count` signed of `total` signatories on the page. */
+    private function pageFooter(array $footer, array $roleKeys, array $signed): array
+    {
+        return [...$footer, 'count' => count(array_filter($roleKeys, fn ($r) => isset($signed[$r]))), 'total' => count($roleKeys)];
+    }
+
+    /**
      * "Prepared by" is the submitting adviser; each "Checked by" slot is the role's signer once signed (their own name and
      * signature), else the role's resolved name unsigned.
      *
@@ -195,6 +241,7 @@ class ScmPdfService
             $sig = $signed[$role] ?? null;
 
             return [
+                'role' => $role,
                 'name' => $sig['name'] ?? $by[$role]['name'],
                 'title' => $by[$role]['title'] ?? ucwords(str_replace('_', ' ', $role)),
                 'sig' => $sig,
@@ -210,11 +257,12 @@ class ScmPdfService
         $adviser = $signed['adviser'] ?? null;
 
         // Subject teachers (Summary of Grading Sheet): their own drawn signature once signed, else a blank line under the roster name.
-        $subjectTeachers = array_map(function ($t) use ($signed) {
-            $sig = $t['user_id'] ? ($signed[ScmSigningService::teacherKey((int) $t['user_id'])] ?? null) : null;
+        $subjectTeachers = array_map(function ($t, $i) use ($signed) {
+            $key = $t['user_id'] ? ScmSigningService::teacherKey((int) $t['user_id']) : 'teacher:none:'.$i;
+            $sig = $t['user_id'] ? ($signed[$key] ?? null) : null;
 
-            return ['name' => $sig['name'] ?? ($t['user_id'] ? $t['name'] : ''), 'title' => implode(', ', $t['subjects']), 'sig' => $sig];
-        }, $teachers);
+            return ['key' => $key, 'name' => $sig['name'] ?? ($t['user_id'] ? $t['name'] : ''), 'title' => implode(', ', $t['subjects']), 'sig' => $sig];
+        }, $teachers, array_keys($teachers));
 
         return [
             'prepared' => ['name' => $adviser['name'] ?? (string) ($vm['meta']['adviser'] ?? ''), 'title' => 'Homeroom Adviser', 'sig' => $adviser],
