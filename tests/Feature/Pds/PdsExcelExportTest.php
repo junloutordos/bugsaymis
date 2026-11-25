@@ -121,6 +121,18 @@ class PdsExcelExportTest extends TestCase
         $this->assertSame('24/11/2026', $signed->getSheetByName('C1')->getCell('L61')->getValue());
     }
 
+    public function test_signed_export_also_stamps_the_continuation_sheet(): void
+    {
+        $pds = $this->pds();
+        for ($i = 1; $i <= 30; $i++) {
+            $pds->workExperience()->create(['position' => "Old job $i", 'agency' => 'X', 'from_date' => '1999-01-01', 'to_date' => '2000-01-01']);
+        }
+        $this->assertSame([2, 2, 2, 2, 2], $this->pictureCounts($pds, $this->signature()));
+
+        [, $signed] = $this->build($pds, $this->signature());
+        $this->assertSame('24/11/2026', $signed->getSheetByName('C6_Work Exp cont.')->getCell('I40')->getValue());
+    }
+
     public function test_signed_export_package_is_structurally_valid(): void
     {
         $path = app(PdsExcelExporter::class)->build(app(PdsFormMapper::class)->map($this->pds(), $this->signature()), base64_decode(self::PNG));

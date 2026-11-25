@@ -27,6 +27,9 @@ final class PdsSheetHtml
     private float $stretch = 1.0;
     private float $nonSpanMm = 0.0;
 
+    private $book = null;
+    private ?\WeakReference $bookForm = null;
+
     private const PAGE_W_MM = 194.0;
     private const PAGE_H_MM = 279.0;
     private const PX_MM = 0.2646;
@@ -35,8 +38,13 @@ final class PdsSheetHtml
     /** @return list<array{sheet:string,html:string,nonspan_mm:float,target_mm:float}> */
     public function pages(PdsForm $form, ?string $photoBinary = null, array $stretch = []): array
     {
-        $book = IOFactory::load(base_path(M::TEMPLATE_PATH));
-        $this->fill($book, $form);
+        // the PDF path asks for the pages several times (measure, stretch, final): load and fill the workbook once per form
+        if ($this->bookForm?->get() !== $form || $this->book === null) {
+            $this->book = IOFactory::load(base_path(M::TEMPLATE_PATH));
+            $this->fill($this->book, $form);
+            $this->bookForm = \WeakReference::create($form);
+        }
+        $book = $this->book;
 
         $pages = [];
         foreach (M::SHEETS as $name) {
@@ -280,8 +288,13 @@ final class PdsSheetHtml
         $css[] = 'font-family:freesans,'.($fontName === 'Arial Narrow' ? "'Arial Narrow',arial" : 'arial').',sans-serif';
         $css[] = 'font-size:'.round($size, 2).'pt';
         $css[] = 'color:#'.$fontRgb;
-        if ($bold) {
+        if ($bold || $fontName === 'Arial Black') {
             $css[] = 'font-weight:bold';
+        }
+        if ($fontName === 'Arial Black') {
+            // no Arial Black font file in the browser or mPDF: a bold face plus a thin outline reads as extra-bold
+            $css[] = '-webkit-text-stroke:0.45pt #'.$fontRgb;
+            $css[] = 'text-outline:0.45pt #'.$fontRgb;
         }
         if ($italic) {
             $css[] = 'font-style:italic';
@@ -293,7 +306,7 @@ final class PdsSheetHtml
         }
         $css[] = $chk ? 'padding:0 0.6mm 0 1.2mm;white-space:nowrap' : 'padding:0 0.6mm';
         $css[] = 'line-height:1.05';
-        $css[] = 'overflow:hidden';
+        $css[] = $chk ? 'overflow:visible' : 'overflow:hidden';
 
         $inner = $this->text($text);
         if ($chk) {
@@ -423,8 +436,11 @@ final class PdsSheetHtml
                 'left' => [$x - 1, $y, 'right'], 'right' => [$x + 1, $y, 'left'],
             };
         }
-        $best = null;
-        foreach ($cells as [$x, $y, $s]) {
+        // one width per position along the edge (the cell's own edge or the neighbour's, whichever is drawn)
+        $perPosition = [];
+        foreach ($cells as $n => [$x, $y, $s]) {
+            $pos = intdiv($n, 2);
+            $perPosition[$pos] ??= null;
             if ($x < 1 || $y < 1) {
                 continue;
             }
@@ -436,9 +452,16 @@ final class PdsSheetHtml
                     Border::BORDER_THICK => 1.4, Border::BORDER_MEDIUM, Border::BORDER_MEDIUMDASHED, Border::BORDER_MEDIUMDASHDOT => 0.9,
                     Border::BORDER_HAIR => 0.15, default => 0.4,
                 };
-                $best = ($best === null || $w > $best) ? $w : $best;
+                $perPosition[$pos] = max($perPosition[$pos] ?? 0, $w);
             }
         }
+        // A td has one border per side. Excel draws a merged cell's edge per underlying cell, so when only a part of the span
+        // has the border (the thumbmark box under the wider photo block) it must not be stretched over the whole width.
+        $drawn = array_filter($perPosition, fn ($w) => $w !== null);
+        if (count($drawn) * 2 <= count($perPosition)) {
+            return null;
+        }
+        $best = max($drawn);
 
         return $best === null ? null : $best.'pt solid #000';
     }

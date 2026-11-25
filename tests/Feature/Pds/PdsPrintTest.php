@@ -73,6 +73,22 @@ class PdsPrintTest extends TestCase
         $this->assertSame(127, (imagecolorat($back, 5, 5) >> 24) & 0x7F, 'the transparent pixel must not become opaque black');
     }
 
+    public function test_signature_and_qr_print_on_the_continuation_sheet_too(): void
+    {
+        $pds = $this->pds();
+        for ($i = 1; $i <= 30; $i++) {
+            $pds->workExperience()->create(['position' => "Old job $i", 'agency' => 'X', 'from_date' => '1999-01-01', 'to_date' => '2000-01-01']);
+        }
+        $png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+        $sig = ['token' => 't', 'signer' => 'Juan', 'position' => 'Teacher', 'signed_at' => 'x', 'signed_date' => '24/11/2026',
+            'image_data_uri' => 'data:image/png;base64,'.$png, 'url' => 'https://example.test/verify/doc/pds/1', 'qr_svg_base64' => ''];
+        $form = app(\App\Services\Pds\PdsFormMapper::class)->map($pds, $sig);
+        $html = app(\App\Services\Pds\PdsPdfService::class)->html($form);
+
+        $this->assertSame(5, substr_count($html, 'class="page"'));
+        $this->assertSame(10, substr_count($html, '<img src="data:image/png'), 'a signature image and a QR on each of the five sheets');
+    }
+
     public function test_a_pds_with_no_rows_still_prints_four_pages(): void
     {
         $pds = $this->pds(false);

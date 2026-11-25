@@ -114,6 +114,14 @@ final class PdsTemplateMap
         'C2' => ['sig' => 'D43', 'date' => 'J43'],
         'C3' => ['sig' => 'C47', 'date' => 'I47'],
         'C4' => ['sig' => 'G60', 'date' => 'G64'],
+        // continuation / annex sheets: the empty merged boxes right after the SIGNATURE and DATE labels
+        'C5_L&D cont.' => ['sig' => 'C50', 'date' => 'H50'],
+        'C6_Work Exp cont.' => ['sig' => 'D40', 'date' => 'I40'],
+        'C7_Family Background cont. ' => ['sig' => 'C24', 'date' => 'I24'],
+        'C8_Educ. Background cont.' => ['sig' => 'D43', 'date' => 'L43'],
+        'C9_Elig cont.' => ['sig' => 'D29', 'date' => 'I29'],
+        'C10_Vol. Work cont.' => ['sig' => 'C35', 'date' => 'I35'],
+        'C11_Other Info cont.' => ['sig' => 'C35', 'date' => 'H35'],
     ];
 
     /** Label text pinned by PdsTemplateIntegrityTest (sheet => [cell => leading text]). */

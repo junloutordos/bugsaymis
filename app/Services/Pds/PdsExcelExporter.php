@@ -52,7 +52,7 @@ final class PdsExcelExporter
             $this->place($book->getSheetByName('C4'), $photoBinary, M::PHOTO_CELL);
         }
         if ($form->signature) {
-            $this->stampSignature($book, $form->signature);
+            $this->stampSignature($book, $form->signature, $form->usedSheets);
         }
 
         foreach (M::SHEETS as $name) {
@@ -84,7 +84,7 @@ final class PdsExcelExporter
         return 0;
     }
 
-    private function stampSignature(Spreadsheet $book, array $sig): void
+    private function stampSignature(Spreadsheet $book, array $sig, array $usedSheets): void
     {
         $qr = PdsQr::png($sig['url']);
         $ink = null;
@@ -93,6 +93,9 @@ final class PdsExcelExporter
         }
 
         foreach (M::SIGN as $sheetName => $s) {
+            if (! in_array($sheetName, $usedSheets, true)) {
+                continue; // an unused continuation sheet is dropped from the export
+            }
             $sheet = $book->getSheetByName($sheetName);
             [$w, $h] = $this->boxPx($sheet, $s['sig']);
             if ($sheetName !== 'C4') {
