@@ -36,10 +36,10 @@ class GatePassPdfTest extends TestCase
 
     public function test_pdf_endpoint_returns_pdf_inline(): void
     {
-        $gp = $this->pass();
-        $viewer = User::factory()->create();
+        $owner = User::factory()->create(['badge_id' => '62001']);
+        $gp = $this->pass([], $owner);
 
-        $response = $this->actingAs($viewer)->get(route('gatepass.pdf', $gp->id));
+        $response = $this->actingAs($owner)->get(route('gatepass.pdf', $gp->id));
 
         $response->assertOk();
         $this->assertStringContainsString('application/pdf', $response->headers->get('Content-Type'));

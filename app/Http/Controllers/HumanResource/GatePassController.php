@@ -622,6 +622,10 @@ class GatePassController extends Controller
     /** The gate pass on its controlled form (Rev1 or Rev2 by the pass date), as an inline PDF. */
     public function pdf(Request $request, $id)
     {
+        $row = GatePass::find($id);
+        abort_if(! $row, 404);
+        abort_unless($this->canViewPdf($request->user(), $row), 403, 'You are not allowed to open this gate pass.');
+
         $bytes = GatePassPdfService::render((int) $id);
         $controlno = preg_replace('/[^A-Za-z0-9_-]+/', '-', (string) GatePass::where('id', $id)->value('controlno')) ?: $id;
 
@@ -1160,6 +1164,29 @@ class GatePassController extends Controller
         $message = $approving ? 'Gate pass recommended and sent to the Division Chief.' : 'Gate pass declined.';
 
         return $request->expectsJson() ? response()->json(['message' => $message]) : back()->with('success', $message);
+    }
+
+    /**
+     * Who may open a gate pass PDF: the people involved in it. The employee, their Division Chief, the Unit Head it
+     * was routed to, the Campus Director (OCD), an Administrator, and HR staff who record the actual times
+     * (hr.gatepass.approve) or force-cancel (hr.gatepass.cancel.force). Same people the Gate Pass page already shows it to.
+     */
+    private function canViewPdf(?User $user, GatePass $row): bool
+    {
+        if (! $user) {
+            return false;
+        }
+        if ($user->isSuperAdmin() || $user->hasRole('OCD')
+            || $user->hasPermission('hr.gatepass.cancel.force') || $user->hasPermission('hr.gatepass.approve')) {
+            return true;
+        }
+        if ($this->isRequester($user, $row) || (int) $row->unit_head_id === (int) $user->id) {
+            return true;
+        }
+
+        $divisionId = User::whereRaw('CAST(badge_id AS CHAR) = ?', [(string) $row->badgeNumber])->value('division_id');
+
+        return $divisionId && Division::where('id', $divisionId)->where('division_chief_id', $user->id)->exists();
     }
 
     /** Whether the acting user is the employee this gate pass belongs to (badge match, as everywhere in this module). */
