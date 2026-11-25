@@ -128,4 +128,92 @@ class GatePassWorkflowTest extends TestCase
         $this->actingAs($staff)->postJson(route('gatepass.store'), $this->payload())
             ->assertCreated()->assertJsonPath('row.status', 'Division Approved');
     }
+
+    // ── Task 5: Unit Head decision ───────────────────────────────────────────
+
+    /** A pass waiting on $unitHead (the staff member files it through the real endpoint). */
+    private function pendingWithUnitHead(User $unitHead): array
+    {
+        [$staff, $chief] = $this->staff($unitHead);
+        $id = $this->actingAs($staff)->postJson(route('gatepass.store'), $this->payload())->json('row.id');
+
+        return [GatePass::find($id), $staff, $chief];
+    }
+
+    private function uhUser(array $attrs = []): User
+    {
+        return $this->user(array_merge(['email' => 'uh'.uniqid().'@crc.pshs.edu.ph'], $attrs));
+    }
+
+    public function test_unit_head_approves_and_it_moves_to_the_division_chief(): void
+    {
+        Mail::fake();
+        $uh = $this->uhUser();
+        [$gp, , $chief] = $this->pendingWithUnitHead($uh);
+
+        $this->actingAs($uh)->postJson(route('gatepass.unit-head.decide', $gp->id), ['action' => 'approve'])->assertOk();
+
+        $gp->refresh();
+        $this->assertSame('Pending', $gp->status);
+        $this->assertNotNull($gp->unit_head_acted_at);
+        $this->assertDatabaseHas('digital_signatures', ['signable_type' => GatePass::class, 'signable_id' => $gp->id, 'signer_id' => $uh->id]);
+        Mail::assertSent(GatePassCreatedMail::class, fn ($m) => $m->hasTo($chief->email));
+    }
+
+    public function test_unit_head_decline_needs_a_reason_and_declines_the_pass(): void
+    {
+        Mail::fake();
+        $uh = $this->uhUser();
+        [$gp] = $this->pendingWithUnitHead($uh);
+
+        $this->actingAs($uh)->postJson(route('gatepass.unit-head.decide', $gp->id), ['action' => 'reject'])->assertStatus(422);
+        $this->assertSame('Unit Head Pending', $gp->fresh()->status);
+
+        $this->actingAs($uh)->postJson(route('gatepass.unit-head.decide', $gp->id), ['action' => 'reject', 'reason' => 'Not needed'])->assertOk();
+        $gp->refresh();
+        $this->assertSame('Unit Head Declined', $gp->status);
+        $this->assertSame('Not needed', $gp->remarks);
+    }
+
+    public function test_only_the_assigned_unit_head_can_decide(): void
+    {
+        Mail::fake();
+        [$gp] = $this->pendingWithUnitHead($this->uhUser());
+
+        $this->actingAs($this->uhUser())->postJson(route('gatepass.unit-head.decide', $gp->id), ['action' => 'approve'])->assertForbidden();
+        $this->assertSame('Unit Head Pending', $gp->fresh()->status);
+    }
+
+    public function test_unit_head_cannot_decide_their_own_pass(): void
+    {
+        Mail::fake();
+        $uh = $this->uhUser();
+        [$gp] = $this->pendingWithUnitHead($uh);
+        $gp->update(['badgeNumber' => (int) $uh->badge_id]);
+
+        $this->actingAs($uh)->postJson(route('gatepass.unit-head.decide', $gp->id), ['action' => 'approve'])->assertForbidden();
+    }
+
+    public function test_only_a_unit_head_pending_pass_can_be_decided(): void
+    {
+        Mail::fake();
+        $uh = $this->uhUser();
+        [$gp] = $this->pendingWithUnitHead($uh);
+        $gp->update(['status' => 'Pending']);
+
+        $this->actingAs($uh)->postJson(route('gatepass.unit-head.decide', $gp->id), ['action' => 'approve'])->assertStatus(422);
+    }
+
+    public function test_wrong_pin_leaves_the_status_unchanged(): void
+    {
+        Mail::fake();
+        $uh = $this->uhUser(['signature_pin' => \Illuminate\Support\Facades\Hash::make('123456')]);
+        [$gp] = $this->pendingWithUnitHead($uh);
+
+        $this->actingAs($uh)->postJson(route('gatepass.unit-head.decide', $gp->id), ['action' => 'approve', 'pin' => '000000'])->assertStatus(422);
+        $this->assertSame('Unit Head Pending', $gp->fresh()->status);
+
+        $this->actingAs($uh)->postJson(route('gatepass.unit-head.decide', $gp->id), ['action' => 'approve', 'pin' => '123456'])->assertOk();
+        $this->assertSame('Pending', $gp->fresh()->status);
+    }
 }

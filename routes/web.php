@@ -800,6 +800,7 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
         ->name('facility-requests.ocd-action');
     Route::get('/hr/gatepass/ocd-approval', [\App\Http\Controllers\HumanResource\GatePassController::class, 'ocdApproval'])->name('gatepass.ocd-approval');
     Route::post('/hr/gatepass/{id}/ocd-action', [\App\Http\Controllers\HumanResource\GatePassController::class, 'approveByOCDInApp'])->name('gatepass.ocd-action');
+    Route::post('/hr/gatepass/{id}/unit-head', [\App\Http\Controllers\HumanResource\GatePassController::class, 'decideAsUnitHead'])->name('gatepass.unit-head.decide');
 
     // Vehicle Requests
     Route::get('/vehicle-requests', [VehicleRequestController::class, 'index'])->name('vehicle-requests.index');

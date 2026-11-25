@@ -1004,6 +1004,93 @@ class GatePassController extends Controller
         return back()->with('success', $approving ? 'Gate pass approved.' : 'Gate pass declined.');
     }
 
+    /**
+     * The Unit Head's in-app decision (QMS 4.10 step 2: checks and signs). Only the Unit Head the pass was
+     * routed to (or an Administrator), never the employee it belongs to, and only while it is waiting on them.
+     * Approving signs (`uh_approval`) and hands the pass to the Division Chief; declining needs a reason.
+     */
+    public function decideAsUnitHead(Request $request, $id)
+    {
+        $request->validate([
+            'action' => 'required|in:approve,reject',
+            'reason' => 'required_if:action,reject|nullable|string|max:1000',
+        ], [
+            'reason.required_if' => 'Please give a reason for declining this gate pass.',
+        ]);
+
+        $row = GatePass::find($id);
+        if (! $row) abort(404);
+
+        $user = $request->user();
+        abort_unless($user && ($user->isSuperAdmin() || (int) $row->unit_head_id === (int) $user->id), 403, 'Only this employee\'s Unit Head can check and sign this gate pass.');
+
+        if ($this->isRequester($user, $row)) {
+            return $this->ocdActionDenied($request, \App\Http\Middleware\NoSelfApproval::MESSAGE, 403);
+        }
+
+        if ($row->status !== 'Unit Head Pending') {
+            return $this->ocdActionDenied($request, "This gate pass is already {$row->status}, so it is no longer waiting for the Unit Head.");
+        }
+
+        $approving = $request->action === 'approve';
+
+        // Check the signing PIN BEFORE changing the status, so a wrong PIN can't leave a recommended pass with no signature.
+        if ($approving && ! $this->canSign($request)) {
+            $message = 'Incorrect signature PIN. This action was not recorded — please try again.';
+
+            return $request->expectsJson()
+                ? response()->json(['message' => $message, 'errors' => ['pin' => [$message]]], 422)
+                : back()->withErrors(['pin' => $message]);
+        }
+
+        $update = [
+            'status'             => $approving ? 'Pending' : 'Unit Head Declined',
+            'unit_head_acted_at' => now(),
+            'updated_at'         => now(),
+        ];
+        if (! $approving) {
+            $update['remarks'] = $request->input('reason');
+            $update['date_time_declined'] = now();
+        }
+        GatePass::where('id', $id)->update($update);
+
+        if ($approving) {
+            $this->performSign($request, GatePass::class, (int) $id, 'uh_approval', "Gate Pass #{$id}", 'GatePass'.$id.'uh_approval');
+        }
+
+        $row = GatePass::query()
+            ->leftJoin('users', DB::raw('CAST(users.badge_id AS CHAR)'), '=', DB::raw('CAST(gatepass.badgeNumber AS CHAR)'))
+            ->select('gatepass.*', 'users.name as name', 'users.position as position')
+            ->where('gatepass.id', $id)
+            ->first();
+
+        try {
+            $requester = User::whereRaw('CAST(badge_id AS CHAR) = ?', [(string) $row->badgeNumber])->first();
+            if ($approving) {
+                // Hand over to the requester's Division Chief, with the same one-click links as a fresh filing.
+                $chiefId = $requester?->division_id ? DB::table('divisions')->where('id', $requester->division_id)->value('division_chief_id') : null;
+                $chief = $chiefId ? DB::table('users')->where('id', $chiefId)->first() : null;
+                if ($chief && ! empty($chief->email)) {
+                    $approveUrl = URL::signedRoute('gatepass.approve', ['id' => $id, 'chief' => $chief->id], now()->addDays(7));
+                    $declineUrl = URL::signedRoute('gatepass.decline', ['id' => $id, 'chief' => $chief->id], now()->addDays(7));
+                    Mail::to($chief->email)->send(new GatePassCreatedMail($row, $approveUrl, $declineUrl, $chief->name));
+                }
+            } elseif ($requester?->email) {
+                Mail::to($requester->email)->send(new GatePassStatusMail($row, 'Unit Head Declined', $request->input('reason'), $user->name));
+            }
+            if ($requester) {
+                NotificationService::notifyUser($requester, 'Gate Pass', $row->controlno, $approving ? 'Recommended by Unit Head' : 'Declined by Unit Head', route('gatepass.index'));
+            }
+        } catch (\Throwable $e) {
+            logger()->error('GatePass Unit Head action notification failed', ['error' => $e->getMessage(), 'id' => $id]);
+            report($e);
+        }
+
+        $message = $approving ? 'Gate pass recommended and sent to the Division Chief.' : 'Gate pass declined.';
+
+        return $request->expectsJson() ? response()->json(['message' => $message]) : back()->with('success', $message);
+    }
+
     /** Whether the acting user is the employee this gate pass belongs to (badge match, as everywhere in this module). */
     private function isRequester(?User $user, $row): bool
     {
