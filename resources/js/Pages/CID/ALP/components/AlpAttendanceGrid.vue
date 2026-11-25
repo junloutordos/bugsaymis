@@ -6,7 +6,8 @@ import AppButton from '@/Components/AppButton.vue'
 import AppIconButton from '@/Components/AppIconButton.vue'
 import AppModal from '@/Components/AppModal.vue'
 import { confirmDelete } from '@/Composables/useConfirm.js'
-import { PlusIcon, XMarkIcon } from '@heroicons/vue/24/outline'
+import { PlusIcon, XMarkIcon, DocumentTextIcon } from '@heroicons/vue/24/outline'
+import { effectivity, categoryMeta } from '@/Utils/alpNotice'
 import { useErrorHandler } from '@/Composables/useErrorHandler'
 
 const { showError } = useErrorHandler()
@@ -31,8 +32,12 @@ const STATUS_CYCLE = [null, ...STATUSES.map(s => s.value)]
 // First click on a still-default cell — Present is already implied, so jump straight past it.
 const DEFAULT_STATUS_CYCLE = STATUSES.map(s => s.value)
 
+const coveredBy = (date) => suspensions.value.filter((n) => date >= n.from && date <= n.to)
+const flagTitle = (date) => coveredBy(date).map((n) => `${categoryMeta(n.category).label}${n.memo_no ? ` — Memo ${n.memo_no}` : ''}: ${n.title}`).join('\n')
+
 // ── State ────────────────────────────────────────────────────────────────────
 
+const suspensions   = ref([])   // posted class-suspension / schedule-change memos covering dates (a flag only; statuses stay as recorded)
 const members       = ref([])   // roster is a given — always the full active-member list, never something the user creates
 const dates          = ref([])
 const records        = ref({})  // key `${membershipId}_${dateId}` → { status, remarks }
@@ -70,6 +75,7 @@ async function load() {
     const { data } = await axios.get(route('alp.attendance.index', props.cycleId))
     members.value = data.members ?? []
     dates.value   = data.dates ?? []
+    suspensions.value = data.suspensions ?? []
     records.value = data.records ?? {}
     pendingChanges.clear()
   } catch {
@@ -263,6 +269,20 @@ const hasPendingChanges = computed(() => pendingChanges.size > 0)
       </div>
     </div>
 
+    <!-- Memos that cover dates: the evidence behind a missed session -->
+    <div v-if="suspensions.length" class="rounded-xl border border-amber-200 bg-amber-50/50 p-3 sm:p-4">
+      <p class="text-xs font-semibold uppercase tracking-wide text-amber-800">Dates covered by a memo</p>
+      <ul class="mt-2 space-y-2">
+        <li v-for="n in suspensions" :key="n.id" class="flex flex-col gap-1 text-sm sm:flex-row sm:items-center sm:gap-3">
+          <span class="font-medium text-slate-800">{{ n.title }}</span>
+          <span class="text-xs text-slate-600">{{ effectivity({ effective_from: n.from, effective_to: n.to }) }}<template v-if="n.memo_no"> · Memo {{ n.memo_no }}</template></span>
+          <a v-for="f in n.files" :key="f.id" :href="f.url" target="_blank" rel="noopener" class="inline-flex max-w-full items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-700">
+            <DocumentTextIcon class="h-3.5 w-3.5 shrink-0" /><span class="truncate">{{ f.name }}</span>
+          </a>
+        </li>
+      </ul>
+    </div>
+
     <!-- Empty state -->
     <div v-if="!dates.length" class="flex flex-col items-center justify-center py-14 text-slate-400 text-sm gap-2">
       <p>No attendance dates recorded yet.</p>
@@ -277,9 +297,11 @@ const hasPendingChanges = computed(() => pendingChanges.size > 0)
             <th class="sticky left-0 z-10 bg-slate-50 px-3 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide w-8 border-r border-slate-100">#</th>
             <th class="sticky left-8 z-10 bg-slate-50 px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide min-w-[160px] border-r border-slate-200">Member</th>
             <th v-for="d in dates" :key="d.id"
-              class="px-2 py-2.5 text-center text-xs font-semibold text-slate-500 border-r border-slate-200 group w-14">
+              :class="['px-2 py-2.5 text-center text-xs font-semibold border-r border-slate-200 group w-14', coveredBy(d.date).length ? 'bg-amber-50 text-amber-800' : 'text-slate-500']"
+              :title="coveredBy(d.date).length ? flagTitle(d.date) : undefined">
               <div class="flex items-center justify-center gap-1">
                 <span>{{ formatDate(d.date) }}</span>
+                <span v-if="coveredBy(d.date).length" class="rounded bg-amber-200/70 px-1 text-[9px] font-bold leading-4 text-amber-900" aria-label="Covered by a memo">MEMO</span>
                 <button v-if="canEdit" @click="removeDate(d)"
                   class="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-red-50 text-slate-300 hover:text-red-400 transition-all"
                   title="Remove this date">

@@ -19,6 +19,7 @@ import ControlledFormEditor from './Partials/ControlledFormEditor.vue'
 import AlpRichField from './Partials/AlpRichField.vue'
 import { plainLength } from '@/Utils/alpRichText'
 import AlpAttendanceGrid from './components/AlpAttendanceGrid.vue'
+import AlpNotices from './components/AlpNotices.vue'
 import { ArrowTopRightOnSquareIcon, CheckCircleIcon, DocumentArrowDownIcon, ExclamationTriangleIcon, MagnifyingGlassIcon, PlusIcon, TrashIcon } from '@heroicons/vue/24/outline'
 import { useErrorHandler } from '@/Composables/useErrorHandler'
 import SearchInput from '@/Components/SearchInput.vue'
@@ -43,6 +44,7 @@ const tabs = [
   { key: 'forms', label: 'QMS Forms' },
   { key: 'activities', label: 'Activities' },
   { key: 'attendance', label: 'Attendance' },
+  { key: 'notices', label: 'Notices' },
   { key: 'finance', label: 'Finance' },
   { key: 'reports', label: 'Reports' },
   { key: 'audit', label: 'Audit Trail' },
@@ -606,6 +608,10 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
           </AppTable>
         </AppCard>
         </div>
+      </template>
+
+      <template v-else-if="activeTab === 'notices'">
+        <AlpNotices :cycle-id="cycle.id" :school-year-id="cycle.school_year_id" :club-name="cycle.program?.name" :can-post="abilities.manage" />
       </template>
 
       <template v-else-if="activeTab === 'finance'">

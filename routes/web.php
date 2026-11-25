@@ -3526,6 +3526,9 @@ Route::prefix('student-portal')->name('student-portal.')->group(function () {
 
         // My ALP — the student's ALP membership and signing their row of the Official Class List (DSA-29)
         Route::get('/alp', [\App\Http\Controllers\StudentPortal\AlpController::class, 'index'])->name('alp');
+        Route::get('/alp/notices/{notice}/files/{file}', [\App\Http\Controllers\StudentPortal\AlpController::class, 'noticeFile'])->whereNumber(['notice', 'file'])->name('alp.notices.file');
+        Route::post('/alp/notices/{notice}/read', [\App\Http\Controllers\StudentPortal\AlpController::class, 'noticeRead'])->whereNumber('notice')->name('alp.notices.read');
+        Route::post('/alp/notices/read-all', [\App\Http\Controllers\StudentPortal\AlpController::class, 'noticesReadAll'])->name('alp.notices.read-all');
         Route::post('/alp/memberships/{membership}/sign', [\App\Http\Controllers\StudentPortal\AlpController::class, 'sign'])
             ->middleware('throttle:student-signature')->whereNumber('membership')->name('alp.sign');
         // ALP President/Treasurer signing the QMS forms where their name has a slot

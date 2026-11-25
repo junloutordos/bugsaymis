@@ -4,6 +4,10 @@ namespace App\Http\Controllers\StudentPortal;
 
 use App\Http\Controllers\Controller;
 use App\Models\ALP\AlpMembership;
+use App\Models\ALP\AlpNotice;
+use App\Models\ALP\AlpNoticeFile;
+use App\Services\ALP\AlpFileService;
+use App\Services\ALP\AlpNoticeService;
 use App\Models\Student;
 use App\Services\ALP\AlpPdfService;
 use App\Services\StudentSignature\ClassListSigningService;
@@ -18,6 +22,8 @@ class AlpController extends Controller
     public function __construct(
         private readonly ClassListSigningService $classList,
         private readonly OfficerFormSigningService $officerForms,
+        private readonly AlpNoticeService $notices,
+        private readonly AlpFileService $files,
     ) {}
 
     private function student(): Student
@@ -31,10 +37,40 @@ class AlpController extends Controller
     public function index()
     {
         $student = $this->student();
+        $notices = $this->notices->forStudent($student);
+        $unread = $this->notices->unreadIds($student, $notices);
 
         return Inertia::render('StudentPortal/Alp', $this->classList->overview($student) + [
             'officerForms' => $this->officerForms->formsFor($student),
+            'notices' => $notices->map(fn (AlpNotice $n) => $this->notices->present($n, 'student-portal.alp.notices.file') + ['unread' => in_array($n->id, $unread, true)])->values()->all(),
+            'unreadNotices' => count($unread),
         ]);
+    }
+
+    /** A memo attached to a notice of the student's own club; opening it marks the notice read. */
+    public function noticeFile(AlpNotice $notice, AlpNoticeFile $file)
+    {
+        $student = $this->student();
+        abort_unless($this->notices->visibleToStudent($notice, $student) && (int) $file->alp_notice_id === (int) $notice->id, 404);
+        $this->notices->markRead($notice, $student);
+
+        return $this->files->stream($file->file_id);
+    }
+
+    public function noticeRead(AlpNotice $notice): JsonResponse
+    {
+        $student = $this->student();
+        abort_unless($this->notices->visibleToStudent($notice, $student), 404);
+        $this->notices->markRead($notice, $student);
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function noticesReadAll(): JsonResponse
+    {
+        $this->notices->markAllRead($this->student());
+
+        return response()->json(['ok' => true]);
     }
 
     public function sign(Request $request, AlpMembership $membership): JsonResponse
