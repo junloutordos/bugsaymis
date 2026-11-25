@@ -184,6 +184,12 @@ class AlpPdfService
         ])->render());
     }
 
+    /** The ALP Notices register (audit): one row per notice, on the official letterhead. */
+    public function noticesRegister(array $notices, string $schoolYearName, ?string $filterLabel = null): string
+    {
+        return $this->renderWithLetterhead(view('alp.notices-register', compact('notices', 'schoolYearName', 'filterLabel'))->render(), true);
+    }
+
     public function membersList(array $members, string $schoolYearName, ?string $filterLabel = null): string
     {
         return $this->renderWithLetterhead(view('alp.members-list', compact('members', 'schoolYearName', 'filterLabel'))->render());

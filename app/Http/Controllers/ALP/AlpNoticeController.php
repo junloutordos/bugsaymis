@@ -12,7 +12,10 @@ use App\Services\ALP\AlpFileService;
 use App\Services\ALP\AlpNoticeService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use App\Models\FacultyLoading\SchoolYear;
+use App\Services\ALP\AlpPdfService;
 use Illuminate\Validation\Rule;
+use Inertia\Inertia;
 
 /** Staff side of ALP Notices: the coordinator posts, corrects and archives; viewers read. JSON for the cycle's Notices tab. */
 class AlpNoticeController extends Controller
@@ -22,6 +25,58 @@ class AlpNoticeController extends Controller
         private readonly AlpAccessService $access,
         private readonly AlpFileService $files,
     ) {}
+
+    /** The audit register page: every notice the user may see, filterable. */
+    public function register(Request $request)
+    {
+        $filters = $this->registerFilters($request);
+        $schoolYears = SchoolYear::orderByDesc('name')->get(['id', 'name', 'is_current']);
+        $filters['school_year_id'] ??= $schoolYears->firstWhere('is_current', true)?->id;
+
+        $rows = $this->notices->register($request->user(), $filters);
+        $clubs = \App\Models\ALP\AlpProgramCycle::with('program:id,code,name')->where('school_year_id', $filters['school_year_id'])->get()
+            ->map(fn ($c) => ['id' => $c->id, 'name' => $c->program?->name])->sortBy('name')->values();
+
+        return Inertia::render('CID/ALP/Notices', [
+            'rows' => $rows->map(fn (AlpNotice $n) => $this->present($n))->values(),
+            'filters' => $filters,
+            'schoolYears' => $schoolYears,
+            'clubs' => $clubs,
+            'canPostToAll' => $this->notices->postsToAllClubs($request->user()),
+        ]);
+    }
+
+    public function registerPdf(Request $request, AlpPdfService $pdf)
+    {
+        $filters = $this->registerFilters($request);
+        $schoolYear = SchoolYear::find($filters['school_year_id'] ?? null) ?? SchoolYear::where('is_current', true)->first();
+        $filters['school_year_id'] = $schoolYear?->id;
+        $rows = $this->notices->register($request->user(), $filters);
+
+        $label = collect([
+            ! empty($filters['status']) ? ucfirst($filters['status']) : null,
+            ! empty($filters['category']) ? str_replace('_', ' ', $filters['category']) : null,
+            ! empty($filters['q']) ? '"'.$filters['q'].'"' : null,
+            ! empty($filters['from']) || ! empty($filters['to']) ? ($filters['from'] ?? '…').' to '.($filters['to'] ?? '…') : null,
+        ])->filter()->implode(', ');
+
+        return response($pdf->noticesRegister($rows->map(fn (AlpNotice $n) => $this->present($n))->all(), $schoolYear?->name ?? '—', $label ?: null), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="ALP-Notices-Register-'.preg_replace('/[^A-Za-z0-9._-]/', '-', $schoolYear?->name ?? 'all').'.pdf"',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
+    private function registerFilters(Request $request): array
+    {
+        $data = $request->validate([
+            'school_year_id' => ['nullable', 'integer'], 'cycle_id' => ['nullable', 'integer'],
+            'category' => ['nullable', Rule::in(AlpNotice::CATEGORIES)], 'status' => ['nullable', Rule::in(['published', 'archived'])],
+            'q' => ['nullable', 'string', 'max:100'], 'from' => ['nullable', 'date'], 'to' => ['nullable', 'date', 'after_or_equal:from'],
+        ]);
+
+        return array_filter($data, fn ($v) => $v !== null && $v !== '');
+    }
 
     /** All notices addressed to this club (published and archived), newest first. */
     public function index(Request $request, AlpProgramCycle $cycle): JsonResponse

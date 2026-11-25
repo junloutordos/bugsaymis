@@ -55,6 +55,8 @@ Route::middleware(['auth', 'permission:alp.view|alp.manage|alp.advise|alp.coordi
         Route::get('/cycles/{cycle}/reports/{report}.pdf', [AlpPdfController::class, 'report'])->name('reports.pdf');
         // Notices (SWR-2026-0060): posted by the ALP Coordinator; no delete route on purpose — published notices are archived.
         Route::get('/cycles/{cycle}/notices', [AlpNoticeController::class, 'index'])->name('cycles.notices.index');
+        Route::get('/notices', [AlpNoticeController::class, 'register'])->name('notices.index');
+        Route::get('/notices.pdf', [AlpNoticeController::class, 'registerPdf'])->name('notices.pdf');
         Route::post('/notices', [AlpNoticeController::class, 'store'])->name('notices.store');
         Route::put('/notices/{notice}', [AlpNoticeController::class, 'update'])->whereNumber('notice')->name('notices.update');
         Route::post('/notices/{notice}/archive', [AlpNoticeController::class, 'archive'])->whereNumber('notice')->name('notices.archive');

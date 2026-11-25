@@ -214,6 +214,58 @@ class AlpNoticeService
             ])->values()->all();
     }
 
+    /** Whether the user sees notices of every club (managers, coordinators-at-large, approvers, auditors). */
+    public function seesAllClubs(User $user): bool
+    {
+        return $user->isSuperAdmin() || $user->hasAnyPermission(['alp.manage', 'alp.coordinate', 'alp.registrar-certify', 'alp.approve', 'alp.reports', 'alp.audit']);
+    }
+
+    /**
+     * The audit register: notices the user may see, filtered. Filters: school_year_id, cycle_id, category, status
+     * (published|archived), q (title or memo no.), from/to (dates the notice covers, or its date issued when it covers none).
+     */
+    public function register(User $user, array $filters): Collection
+    {
+        $query = AlpNotice::query()->with(['files', 'cycles.program:id,code,name', 'creator:id,name']);
+
+        if (! $this->seesAllClubs($user)) {
+            $query->whereHas('cycles', fn ($q) => $q->where('alp_program_cycles.coordinator_id', $user->id)->orWhere('alp_program_cycles.adviser_id', $user->id));
+        }
+        if (! empty($filters['school_year_id'])) {
+            $query->where('school_year_id', $filters['school_year_id']);
+        }
+        if (! empty($filters['cycle_id'])) {
+            $query->whereHas('cycles', fn ($q) => $q->where('alp_program_cycles.id', $filters['cycle_id']));
+        }
+        if (! empty($filters['category'])) {
+            $query->where('category', $filters['category']);
+        }
+        if (! empty($filters['status'])) {
+            $query->where('status', $filters['status']);
+        }
+        if (! empty($filters['q'])) {
+            $term = '%'.str_replace(['%', '_'], ['\\%', '\\_'], trim($filters['q'])).'%';
+            $query->where(fn ($q) => $q->where('title', 'like', $term)->orWhere('memo_no', 'like', $term));
+        }
+        $from = $filters['from'] ?? null;
+        $to = $filters['to'] ?? null;
+        if ($from || $to) {
+            $query->where(function ($q) use ($from, $to) {
+                $q->where(function ($covers) use ($from, $to) {
+                    $covers->whereNotNull('effective_from');
+                    $to && $covers->where('effective_from', '<=', $to);
+                    $from && $covers->whereRaw('COALESCE(effective_to, effective_from) >= ?', [$from]);
+                })->orWhere(function ($issued) use ($from, $to) {
+                    $issued->whereNull('effective_from');
+                    $from && $issued->where('date_issued', '>=', $from);
+                    $to && $issued->where('date_issued', '<=', $to);
+                });
+            });
+        }
+
+        return $query->orderByDesc('date_issued')->orderByDesc('id')->get();
+    }
+
     /** Every club of the school year that is still open (not closed). */
     public function openCycles(int $schoolYearId): Collection
     {

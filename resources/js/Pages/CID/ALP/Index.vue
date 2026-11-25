@@ -13,6 +13,7 @@ import {
   AcademicCapIcon,
   ArrowPathIcon,
   CalendarDaysIcon,
+  MegaphoneIcon,
   CheckBadgeIcon,
   ChevronRightIcon,
   UserGroupIcon,
@@ -73,6 +74,10 @@ const TD = 'px-4 py-3 text-sm text-slate-600'
           <AppButton as="link" variant="secondary" :href="route('alp.calendar.index')">
             <CalendarDaysIcon class="h-4 w-4" />
             Calendar
+          </AppButton>
+          <AppButton as="link" variant="secondary" :href="route('alp.notices.index')">
+            <MegaphoneIcon class="h-4 w-4" />
+            Notices
           </AppButton>
           <AppButton v-if="canSync" variant="secondary" @click="sync">
             <ArrowPathIcon class="h-4 w-4" />
