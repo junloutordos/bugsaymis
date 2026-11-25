@@ -6,7 +6,7 @@
 @section('content')
 @if($forApprover)
 <p class="greeting">Hello <strong>{{ $recipientName ?? 'Approver' }}</strong>,</p>
-<p class="lead">This gate pass was approved by the Division Chief and now needs the approval of the Office of the Campus Director.</p>
+<p class="lead">This gate pass needs the approval of the Office of the Campus Director.</p>
 
 @include('emails.partials.gatepass_details', ['g' => $g])
 @else

@@ -8,7 +8,7 @@
 
 @section('content')
 <p class="lead">
-    This gate pass is currently <strong>{{ $gatepass->status }}</strong>, so it is not waiting for the Office of the Campus Director.
+    This gate pass is currently <strong>{{ $gatepass->status }}</strong>, so it is not waiting for your approval.
 </p>
 
 @include('gatepass._details', ['details' => $details])

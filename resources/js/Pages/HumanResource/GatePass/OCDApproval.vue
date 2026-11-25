@@ -5,7 +5,7 @@
 
       <AppPageHeader
         title="Gate Pass Review"
-        subtitle="Gate passes approved by Division Chiefs and waiting for the Office of the Campus Director. Soonest gate pass date first."
+        subtitle="Gate passes filed by Division Chiefs and Campus Director staff, and passes a Division Chief approved before the new process, waiting for the Campus Director. Soonest gate pass date first."
       />
 
       <!-- What is waiting, across the whole queue -->
@@ -112,7 +112,7 @@
         </template>
 
         <template #empty>
-          <EmptyState :title="search ? 'No gate passes match your search' : 'No gate passes waiting for OCD approval'" />
+          <EmptyState :title="search ? 'No gate passes match your search' : 'No gate passes waiting for the Campus Director'" />
         </template>
 
         <template #footer>
@@ -193,7 +193,7 @@ const isLoading    = ref(false)
 const isSubmitting = ref(false)
 
 const statCards = computed(() => [
-  { label: 'Waiting for you',   value: props.stats.total,    hint: 'Approved by a Division Chief',  tone: 'text-slate-900',  border: 'border-slate-200' },
+  { label: 'Waiting for you',   value: props.stats.total,    hint: 'Needs the Campus Director',  tone: 'text-slate-900',  border: 'border-slate-200' },
   { label: 'For today',         value: props.stats.today,    hint: 'Employee leaves today',          tone: 'text-amber-600',  border: props.stats.today ? 'border-amber-200' : 'border-slate-200' },
   { label: 'Upcoming',          value: props.stats.upcoming, hint: 'Gate pass date is ahead',        tone: 'text-indigo-600', border: 'border-slate-200' },
   { label: 'Date has passed',   value: props.stats.past,     hint: 'Still waiting past its date',    tone: 'text-rose-600',   border: props.stats.past ? 'border-rose-200' : 'border-slate-200' },

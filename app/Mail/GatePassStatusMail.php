@@ -21,7 +21,7 @@ class GatePassStatusMail extends Mailable
 
     /**
      * When $approveUrl / $declineUrl are given this is the "waiting for your approval" notice to the
-     * OCD, addressed to $recipientName. Otherwise it is the status update to the requester.
+     * Campus Director, addressed to $recipientName. Otherwise it is the status update to the requester.
      */
     public function __construct($gatepass, $status, $reason = null, $actor = null, $approveUrl = null, $declineUrl = null, $recipientName = null)
     {
@@ -41,7 +41,7 @@ class GatePassStatusMail extends Mailable
         $forApprover = ! empty($this->approveUrl) || ! empty($this->declineUrl);
 
         if ($forApprover) {
-            $subject = 'Gate Pass for OCD Approval: '.($details['requester_name'] ?? 'Employee').($details['date_label'] ? ' · '.$details['date_label'] : '');
+            $subject = 'Gate Pass for Campus Director Approval: '.($details['requester_name'] ?? 'Employee').($details['date_label'] ? ' · '.$details['date_label'] : '');
         } elseif ($this->actor === 'Division Chief') {
             $subject = $isApproved ? 'Gate Pass Approved by your Division Chief' : 'Gate Pass Declined by your Division Chief';
         } else {

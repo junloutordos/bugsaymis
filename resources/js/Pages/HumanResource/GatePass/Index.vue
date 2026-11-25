@@ -85,7 +85,7 @@
           <td class="px-4 py-3 text-slate-600 max-w-[200px] truncate">{{ r.purpose || '—' }}</td>
           <td class="px-4 py-3">
             <div class="flex items-center gap-1.5">
-              <AppBadge :color="statusColor(r.status)">{{ r.status || '—' }}</AppBadge>
+              <AppBadge :color="statusColor(r.status)">{{ statusLabel(r.status) || '—' }}</AppBadge>
               <AppBadge v-if="r.cancellation_status === 'pending'" color="amber">Cancellation Pending</AppBadge>
             </div>
           </td>
@@ -142,7 +142,7 @@
                 </div>
               </div>
               <div class="flex items-center gap-1.5">
-                <AppBadge :color="statusColor(r.status)">{{ r.status || '—' }}</AppBadge>
+                <AppBadge :color="statusColor(r.status)">{{ statusLabel(r.status) || '—' }}</AppBadge>
                 <AppBadge v-if="r.cancellation_status === 'pending'" color="amber">Cancellation Pending</AppBadge>
               </div>
             </div>
@@ -272,7 +272,7 @@
     <!-- View Detail Modal -->
     <AppModal :show="viewModal && !!viewTarget" title="Gate Pass Detail" :subtitle="viewTarget?.controlno || '—'" size="2xl" @close="viewModal = false">
       <template #header>
-        <AppBadge :color="statusColor(viewTarget?.status)">{{ viewTarget?.status }}</AppBadge>
+        <AppBadge :color="statusColor(viewTarget?.status)">{{ statusLabel(viewTarget?.status) }}</AppBadge>
       </template>
       <GatePassDetails v-if="viewTarget?.g" :g="{ ...viewTarget.g, remarks: viewTarget.remarks || viewTarget.g.remarks }"
                        :actual="{ timeout: viewTarget.actual_timeout, timein: viewTarget.actual_timein }" />
@@ -443,6 +443,10 @@ function isCancellable(r) {
 // picker won't offer earlier dates (server also enforces this).
 const todayDate = computed(() => new Date().toLocaleDateString('en-CA')) // en-CA => YYYY-MM-DD
 
+// 'Division Approved' means the pass is now waiting for the Campus Director (a Division Chief's own request, or an
+// older pass); show that on screen. The stored value and the filter keep the real status.
+const statusLabel = (status) => (status === 'Division Approved' ? 'For Campus Director' : status)
+
 // ── Status badge color mapping ────────────────────────────────────────────────
 function statusColor(status) {
   const map = {
@@ -465,7 +469,7 @@ const statusOptions = [
   { value: 'Unit Head Pending', label: 'Unit Head Pending' },
   { value: 'Pending',           label: 'Pending' },
   { value: 'Approved',          label: 'Approved' },
-  { value: 'Division Approved', label: 'Div. Approved' },
+  { value: 'Division Approved', label: 'For Campus Director' },
   { value: 'OCD Approved',      label: 'OCD Approved' },
   { value: 'Unit Head Declined', label: 'Unit Head Declined' },
   { value: 'Division Declined', label: 'Div. Declined' },
