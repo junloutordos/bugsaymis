@@ -36,6 +36,18 @@ class PdsPrintTest extends TestCase
         $this->assertStringContainsString('45,000.00', $html);
     }
 
+    public function test_every_sheet_fills_the_a4_print_width_so_left_and_right_margins_match(): void
+    {
+        $pds = $this->pds();
+        $html = $this->actingAs(User::find($pds->user_id))->get(route('pds.print.html', $pds))->assertOk()->getContent();
+
+        $this->assertSame(4, preg_match_all('#<table class="pds" style="width:([\d.]+)mm#', $html, $m));
+        foreach ($m[1] as $w) {
+            $this->assertEqualsWithDelta(194.0, (float) $w, 0.1);
+        }
+        $this->assertStringContainsString('align="center"', $html);
+    }
+
     public function test_a_pds_with_no_rows_still_prints_four_pages(): void
     {
         $pds = $this->pds(false);

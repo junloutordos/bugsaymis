@@ -123,7 +123,7 @@ final class PdsTemplateMap
             'B59' => 'GRADUATE STUDIES', 'A61' => 'SIGNATURE', 'J61' => 'DATE'],
         'C2' => ['A2' => 'IV.', 'A15' => '28.', 'M15' => "GOV'T SERVICE", 'A43' => 'SIGNATURE', 'I43' => 'DATE'],
         'C3' => ['A1' => 'VI.', 'A2' => '29.', 'A23' => 'VII.', 'A24' => '30.', 'A37' => 'VIII.', 'A38' => '31.', 'A47' => 'SIGNATURE', 'G47' => 'DATE'],
-        'C4' => ['A2' => '34.', 'A13' => '35.', 'A50' => '41.', 'A55' => '42.', 'G60' => '(e-signature/digital certificate)', 'L56' => 'PHOTO', 'L65' => 'Right Thumbmark', 'A51' => 'NAME'],
+        'C4' => ['A2' => '34.', 'A13' => '35.', 'A50' => '41.', 'A55' => '42.', 'L56' => 'PHOTO', 'L65' => 'Right Thumbmark', 'A51' => 'NAME'],
         'C5_L&D cont.' => ['A2' => 'LEARNING AND DEVELOPMENT'],
         'C6_Work Exp cont.' => ['A2' => 'WORK EXPERIENCE (Continuation)'],
         'C7_Family Background cont. ' => ['A2' => 'FAMILY BACKGROUND (Continuation)'],

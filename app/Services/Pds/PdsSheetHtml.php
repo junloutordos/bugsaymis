@@ -17,8 +17,11 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
  */
 final class PdsSheetHtml
 {
+    /** @var array<int,true> rows that take part in a rowspan on the sheet being rendered */
+    private array $spanRows = [];
+
     private const PAGE_W_MM = 194.0;
-    private const PAGE_H_MM = 265.0;
+    private const PAGE_H_MM = 272.0;
     private const PX_MM = 0.2646;
     private const PT_MM = 0.3528;
 
@@ -84,6 +87,7 @@ final class PdsSheetHtml
         // merge origin => [colspan, rowspan], clipped to the print area and to visible rows; every other covered cell is skipped
         $origin = [];
         $covered = [];
+        $this->spanRows = [];
         foreach ($sheet->getMergeCells() as $range) {
             [[$a, $b], [$c, $d]] = Coordinate::rangeBoundaries($range);
             [$a, $b, $c, $d] = [max($a, $c1), max($b, $r1), min($c, $c2), min($d, $r2)];
@@ -96,6 +100,11 @@ final class PdsSheetHtml
             }
             $b = $visible[0];
             $origin["$a:$b"] = [$c - $a + 1, count($visible)];
+            if (count($visible) > 1) {
+                foreach ($visible as $y) {
+                    $this->spanRows[$y] = true;
+                }
+            }
             foreach ($visible as $y) {
                 for ($x = $a; $x <= $c; $x++) {
                     if ($x !== $a || $y !== $b) {
@@ -134,17 +143,21 @@ final class PdsSheetHtml
                 }
             }
         }
-        $k = min(self::PAGE_W_MM / $wTotal, self::PAGE_H_MM / $hTotal);
+        // Width and height scale separately so the form fills the A4 print area edge to edge (equal left/right margins);
+        // fonts follow the smaller factor so text is never stretched.
+        $kx = self::PAGE_W_MM / $wTotal;
+        $ky = self::PAGE_H_MM / $hTotal;
+        $k = [$kx, $ky, min($kx, $ky)];
 
-        $html = '<table class="pds" style="width:'.round($wTotal * $k, 2).'mm;table-layout:fixed;border-collapse:collapse;border-spacing:0">';
+        $html = '<table class="pds" style="width:'.round($wTotal * $kx, 2).'mm;table-layout:fixed;border-collapse:collapse;border-spacing:0;margin:0 auto" align="center">';
         foreach ($colMm as $mm) {
-            $html .= '<col style="width:'.round($mm * $k, 2).'mm">';
+            $html .= '<col style="width:'.round($mm * $kx, 2).'mm">';
         }
         for ($r = $r1; $r <= $r2; $r++) {
             if (! $sheet->getRowDimension($r)->getVisible()) {
                 continue;
             }
-            $html .= '<tr style="height:'.round($rowMm[$r] * $k, 2).'mm">';
+            $html .= '<tr style="height:'.round($rowMm[$r] * $ky, 2).'mm">';
             for ($c = $c1; $c <= $c2; $c++) {
                 if (isset($covered["$c:$r"])) {
                     continue;
@@ -165,7 +178,7 @@ final class PdsSheetHtml
     }
 
     /** Excel lets unwrapped, left-aligned text run over empty neighbouring cells; tables can't, so widen the cell instead. @return int extra columns */
-    private function spill(Worksheet $sheet, int $c, int $r, int $c2, array $covered, array $origin, array $colMm, float $k): int
+    private function spill(Worksheet $sheet, int $c, int $r, int $c2, array $covered, array $origin, array $colMm, array $k): int
     {
         $st = $sheet->getStyle(Coordinate::stringFromColumnIndex($c).$r);
         $wrap = (bool) $st->getAlignment()->getWrapText();
@@ -175,15 +188,15 @@ final class PdsSheetHtml
         if ($wrap || $text === '' || ! in_array($h, ['general', 'left'], true)) {
             return 0;
         }
-        $need = mb_strlen($text) * $size * $k * self::PT_MM * 0.5;
-        $avail = $colMm[$c] * $k;
+        $need = mb_strlen($text) * $size * $k[2] * self::PT_MM * 0.5;
+        $avail = $colMm[$c] * $k[0];
         $extra = 0;
         while ($avail < $need && $c + $extra + 1 <= $c2) {
             $x = $c + $extra + 1;
             if (isset($covered["$x:$r"]) || isset($origin["$x:$r"]) || $this->plain($sheet, $x, $r) !== '') {
                 break;
             }
-            $avail += $colMm[$x] * $k;
+            $avail += $colMm[$x] * $k[0];
             $extra++;
         }
 
@@ -198,7 +211,7 @@ final class PdsSheetHtml
         return trim($t);
     }
 
-    private function td(Worksheet $sheet, string $name, int $c, int $r, int $cs, int $rs, float $k, PdsForm $form, ?string $photo, array $area): string
+    private function td(Worksheet $sheet, string $name, int $c, int $r, int $cs, int $rs, array $k, PdsForm $form, ?string $photo, array $area): string
     {
         $coord = Coordinate::stringFromColumnIndex($c).$r;
         // Style objects are bound to the sheet's *active cell*: read every value now, before border() asks for other cells.
@@ -233,9 +246,12 @@ final class PdsSheetHtml
             $text = '';
         }
 
-        $wMm = $this->spanMm($sheet, $c, $cs, true) * $k;
-        $hMm = $this->spanMm($sheet, $r, $rs, false) * $k;
-        $size = $this->fit(trim($text), $fontSize * $k, $wMm - 1.4, $hMm, $wrap, $bold);
+        $wMm = $this->spanMm($sheet, $c, $cs, true) * $k[0];
+        $hMm = $this->spanMm($sheet, $r, $rs, false) * $k[1];
+        $size = $this->fit(trim($text), $fontSize * $k[2], $wMm - 1.4, $hMm, $wrap, $bold);
+        if (trim($text) === '' && $rs === 1) {
+            $size = min($size, max(1.0, $hMm / self::PT_MM / 1.2)); // an empty cell must not hold its row open: thin spacer rows would grow in the browser
+        }
 
         $css[] = 'font-family:freesans,'.($fontName === 'Arial Narrow' ? "'Arial Narrow',arial" : 'arial').',sans-serif';
         $css[] = 'font-size:'.round($size, 2).'pt';
@@ -248,6 +264,9 @@ final class PdsSheetHtml
         }
         $css[] = 'text-align:'.(in_array($h, ['center', 'right', 'justify'], true) ? $h : ($h === 'centerContinuous' ? 'center' : 'left'));
         $css[] = 'vertical-align:'.($v === 'center' ? 'middle' : ($v === 'top' ? 'top' : 'bottom'));
+        if ($rs === 1 && ! isset($this->spanRows[$r])) {
+            $css[] = 'height:'.round($hMm, 2).'mm'; // mPDF sizes rows from the cells, not from <tr>
+        }
         $css[] = 'padding:0 0.6mm';
         $css[] = 'line-height:1.05';
         $css[] = 'overflow:hidden';
@@ -299,11 +318,11 @@ final class PdsSheetHtml
     }
 
     /** photo, signature, QR, and the label that sits in a text box over the Excel photo cell */
-    private function overlays(string $name, string $coord, string $inner, PdsForm $form, ?string $photo, Worksheet $sheet, int $c, int $r, int $cs, int $rs, float $k): string
+    private function overlays(string $name, string $coord, string $inner, PdsForm $form, ?string $photo, Worksheet $sheet, int $c, int $r, int $cs, int $rs, array $k): string
     {
         if ($name === 'C4' && $coord === M::PHOTO_CELL) {
-            $w = $this->spanMm($sheet, $c, $cs, true) * $k;
-            $h = $this->spanMm($sheet, $r, $rs, false) * $k;
+            $w = $this->spanMm($sheet, $c, $cs, true) * $k[0];
+            $h = $this->spanMm($sheet, $r, $rs, false) * $k[1];
             if ($photo) {
                 return '<img src="data:image/png;base64,'.base64_encode($this->png($photo)).'" style="height:'.round($h - 2, 1).'mm">';
             }
@@ -313,7 +332,7 @@ final class PdsSheetHtml
         $sig = $form->signature;
         $s = M::SIGN[$name] ?? null;
         if ($sig && $s && $coord === $s['sig']) {
-            $h = $this->spanMm($sheet, $r, $rs, false) * $k;
+            $h = $this->spanMm($sheet, $r, $rs, false) * $k[1];
             $q = round(min(max($h - 2, 9), 24), 1);
             $ink = '';
             if (! empty($sig['image_data_uri']) && preg_match('#^data:image/\w+;base64,(.+)$#', $sig['image_data_uri'], $m)) {

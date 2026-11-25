@@ -231,6 +231,11 @@ class SavePdsRequest extends FormRequest
                     $seen = true;
                 }
             }
+            foreach ((array) $this->input('education', []) as $i => $row) {
+                if (is_array($row) && filter_var($row['to_present'] ?? false, FILTER_VALIDATE_BOOLEAN) && filled($row['year_graduated'] ?? null)) {
+                    $v->errors()->add("education.$i.year_graduated", 'Remove the year graduated or untick Present.');
+                }
+            }
         });
     }
 

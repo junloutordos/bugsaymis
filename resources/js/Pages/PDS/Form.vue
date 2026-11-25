@@ -107,6 +107,11 @@ const setPresent = (row, toField, on) => {
   if (on) row[toField] = ''
 }
 
+// "Present" only makes sense while the row has no end value; once one is typed the tick is hidden (and cleared).
+const hasValue = (v) => v !== null && v !== undefined && String(v).trim() !== ''
+const canShowPresent = (row, ...fields) => !!row.to_present || !fields.some(f => hasValue(row[f]))
+const clearPresentOnValue = (row) => { if (row.to_present) row.to_present = false }
+
 // Digital signature (owner only; sealed over the saved PDS, so unsaved edits must be saved first)
 const showSignPin = ref(false)
 const signing = ref(false)
@@ -973,10 +978,10 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
 
         <br>
         <!-- IV. Educational Background -->
-        <section>
+        <section class="overflow-x-auto">
         <h2 class="font-semibold text-lg mb-4">III. Educational Background</h2>
 
-        <div class="grid grid-cols-[1fr_3fr_3fr_1fr_1fr_1fr_1fr_1fr] gap-4 mb-1 px-1 text-xs font-medium text-slate-500">
+        <div class="grid min-w-[48rem] grid-cols-[1.2fr_2.6fr_2.6fr_1fr_2fr_1.2fr_1.2fr_1.2fr] gap-4 mb-1 px-1 text-xs font-medium text-slate-500">
           <span>Level</span>
           <span>School Name</span>
           <span>Degree/Course</span>
@@ -990,7 +995,7 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
         <div
             v-for="(edu, index) in form.education"
             :key="index"
-            class="grid grid-cols-[1fr_3fr_3fr_1fr_1fr_1fr_1fr_1fr] gap-4 mb-2 items-center"
+            class="grid min-w-[48rem] grid-cols-[1.2fr_2.6fr_2.6fr_1fr_2fr_1.2fr_1.2fr_1.2fr] gap-4 mb-2 items-center"
             :class="{ 'pds-row-error': hasRowError('education', index) }"
         >
             <input
@@ -1021,15 +1026,15 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
             :readonly="!editMode"
             /> 
             
-            <div class="space-y-1">
+            <div class="flex items-center gap-2 min-w-0">
               <input
               v-model="edu.to"
-              placeholder="To"
-              class="input"
+              :placeholder="edu.to_present ? 'Present' : 'To'"
+              class="input min-w-0 flex-1"
               :readonly="!editMode"
               :disabled="edu.to_present"
               />
-              <label class="flex items-center gap-1.5 text-xs text-slate-500">
+              <label v-if="canShowPresent(edu, 'to', 'year_graduated')" class="flex shrink-0 items-center gap-1 whitespace-nowrap text-xs text-slate-500">
                 <input type="checkbox" :checked="edu.to_present" :disabled="!editMode" @change="setPresent(edu, 'to', $event.target.checked)" />
                 Present
               </label>
@@ -1044,6 +1049,7 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
 
             <input
             v-model="edu.year_graduated"
+            @input="clearPresentOnValue(edu)"
             placeholder="Year Graduated"
             class="input"
             :readonly="!editMode"
@@ -1134,10 +1140,10 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
 
 
         <!-- VI. Work Experience -->
-        <section>
+        <section class="overflow-x-auto">
         <h2 class="font-semibold text-lg mb-4">V. Work Experience</h2>
 
-        <div class="grid grid-cols-[2fr_2fr_1fr_1fr_1fr_1fr_auto] gap-4 mb-1 px-1 text-xs font-medium text-slate-500">
+        <div class="grid min-w-[48rem] grid-cols-[1.6fr_1.6fr_1fr_0.8fr_1.3fr_2.1fr_auto] gap-3 mb-1 px-1 text-xs font-medium text-slate-500">
           <span>Position</span>
           <span>Department / Agency</span>
           <span>Appointment Status</span>
@@ -1150,7 +1156,7 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
         <div
             v-for="(work, index) in form.work_experience"
             :key="index"
-            class="grid grid-cols-[2fr_2fr_1fr_1fr_1fr_1fr_auto] gap-4 mb-2 items-center"
+            class="grid min-w-[48rem] grid-cols-[1.6fr_1.6fr_1fr_0.8fr_1.3fr_2.1fr_auto] gap-3 mb-2 items-center"
             :class="{ 'pds-row-error': hasRowError('work_experience', index) }"
         >
             <input v-model="work.position" placeholder="Position" class="input" :readonly="!editMode" />
@@ -1158,9 +1164,9 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
             <input v-model="work.appointment_status" placeholder="Status" class="input" :readonly="!editMode" />
             <input v-model="work.government_service" placeholder="Govt Service?" class="input" :readonly="!editMode" />
             <input type="date" v-model="work.from_date" class="input" :readonly="!editMode" />
-            <div class="space-y-1">
-              <input type="date" v-model="work.to_date" class="input" :readonly="!editMode" :disabled="work.to_present" />
-              <label class="flex items-center gap-1.5 text-xs text-slate-500">
+            <div class="flex items-center gap-2 min-w-0">
+              <input type="date" v-model="work.to_date" class="input min-w-0 flex-1" :readonly="!editMode" :disabled="work.to_present" />
+              <label v-if="canShowPresent(work, 'to_date')" class="flex shrink-0 items-center gap-1 whitespace-nowrap text-xs text-slate-500">
                 <input type="checkbox" :checked="work.to_present" :disabled="!editMode" @change="setPresent(work, 'to_date', $event.target.checked)" />
                 Present
               </label>
@@ -1272,10 +1278,10 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
 
 
 
-        <section>
+        <section class="overflow-x-auto">
         <h2 class="font-semibold text-lg mb-4">VII. Voluntary Work or Involvement in Civic / Non-Government / People / Voluntary Organization/s</h2>
 
-        <div class="grid grid-cols-[2fr_1fr_1fr_1fr_1fr_auto] gap-4 mb-1 px-1 text-xs font-medium text-slate-500">
+        <div class="grid min-w-[48rem] grid-cols-[2fr_1.2fr_1.3fr_2.1fr_0.8fr_auto] gap-4 mb-1 px-1 text-xs font-medium text-slate-500">
           <span>Organization</span>
           <span>Position / Nature of Work</span>
           <span>Date From</span>
@@ -1287,15 +1293,15 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
         <div
             v-for="(vol, index) in form.voluntary_work"
             :key="index"
-            class="grid grid-cols-[2fr_1fr_1fr_1fr_1fr_auto] gap-4 mb-2 items-center"
+            class="grid min-w-[48rem] grid-cols-[2fr_1.2fr_1.3fr_2.1fr_0.8fr_auto] gap-4 mb-2 items-center"
             :class="{ 'pds-row-error': hasRowError('voluntary_work', index) }"
         >
             <input v-model="vol.organization" placeholder="Organization" class="input" :readonly="!editMode" />
             <input v-model="vol.nature_of_work" placeholder="Position" class="input" :readonly="!editMode" />
             <input type="date" v-model="vol.from_date" class="input" :readonly="!editMode" />
-            <div class="space-y-1">
-              <input type="date" v-model="vol.to_date" class="input" :readonly="!editMode" :disabled="vol.to_present" />
-              <label class="flex items-center gap-1.5 text-xs text-slate-500">
+            <div class="flex items-center gap-2 min-w-0">
+              <input type="date" v-model="vol.to_date" class="input min-w-0 flex-1" :readonly="!editMode" :disabled="vol.to_present" />
+              <label v-if="canShowPresent(vol, 'to_date')" class="flex shrink-0 items-center gap-1 whitespace-nowrap text-xs text-slate-500">
                 <input type="checkbox" :checked="vol.to_present" :disabled="!editMode" @change="setPresent(vol, 'to_date', $event.target.checked)" />
                 Present
               </label>

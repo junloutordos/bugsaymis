@@ -33,6 +33,13 @@ class PdsPresentTickTest extends TestCase
         ]);
     }
 
+    public function test_present_education_row_with_a_year_graduated_is_rejected(): void
+    {
+        $this->save(['education' => [[
+            'level' => 'Graduate Studies', 'school_name' => 'MSU', 'from' => '2023', 'year_graduated' => '2025', 'to_present' => true,
+        ]]])->assertSessionHasErrors('education.0.year_graduated');
+    }
+
     public function test_present_row_with_a_to_date_is_rejected(): void
     {
         $this->save(['work_experience' => [[
