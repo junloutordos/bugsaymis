@@ -23,6 +23,8 @@ class GatePass extends Model
         'actual_timein',
         'time_consumed',
         'status',
+        'unit_head_id',
+        'unit_head_acted_at',
         'remarks',
         'date_time_declined',
         'cancellation_requested_by',
@@ -35,6 +37,7 @@ class GatePass extends Model
     ];
 
     protected $casts = [
+        'unit_head_acted_at'        => 'datetime',
         'cancellation_requested_at' => 'datetime',
         'cancellation_decided_at'   => 'datetime',
     ];
@@ -50,6 +53,12 @@ class GatePass extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'badgeNumber', 'badge_id');
+    }
+
+    /** The Unit Head who recommends this pass (null when the employee has none). */
+    public function unitHead(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'unit_head_id');
     }
 
     public function cancellationRequestedBy(): BelongsTo
