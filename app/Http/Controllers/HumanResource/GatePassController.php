@@ -18,6 +18,7 @@ use App\Mail\GatePassCancellationDecidedMail;
 use App\Models\Division;
 use App\Models\GatePass;
 use App\Models\User;
+use App\Services\HR\GatePassPdfService;
 use App\Services\HR\GatePassPresenter;
 use App\Services\NotificationService;
 use Inertia\Inertia;
@@ -544,61 +545,22 @@ class GatePassController extends Controller
     /**
      * Render a printable gate pass as a Blade view.
      */
+    /** The old print page is now a PDF; keep the URL working for bookmarks and old emails. */
     public function printView(Request $request, $id)
     {
-        $row = GatePass::query()
-            ->leftJoin('users', DB::raw("CAST(users.badge_id AS CHAR)"), '=', DB::raw("CAST(gatepass.badgeNumber AS CHAR)"))
-            ->select('gatepass.*', 'users.name as name', 'users.position as position')
-            ->where('gatepass.id', $id)
-            ->first();
+        return redirect()->route('gatepass.pdf', ['id' => $id]);
+    }
 
-        if (!$row) {
-            abort(404);
-        }
+    /** The gate pass on its controlled form (Rev1 or Rev2 by the pass date), as an inline PDF. */
+    public function pdf(Request $request, $id)
+    {
+        $bytes = GatePassPdfService::render((int) $id);
+        $controlno = preg_replace('/[^A-Za-z0-9_-]+/', '-', (string) GatePass::where('id', $id)->value('controlno')) ?: $id;
 
-        // resolve division chief from the requester's division, not the viewer's
-        $divisionChief = null;
-        $gpRequester = DB::table('users')->whereRaw("CAST(badge_id AS CHAR) = ?", [(string) $row->badgeNumber])->first();
-        if ($gpRequester && $gpRequester->division_id) {
-            $gpDivision = DB::table('divisions')->where('id', $gpRequester->division_id)->first();
-            if ($gpDivision && !empty($gpDivision->division_chief_id)) {
-                $chief = DB::table('users')->where('id', $gpDivision->division_chief_id)->first();
-                if ($chief) {
-                    $divisionChief = [
-                        'id'       => $chief->id,
-                        'name'     => $chief->name,
-                        'position' => $chief->position ?? 'Division Chief',
-                    ];
-                }
-            }
-        }
-
-        // campus director
-        $director = null;
-        $officeDivision = DB::table('divisions')->where('division_name', 'Office of the Campus Director')->first();
-        if ($officeDivision && !empty($officeDivision->division_chief_id)) {
-            $d = DB::table('users')->where('id', $officeDivision->division_chief_id)->first();
-            if ($d) {
-                $director = [
-                    'id' => $d->id,
-                    'name' => $d->name,
-                    'position' => $d->position ?? 'Director',
-                ];
-            }
-        }
-
-        $sigs = $this->loadSigsForPrint(GatePass::class, (int) $id);
-
-        $verifyUrl = route('document.verify.doc', ['type' => 'gatepass', 'id' => (int) $id]);
-        $qrSvg     = base64_encode(\SimpleSoftwareIO\QrCode\Facades\QrCode::format('svg')->size(120)->margin(1)->generate($verifyUrl));
-
-        return view('hr.print_gatepass', [
-            'row'           => $row,
-            'divisionChief' => $divisionChief,
-            'director'      => $director,
-            'sigs'          => $sigs,
-            'qrSvg'         => $qrSvg,
-            'verifyUrl'     => $verifyUrl,
+        return response($bytes, 200, [
+            'Content-Type'        => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="Gate-Pass-'.$controlno.'.pdf"',
+            'Cache-Control'       => 'private, no-store',
         ]);
     }
 

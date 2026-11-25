@@ -689,6 +689,9 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
     Route::get('/hr/gatepass/{id}/print', [\App\Http\Controllers\HumanResource\GatePassController::class, 'printView'])
         ->name('gatepass.print')
         ->middleware('auth');
+    Route::get('/hr/gatepass/{id}/pdf', [\App\Http\Controllers\HumanResource\GatePassController::class, 'pdf'])
+        ->name('gatepass.pdf')
+        ->middleware('auth');
     Route::put('/hr/gatepass/{id}', [\App\Http\Controllers\HumanResource\GatePassController::class, 'update'])
         ->name('gatepass.update');
     Route::delete('/hr/gatepass/{id}', [\App\Http\Controllers\HumanResource\GatePassController::class, 'destroy'])

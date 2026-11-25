@@ -106,10 +106,10 @@
               <!-- Owner / HR / Admin actions (a chief gets these on their own gate passes) -->
               <template v-else>
                 <AppIconButton intent="edit" v-if="r.status === 'Pending' && (r.is_own || isAdmin)" label="Edit gate pass" @click="openEdit(r)" />
-                <AppIconButton v-if="canRecordActualTime && !r.is_own && r.status === 'OCD Approved'" label="Record actual time" variant="success" @click="openActual(r)">
+                <AppIconButton v-if="canRecordActualTime && !r.is_own && isFinalApproved(r)" label="Record actual time" variant="success" @click="openActual(r)">
                   <ClockIcon class="w-4 h-4" />
                 </AppIconButton>
-                <AppIconButton intent="print" v-if="r.status === 'OCD Approved'" label="Print gate pass" @click="printGatepass(r)" />
+                <AppIconButton intent="print" v-if="isFinalApproved(r)" label="Gate pass PDF" @click="printGatepass(r)" />
                 <AppIconButton intent="delete" v-if="r.status === 'Pending' && isAdmin" label="Delete gate pass" @click="confirmDelete(r)" />
                 <AppIconButton v-if="r.is_own && r.cancellation_status === 'pending'" label="Withdraw cancellation request" @click="withdrawCancellation(r)">
                   <ArrowUturnLeftIcon class="w-4 h-4" />
@@ -159,10 +159,10 @@
               </template>
               <template v-else>
                 <AppIconButton intent="edit" v-if="r.status === 'Pending' && (r.is_own || isAdmin)" label="Edit gate pass" @click="openEdit(r)" />
-                <AppIconButton v-if="canRecordActualTime && !r.is_own && r.status === 'OCD Approved'" label="Record actual time" variant="success" @click="openActual(r)">
+                <AppIconButton v-if="canRecordActualTime && !r.is_own && isFinalApproved(r)" label="Record actual time" variant="success" @click="openActual(r)">
                   <ClockIcon class="w-4 h-4" />
                 </AppIconButton>
-                <AppIconButton intent="print" v-if="r.status === 'OCD Approved'" label="Print gate pass" @click="printGatepass(r)" />
+                <AppIconButton intent="print" v-if="isFinalApproved(r)" label="Gate pass PDF" @click="printGatepass(r)" />
                 <AppIconButton intent="delete" v-if="r.status === 'Pending' && isAdmin" label="Delete gate pass" @click="confirmDelete(r)" />
                 <AppIconButton v-if="r.is_own && r.cancellation_status === 'pending'" label="Withdraw cancellation request" @click="withdrawCancellation(r)">
                   <ArrowUturnLeftIcon class="w-4 h-4" />
@@ -267,8 +267,8 @@
       <GatePassDetails v-if="viewTarget?.g" :g="{ ...viewTarget.g, remarks: viewTarget.remarks || viewTarget.g.remarks }"
                        :actual="{ timeout: viewTarget.actual_timeout, timein: viewTarget.actual_timein }" />
       <template #footer>
-        <AppButton v-if="viewTarget?.status === 'OCD Approved'" variant="secondary" @click="printGatepass(viewTarget)">
-          <PrinterIcon class="w-4 h-4" /> Print
+        <AppButton v-if="isFinalApproved(viewTarget)" variant="secondary" @click="printGatepass(viewTarget)">
+          <PrinterIcon class="w-4 h-4" /> PDF
         </AppButton>
         <AppButton variant="secondary" @click="viewModal = false">Close</AppButton>
       </template>
@@ -401,6 +401,8 @@ const isForceCanceller = computed(() => page.props.isForceCanceller ?? false)
 const ocdQueueCount = computed(() => page.props.ocdQueueCount ?? null)
 
 // "Today" / "Past" only mean something while the pass can still be used; a declined or cancelled one is just history.
+// Final approval: Division Chief / Campus Director signed (QMS 4.10). 'OCD Approved' is the legacy final status.
+const isFinalApproved = (r) => ['Approved', 'OCD Approved'].includes(r?.status)
 const isOpenRequest = (r) => ['Pending', 'Division Approved', 'OCD Approved'].includes(r.status)
 
 const NON_CANCELLABLE_STATUSES = ['Division Declined', 'OCD Declined', 'Cancelled']
@@ -683,9 +685,9 @@ async function submitActual() {
   finally { saving.value = false }
 }
 
-// ── Print ─────────────────────────────────────────────────────────────────────
+// ── PDF ─────────────────────────────────────────────────────────────────────
 function printGatepass(r) {
-  window.open(`/hr/gatepass/${r.id}/print`, '_blank')
+  window.open(`/hr/gatepass/${r.id}/pdf`, '_blank')
 }
 
 // ── Cancellation ──────────────────────────────────────────────────────────────
