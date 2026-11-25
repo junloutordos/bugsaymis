@@ -16,10 +16,12 @@ class GatePassCreatedMail extends Mailable
     public $declineUrl;
     public $recipientName;
     public $reviewFirst;
+    public $stage;
 
     /** $reviewFirst: the approve link opens a details page with a Confirm button (OCD) instead of approving on click. */
-    public function __construct($gatepass, $approveUrl, $declineUrl = null, $recipientName = null, $reviewFirst = false)
+    public function __construct($gatepass, $approveUrl, $declineUrl = null, $recipientName = null, $reviewFirst = false, $stage = null)
     {
+        $this->stage = $stage;
         $this->reviewFirst = $reviewFirst;
         $this->gatepass = $gatepass;
         $this->approveUrl = $approveUrl;
@@ -37,6 +39,7 @@ class GatePassCreatedMail extends Mailable
                         'g' => $details,
                         'recipientName' => $this->recipientName,
                         'reviewFirst' => $this->reviewFirst,
+                        'stage' => $this->stage,
                         'gatepass' => $this->gatepass,
                         'approveUrl' => $this->approveUrl,
                         'declineUrl' => $this->declineUrl,

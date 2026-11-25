@@ -19,6 +19,8 @@ use App\Models\Division;
 use App\Models\GatePass;
 use App\Models\User;
 use App\Services\HR\GatePassPdfService;
+use App\Services\HR\GatePassUnitHeadResolver;
+use App\Support\GatePassForm;
 use App\Services\HR\GatePassPresenter;
 use App\Services\NotificationService;
 use Inertia\Inertia;
@@ -275,8 +277,17 @@ class GatePassController extends Controller
             || Division::where('division_chief_id', $submitter->id)->exists()
         );
 
+        // QMS 4.10 routing. A Division Chief / OCD request goes to the Campus Director. Everyone else goes to
+        // their Unit Head first when they have one, otherwise straight to the Division Chief.
+        $unitHead = (! $bypassDivisionChief && $submitter)
+            ? app(GatePassUnitHeadResolver::class)->for($submitter)
+            : null;
+
         // Status is always computed server-side — never trust client-supplied status.
-        $insert['status'] = $bypassDivisionChief ? 'Division Approved' : 'Pending';
+        $insert['status'] = $bypassDivisionChief ? 'Division Approved' : ($unitHead ? 'Unit Head Pending' : 'Pending');
+        $insert['unit_head_id'] = $unitHead?->id;
+        // Controlled form: passes filed from this release on print on Rev2 (older ones keep Rev1).
+        $insert['form_rev'] = GatePassForm::REV2;
 
         $created = GatePass::create($insert);
         $id = $created->id;
@@ -298,6 +309,12 @@ class GatePassController extends Controller
                         $declineUrl = URL::signedRoute('gatepass.ocd.decline', ['id' => $id, 'ocd' => $ocd->id], now()->addDays(7));
                         Mail::to($ocd->email)->send(new GatePassCreatedMail($row, $approveUrl, $declineUrl, $ocd->name, true));
                     }
+                }
+            } elseif ($unitHead) {
+                // Has a Unit Head → they check and sign first (in-app, with their signing PIN).
+                if (! empty($unitHead->email)) {
+                    $reviewUrl = route('gatepass.index');
+                    Mail::to($unitHead->email)->send(new GatePassCreatedMail($row, $reviewUrl, null, $unitHead->name, true, 'Unit Head'));
                 }
             } elseif ($submitter && $submitter->division_id) {
                 // Regular staff/faculty → notify their Division Chief
