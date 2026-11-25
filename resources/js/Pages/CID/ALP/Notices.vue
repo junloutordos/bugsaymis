@@ -3,14 +3,19 @@
 // auditors. Filters run on the server so the printable PDF always matches what is on screen.
 import { computed, ref, watch } from 'vue'
 import { Head, router } from '@inertiajs/vue3'
+import axios from 'axios'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppButton from '@/Components/AppButton.vue'
 import AppFilterBar from '@/Components/AppFilterBar.vue'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
 import AppSelect from '@/Components/AppSelect.vue'
 import EmptyState from '@/Components/EmptyState.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 import AlpNoticeCard from '@/Components/ALP/AlpNoticeCard.vue'
-import { DocumentArrowDownIcon, MagnifyingGlassIcon, MegaphoneIcon } from '@heroicons/vue/24/outline'
+import AlpNoticeComposer from '@/Components/ALP/AlpNoticeComposer.vue'
+import { notifySuccess, promptReason } from '@/Composables/useConfirm'
+import { useErrorHandler } from '@/Composables/useErrorHandler'
+import { DocumentArrowDownIcon, MagnifyingGlassIcon, MegaphoneIcon, PlusIcon, PencilSquareIcon, ArchiveBoxIcon } from '@heroicons/vue/24/outline'
 import { CATEGORIES } from '@/Utils/alpNotice'
 
 const props = defineProps({
@@ -18,7 +23,34 @@ const props = defineProps({
   filters: { type: Object, default: () => ({}) },
   schoolYears: { type: Array, default: () => [] },
   clubs: { type: Array, default: () => [] },
+  canPost: { type: Boolean, default: false },
+  canPostToAll: { type: Boolean, default: false },
+  postableClubs: { type: Array, default: () => [] },
 })
+
+const { showError } = useErrorHandler()
+
+// ── Posting from the register: the ALP Coordinator reaches all or chosen clubs without opening each one ─────
+const composer = ref({ show: false, editing: null })
+const openNew = () => { composer.value = { show: true, editing: null } }
+const openEdit = (n) => { composer.value = { show: true, editing: n } }
+const reload = () => router.reload({ only: ['rows'], preserveScroll: true })
+const canEdit = (n) => props.canPost && n.status !== 'archived' && (props.canPostToAll || n.clubs.every((c) => props.postableClubs.some((p) => p.id === c.id)))
+
+async function archive(n) {
+  const reason = await promptReason({
+    title: 'Archive this notice?', text: 'It disappears from members’ view but stays on record for the audit.',
+    label: 'Reason', placeholder: 'e.g. Superseded by Memo 113', confirmText: 'Archive', minLength: 3, destructive: true,
+  })
+  if (!reason) return
+  try {
+    await axios.post(`/cid/alp/notices/${n.id}/archive`, { reason })
+    notifySuccess('Notice archived')
+    reload()
+  } catch (e) {
+    showError(e, { fallback: 'Could not archive the notice.' })
+  }
+}
 
 const f = ref({
   school_year_id: props.filters.school_year_id ?? '',
@@ -62,6 +94,7 @@ const FIELD = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 te
         :breadcrumb="[{ label: 'Alternative Learning Program', href: route('alp.index') }, { label: 'Notices' }]"
       >
         <template #actions>
+          <AppButton v-if="canPost" @click="openNew"><PlusIcon class="h-4 w-4" /> New notice</AppButton>
           <AppSelect :model-value="f.school_year_id" :show-blank="false" aria-label="School year" class="min-w-40" @update:model-value="changeYear">
             <option v-for="y in schoolYears" :key="y.id" :value="y.id">{{ y.name }}</option>
           </AppSelect>
@@ -100,7 +133,12 @@ const FIELD = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 te
       <p class="text-sm text-slate-500">{{ rows.length }} notice{{ rows.length === 1 ? '' : 's' }}</p>
 
       <div v-if="shown.length" class="space-y-3">
-        <AlpNoticeCard v-for="n in shown" :key="n.id" :notice="n" :show-clubs="true" />
+        <AlpNoticeCard v-for="n in shown" :key="n.id" :notice="n" :show-clubs="true">
+          <template v-if="canEdit(n)" #actions>
+            <AppIconButton label="Edit notice" @click="openEdit(n)"><PencilSquareIcon class="h-4 w-4" /></AppIconButton>
+            <AppIconButton label="Archive notice" variant="danger" @click="archive(n)"><ArchiveBoxIcon class="h-4 w-4" /></AppIconButton>
+          </template>
+        </AlpNoticeCard>
         <nav v-if="totalPages > 1" class="flex items-center justify-between pt-2 text-sm text-slate-600" aria-label="Pagination">
           <AppButton variant="secondary" size="sm" :disabled="page === 1" @click="page--">Previous</AppButton>
           <span>Page {{ page }} of {{ totalPages }}</span>
@@ -109,8 +147,13 @@ const FIELD = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 te
       </div>
       <div v-else class="rounded-2xl border border-dashed border-slate-200 bg-white">
         <EmptyState :title="filtered ? 'No notices match these filters' : 'No notices posted yet'" :icon="MegaphoneIcon"
-          :subtitle="filtered ? 'Try a different club, type or date range.' : 'Notices posted by the ALP Coordinator appear here.'" />
+          :subtitle="filtered ? 'Try a different club, type or date range.' : canPost ? 'Post the first memo or class suspension.' : 'Notices posted by the ALP Coordinator appear here.'">
+          <AppButton v-if="canPost && !filtered" class="mt-4" @click="openNew"><PlusIcon class="h-4 w-4" /> New notice</AppButton>
+        </EmptyState>
       </div>
+
+      <AlpNoticeComposer :show="composer.show" :editing="composer.editing" :school-year-id="Number(f.school_year_id)" :clubs="postableClubs" :can-post-to-all="canPostToAll"
+        @close="composer.show = false" @saved="reload" />
     </div>
   </AdminLayout>
 </template>
