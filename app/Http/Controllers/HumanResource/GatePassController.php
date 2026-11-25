@@ -59,6 +59,7 @@ class GatePassController extends Controller
             ->leftJoin('divisions', 'divisions.id', '=', 'users.division_id')
             ->leftJoin('users as division_chief', 'division_chief.id', '=', 'divisions.division_chief_id')
             ->leftJoin('users as unit_head_user', 'unit_head_user.id', '=', 'gatepass.unit_head_id')
+            ->leftJoin('users as hr_checker', 'hr_checker.id', '=', 'gatepass.hr_checked_by')
             ->select(
                 'gatepass.*',
                 'users.name as name',
@@ -69,6 +70,7 @@ class GatePassController extends Controller
                 'divisions.division_name as division_name',
                 'division_chief.name as division_chief_name',
                 'unit_head_user.name as unit_head_name',
+                'hr_checker.name as hr_checked_by_name',
             );
 
         if ($seesAll) {
@@ -478,6 +480,17 @@ class GatePassController extends Controller
         $update = array_merge($existing->getAttributes(), $filteredData, ['updated_at' => now()]);
         // Remove id from update payload if present
         if (isset($update['id'])) unset($update['id']);
+
+        // QMS 4.10 steps 5-6: once HR has both the departure and the return time of a finally approved pass,
+        // it is checked — record who and when.
+        $recordsActual = array_key_exists('actual_timeout', $filteredData) || array_key_exists('actual_timein', $filteredData);
+        if ($recordsActual && ! $isOwner
+            && in_array($existing->status, ['Approved', 'OCD Approved'], true)
+            && trim((string) ($update['actual_timeout'] ?? '')) !== ''
+            && trim((string) ($update['actual_timein'] ?? '')) !== '') {
+            $update['hr_checked_by'] = $user->id;
+            $update['hr_checked_at'] = now();
+        }
 
         GatePass::where('id', $id)->update($update);
         $row = GatePass::query()

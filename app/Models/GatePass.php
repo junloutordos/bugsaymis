@@ -22,6 +22,8 @@ class GatePass extends Model
         'actual_timeout',
         'actual_timein',
         'time_consumed',
+        'hr_checked_by',
+        'hr_checked_at',
         'status',
         'unit_head_id',
         'unit_head_acted_at',
@@ -39,6 +41,7 @@ class GatePass extends Model
 
     protected $casts = [
         'unit_head_acted_at'        => 'datetime',
+        'hr_checked_at'             => 'datetime',
         'cancellation_requested_at' => 'datetime',
         'cancellation_decided_at'   => 'datetime',
     ];
@@ -60,6 +63,12 @@ class GatePass extends Model
     public function unitHead(): BelongsTo
     {
         return $this->belongsTo(User::class, 'unit_head_id');
+    }
+
+    /** The HR staff who checked the actual time out/in and filed the copy (QMS 4.10 steps 5-6). */
+    public function hrCheckedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'hr_checked_by');
     }
 
     public function cancellationRequestedBy(): BelongsTo

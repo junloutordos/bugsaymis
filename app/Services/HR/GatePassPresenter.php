@@ -30,9 +30,11 @@ class GatePassPresenter
             ->leftJoin('divisions', 'divisions.id', '=', 'users.division_id')
             ->leftJoin('users as division_chief', 'division_chief.id', '=', 'divisions.division_chief_id')
             ->leftJoin('users as unit_head_user', 'unit_head_user.id', '=', 'gatepass.unit_head_id')
+            ->leftJoin('users as hr_checker', 'hr_checker.id', '=', 'gatepass.hr_checked_by')
             ->select(
                 'gatepass.*',
                 'unit_head_user.name as unit_head_name',
+                'hr_checker.name as hr_checked_by_name',
                 'users.name as requester_name',
                 'users.position as requester_position',
                 'users.division_id',
@@ -89,6 +91,7 @@ class GatePassPresenter
         $filedAt = self::parseMoment($r->created_at ?? null);
         $dcSig = self::stageSignature($signatures, 'dc_approval');
         $dcAt = $dcSig?->signed_at ?? self::parseMoment($r->date_time_approved ?? null);
+        $hrCheckedAt = self::parseMoment($r->hr_checked_at ?? null);
 
         return [
             'id' => $r->id,
@@ -115,6 +118,9 @@ class GatePassPresenter
             'filed_label' => $filedAt?->format('M d, Y h:i A'),
             'dc_approved_at' => $dcAt?->toISOString(),
             'dc_approved_label' => $dcAt?->format('M d, Y h:i A'),
+            'hr_checked_at' => $hrCheckedAt?->toISOString(),
+            'hr_checked_label' => $hrCheckedAt?->format('M d, Y h:i A'),
+            'hr_checked_by' => $r->hr_checked_by_name ?? null,
             'timeline' => self::timeline($r, $signatures, $filedAt, $dcSig, $dcAt),
         ];
     }

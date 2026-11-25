@@ -95,6 +95,10 @@ const whenLabel = computed(() => props.g.when && props.g.when.key !== 'upcoming'
         <dt class="text-xs text-slate-500">Division Chief approved</dt>
         <dd class="mt-0.5 font-medium text-slate-800">{{ g.dc_approved_label }}</dd>
       </div>
+      <div v-if="g.hr_checked_label" class="col-span-2">
+        <dt class="text-xs text-slate-500">Checked and filed by HR</dt>
+        <dd class="mt-0.5 font-medium text-slate-800">{{ g.hr_checked_by || '—' }} · {{ g.hr_checked_label }}</dd>
+      </div>
     </dl>
 
     <!-- Approval chain -->
