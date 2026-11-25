@@ -25,6 +25,7 @@ class GatePass extends Model
         'status',
         'unit_head_id',
         'unit_head_acted_at',
+        'form_rev',
         'remarks',
         'date_time_declined',
         'cancellation_requested_by',

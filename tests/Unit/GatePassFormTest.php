@@ -10,31 +10,26 @@ class GatePassFormTest extends TestCase
     private const REV1 = 'PSHS-00-F-HRU-16-Ver02-Rev1-10/18/20';
     private const REV2 = 'PSHS-00-F-HRU-16-Ver02-Rev2-10/25/26';
 
-    public function test_2026_10_25_is_rev1(): void
+    public function test_rev2_stamp_uses_the_new_form(): void
     {
-        $form = GatePassForm::forDate('2026-10-25');
-        $this->assertSame('rev1', $form['rev']);
-        $this->assertSame(self::REV1, $form['footer']);
-        $this->assertSame('hr.gatepass_pdf_rev1', $form['view']);
-    }
-
-    public function test_2026_10_26_is_rev2(): void
-    {
-        $form = GatePassForm::forDate('2026-10-26');
+        $form = GatePassForm::forRevision('rev2');
         $this->assertSame('rev2', $form['rev']);
         $this->assertSame(self::REV2, $form['footer']);
         $this->assertSame('hr.gatepass_pdf_rev2', $form['view']);
     }
 
-    public function test_empty_and_garbage_dates_are_rev2(): void
+    public function test_rev1_stamp_uses_the_old_form(): void
     {
-        foreach ([null, '', '   ', 'not-a-date'] as $value) {
-            $this->assertSame('rev2', GatePassForm::forDate($value)['rev']);
-        }
+        $form = GatePassForm::forRevision('rev1');
+        $this->assertSame('rev1', $form['rev']);
+        $this->assertSame(self::REV1, $form['footer']);
+        $this->assertSame('hr.gatepass_pdf_rev1', $form['view']);
     }
 
-    public function test_earlier_dates_are_rev1(): void
+    public function test_unstamped_passes_predate_the_new_form(): void
     {
-        $this->assertSame('rev1', GatePassForm::forDate('2026-05-20')['rev']);
+        foreach ([null, '', 'garbage'] as $value) {
+            $this->assertSame('rev1', GatePassForm::forRevision($value)['rev']);
+        }
     }
 }

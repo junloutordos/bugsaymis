@@ -68,10 +68,10 @@ class GatePassPdfTest extends TestCase
         $this->actingAs(User::factory()->create())->get(route('gatepass.pdf', 999999))->assertNotFound();
     }
 
-    public function test_form_revision_follows_the_gate_pass_date(): void
+    public function test_form_revision_follows_the_stamp_not_the_pass_date(): void
     {
-        $old = $this->pass(['gatepass_date' => '2026-10-25']);
-        $new = $this->pass(['gatepass_date' => '2026-10-26']);
+        $old = $this->pass(['gatepass_date' => '2026-12-01', 'form_rev' => null]);
+        $new = $this->pass(['gatepass_date' => '2026-05-01', 'form_rev' => 'rev2']);
 
         $this->assertSame('rev1', GatePassPdfService::viewData($old->id)['form']['rev']);
         $this->assertSame('rev2', GatePassPdfService::viewData($new->id)['form']['rev']);
@@ -79,17 +79,17 @@ class GatePassPdfTest extends TestCase
 
     public function test_both_revisions_render_a_single_page_pdf(): void
     {
-        foreach (['2026-10-25', '2026-11-26', ''] as $date) {
-            $gp = $this->pass(['gatepass_date' => $date]);
+        foreach ([null, 'rev1', 'rev2'] as $date) {
+            $gp = $this->pass(['form_rev' => $date]);
             $pdf = GatePassPdfService::render($gp->id);
             $this->assertStringStartsWith('%PDF', $pdf);
-            $this->assertSame(1, preg_match_all('/\/Type\s*\/Page[^s]/', $pdf), "date '{$date}' should be one page");
+            $this->assertSame(1, preg_match_all('/\/Type\s*\/Page[^s]/', $pdf), "form_rev '{$date}' should be one page");
         }
     }
 
     public function test_legacy_office_time_type_ticks_official_time(): void
     {
-        $gp = $this->pass(['gatepass_type' => 'Office Time', 'gatepass_date' => '2026-11-26']);
+        $gp = $this->pass(['gatepass_type' => 'Office Time', 'form_rev' => 'rev2']);
 
         $this->assertSame('Official Time', GatePassPdfService::viewData($gp->id)['type']);
     }

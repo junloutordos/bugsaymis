@@ -19,6 +19,9 @@
 - Phase 3: HR "Check & file" records actual time out/in (existing columns), who checked and when. No Guard screen.
 - Cancellation flow unchanged.
 
+## Amendment (user, 2026-11-25 14:28)
+The date cutover is replaced: **Rev2 applies to every gate pass filed after this release is deployed; every pass filed before it keeps Rev1.** Implemented as a `gatepass.form_rev` stamp (migration `2026_11_25_100050` backfills existing rows to `rev1`; `store()` stamps `rev2`; an unstamped row reads as Rev1). `GatePassForm::forRevision(?string)` replaces `forDate`. Anything above that mentions the 2026-10-26 date or `forDate` is superseded.
+
 ## Global Constraints
 - Controlled-document footer strings exactly as above. Cutover date `2026-10-26` lives in one constant.
 - PDFs: mPDF only, `tempDir = sys_get_temp_dir()`; no flexbox, no JS, no CSS zoom (mPDF ignores them); images as data URIs.

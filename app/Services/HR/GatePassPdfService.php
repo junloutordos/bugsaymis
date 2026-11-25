@@ -74,7 +74,7 @@ class GatePassPdfService
 
         return [
             'row'       => $row,
-            'form'      => GatePassForm::forDate($row->gatepass_date),
+            'form'      => GatePassForm::forRevision($row->form_rev ?? null),
             'type'      => $type === 'Office Time' ? 'Official Time' : $type,
             'requester' => $block('submission', null) + ['label_name' => $row->name],
             'unit_head' => $block('uh_approval', $unitHead),
