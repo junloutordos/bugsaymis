@@ -130,6 +130,22 @@ class ClassListSignatureRenderTest extends TestCase
         $this->assertStringContainsString('signature=', $html); // the QR link is signed
     }
 
+    public function test_the_qms_package_shows_the_students_signatures_like_the_single_form(): void
+    {
+        $cycle = $this->alpCycle();
+        $this->member($cycle, 'Alpha', true);
+        $this->member($cycle, 'Bravo');
+        app(AlpComplianceService::class)->seedDocuments($cycle);
+
+        $html = app(AlpPdfService::class)->packageHtml($cycle->fresh());
+
+        $this->assertStringContainsString('ALPHA', $html);
+        $this->assertStringContainsString('e-signed', $this->rowFor($html, 'ALPHA'));
+        $this->assertStringContainsString('data:image/png;base64', $this->rowFor($html, 'ALPHA'));
+        $this->assertStringNotContainsString('data:image/png', $this->rowFor($html, 'BRAVO'));
+        $this->assertStringContainsString('1 of 2 members e-signed', $html);
+    }
+
     public function test_the_class_list_still_renders_as_a_pdf(): void
     {
         $cycle = $this->alpCycle();

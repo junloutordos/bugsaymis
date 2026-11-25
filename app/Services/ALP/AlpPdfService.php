@@ -80,13 +80,28 @@ class AlpPdfService
         abort_unless($view, 404, 'No form template registered for this document type.');
 
         $officerMap = $this->officerForms->signaturesFor($cycle); // one query, shared by the form's signatures and the cover QR
-        $data = [
-            'document' => $document,
-            'cycle' => $cycle,
+        $shared = [
             'signatories' => $this->resolveSignatories($cycle),
             'signatureImages' => $this->resolveSignatureImages($cycle),
             'signatureDates' => $this->resolveSignatureDates($cycle),
-            'sigFooter' => $this->sigFooter($cycle, $officerMap),
+        ];
+        $data = $this->documentViewData($document, $cycle, $shared, $officerMap) + ['sigFooter' => $this->sigFooter($cycle, $officerMap)];
+
+        return view($view, $data)->render();
+    }
+
+    /**
+     * Everything one official form's view needs. The single-form PDF and the QMS package both go through here, so a form can
+     * never print differently in the two (the package once left the students' signatures off the Official Class List).
+     *
+     * @param  array<string,mixed>  $shared  cycle-wide data (signatories, signature images/dates)
+     * @return array<string,mixed>
+     */
+    private function documentViewData(AlpDocument $document, AlpProgramCycle $cycle, array $shared, array $officerMap): array
+    {
+        $data = $shared + [
+            'document' => $document,
+            'cycle' => $cycle,
             'formCode' => $this->formCode($document->form_code, $document->version_no, $document->revision_no),
         ];
         $data += $this->officerSignatureData($document, $officerMap);
@@ -95,7 +110,7 @@ class AlpPdfService
             $data['classListFooter'] = $this->classListFooter($cycle);
         }
 
-        return view($view, $data)->render();
+        return $data;
     }
 
     /**
@@ -229,25 +244,20 @@ class AlpPdfService
         $signatories = $this->resolveSignatories($cycle);
         $signatureImages = $this->resolveSignatureImages($cycle);
         $signatureDates = $this->resolveSignatureDates($cycle);
+        $shared = ['signatories' => $signatories, 'signatureImages' => $signatureImages, 'signatureDates' => $signatureDates];
+        $officerMap = $this->officerForms->signaturesFor($cycle);
 
         // Package order must follow the PSHS numeric form sequence, not
         // creation order — form_code strings ("PSHS-00-F-DSA-24" .. "-32")
         // sort correctly as plain strings since every code in range has the
         // same digit width.
         $sections = $cycle->documents->sortBy('form_code')
-            ->map(function ($document) use ($cycle, $signatories, $signatureImages, $signatureDates) {
+            ->map(function ($document) use ($cycle, $shared, $officerMap) {
                 $view = self::DOCUMENT_VIEWS[$document->document_type] ?? null;
                 if (! $view) {
                     return null; // e.g. parent_consent, which is printed per-member instead.
                 }
-                $rendered = view($view, [
-                    'document' => $document,
-                    'cycle' => $cycle,
-                    'signatories' => $signatories,
-                    'signatureImages' => $signatureImages,
-                    'signatureDates' => $signatureDates,
-                    'formCode' => $this->formCode($document->form_code, $document->version_no, $document->revision_no),
-                ] + $this->officerSignatureData($document))->renderSections();
+                $rendered = view($view, $this->documentViewData($document, $cycle, $shared, $officerMap))->renderSections();
 
                 return [
                     'html' => $rendered['content'] ?? '',
@@ -259,7 +269,7 @@ class AlpPdfService
             ->filter()
             ->values();
 
-        $sigFooter = $this->sigFooter($cycle);
+        $sigFooter = $this->sigFooter($cycle, $officerMap);
 
         return view('alp.forms._bundle', compact('cycle', 'sections', 'sigFooter'))->render();
     }
