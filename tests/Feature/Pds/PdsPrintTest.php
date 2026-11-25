@@ -48,6 +48,31 @@ class PdsPrintTest extends TestCase
         $this->assertStringContainsString('align="center"', $html);
     }
 
+    public function test_print_has_no_stray_country_number_for_a_non_dual_citizen(): void
+    {
+        $pds = $this->pds();
+        $pds->personalInfo()->update(['citizenship_filipino' => 'Yes', 'citizenship_dual' => 'No']);
+        $html = $this->actingAs(User::find($pds->user_id))->get(route('pds.print.html', $pds))->assertOk()->getContent();
+        $this->assertDoesNotMatchRegularExpression('#>\s*4\s*</td>#', $html);
+    }
+
+    public function test_re_encoded_signature_png_keeps_its_transparency(): void
+    {
+        $im = imagecreatetruecolor(20, 10);
+        imagealphablending($im, false);
+        imagesavealpha($im, true);
+        imagefill($im, 0, 0, imagecolorallocatealpha($im, 0, 0, 0, 127)); // fully transparent
+        ob_start();
+        imagepng($im);
+        $src = ob_get_clean();
+
+        $m = new \ReflectionMethod(\App\Services\Pds\PdsSheetHtml::class, 'png');
+        $out = $m->invoke(new \App\Services\Pds\PdsSheetHtml, $src);
+
+        $back = imagecreatefromstring($out);
+        $this->assertSame(127, (imagecolorat($back, 5, 5) >> 24) & 0x7F, 'the transparent pixel must not become opaque black');
+    }
+
     public function test_a_pds_with_no_rows_still_prints_four_pages(): void
     {
         $pds = $this->pds(false);

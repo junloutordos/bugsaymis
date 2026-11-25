@@ -288,7 +288,7 @@ final class PdsFormMapper
         $out = [];
         foreach (M::QUESTIONS as $field => $_) {
             $raw = $q?->{$field};
-            $answer = $raw === null ? null : (bool) (int) $raw;
+            $answer = $raw === null || $raw === '' ? false : (bool) (int) $raw; // CS Form 212: a question left unticked is a NO
             $out[$field] = [
                 'answer' => $answer,
                 'details' => $q?->{M::Q_DETAIL_FIELDS[$field]},

@@ -175,7 +175,12 @@ class PdsExcelExportTest extends TestCase
         $ticked = array_filter($ctrl, fn ($x) => str_contains($x, 'checked="Checked"'));
         $links = array_map(fn ($x) => preg_match('/fmlaLink="([A-Z]+\d+)"/', $x, $m) ? $m[1] : '', $ticked);
         sort($links);
-        $this->assertSame(['D16', 'E17', 'H3', 'J13'], $links);
+        foreach (['D16', 'E17', 'H3', 'J13'] as $on) {
+            $this->assertContains($on, $links);
+        }
+        $this->assertNotContains('E16', $links);
+        $this->assertNotContains('H8', $links, 'an unanswered question is ticked NO, never YES');
+        $this->assertContains('J8', $links);
 
         $vmlTicks = 0;
         foreach ($parts as $k => $v) {
@@ -201,6 +206,16 @@ class PdsExcelExportTest extends TestCase
         $this->assertSame($expected, (int) $book->getSheetByName('C1')->getCell('J16')->getValue());
         $drop = array_values(array_filter($this->controlParts($pds), fn ($x) => str_contains($x, 'objectType="Drop"')));
         $this->assertStringContainsString('sel="'.$expected.'"', $drop[0]);
+    }
+
+    public function test_non_dual_citizen_leaves_the_country_cell_and_dropdown_empty(): void
+    {
+        $pds = $this->pds();
+        $pds->personalInfo()->update(['citizenship_filipino' => 'Yes', 'citizenship_dual' => 'No', 'citizenship_dual_country' => null]);
+        [, $book] = $this->build($pds);
+        $this->assertNull($book->getSheetByName('C1')->getCell('J16')->getValue());
+        $drop = array_values(array_filter($this->controlParts($pds), fn ($x) => str_contains($x, 'objectType="Drop"')));
+        $this->assertStringContainsString('sel="0"', $drop[0]);
     }
 
     public function test_photo_is_embedded_on_c4(): void

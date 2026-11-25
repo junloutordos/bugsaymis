@@ -9,9 +9,10 @@ final class PdsPdfService
 {
     public function __construct(private readonly PdsSheetHtml $sheets) {}
 
-    public function html(PdsForm $form, ?string $photoBinary = null, bool $forPdf = false): string
+    /** @param array<string,float> $stretch sheet name => vertical stretch for rows mPDF would otherwise leave short (PDF only) */
+    public function html(PdsForm $form, ?string $photoBinary = null, bool $forPdf = false, array $stretch = []): string
     {
-        $pages = $this->sheets->pages($form, $photoBinary);
+        $pages = $this->sheets->pages($form, $photoBinary, $stretch);
         $body = '';
         foreach ($pages as $i => $p) {
             $last = $i === array_key_last($pages);
@@ -29,14 +30,44 @@ final class PdsPdfService
 
     public function pdf(PdsForm $form, ?string $photoBinary = null): string
     {
+        $mpdf = $this->mpdf();
+        $mpdf->WriteHTML($this->html($form, $photoBinary, true, $this->stretchToFill($form, $photoBinary)));
+
+        return $mpdf->Output('', 'S');
+    }
+
+    private function mpdf(): Mpdf
+    {
         $mpdf = new Mpdf([
             'mode' => 'utf-8', 'format' => 'A4', 'orientation' => 'P', 'tempDir' => sys_get_temp_dir(),
             'margin_left' => 8, 'margin_right' => 8, 'margin_top' => 8, 'margin_bottom' => 8, 'default_font' => 'freesans',
         ]);
         $mpdf->SetTitle('Personal Data Sheet — CS Form No. 212 (Revised 2026)');
         $mpdf->shrink_tables_to_fit = 0;
-        $mpdf->WriteHTML($this->html($form, $photoBinary, true));
 
-        return $mpdf->Output('', 'S');
+        return $mpdf;
+    }
+
+    /**
+     * mPDF sizes rows inside rowspan blocks from their content, so a sheet comes out shorter than the template and the
+     * bottom margin ends up bigger than the top. Measure each sheet once, then stretch the rows it does honour to fill the page.
+     *
+     * @return array<string,float>
+     */
+    private function stretchToFill(PdsForm $form, ?string $photoBinary): array
+    {
+        $stretch = [];
+        foreach ($this->sheets->pages($form, $photoBinary) as $p) {
+            if ($p['nonspan_mm'] <= 0) {
+                continue;
+            }
+            $m = $this->mpdf();
+            $m->WriteHTML('<style>.g{font-family:dejavusans}</style><div>'.$p['html'].'</div>');
+            $actual = $m->y - 8.0;
+            $f = ($p['target_mm'] - ($actual - $p['nonspan_mm'])) / $p['nonspan_mm'];
+            $stretch[$p['sheet']] = max(1.0, min($f, 1.6));
+        }
+
+        return $stretch;
     }
 }

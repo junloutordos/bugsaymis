@@ -20,13 +20,20 @@ final class PdsSheetHtml
     /** @var array<int,true> rows that take part in a rowspan on the sheet being rendered */
     private array $spanRows = [];
 
+    /** @var array<string,array<string,array{on:bool,label:string}>> checkbox cells of the sheet being rendered, by sheet name */
+    private array $checkCells = [];
+
+    /** PDF only: extra vertical stretch for rows that are not part of a rowspan (mPDF collapses the others), and the height those rows add up to */
+    private float $stretch = 1.0;
+    private float $nonSpanMm = 0.0;
+
     private const PAGE_W_MM = 194.0;
-    private const PAGE_H_MM = 272.0;
+    private const PAGE_H_MM = 279.0;
     private const PX_MM = 0.2646;
     private const PT_MM = 0.3528;
 
-    /** @return list<array{sheet:string,html:string}> */
-    public function pages(PdsForm $form, ?string $photoBinary = null): array
+    /** @return list<array{sheet:string,html:string,nonspan_mm:float,target_mm:float}> */
+    public function pages(PdsForm $form, ?string $photoBinary = null, array $stretch = []): array
     {
         $book = IOFactory::load(base_path(M::TEMPLATE_PATH));
         $this->fill($book, $form);
@@ -34,7 +41,9 @@ final class PdsSheetHtml
         $pages = [];
         foreach (M::SHEETS as $name) {
             if (in_array($name, $form->usedSheets, true)) {
-                $pages[] = ['sheet' => $name, 'html' => $this->sheet($book->getSheetByName($name), $name, $form, $photoBinary)];
+                $this->stretch = (float) ($stretch[$name] ?? 1.0);
+                $html = $this->sheet($book->getSheetByName($name), $name, $form, $photoBinary);
+                $pages[] = ['sheet' => $name, 'html' => $html, 'nonspan_mm' => $this->nonSpanMm, 'target_mm' => self::PAGE_H_MM + 1.0];
             }
         }
 
@@ -43,6 +52,8 @@ final class PdsSheetHtml
 
     private function fill($book, PdsForm $form): void
     {
+        // the template's dropdown-linked country cell holds a sample "4": blank unless the form has a country
+        $book->getSheetByName('C1')->setCellValue(M::CITIZEN_COUNTRY, null);
         foreach ($form->cells as $sheetName => $cells) {
             $sheet = $book->getSheetByName($sheetName);
             foreach ($cells as $cell => $value) {
@@ -50,12 +61,12 @@ final class PdsSheetHtml
             }
         }
         $labels = $this->checkLabels();
+        $this->checkCells = [];
         foreach ($form->checks as $sheetName => $cells) {
             foreach ($cells as $cell => $on) {
                 $sheet = $book->getSheetByName($sheetName);
-                $sheet->setCellValueExplicit($cell, ($on ? '☑ ' : '☐ ').($labels[$sheetName][$cell] ?? ''), 's');
-                $sheet->getStyle($cell)->getFont()->getColor()->setARGB('FF000000');
-                $sheet->getStyle($cell)->getFont()->setBold(false)->setSize(8);
+                // drawn by td(): a box glyph + label, aligned the same in every checkbox cell
+                $this->checkCells[$sheetName][$cell] = ['on' => (bool) $on, 'label' => $labels[$sheetName][$cell] ?? ''];
             }
         }
     }
@@ -149,6 +160,7 @@ final class PdsSheetHtml
         $ky = self::PAGE_H_MM / $hTotal;
         $k = [$kx, $ky, min($kx, $ky)];
 
+        $this->nonSpanMm = 0.0;
         $html = '<table class="pds" style="width:'.round($wTotal * $kx, 2).'mm;table-layout:fixed;border-collapse:collapse;border-spacing:0;margin:0 auto" align="center">';
         foreach ($colMm as $mm) {
             $html .= '<col style="width:'.round($mm * $kx, 2).'mm">';
@@ -157,7 +169,11 @@ final class PdsSheetHtml
             if (! $sheet->getRowDimension($r)->getVisible()) {
                 continue;
             }
-            $html .= '<tr style="height:'.round($rowMm[$r] * $ky, 2).'mm">';
+            $rowH = $rowMm[$r] * $ky * (isset($this->spanRows[$r]) ? 1.0 : $this->stretch);
+            if (! isset($this->spanRows[$r])) {
+                $this->nonSpanMm += $rowMm[$r] * $ky;
+            }
+            $html .= '<tr style="height:'.round($rowH, 2).'mm">';
             for ($c = $c1; $c <= $c2; $c++) {
                 if (isset($covered["$c:$r"])) {
                     continue;
@@ -227,6 +243,11 @@ final class PdsSheetHtml
         $v = $style->getAlignment()->getVertical();
         $wrap = (bool) $style->getAlignment()->getWrapText();
 
+        $chk = $this->checkCells[$name][$coord] ?? null;
+        if ($chk) {
+            [$fontRgb, $bold, $italic, $fontSize, $h, $v, $wrap] = ['000000', false, false, 8.0, 'left', 'center', false];
+        }
+
         $css = [];
         if ($fillType === Fill::FILL_SOLID) {
             $css[] = 'background-color:#'.$fillRgb;
@@ -246,6 +267,9 @@ final class PdsSheetHtml
             $text = '';
         }
 
+        if ($chk) {
+            $text = $chk['label'];
+        }
         $wMm = $this->spanMm($sheet, $c, $cs, true) * $k[0];
         $hMm = $this->spanMm($sheet, $r, $rs, false) * $k[1];
         $size = $this->fit(trim($text), $fontSize * $k[2], $wMm - 1.4, $hMm, $wrap, $bold);
@@ -265,13 +289,17 @@ final class PdsSheetHtml
         $css[] = 'text-align:'.(in_array($h, ['center', 'right', 'justify'], true) ? $h : ($h === 'centerContinuous' ? 'center' : 'left'));
         $css[] = 'vertical-align:'.($v === 'center' ? 'middle' : ($v === 'top' ? 'top' : 'bottom'));
         if ($rs === 1 && ! isset($this->spanRows[$r])) {
-            $css[] = 'height:'.round($hMm, 2).'mm'; // mPDF sizes rows from the cells, not from <tr>
+            $css[] = 'height:'.round($hMm * $this->stretch, 2).'mm'; // mPDF sizes rows from the cells, not from <tr>
         }
-        $css[] = 'padding:0 0.6mm';
+        $css[] = $chk ? 'padding:0 0.6mm 0 1.2mm;white-space:nowrap' : 'padding:0 0.6mm';
         $css[] = 'line-height:1.05';
         $css[] = 'overflow:hidden';
 
         $inner = $this->text($text);
+        if ($chk) {
+            // box glyph larger than the label so it reads as a checkbox and sits on the same line in every cell
+            $inner = '<span class="g" style="font-size:'.round($size * 1.5, 2).'pt;color:#000">'.($chk['on'] ? '☑' : '☐').'</span>'.($text === '' ? '' : '&nbsp;'.$inner);
+        }
 
         // mPDF's row-height pass fails ("Undefined array key") on empty rowspan cells; a non-breaking space avoids it.
         $inner = $this->overlays($name, $coord, $inner, $form, $photo, $sheet, $c, $r, $cs, $rs, $k);
@@ -352,6 +380,8 @@ final class PdsSheetHtml
         if (! $im) {
             return $binary;
         }
+        imagealphablending($im, false);
+        imagesavealpha($im, true); // a transparent signature must stay transparent, not turn black
         ob_start();
         imagepng($im);
         $out = ob_get_clean();

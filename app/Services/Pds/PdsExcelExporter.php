@@ -38,13 +38,15 @@ final class PdsExcelExporter
                 $book->getSheetByName($sheetName)->setCellValueExplicit($cell, $on, DataType::TYPE_BOOL);
             }
         }
-        if (! empty($form->cells['C1'][M::CITIZEN_COUNTRY])) {
-            $index = $this->countryIndex($book->getSheetByName('C1'), $form->cells['C1'][M::CITIZEN_COUNTRY]);
-            if ($index) {
-                $book->getSheetByName('C1')->setCellValueExplicit(M::CITIZEN_COUNTRY, $index, DataType::TYPE_NUMERIC);
-                $dropSel['C1'] = $index;
-            }
+        $country = $form->cells['C1'][M::CITIZEN_COUNTRY] ?? '';
+        $index = $country !== '' ? $this->countryIndex($book->getSheetByName('C1'), $country) : 0;
+        if ($index) {
+            $book->getSheetByName('C1')->setCellValueExplicit(M::CITIZEN_COUNTRY, $index, DataType::TYPE_NUMERIC);
+        } else {
+            // not a dual citizen (or a country the list doesn't have): the template's linked cell holds a sample "4", so clear it and select nothing
+            $book->getSheetByName('C1')->setCellValue(M::CITIZEN_COUNTRY, null);
         }
+        $dropSel['C1'] = $index;
 
         if ($photoBinary) {
             $this->place($book->getSheetByName('C4'), $photoBinary, M::PHOTO_CELL);
@@ -125,6 +127,8 @@ final class PdsExcelExporter
         $scale = min($maxW / imagesx($gd), $maxH / imagesy($gd));
         $w = max(1, (int) round(imagesx($gd) * $scale));
         $h = max(1, (int) round(imagesy($gd) * $scale));
+        imagealphablending($gd, false);
+        imagesavealpha($gd, true); // a transparent signature must stay transparent, not turn black
         ob_start();
         imagepng($gd);
         $png = ob_get_clean();

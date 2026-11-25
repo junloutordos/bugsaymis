@@ -123,7 +123,8 @@ class PdsFormMapperTest extends TestCase
         $this->assertSame('Cousin of Chief', $c4['H5']);
         $this->assertFalse($checks['H23']);
         $this->assertTrue($checks['J23']);
-        $this->assertFalse($checks['H27'] || $checks['J27'], 'unanswered question ticks neither box');
+        $this->assertFalse($checks['H27']);
+        $this->assertTrue($checks['J27'], 'an unanswered question is a NO on the form');
         $this->assertArrayNotHasKey('H24', $c4);
     }
 
