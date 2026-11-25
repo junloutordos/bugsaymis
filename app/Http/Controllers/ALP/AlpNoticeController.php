@@ -43,6 +43,10 @@ class AlpNoticeController extends Controller
             'schoolYears' => $schoolYears,
             'clubs' => $clubs,
             'canPostToAll' => $this->notices->postsToAllClubs($request->user()),
+            // Posting from here: every club the user may post to this school year, so the coordinator never has to open a club.
+            'postableClubs' => $this->notices->postableClubs($request->user(), $filters['school_year_id'])
+                ->map(fn ($c) => ['id' => $c->id, 'code' => $c->program?->code, 'name' => $c->program?->name])->sortBy('name')->values(),
+            'canPost' => $this->notices->postableClubs($request->user(), $filters['school_year_id'])->isNotEmpty(),
         ]);
     }
 

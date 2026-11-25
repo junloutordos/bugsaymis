@@ -71,6 +71,17 @@ class AlpAccessService
         return (int) $this->dsaChiefHolder()?->id === (int) $user->id;
     }
 
+    /** The ALP Coordinator: whoever holds the COORD-ALP designation for the current school year. */
+    public function isAlpCoordinator(User $user): bool
+    {
+        $currentSyId = SchoolYear::where('is_current', true)->value('id');
+
+        return $currentSyId && LoadAssignment::where('school_year_id', $currentSyId)
+            ->where('user_id', $user->id)
+            ->whereHas('designation', fn ($q) => $q->where('code', 'COORD-ALP'))
+            ->exists();
+    }
+
     public function isCampusDirector(User $user): bool
     {
         return $user->hasRole('OCD');

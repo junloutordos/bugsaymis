@@ -5,6 +5,11 @@ namespace Tests\Feature\ALP;
 use App\Models\ALP\AlpNotice;
 use App\Models\ALP\AlpProgram;
 use App\Models\ALP\AlpProgramCycle;
+use App\Models\FacultyLoading\AcademicTerm;
+use App\Models\FacultyLoading\Designation;
+use App\Models\FacultyLoading\DesignationCategory;
+use App\Models\FacultyLoading\FacultyLoad;
+use App\Models\FacultyLoading\LoadAssignment;
 use App\Models\FacultyLoading\SchoolYear;
 use App\Models\Permission;
 use App\Models\Role;
@@ -121,5 +126,80 @@ class AlpNoticeRegisterTest extends TestCase
         $res->assertOk();
         $this->assertStringContainsString('application/pdf', $res->headers->get('Content-Type'));
         $this->assertStringStartsWith('%PDF', $res->getContent());
+    }
+
+    // ── Posting from the register (the ALP Coordinator posts to all clubs without opening each one) ──
+
+    /** The ALP Coordinator: holds the COORD-ALP designation this school year, with no ALP role beyond alp.view. */
+    private function coordAlpHolder(): User
+    {
+        $user = $this->user(['alp.view']);
+        $term = AcademicTerm::create(['school_year_id' => $this->sy->id, 'name' => '1st Semester', 'term_type' => '1st_semester', 'start_date' => '2026-06-01', 'end_date' => '2026-12-31', 'is_current' => true]);
+        $cat = DesignationCategory::firstOrCreate(['code' => 'ALA'], ['name' => 'ALA', 'is_active' => true]);
+        $designation = Designation::firstOrCreate(['code' => 'COORD-ALP'], ['designation_category_id' => $cat->id, 'section_id' => null, 'name' => 'ALP Coordinator', 'load_units' => 3, 'assignment_type' => 'admin', 'is_active' => true]);
+        $load = FacultyLoad::create(['user_id' => $user->id, 'school_year_id' => $this->sy->id, 'academic_term_id' => $term->id]);
+        LoadAssignment::create(['faculty_load_id' => $load->id, 'user_id' => $user->id, 'school_year_id' => $this->sy->id, 'academic_term_id' => $term->id, 'assignment_type' => 'admin', 'section_id' => null, 'load_units' => 3, 'description' => 'COORD-ALP', 'designation_id' => $designation->id]);
+
+        return $user;
+    }
+
+    private function registerProps(User $user): array
+    {
+        return $this->actingAs($user)->get(route('alp.notices.index'))->assertOk()->viewData('page')['props'];
+    }
+
+    public function test_a_club_coordinator_can_post_only_to_their_own_clubs_from_the_register(): void
+    {
+        $coordinator = $this->user(['alp.view']);
+        $mine = $this->cycle($coordinator);
+        $this->cycle();
+
+        $props = $this->registerProps($coordinator);
+
+        $this->assertTrue($props['canPost']);
+        $this->assertFalse($props['canPostToAll']);
+        $this->assertSame([$mine->id], array_column($props['postableClubs'], 'id'));
+    }
+
+    public function test_the_coord_alp_designation_holder_posts_to_every_open_club_and_all_at_once(): void
+    {
+        $holder = $this->coordAlpHolder();
+        $a = $this->cycle();
+        $b = $this->cycle();
+        $closed = $this->cycle();
+        $closed->update(['status' => 'closed']);
+
+        $props = $this->registerProps($holder);
+
+        $this->assertTrue($props['canPost']);
+        $this->assertTrue($props['canPostToAll']);
+        $this->assertEqualsCanonicalizing([$a->id, $b->id], array_column($props['postableClubs'], 'id'));
+
+        $res = $this->actingAs($holder)->postJson(route('alp.notices.store'), [
+            'school_year_id' => $this->sy->id, 'category' => 'class_suspension', 'title' => 'Suspension of classes', 'memo_no' => 'OCD-1', 'date_issued' => '2026-11-10',
+            'effective_from' => '2026-11-12', 'audience' => 'all', 'cycle_ids' => [],
+        ]);
+        $res->assertCreated();
+        $this->assertCount(2, $res->json('notice.clubs'));
+    }
+
+    public function test_managers_can_post_to_all_but_auditors_cannot_post_at_all(): void
+    {
+        $this->cycle();
+        $manager = $this->registerProps($this->user(['alp.manage']));
+        $auditor = $this->registerProps($this->user(['alp.audit']));
+
+        $this->assertTrue($manager['canPost']);
+        $this->assertTrue($manager['canPostToAll']);
+        $this->assertFalse($auditor['canPost']);
+        $this->assertSame([], $auditor['postableClubs']);
+    }
+
+    public function test_the_register_shows_every_club_to_the_coord_alp_holder_even_without_a_cycle_assignment(): void
+    {
+        $holder = $this->coordAlpHolder();
+        $notice = $this->notice($this->cycle());
+
+        $this->assertSame([$notice->id], array_column($this->rows($holder), 'id'));
     }
 }

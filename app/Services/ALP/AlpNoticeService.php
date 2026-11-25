@@ -26,7 +26,18 @@ class AlpNoticeService
     /** Whether the user may post to every club (the ALP-wide coordinator role). */
     public function postsToAllClubs(User $user): bool
     {
-        return $user->isSuperAdmin() || $user->hasAnyPermission(['alp.manage', 'alp.coordinate']);
+        return $user->isSuperAdmin() || $user->hasAnyPermission(['alp.manage', 'alp.coordinate']) || $this->access->isAlpCoordinator($user);
+    }
+
+    /** The clubs of the school year the user may post a notice to (open clubs only), for the register's composer. */
+    public function postableClubs(User $user, ?int $schoolYearId): Collection
+    {
+        if (! $schoolYearId) {
+            return collect();
+        }
+        $cycles = $this->openCycles($schoolYearId)->load('program:id,code,name');
+
+        return $this->postsToAllClubs($user) ? $cycles : $cycles->filter(fn (AlpProgramCycle $c) => $this->access->canManage($user, $c))->values();
     }
 
     /**
@@ -217,7 +228,7 @@ class AlpNoticeService
     /** Whether the user sees notices of every club (managers, coordinators-at-large, approvers, auditors). */
     public function seesAllClubs(User $user): bool
     {
-        return $user->isSuperAdmin() || $user->hasAnyPermission(['alp.manage', 'alp.coordinate', 'alp.registrar-certify', 'alp.approve', 'alp.reports', 'alp.audit']);
+        return $user->isSuperAdmin() || $user->hasAnyPermission(['alp.manage', 'alp.coordinate', 'alp.registrar-certify', 'alp.approve', 'alp.reports', 'alp.audit']) || $this->access->isAlpCoordinator($user);
     }
 
     /**
