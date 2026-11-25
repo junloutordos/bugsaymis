@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ALP\AlpAttendanceController;
 use App\Http\Controllers\ALP\AlpController;
+use App\Http\Controllers\ALP\AlpNoticeController;
 use App\Http\Controllers\ALP\AlpPdfController;
 use Illuminate\Support\Facades\Route;
 
@@ -52,6 +53,12 @@ Route::middleware(['auth', 'permission:alp.view|alp.manage|alp.advise|alp.coordi
         Route::post('/cycles/{cycle}/reports', [AlpController::class, 'storeReport'])->name('reports.store');
         Route::post('/cycles/{cycle}/reports/{report}/approve', [AlpController::class, 'approveReport'])->name('reports.approve');
         Route::get('/cycles/{cycle}/reports/{report}.pdf', [AlpPdfController::class, 'report'])->name('reports.pdf');
+        // Notices (SWR-2026-0060): posted by the ALP Coordinator; no delete route on purpose — published notices are archived.
+        Route::get('/cycles/{cycle}/notices', [AlpNoticeController::class, 'index'])->name('cycles.notices.index');
+        Route::post('/notices', [AlpNoticeController::class, 'store'])->name('notices.store');
+        Route::put('/notices/{notice}', [AlpNoticeController::class, 'update'])->whereNumber('notice')->name('notices.update');
+        Route::post('/notices/{notice}/archive', [AlpNoticeController::class, 'archive'])->whereNumber('notice')->name('notices.archive');
+        Route::get('/notices/{notice}/files/{file}', [AlpNoticeController::class, 'file'])->whereNumber(['notice', 'file'])->name('notices.files.show');
         Route::get('/cycles/{cycle}/files/{fileId}', [AlpController::class, 'file'])
             ->where('fileId', '[A-Za-z0-9_.=-]+')->name('files.show');
     });
