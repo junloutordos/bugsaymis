@@ -3,6 +3,7 @@
 namespace App\Services\ALP;
 
 use App\Models\ALP\AlpNotice;
+use App\Models\ALP\AlpNoticeFile;
 use App\Models\ALP\AlpProgramCycle;
 use App\Models\Student;
 use App\Models\User;
@@ -135,6 +136,55 @@ class AlpNoticeService
     {
         return $notice->status === 'published'
             && $notice->cycles()->whereHas('memberships', fn ($q) => $q->where('student_id', $student->id)->where('status', 'active'))->exists();
+    }
+
+    /** A notice as the web pages show it. $fileRoute is the named route that serves an attachment: [notice id, file id]. */
+    public function present(AlpNotice $n, string $fileRoute): array
+    {
+        return [
+            'id' => $n->id,
+            'category' => $n->category,
+            'title' => $n->title,
+            'body' => $n->body,
+            'memo_no' => $n->memo_no,
+            'issued_by' => $n->issued_by,
+            'date_issued' => $n->date_issued?->toDateString(),
+            'effective_from' => $n->effective_from?->toDateString(),
+            'effective_to' => $n->effective_to?->toDateString(),
+            'audience' => $n->audience,
+            'status' => $n->status,
+            'record_only' => $n->record_only,
+            'published_at' => $n->published_at?->toIso8601String(),
+            'notified_at' => $n->notified_at?->toIso8601String(),
+            'created_by' => $n->creator?->name,
+            'archived_at' => $n->archived_at?->toIso8601String(),
+            'archive_reason' => $n->archive_reason,
+            'clubs' => $n->cycles->map(fn ($c) => ['id' => $c->id, 'code' => $c->program?->code, 'name' => $c->program?->name])->values()->all(),
+            'files' => $n->files->map(fn (AlpNoticeFile $f) => [
+                'id' => $f->id, 'name' => $f->original_name, 'mime' => $f->mime, 'size' => $f->size,
+                'url' => route($fileRoute, [$n->id, $f->id]),
+            ])->values()->all(),
+        ];
+    }
+
+    /** Ids of the given notices this student has not opened yet. */
+    public function unreadIds(Student $student, Collection $notices): array
+    {
+        $read = DB::table('alp_notice_reads')->where('student_id', $student->id)->whereIn('alp_notice_id', $notices->pluck('id'))->pluck('alp_notice_id');
+
+        return $notices->pluck('id')->diff($read)->values()->all();
+    }
+
+    public function markRead(AlpNotice $notice, Student $student): void
+    {
+        DB::table('alp_notice_reads')->insertOrIgnore(['alp_notice_id' => $notice->id, 'student_id' => $student->id, 'read_at' => now()]);
+    }
+
+    public function markAllRead(Student $student): void
+    {
+        foreach ($this->unreadIds($student, $this->forStudent($student)) as $id) {
+            DB::table('alp_notice_reads')->insertOrIgnore(['alp_notice_id' => $id, 'student_id' => $student->id, 'read_at' => now()]);
+        }
     }
 
     /** Every club of the school year that is still open (not closed). */

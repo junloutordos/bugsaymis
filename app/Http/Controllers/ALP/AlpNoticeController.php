@@ -86,6 +86,11 @@ class AlpNoticeController extends Controller
         return $this->files->stream($file->file_id);
     }
 
+    private function present(AlpNotice $n): array
+    {
+        return $this->notices->present($n, 'alp.notices.files.show');
+    }
+
     private function rules(Request $request, bool $updating = false): array
     {
         $required = $updating ? 'sometimes' : 'required';
@@ -116,34 +121,6 @@ class AlpNoticeController extends Controller
             'date_issued.before_or_equal' => 'The date issued cannot be in the future.',
             'cycle_ids.required_if' => 'Choose at least one ALP club, or post to all clubs.',
             'files.max' => 'Attach at most 5 files to one notice.',
-        ];
-    }
-
-    private function present(AlpNotice $n): array
-    {
-        return [
-            'id' => $n->id,
-            'category' => $n->category,
-            'title' => $n->title,
-            'body' => $n->body,
-            'memo_no' => $n->memo_no,
-            'issued_by' => $n->issued_by,
-            'date_issued' => $n->date_issued?->toDateString(),
-            'effective_from' => $n->effective_from?->toDateString(),
-            'effective_to' => $n->effective_to?->toDateString(),
-            'audience' => $n->audience,
-            'status' => $n->status,
-            'record_only' => $n->record_only,
-            'published_at' => $n->published_at?->toIso8601String(),
-            'notified_at' => $n->notified_at?->toIso8601String(),
-            'created_by' => $n->creator?->name,
-            'archived_at' => $n->archived_at?->toIso8601String(),
-            'archive_reason' => $n->archive_reason,
-            'clubs' => $n->cycles->map(fn ($c) => ['id' => $c->id, 'code' => $c->program?->code, 'name' => $c->program?->name])->values(),
-            'files' => $n->files->map(fn (AlpNoticeFile $f) => [
-                'id' => $f->id, 'name' => $f->original_name, 'mime' => $f->mime, 'size' => $f->size,
-                'url' => route('alp.notices.files.show', [$n->id, $f->id]),
-            ])->values(),
         ];
     }
 }

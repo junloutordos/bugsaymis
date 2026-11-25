@@ -12,7 +12,7 @@ const props = defineProps({
   showClubs: { type: Boolean, default: true },
   preview: { type: Boolean, default: false },
 })
-defineEmits(['open-file'])
+const emit = defineEmits(['open-file', 'expand'])
 
 const meta = computed(() => categoryMeta(props.notice.category))
 const archived = computed(() => props.notice.status === 'archived')
@@ -24,6 +24,7 @@ const clubsLabel = computed(() => {
 })
 const hasBody = computed(() => !!String(props.notice.body ?? '').replace(/<[^>]*>/g, '').trim())
 const expanded = ref(false)
+const toggle = () => { expanded.value = !expanded.value; if (expanded.value) emit('expand') }
 const long = computed(() => String(props.notice.body ?? '').replace(/<[^>]*>/g, '').length > 280)
 const isImage = (f) => String(f.mime).startsWith('image/')
 </script>
@@ -51,7 +52,7 @@ const isImage = (f) => String(f.mime).startsWith('image/')
 
     <div v-if="hasBody" class="mt-3">
       <div :class="['prose-notice text-sm leading-relaxed text-slate-700', long && !expanded ? 'max-h-24 overflow-hidden' : '']" v-html="notice.body"></div>
-      <button v-if="long" type="button" class="mt-1 inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-700" @click="expanded = !expanded">
+      <button v-if="long" type="button" class="mt-1 inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-700" @click="toggle">
         {{ expanded ? 'Show less' : 'Read more' }}
         <ChevronDownIcon :class="['h-3.5 w-3.5 transition', expanded ? 'rotate-180' : '']" />
       </button>

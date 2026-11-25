@@ -7,10 +7,11 @@ import StudentPageHeader from '@/Components/StudentPortal/StudentPageHeader.vue'
 import AppCard from '@/Components/AppCard.vue'
 import AppButton from '@/Components/AppButton.vue'
 import AppModal from '@/Components/AppModal.vue'
+import AlpNoticeCard from '@/Components/ALP/AlpNoticeCard.vue'
 import { notifySuccess } from '@/Composables/useConfirm'
 import {
     UserGroupIcon, CheckCircleIcon, PencilSquareIcon, LockClosedIcon, CalendarDaysIcon, AcademicCapIcon,
-    DocumentTextIcon, EyeIcon, ExclamationTriangleIcon,
+    DocumentTextIcon, EyeIcon, ExclamationTriangleIcon, MegaphoneIcon,
 } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
@@ -18,7 +19,25 @@ const props = defineProps({
     setupComplete: Boolean,
     locked:        Boolean,
     officerForms:  { type: Array, default: () => [] },
+    notices:       { type: Array, default: () => [] },
+    unreadNotices: { type: Number, default: 0 },
 })
+
+// ── Notices ──────────────────────────────────────────────────────────────────
+const noticeList = ref(props.notices.map((n) => ({ ...n })))
+const unreadCount = computed(() => noticeList.value.filter((n) => n.unread).length)
+const showAllNotices = ref(false)
+const visibleNotices = computed(() => (showAllNotices.value ? noticeList.value : noticeList.value.slice(0, 3)))
+const markRead = async (n) => {
+    if (!n.unread) return
+    n.unread = false
+    try { await axios.post(`/student-portal/alp/notices/${n.id}/read`) } catch { n.unread = true }
+}
+const markAllRead = async () => {
+    const was = noticeList.value.filter((n) => n.unread)
+    was.forEach((n) => { n.unread = false })
+    try { await axios.post('/student-portal/alp/notices/read-all') } catch { was.forEach((n) => { n.unread = true }) }
+}
 
 const fmt = (iso) => iso ? new Date(iso).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' }) : '—'
 
@@ -101,6 +120,21 @@ async function confirm() {
                     <AppButton size="sm">Set up</AppButton>
                 </Link>
             </div>
+
+            <!-- Notices from the club's coordinator -->
+            <section v-if="noticeList.length" class="space-y-3" aria-label="Notices">
+                <div class="flex items-center justify-between gap-3">
+                    <h2 class="flex items-center gap-2 font-heading text-base font-semibold text-indigo-900">
+                        <MegaphoneIcon class="h-5 w-5 text-indigo-500" /> Notices
+                        <span v-if="unreadCount" class="rounded-full bg-indigo-600 px-2 py-0.5 text-[11px] font-semibold leading-none text-white">{{ unreadCount }} new</span>
+                    </h2>
+                    <button v-if="unreadCount" type="button" class="text-xs font-medium text-indigo-600 hover:text-indigo-700" @click="markAllRead">Mark all read</button>
+                </div>
+                <AlpNoticeCard v-for="n in visibleNotices" :key="n.id" :notice="n" :unread="n.unread" :show-clubs="memberships.length > 1" @open-file="markRead(n)" @expand="markRead(n)" />
+                <button v-if="noticeList.length > 3" type="button" class="w-full rounded-xl border border-slate-200 bg-white py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50" @click="showAllNotices = !showAllNotices">
+                    {{ showAllNotices ? 'Show fewer notices' : `Show all ${noticeList.length} notices` }}
+                </button>
+            </section>
 
             <!-- Memberships -->
             <AppCard v-for="m in memberships" :key="m.id">
