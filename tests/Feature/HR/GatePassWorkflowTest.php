@@ -304,4 +304,57 @@ class GatePassWorkflowTest extends TestCase
 
         $this->actingAs($staff)->postJson(route('gatepass.cancel.request', $gp->id), ['reason' => 'No longer needed at all'])->assertStatus(422);
     }
+
+    // ── Division Chief signs with the PIN before the pass is approved ────────
+
+    private function chiefWithPin(): array
+    {
+        [$gp, $staff, $chief] = $this->pendingForChief();
+        $chief->update(['signature_pin' => \Illuminate\Support\Facades\Hash::make('123456')]);
+
+        return [$gp, $staff, $chief->fresh()];
+    }
+
+    public function test_division_chief_with_a_pin_cannot_approve_with_a_wrong_or_missing_pin(): void
+    {
+        Mail::fake();
+        [$gp, , $chief] = $this->chiefWithPin();
+
+        $this->actingAs($chief)->putJson(route('gatepass.update', $gp->id), ['status' => 'Division Approved', 'pin' => '000000'])->assertStatus(422);
+        $this->actingAs($chief)->putJson(route('gatepass.update', $gp->id), ['status' => 'Division Approved'])->assertStatus(422);
+
+        $this->assertSame('Pending', $gp->fresh()->status);
+        $this->assertDatabaseMissing('digital_signatures', ['signable_type' => GatePass::class, 'signable_id' => $gp->id, 'signer_id' => $chief->id]);
+    }
+
+    public function test_division_chief_with_the_right_pin_approves_and_signs(): void
+    {
+        Mail::fake();
+        [$gp, , $chief] = $this->chiefWithPin();
+
+        $this->actingAs($chief)->putJson(route('gatepass.update', $gp->id), ['status' => 'Division Approved', 'pin' => '123456'])->assertOk();
+
+        $this->assertSame('Approved', $gp->fresh()->status);
+        $this->assertDatabaseHas('digital_signatures', ['signable_type' => GatePass::class, 'signable_id' => $gp->id, 'signer_id' => $chief->id]);
+    }
+
+    public function test_a_wrong_pin_in_the_inbox_does_not_approve_either(): void
+    {
+        Mail::fake();
+        [$gp, , $chief] = $this->chiefWithPin();
+
+        $this->actingAs($chief)->post("/inbox/gate_passes/{$gp->id}/approve", ['pin' => '000000'])->assertSessionHasErrors('message');
+
+        $this->assertSame('Pending', $gp->fresh()->status);
+    }
+
+    public function test_declining_needs_no_pin(): void
+    {
+        Mail::fake();
+        [$gp, , $chief] = $this->chiefWithPin();
+
+        $this->actingAs($chief)->putJson(route('gatepass.update', $gp->id), ['status' => 'Division Declined', 'decline_reason' => 'No'])->assertOk();
+
+        $this->assertSame('Division Declined', $gp->fresh()->status);
+    }
 }

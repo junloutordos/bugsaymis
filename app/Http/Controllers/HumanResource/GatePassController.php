@@ -450,6 +450,13 @@ class GatePassController extends Controller
                 if ($data['status'] === 'Division Approved') {
                     $data['status'] = 'Approved';
                 }
+                // Check the signing PIN BEFORE saving the status, so a wrong PIN can't leave an approved pass with no signature.
+                if ($data['status'] === 'Approved' && ! $this->canSign($request)) {
+                    return response()->json([
+                        'message' => 'Incorrect signature PIN. This action was not recorded — please try again.',
+                        'errors'  => ['pin' => ['Incorrect signature PIN. This action was not recorded — please try again.']],
+                    ], 422);
+                }
                 $allowed = array_merge($allowed, ['status', 'decline_reason', 'date_time_approved', 'date_time_declined']);
             }
 

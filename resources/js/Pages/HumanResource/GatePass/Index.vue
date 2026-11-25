@@ -362,6 +362,15 @@
     </AppModal>
 
     <DigitalSignaturePin
+      :show="showDcPin"
+      :hasPin="hasPin"
+      :signatureUri="signatureUri"
+      :loading="dcPinLoading"
+      confirmLabel="Sign & Approve"
+      @confirm="handleDcPinConfirm"
+      @cancel="showDcPin = false"
+    />
+    <DigitalSignaturePin
       :show="showUhPin"
       :hasPin="hasPin"
       :signatureUri="signatureUri"
@@ -611,7 +620,11 @@ async function doDelete() {
   finally { saving.value = false }
 }
 
-// ── Division Chief approve ────────────────────────────────────────────────────
+// ── Division Chief approve (signs with the PIN) ───────────────────────────────
+const showDcPin    = ref(false)
+const dcPinLoading = ref(false)
+const dcTarget     = ref(null)
+
 async function approveDC(r) {
   if (saving.value) return
   const ok = await confirmAction({
@@ -620,22 +633,30 @@ async function approveDC(r) {
     confirmText: 'Approve',
   })
   if (!ok) return
+  dcTarget.value = r
+  showDcPin.value = true
+}
+
+async function handleDcPinConfirm(pin) {
+  if (saving.value || !dcTarget.value) return
   saving.value = true
+  dcPinLoading.value = true
   const csrf = document.querySelector('meta[name="csrf-token"]').getAttribute('content')
   try {
-    const res = await fetch(`/hr/gatepass/${r.id}`, {
+    const res = await fetch(`/hr/gatepass/${dcTarget.value.id}`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf },
-      body: JSON.stringify({ status: 'Division Approved', date_time_approved: new Date().toISOString() }),
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf },
+      body: JSON.stringify({ status: 'Division Approved', date_time_approved: new Date().toISOString(), pin: pin || null }),
     })
     if (res.ok) {
+      showDcPin.value = false
       router.reload({ only: ['rows'] })
     } else {
       const body = await res.json().catch(() => ({}))
       notifyError(body.message || `Approval failed (HTTP ${res.status}). Please try again.`, 'Not approved')
     }
   } catch (e) { notifyError(e.message || 'Approve failed', 'Not approved') }
-  finally { saving.value = false }
+  finally { saving.value = false; dcPinLoading.value = false }
 }
 
 // ── Unit Head recommend (signs with the PIN) ──────────────────────────────────
