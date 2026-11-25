@@ -92,7 +92,12 @@
           <td class="px-4 py-3">
             <div class="flex items-center gap-1">
               <!-- Division Chief actions — only on someone else's gate pass in a division I chief -->
-              <template v-if="r.is_my_division">
+              <!-- Unit Head actions (QMS 4.10): check and sign before it goes to the Division Chief -->
+              <template v-if="r.is_my_unit_head">
+                <AppButton size="sm" variant="success" @click="recommendUH(r)">Recommend</AppButton>
+                <AppButton size="sm" variant="danger" @click="openDecline(r, 'unit_head')">Decline</AppButton>
+              </template>
+              <template v-else-if="r.is_my_division">
                 <template v-if="r.status === 'Pending'">
                   <AppButton size="sm" variant="success" @click="approveDC(r)">Approve</AppButton>
                   <AppButton size="sm" variant="danger" @click="openDecline(r)">Decline</AppButton>
@@ -105,7 +110,7 @@
 
               <!-- Owner / HR / Admin actions (a chief gets these on their own gate passes) -->
               <template v-else>
-                <AppIconButton intent="edit" v-if="r.status === 'Pending' && (r.is_own || isAdmin)" label="Edit gate pass" @click="openEdit(r)" />
+                <AppIconButton intent="edit" v-if="['Pending', 'Unit Head Pending'].includes(r.status) && (r.is_own || isAdmin)" label="Edit gate pass" @click="openEdit(r)" />
                 <AppIconButton v-if="canRecordActualTime && !r.is_own && isFinalApproved(r)" label="Record actual time" variant="success" @click="openActual(r)">
                   <ClockIcon class="w-4 h-4" />
                 </AppIconButton>
@@ -147,7 +152,12 @@
             </p>
             <p class="text-xs text-slate-600 truncate">{{ r.destination || '—' }}</p>
             <div class="flex flex-wrap items-center gap-2 pt-1">
-              <template v-if="r.is_my_division">
+              <!-- Unit Head actions (QMS 4.10): check and sign before it goes to the Division Chief -->
+              <template v-if="r.is_my_unit_head">
+                <AppButton size="sm" variant="success" @click="recommendUH(r)">Recommend</AppButton>
+                <AppButton size="sm" variant="danger" @click="openDecline(r, 'unit_head')">Decline</AppButton>
+              </template>
+              <template v-else-if="r.is_my_division">
                 <template v-if="r.status === 'Pending'">
                   <AppButton size="sm" variant="success" @click="approveDC(r)">Approve</AppButton>
                   <AppButton size="sm" variant="danger" @click="openDecline(r)">Decline</AppButton>
@@ -158,7 +168,7 @@
                 </template>
               </template>
               <template v-else>
-                <AppIconButton intent="edit" v-if="r.status === 'Pending' && (r.is_own || isAdmin)" label="Edit gate pass" @click="openEdit(r)" />
+                <AppIconButton intent="edit" v-if="['Pending', 'Unit Head Pending'].includes(r.status) && (r.is_own || isAdmin)" label="Edit gate pass" @click="openEdit(r)" />
                 <AppIconButton v-if="canRecordActualTime && !r.is_own && isFinalApproved(r)" label="Record actual time" variant="success" @click="openActual(r)">
                   <ClockIcon class="w-4 h-4" />
                 </AppIconButton>
@@ -244,7 +254,7 @@
     </AppModal>
 
     <!-- Decline Modal -->
-    <AppModal :show="declineModal" title="Decline Gate Pass" @close="declineModal = false">
+    <AppModal :show="declineModal" :title="declineBy === 'unit_head' ? 'Decline Gate Pass (Unit Head)' : 'Decline Gate Pass'" @close="declineModal = false">
       <p class="text-sm text-slate-600 mb-3">
         Declining gate pass <span class="font-medium">{{ declineTarget?.controlno }}</span> for <span class="font-medium">{{ declineTarget?.name }}</span>.
       </p>
@@ -352,6 +362,15 @@
     </AppModal>
 
     <DigitalSignaturePin
+      :show="showUhPin"
+      :hasPin="hasPin"
+      :signatureUri="signatureUri"
+      :loading="uhPinLoading"
+      confirmLabel="Sign & Recommend"
+      @confirm="handleUhPinConfirm"
+      @cancel="showUhPin = false"
+    />
+    <DigitalSignaturePin
       :show="showSubmitPin"
       :hasPin="hasPin"
       :signatureUri="signatureUri"
@@ -403,9 +422,9 @@ const ocdQueueCount = computed(() => page.props.ocdQueueCount ?? null)
 // "Today" / "Past" only mean something while the pass can still be used; a declined or cancelled one is just history.
 // Final approval: Division Chief / Campus Director signed (QMS 4.10). 'OCD Approved' is the legacy final status.
 const isFinalApproved = (r) => ['Approved', 'OCD Approved'].includes(r?.status)
-const isOpenRequest = (r) => ['Pending', 'Division Approved', 'OCD Approved'].includes(r.status)
+const isOpenRequest = (r) => ['Unit Head Pending', 'Pending', 'Division Approved', 'Approved', 'OCD Approved'].includes(r.status)
 
-const NON_CANCELLABLE_STATUSES = ['Division Declined', 'OCD Declined', 'Cancelled']
+const NON_CANCELLABLE_STATUSES = ['Unit Head Declined', 'Division Declined', 'OCD Declined', 'Cancelled']
 function isCancellable(r) {
   return !NON_CANCELLABLE_STATUSES.includes(r.status)
 }
@@ -418,9 +437,12 @@ const todayDate = computed(() => new Date().toLocaleDateString('en-CA')) // en-C
 // ── Status badge color mapping ────────────────────────────────────────────────
 function statusColor(status) {
   const map = {
+    'Unit Head Pending':  'amber',
     'Pending':            'amber',
     'Division Approved':  'green',
+    'Approved':           'green',
     'OCD Approved':       'green',
+    'Unit Head Declined': 'red',
     'Division Declined':  'red',
     'OCD Declined':       'red',
     'Cancelled':          'slate',
@@ -431,9 +453,12 @@ function statusColor(status) {
 // ── Filters ──────────────────────────────────────────────────────────────────
 const statusOptions = [
   { value: '',                  label: 'All' },
+  { value: 'Unit Head Pending', label: 'Unit Head Pending' },
   { value: 'Pending',           label: 'Pending' },
+  { value: 'Approved',          label: 'Approved' },
   { value: 'Division Approved', label: 'Div. Approved' },
   { value: 'OCD Approved',      label: 'OCD Approved' },
+  { value: 'Unit Head Declined', label: 'Unit Head Declined' },
   { value: 'Division Declined', label: 'Div. Declined' },
   { value: 'OCD Declined',      label: 'OCD Declined' },
   { value: 'Cancelled',         label: 'Cancelled' },
@@ -613,14 +638,48 @@ async function approveDC(r) {
   finally { saving.value = false }
 }
 
+// ── Unit Head recommend (signs with the PIN) ──────────────────────────────────
+const showUhPin   = ref(false)
+const uhPinLoading = ref(false)
+const uhTarget    = ref(null)
+
+function recommendUH(r) {
+  uhTarget.value = r
+  showUhPin.value = true
+}
+
+async function handleUhPinConfirm(pin) {
+  if (saving.value || !uhTarget.value) return
+  uhPinLoading.value = true
+  saving.value = true
+  const csrf = document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+  try {
+    const res = await fetch(`/hr/gatepass/${uhTarget.value.id}/unit-head`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf },
+      body: JSON.stringify({ action: 'approve', pin: pin || null }),
+    })
+    if (res.ok) {
+      showUhPin.value = false
+      router.reload({ only: ['rows'] })
+    } else {
+      const body = await res.json().catch(() => ({}))
+      notifyError(body.message || `Could not sign (HTTP ${res.status}). Please try again.`, 'Not recommended')
+    }
+  } catch (e) { notifyError(e.message || 'Could not sign', 'Not recommended') }
+  finally { saving.value = false; uhPinLoading.value = false }
+}
+
 // ── Division Chief decline ────────────────────────────────────────────────────
 const declineModal  = ref(false)
 const declineTarget = ref(null)
 const declineReason = ref('')
+const declineBy     = ref('division_chief') // or 'unit_head'
 
-function openDecline(r) {
+function openDecline(r, by = 'division_chief') {
   declineTarget.value = r
   declineReason.value = ''
+  declineBy.value     = by
   declineModal.value  = true
 }
 
@@ -628,11 +687,14 @@ async function submitDecline() {
   if (!declineReason.value.trim() || saving.value) return
   saving.value = true
   const csrf = document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+  const byUnitHead = declineBy.value === 'unit_head'
   try {
-    const res = await fetch(`/hr/gatepass/${declineTarget.value.id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf },
-      body: JSON.stringify({ status: 'Division Declined', decline_reason: declineReason.value, date_time_declined: new Date().toISOString() }),
+    const res = await fetch(byUnitHead ? `/hr/gatepass/${declineTarget.value.id}/unit-head` : `/hr/gatepass/${declineTarget.value.id}`, {
+      method: byUnitHead ? 'POST' : 'PUT',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf },
+      body: JSON.stringify(byUnitHead
+        ? { action: 'reject', reason: declineReason.value }
+        : { status: 'Division Declined', decline_reason: declineReason.value, date_time_declined: new Date().toISOString() }),
     })
     if (res.ok) {
       declineModal.value = false

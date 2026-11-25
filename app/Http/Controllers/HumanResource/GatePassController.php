@@ -58,6 +58,7 @@ class GatePassController extends Controller
             ->leftJoin('users', DB::raw('CAST(users.badge_id AS CHAR)'), '=', DB::raw('CAST(gatepass.badgeNumber AS CHAR)'))
             ->leftJoin('divisions', 'divisions.id', '=', 'users.division_id')
             ->leftJoin('users as division_chief', 'division_chief.id', '=', 'divisions.division_chief_id')
+            ->leftJoin('users as unit_head_user', 'unit_head_user.id', '=', 'gatepass.unit_head_id')
             ->select(
                 'gatepass.*',
                 'users.name as name',
@@ -67,6 +68,7 @@ class GatePassController extends Controller
                 'users.position as requester_position',
                 'divisions.division_name as division_name',
                 'division_chief.name as division_chief_name',
+                'unit_head_user.name as unit_head_name',
             );
 
         if ($seesAll) {
@@ -82,6 +84,16 @@ class GatePassController extends Controller
                             $q->where('gatepass.status', 'Pending')
                               ->orWhere('gatepass.cancellation_status', 'pending');
                         })
+                        ->orderByDesc('gatepass.id')
+                        ->get()
+                );
+            }
+
+            // A Unit Head sees the passes routed to them (QMS 4.10), whatever else they hold.
+            if ($user) {
+                $rows = $rows->merge(
+                    $base()
+                        ->where('gatepass.unit_head_id', $user->id)
                         ->orderByDesc('gatepass.id')
                         ->get()
                 );
@@ -104,10 +116,12 @@ class GatePassController extends Controller
         //   is_my_division  — someone else's gate pass in a division the viewer chiefs
         //   g               — display-ready facts (formatted date/time, division, approval timeline)
         $signatures = GatePassPresenter::signaturesFor($rows->pluck('id'));
-        $rows = $rows->map(function ($r) use ($badge, $hasBadge, $chiefDivisionIds, $signatures) {
+        $userId = $user?->id;
+        $rows = $rows->map(function ($r) use ($badge, $hasBadge, $chiefDivisionIds, $signatures, $userId) {
             $isOwn = $hasBadge && (string) $r->badgeNumber === (string) $badge;
             $r->setAttribute('is_own', $isOwn);
             $r->setAttribute('is_my_division', ! $isOwn && $chiefDivisionIds->contains($r->requester_division_id));
+            $r->setAttribute('is_my_unit_head', ! $isOwn && $userId !== null && (int) $r->unit_head_id === $userId && $r->status === 'Unit Head Pending');
             $r->setAttribute('g', GatePassPresenter::present($r, $signatures->get($r->id, collect())));
 
             return $r;
@@ -412,7 +426,7 @@ class GatePassController extends Controller
 
             $allowed = [];
 
-            if ($isOwner && $existing->status === 'Pending') {
+            if ($isOwner && in_array($existing->status, ['Pending', 'Unit Head Pending'], true)) {
                 $allowed = array_merge($allowed, [
                     'gatepass_type', 'gatepass_timeout', 'gatepass_timein', 'gatepass_date', 'destination', 'purpose',
                 ]);

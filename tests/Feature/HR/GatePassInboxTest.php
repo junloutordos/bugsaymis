@@ -13,6 +13,7 @@ use App\Services\HR\GatePassPresenter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 /** QMS 4.10 in the Approvals Inbox and the approval timeline. */
@@ -164,5 +165,33 @@ class GatePassInboxTest extends TestCase
     {
         $this->assertArrayHasKey('ocd', $this->timeline('Division Approved', null));
         $this->assertSame('done', $this->timeline('OCD Approved', null)['ocd']);
+    }
+
+    // ── Gate Pass page ───────────────────────────────────────────────────────
+
+    public function test_unit_head_sees_the_pass_with_an_actionable_flag_on_the_gate_pass_page(): void
+    {
+        $gp = $this->pass('Unit Head Pending', $this->unitHead->id);
+
+        $this->actingAs($this->unitHead)->get(route('gatepass.index'))->assertOk()
+            ->assertInertia(fn (Assert $p) => $p->has('rows', 1)
+                ->where('rows.0.id', $gp->id)->where('rows.0.is_my_unit_head', true));
+    }
+
+    public function test_division_chief_page_does_not_offer_a_pass_still_with_the_unit_head(): void
+    {
+        $this->pass('Unit Head Pending', $this->unitHead->id);
+
+        $this->actingAs($this->chief)->get(route('gatepass.index'))->assertOk()
+            ->assertInertia(fn (Assert $p) => $p->has('rows', 0));
+    }
+
+    public function test_owner_can_still_edit_while_it_waits_for_the_unit_head(): void
+    {
+        $gp = $this->pass('Unit Head Pending', $this->unitHead->id);
+
+        $this->actingAs($this->employee)->putJson(route('gatepass.update', $gp->id), ['purpose' => 'Updated purpose'])->assertOk();
+
+        $this->assertSame('Updated purpose', $gp->fresh()->purpose);
     }
 }
