@@ -8,6 +8,7 @@ use App\Models\ALP\AlpMembership;
 use App\Models\ALP\AlpProgramCycle;
 use App\Models\ALP\AlpSession;
 use App\Services\ALP\AlpAccessService;
+use App\Services\ALP\AlpNoticeService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -24,7 +25,7 @@ use Illuminate\Support\Facades\DB;
  */
 class AlpAttendanceController extends Controller
 {
-    public function __construct(private AlpAccessService $access) {}
+    public function __construct(private AlpAccessService $access, private AlpNoticeService $notices) {}
 
     private function activeMembers(AlpProgramCycle $cycle)
     {
@@ -62,6 +63,8 @@ class AlpAttendanceController extends Controller
             ])->values(),
             'dates' => $dates->map(fn ($d) => ['id' => $d->id, 'date' => $d->session_date->format('Y-m-d')])->values(),
             'records' => $records,
+            // Dates covered by a posted suspension / schedule-change memo (flag only; statuses stay as recorded).
+            'suspensions' => $this->notices->suspensionsFor($cycle),
         ]);
     }
 

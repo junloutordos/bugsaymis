@@ -187,6 +187,33 @@ class AlpNoticeService
         }
     }
 
+    /**
+     * The published suspension / schedule-change notices that cover dates for this club, earliest first. The
+     * attendance grid flags these dates with their memo; the recorded attendance itself is never touched.
+     *
+     * @return array<int, array{id: int, category: string, title: string, memo_no: ?string, from: string, to: string, files: array}>
+     */
+    public function suspensionsFor(AlpProgramCycle $cycle): array
+    {
+        return AlpNotice::query()
+            ->where('status', 'published')
+            ->whereIn('category', AlpNotice::SUSPENDING)
+            ->whereNotNull('effective_from')
+            ->whereHas('cycles', fn ($q) => $q->where('alp_program_cycles.id', $cycle->id))
+            ->with('files')
+            ->orderBy('effective_from')
+            ->get()
+            ->map(fn (AlpNotice $n) => [
+                'id' => $n->id,
+                'category' => $n->category,
+                'title' => $n->title,
+                'memo_no' => $n->memo_no,
+                'from' => $n->effective_from->toDateString(),
+                'to' => ($n->effective_to ?? $n->effective_from)->toDateString(),
+                'files' => $n->files->map(fn ($f) => ['id' => $f->id, 'name' => $f->original_name, 'url' => route('alp.notices.files.show', [$n->id, $f->id])])->values()->all(),
+            ])->values()->all();
+    }
+
     /** Every club of the school year that is still open (not closed). */
     public function openCycles(int $schoolYearId): Collection
     {
