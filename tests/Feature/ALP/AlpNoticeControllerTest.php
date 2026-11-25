@@ -10,7 +10,9 @@ use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Storage;
+use App\Jobs\NotifyAlpNoticeJob;
 use Tests\TestCase;
 
 class AlpNoticeControllerTest extends TestCase
@@ -162,5 +164,29 @@ class AlpNoticeControllerTest extends TestCase
         $this->actingAs($coordinator)->postJson(route('alp.notices.store'), $this->payload($cycle) + ['files' => [['name' => 'x.exe', 'data' => 'data:application/x-msdownload;base64,'.base64_encode('MZ')]]])
             ->assertStatus(422);
         $this->assertSame(0, AlpNotice::count());
+    }
+
+    public function test_publishing_queues_the_member_notification_once(): void
+    {
+        Bus::fake();
+        $coordinator = $this->user();
+        $cycle = $this->cycle($coordinator);
+
+        $id = $this->actingAs($coordinator)->postJson(route('alp.notices.store'), $this->payload($cycle))->json('notice.id');
+
+        Bus::assertDispatchedTimes(NotifyAlpNoticeJob::class, 1);
+        Bus::assertDispatched(NotifyAlpNoticeJob::class, fn ($job) => $job->noticeId === $id);
+    }
+
+    public function test_a_record_only_notice_and_an_edit_queue_no_notification(): void
+    {
+        Bus::fake();
+        $coordinator = $this->user();
+        $cycle = $this->cycle($coordinator);
+
+        $id = $this->actingAs($coordinator)->postJson(route('alp.notices.store'), $this->payload($cycle, ['record_only' => true]))->json('notice.id');
+        $this->actingAs($coordinator)->putJson(route('alp.notices.update', $id), ['title' => 'Corrected title'])->assertOk();
+
+        Bus::assertNotDispatched(NotifyAlpNoticeJob::class);
     }
 }

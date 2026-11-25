@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\ALP;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\NotifyAlpNoticeJob;
 use App\Models\ALP\AlpNotice;
 use App\Models\ALP\AlpNoticeFile;
 use App\Models\ALP\AlpProgramCycle;
@@ -48,6 +49,11 @@ class AlpNoticeController extends Controller
         ], $this->messages());
 
         $notice = $this->notices->create($request->user(), $data, $data['cycle_ids'] ?? [], $data['files'] ?? []);
+
+        // Members are pushed and emailed once, unless this is a historical memo being recorded.
+        if (! $notice->record_only) {
+            NotifyAlpNoticeJob::dispatch($notice->id)->afterCommit();
+        }
 
         return response()->json(['notice' => $this->present($notice->load(['files', 'cycles.program:id,code,name', 'creator:id,name']))], 201);
     }

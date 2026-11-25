@@ -1,7 +1,7 @@
 <script setup>
 // "Notices" tab of an ALP club: the coordinator posts memos, class suspensions and advisories that members read in
 // the Student Portal. Published notices are corrected or archived, never deleted.
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, watch } from 'vue'
 import axios from 'axios'
 import { PlusIcon, PencilSquareIcon, ArchiveBoxIcon, PaperClipIcon, XMarkIcon, MegaphoneIcon, EyeIcon } from '@heroicons/vue/24/outline'
 import AppButton from '@/Components/AppButton.vue'
@@ -66,6 +66,13 @@ const picking = ref(false)
 const suspending = computed(() => SUSPENDING.includes(form.category))
 const memoRequired = computed(() => MEMO_REQUIRED.includes(form.category))
 const err = (key) => errors.value[key]?.[0] ?? null
+
+// A memo issued more than a week ago is almost certainly already known: default to "record only" (still changeable).
+watch(() => form.date_issued, (d) => {
+  if (editing.value || !d) return
+  const ageDays = (Date.now() - new Date(`${d}T00:00:00`).getTime()) / 86_400_000
+  form.record_only = ageDays > 7
+})
 
 function openNew() {
   Object.assign(form, blank())
