@@ -298,6 +298,10 @@ class GatePassController extends Controller
         $unitHead = (! $bypassDivisionChief && $submitter)
             ? app(GatePassUnitHeadResolver::class)->for($submitter)
             : null;
+        // A Unit Head who is also the requester's Division Chief would approve the same pass twice: skip the step.
+        if ($unitHead && $submitterDivision && (int) $submitterDivision->division_chief_id === (int) $unitHead->id) {
+            $unitHead = null;
+        }
 
         // Status is always computed server-side — never trust client-supplied status.
         $insert['status'] = $bypassDivisionChief ? 'Division Approved' : ($unitHead ? 'Unit Head Pending' : 'Pending');
@@ -1201,7 +1205,7 @@ class GatePassController extends Controller
             abort_unless($isOwner, 403, 'You can only request cancellation of your own gate pass.');
         }
 
-        if (in_array($row->status, ['Division Declined', 'OCD Declined', 'Cancelled'], true)) {
+        if (in_array($row->status, ['Unit Head Declined', 'Division Declined', 'OCD Declined', 'Cancelled'], true)) {
             return response()->json(['message' => 'This gate pass cannot be cancelled.'], 422);
         }
 

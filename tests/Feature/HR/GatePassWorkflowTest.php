@@ -278,4 +278,30 @@ class GatePassWorkflowTest extends TestCase
         $this->assertTrue($res->isRedirection(), 'ocd in-app action redirects back: '.$res->getStatusCode());
         $this->assertSame('OCD Approved', $gp->fresh()->status);
     }
+
+    // ── Final-review fixes ───────────────────────────────────────────────────
+
+    public function test_a_unit_head_who_is_also_the_division_chief_does_not_approve_twice(): void
+    {
+        Mail::fake();
+        $chief = $this->user(['email' => 'c'.uniqid().'@crc.pshs.edu.ph'], ['hr.gatepass.view', 'hr.gatepass.approve'], 'DivisionChief');
+        $division = $this->division($chief);
+        $office = Office::create(['name' => 'O'.uniqid(), 'division_id' => $division->id, 'unit_head' => $chief->id]);
+        $staff = $this->user(['division_id' => $division->id, 'office_id' => $office->id, 'email' => 's'.uniqid().'@crc.pshs.edu.ph']);
+
+        $res = $this->actingAs($staff)->postJson(route('gatepass.store'), $this->payload())->assertCreated();
+
+        $res->assertJsonPath('row.status', 'Pending');
+        $this->assertNull(GatePass::find($res->json('row.id'))->unit_head_id);
+    }
+
+    public function test_a_unit_head_declined_pass_cannot_be_cancelled(): void
+    {
+        Mail::fake();
+        $uh = $this->uhUser();
+        [$gp, $staff] = $this->pendingWithUnitHead($uh);
+        $gp->update(['status' => 'Unit Head Declined']);
+
+        $this->actingAs($staff)->postJson(route('gatepass.cancel.request', $gp->id), ['reason' => 'No longer needed at all'])->assertStatus(422);
+    }
 }
