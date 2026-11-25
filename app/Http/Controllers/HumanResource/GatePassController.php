@@ -422,8 +422,13 @@ class GatePassController extends Controller
                 if ($existing->status !== 'Pending') {
                     return response()->json(['message' => 'This gate pass is no longer pending, so it cannot be approved or declined here.'], 422);
                 }
-                if (! in_array($data['status'], ['Division Approved', 'Division Declined'], true)) {
+                if (! in_array($data['status'], ['Division Approved', 'Approved', 'Division Declined'], true)) {
                     return response()->json(['message' => 'A Division Chief can only approve or decline a gate pass.'], 422);
+                }
+                // QMS 4.10: the Division Chief's approval is the final one ('Division Approved' is what the
+                // client has always sent for it; it is stored as 'Approved').
+                if ($data['status'] === 'Division Approved') {
+                    $data['status'] = 'Approved';
                 }
                 $allowed = array_merge($allowed, ['status', 'decline_reason', 'date_time_approved', 'date_time_declined']);
             }
@@ -499,7 +504,22 @@ class GatePassController extends Controller
                     Mail::to($requester->email)->send(new GatePassDeclinedMail($row, $reason));
                 }
             }
-            // If Division Chief approved via in-app update, notify role_id=7 users
+            // Division Chief approved (final): sign it and tell the requester. No Campus Director step any more.
+            if (isset($data['status']) && $data['status'] === 'Approved' && ! $isFullAccess) {
+                $this->performSign($request, GatePass::class, (int) $id,
+                    'dc_approval',
+                    "Gate Pass #{$id}",
+                    'GatePass' . $id . 'dc_approval'
+                );
+                $requesterUser = User::whereRaw('CAST(badge_id AS CHAR) = ?', [(string) $row->badgeNumber])->first();
+                if ($requesterUser?->email) {
+                    Mail::to($requesterUser->email)->send(new GatePassStatusMail($row, 'Approved', null, 'Division Chief'));
+                }
+                if ($requesterUser) {
+                    NotificationService::notifyUser($requesterUser, 'Gate Pass', $row->controlno, 'Approved by Division Chief', route('gatepass.index'));
+                }
+            }
+            // A full-access user setting the legacy 'Division Approved' status still hands off to the OCD.
             if (isset($data['status']) && $data['status'] === 'Division Approved') {
                 $this->performSign($request, GatePass::class, (int) $id,
                     'dc_approval',
@@ -602,34 +622,48 @@ class GatePassController extends Controller
             }
         }
 
-        if ($row->status === 'Division Approved') {
+        if (in_array($row->status, ['Division Approved', 'Approved', 'OCD Approved'], true)) {
             return view('gatepass_approved', ['gatepass' => $row, 'already' => true]);
         }
+        // Only a pass waiting on the Division Chief ('Pending') can be approved here — not one still with the Unit Head.
+        if ($row->status !== 'Pending') {
+            return view('gatepass_unavailable', ['gatepass' => $row, 'details' => GatePassPresenter::forMail($row)]);
+        }
 
-        GatePass::where('id', $id)->update(['status' => 'Division Approved', 'date_time_approved' => now(), 'updated_at' => now()]);
+        // QMS 4.10: the Division Chief's approval is final.
+        GatePass::where('id', $id)->update(['status' => 'Approved', 'date_time_approved' => now(), 'updated_at' => now()]);
+        $chiefUser = User::find($chief);
+        if ($chiefUser) {
+            try {
+                $this->sigService->sign(
+                    signer:        $chiefUser,
+                    signableType:  GatePass::class,
+                    signableId:    (int) $id,
+                    documentTitle: "Gate Pass #{$id}",
+                    contentToHash: 'GatePass' . $id . 'dc_approval',
+                    metadata:      ['stage' => 'dc_approval'],
+                );
+            } catch (\Throwable $e) {
+                logger()->error('Failed to record Division Chief signature on gate pass', ['error' => $e->getMessage(), 'id' => $id]);
+            }
+        }
         $row = GatePass::query()
             ->leftJoin('users', DB::raw("CAST(users.badge_id AS CHAR)"), '=', DB::raw("CAST(gatepass.badgeNumber AS CHAR)"))
             ->select('gatepass.*', 'users.name as name', 'users.position as position')
             ->where('gatepass.id', $id)
             ->first();
 
-        // Notify users with role_id = 7 (e.g., GSU Head) about the approved gatepass
         try {
-            $notifyUsers = DB::table('users')->where('role_id', 7)->get();
-            foreach ($notifyUsers as $u) {
-                if (!empty($u->email)) {
-                    try {
-                        $approveUrl = URL::signedRoute('gatepass.ocd.approve', ['id' => $id, 'ocd' => $u->id], now()->addDays(7));
-                        $declineUrl = URL::signedRoute('gatepass.ocd.decline', ['id' => $id, 'ocd' => $u->id], now()->addDays(7));
-                        Mail::to($u->email)->send(new GatePassStatusMail($row, 'Division Approved', null, 'Division Chief', $approveUrl, $declineUrl, $u->name));
-                    } catch (\Throwable $e) {
-                        logger()->error('Failed to send gatepass notification to role_id=7', ['error' => $e->getMessage(), 'user_id' => $u->id]);
-                        report($e);
-                    }
-                }
+            $requester = DB::table('users')->whereRaw("CAST(badge_id AS CHAR) = ?", [(string) $row->badgeNumber])->first();
+            if ($requester && ! empty($requester->email)) {
+                Mail::to($requester->email)->send(new GatePassStatusMail($row, 'Approved', null, 'Division Chief'));
+            }
+            if ($requester && ($requesterUser = User::find($requester->id))) {
+                NotificationService::notifyUser($requesterUser, 'Gate Pass', $row->controlno, 'Approved by Division Chief', route('gatepass.index'));
             }
         } catch (\Throwable $e) {
-            logger()->error('Failed to notify role_id=7 users after division approval', ['error' => $e->getMessage()]);
+            logger()->error('Failed to notify requester after Division Chief approval', ['error' => $e->getMessage(), 'id' => $id]);
+            report($e);
         }
 
         return view('gatepass_approved', ['gatepass' => $row, 'already' => false]);
@@ -647,8 +681,11 @@ class GatePassController extends Controller
             ->first();
         if (! $row) abort(404);
 
-        if ($row->status === 'Division Approved') {
+        if (in_array($row->status, ['Division Approved', 'Approved', 'OCD Approved'], true)) {
             return view('gatepass_approved', ['gatepass' => $row, 'already' => true]);
+        }
+        if ($row->status !== 'Pending') {
+            return view('gatepass_unavailable', ['gatepass' => $row, 'details' => GatePassPresenter::forMail($row)]);
         }
 
         $postAction = route('gatepass.decline.submit', ['id' => $id, 'chief' => $chief])
@@ -671,9 +708,12 @@ class GatePassController extends Controller
             ->first();
         if (! $row) abort(404);
 
-        if (in_array($row->status, ['Division Approved','Division Declined'])) {
+        if (in_array($row->status, ['Division Approved', 'Approved', 'OCD Approved', 'Division Declined', 'Unit Head Declined', 'OCD Declined'], true)) {
             $reason = $row->remarks ?? '—';
             return view('gatepass_declined', ['gatepass' => $row, 'reason' => $reason]);
+        }
+        if ($row->status !== 'Pending') {
+            return view('gatepass_unavailable', ['gatepass' => $row, 'details' => GatePassPresenter::forMail($row)]);
         }
 
         $updatePayload = [

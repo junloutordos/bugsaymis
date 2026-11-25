@@ -21,9 +21,9 @@ class GatePassWorkflowTest extends TestCase
     private function user(array $attrs = [], array $permissions = ['hr.gatepass.view'], ?string $roleName = null): User
     {
         $user = User::factory()->create(array_merge(['badge_id' => (string) random_int(100000, 999999)], $attrs));
-        $role = Role::create(['name' => $roleName ?? 'GP Role '.uniqid()]);
+        $role = Role::firstOrCreate(['name' => $roleName ?? 'GP Role '.uniqid()]);
         foreach ($permissions as $name) {
-            $role->permissions()->attach(Permission::firstOrCreate(['name' => $name], ['module' => 'HR', 'description' => $name]));
+            $role->permissions()->syncWithoutDetaching([Permission::firstOrCreate(['name' => $name], ['module' => 'HR', 'description' => $name])->id]);
         }
         $user->roles()->attach($role);
 
@@ -215,5 +215,67 @@ class GatePassWorkflowTest extends TestCase
 
         $this->actingAs($uh)->postJson(route('gatepass.unit-head.decide', $gp->id), ['action' => 'approve', 'pin' => '123456'])->assertOk();
         $this->assertSame('Pending', $gp->fresh()->status);
+    }
+
+    // ── Task 6: the Division Chief's approval is final ───────────────────────
+
+    private function pendingForChief(): array
+    {
+        [$staff, $chief] = $this->staff();
+        $id = $this->actingAs($staff)->postJson(route('gatepass.store'), $this->payload())->json('row.id');
+
+        return [GatePass::find($id), $staff, $chief];
+    }
+
+    public function test_division_chief_in_app_approval_is_final_and_signed(): void
+    {
+        Mail::fake();
+        [$gp, $staff, $chief] = $this->pendingForChief();
+        $ocd = $this->user(['email' => 'ocd@crc.pshs.edu.ph', 'role_id' => 7], ['hr.gatepass.view'], 'OCD');
+
+        $this->actingAs($chief)->putJson(route('gatepass.update', $gp->id), ['status' => 'Division Approved'])->assertOk();
+
+        $this->assertSame('Approved', $gp->fresh()->status);
+        $this->assertDatabaseHas('digital_signatures', ['signable_type' => GatePass::class, 'signable_id' => $gp->id, 'signer_id' => $chief->id]);
+        Mail::assertSent(\App\Mail\GatePassStatusMail::class, fn ($m) => $m->hasTo($staff->email) && $m->status === 'Approved');
+        Mail::assertNotSent(\App\Mail\GatePassStatusMail::class, fn ($m) => $m->hasTo('ocd@crc.pshs.edu.ph'));
+    }
+
+    public function test_division_chief_cannot_approve_while_it_waits_on_the_unit_head(): void
+    {
+        Mail::fake();
+        [$gp, , $chief] = $this->pendingWithUnitHead($this->uhUser());
+
+        $this->actingAs($chief)->putJson(route('gatepass.update', $gp->id), ['status' => 'Division Approved'])->assertStatus(422);
+
+        $this->assertSame('Unit Head Pending', $gp->fresh()->status);
+    }
+
+    public function test_division_chief_email_link_approves_to_final_and_not_before_the_unit_head(): void
+    {
+        Mail::fake();
+        [$gp, $staff, $chief] = $this->pendingForChief();
+        $url = \Illuminate\Support\Facades\URL::signedRoute('gatepass.approve', ['id' => $gp->id, 'chief' => $chief->id]);
+
+        $this->get($url)->assertOk();
+
+        $this->assertSame('Approved', $gp->fresh()->status);
+        Mail::assertSent(\App\Mail\GatePassStatusMail::class, fn ($m) => $m->hasTo($staff->email));
+
+        [$waiting, , $chief2] = $this->pendingWithUnitHead($this->uhUser());
+        $this->get(\Illuminate\Support\Facades\URL::signedRoute('gatepass.approve', ['id' => $waiting->id, 'chief' => $chief2->id]))->assertOk();
+        $this->assertSame('Unit Head Pending', $waiting->fresh()->status);
+    }
+
+    public function test_legacy_division_approved_pass_still_completes_through_the_campus_director(): void
+    {
+        Mail::fake();
+        [$gp] = $this->pendingForChief();
+        $gp->update(['status' => 'Division Approved']);
+        $ocd = $this->user(['email' => 'ocd2@crc.pshs.edu.ph'], ['hr.gatepass.view'], 'OCD');
+
+        $res = $this->actingAs($ocd)->postJson(route('gatepass.ocd-action', $gp->id), ['action' => 'approve']);
+        $this->assertTrue($res->isRedirection(), 'ocd in-app action redirects back: '.$res->getStatusCode());
+        $this->assertSame('OCD Approved', $gp->fresh()->status);
     }
 }

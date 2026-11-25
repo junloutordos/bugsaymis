@@ -144,7 +144,8 @@ class GatePassFilingAccessTest extends TestCase
 
         $this->actingAs($chief)->putJson(route('gatepass.update', $gp->id), ['status' => 'Division Approved'])->assertOk();
 
-        $this->assertSame('Division Approved', $gp->fresh()->status);
+        // QMS 4.10: the Division Chief's approval is final.
+        $this->assertSame('Approved', $gp->fresh()->status);
     }
 
     public function test_chief_cannot_approve_a_gate_pass_from_another_division(): void
