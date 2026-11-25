@@ -62,7 +62,8 @@ class InboxGatePassDecisionTest extends TestCase
             ->assertSessionHas('success', 'Gate pass approved.')
             ->assertSessionHasNoErrors();
 
-        $this->assertSame('Division Approved', DB::table('gatepass')->where('id', $gp->id)->value('status'));
+        // QMS 4.10: the Division Chief's approval is final.
+        $this->assertSame('Approved', DB::table('gatepass')->where('id', $gp->id)->value('status'));
     }
 
     public function test_chief_cannot_approve_their_own_gate_pass_and_is_told_so(): void

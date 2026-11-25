@@ -360,7 +360,7 @@ class HandleInertiaRequests extends Middleware
                         }
 
                         return DB::table('gatepass')
-                            ->where('status', 'Pending')
+                            ->whereIn('status', ['Pending', 'Unit Head Pending'])
                             ->where('badgeNumber', $badgeId)
                             ->count();
                     });

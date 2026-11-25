@@ -206,7 +206,7 @@ class ApprovalInboxController extends Controller
      */
     private function gatePassDivisionChiefDecision(Request $request, int $id, string $expectedStatus, string $doneMessage)
     {
-        $verb = $expectedStatus === 'Division Approved' ? 'approved' : 'declined';
+        $verb = $expectedStatus === 'Approved' ? 'approved' : 'declined';
         $fallback = "This gate pass could not be {$verb}. It may no longer be pending, or it is your own gate pass, which you cannot act on.";
 
         try {
@@ -861,6 +861,10 @@ class ApprovalInboxController extends Controller
                 abort(403);
 
             case 'gate_passes':
+                // The Unit Head the pass was routed to (QMS 4.10 step 2).
+                if ($record->status === 'Unit Head Pending' && ((int) ($record->unit_head_id ?? 0) === (int) $user->id || $user->hasRole('Administrator'))) {
+                    break;
+                }
                 if ($isDC) {
                     $divisionIds = Division::where('division_chief_id', $user->id)->pluck('id');
                     $requester = DB::table('users')
@@ -1014,7 +1018,7 @@ class ApprovalInboxController extends Controller
             'work_requests' => ['Pending', 'Pending GSU Approval', 'GSU Approved', 'Pending FAD Approval'],
             'service_requests' => ['Pending', 'Approved'],
             'messengerial_requests' => ['Pending Division Chief Approval'],
-            'gate_passes' => ['Pending', 'Division Approved'],
+            'gate_passes' => ['Unit Head Pending', 'Pending', 'Division Approved'],
             'leave_applications' => ['pending', 'hr_verified', 'auh_verified', 'forwarded'],
             'pms_schedules' => ['pending'],
             'class_schedules' => ['pending_ocd'],
@@ -1124,6 +1128,11 @@ class ApprovalInboxController extends Controller
                     ->divisionChiefAction($request, $record);
 
             case 'gate_passes':
+                if ($status === 'Unit Head Pending') {
+                    $request->merge(['action' => 'approve']);
+
+                    return app(GatePassController::class)->decideAsUnitHead($request, $record->id);
+                }
                 if ($status === 'Division Approved') {
                     $request->merge(['action' => 'approve']);
 
@@ -1134,7 +1143,7 @@ class ApprovalInboxController extends Controller
                 // but don't return its JSON response — redirect back instead.
                 $request->merge(['status' => 'Division Approved']);
 
-                return $this->gatePassDivisionChiefDecision($request, $record->id, 'Division Approved', 'Gate pass approved.');
+                return $this->gatePassDivisionChiefDecision($request, $record->id, 'Approved', 'Gate pass approved.');
 
             case 'leave_applications':
                 $stage = $this->resolveLeaveStage($user, $record);
@@ -1322,6 +1331,11 @@ class ApprovalInboxController extends Controller
                     ->divisionChiefAction($request, $record);
 
             case 'gate_passes':
+                if ($status === 'Unit Head Pending') {
+                    $request->merge(['action' => 'reject']);
+
+                    return app(GatePassController::class)->decideAsUnitHead($request, $record->id);
+                }
                 if ($status === 'Division Approved') {
                     $request->merge(['action' => 'reject']);
 

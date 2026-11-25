@@ -188,6 +188,20 @@ class ApprovalInboxService
             $this->addTab($tabs, 'leave_applications', 'Leave Applications', $laAuhItems);
         }
 
+        // ── Unit Head (QMS 4.10: checks and signs a gate pass before the Division Chief) ──
+        // Matched against the Unit Head the pass was routed to, not "anyone who heads a unit";
+        // an Administrator sees every pass waiting on a Unit Head.
+        $uhGateQuery = GatePassPresenter::baseQuery()
+            ->whereNotNull('users.id')
+            ->where('gatepass.status', 'Unit Head Pending');
+        if (! $isAdmin) {
+            $uhGateQuery->where('gatepass.unit_head_id', $user->id);
+        }
+        $uhGateRows = $this->gatePassItems($uhGateQuery);
+        if ($uhGateRows) {
+            $this->addTab($tabs, 'gate_passes', 'Gate Passes', $uhGateRows);
+        }
+
         // ── Division Chief (and Administrator) ───────────────────────────────
         if ($isDivisionChief) {
             // IT Job Requests
@@ -627,7 +641,7 @@ class ApprovalInboxService
                 ->join('users', DB::raw('CAST(users.badge_id AS CHAR)'), '=', DB::raw('CAST(gatepass.badgeNumber AS CHAR)'))
                 ->select('gatepass.*', 'users.name as requester_name', 'users.position as requester_position', 'users.division_id')
                 ->where('gatepass.cancellation_status', 'pending')
-                ->whereNotIn('gatepass.status', ['Division Declined', 'OCD Declined', 'Cancelled'])
+                ->whereNotIn('gatepass.status', ['Unit Head Declined', 'Division Declined', 'OCD Declined', 'Cancelled'])
                 ->where('users.id', '<>', $user->id);
             if (! $forceGate) {
                 $query->whereIn('users.division_id', $chiefDivisionIds);

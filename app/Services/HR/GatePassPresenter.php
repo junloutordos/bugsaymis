@@ -29,8 +29,10 @@ class GatePassPresenter
             ->leftJoin('users', DB::raw('CAST(users.badge_id AS CHAR)'), '=', DB::raw('CAST(gatepass.badgeNumber AS CHAR)'))
             ->leftJoin('divisions', 'divisions.id', '=', 'users.division_id')
             ->leftJoin('users as division_chief', 'division_chief.id', '=', 'divisions.division_chief_id')
+            ->leftJoin('users as unit_head_user', 'unit_head_user.id', '=', 'gatepass.unit_head_id')
             ->select(
                 'gatepass.*',
+                'unit_head_user.name as unit_head_name',
                 'users.name as requester_name',
                 'users.position as requester_position',
                 'users.division_id',
@@ -117,13 +119,25 @@ class GatePassPresenter
         ];
     }
 
-    /** Filed → Division Chief → OCD, in the shape the shared ApprovalTimeline component renders. */
+    /**
+     * Filed → Unit Head (only when the employee has one) → Division Chief → Campus Director (only for a Division
+     * Chief's own request and for passes filed before QMS 4.10), in the shape the shared ApprovalTimeline renders.
+     */
     public static function timeline(object $r, Collection $signatures, ?Carbon $filedAt, ?DigitalSignature $dcSig, ?Carbon $dcAt): array
     {
         $status = $r->status ?? '';
-        $pastDivision = in_array($status, ['Division Approved', 'OCD Approved', 'OCD Declined'], true);
+        $hasUnitHead = ! empty($r->unit_head_id ?? null) || in_array($status, ['Unit Head Pending', 'Unit Head Declined'], true);
+        $campusDirectorStep = in_array($status, ['Division Approved', 'OCD Approved', 'OCD Declined'], true);
+        $pastDivision = in_array($status, ['Division Approved', 'Approved', 'OCD Approved', 'OCD Declined'], true);
         $submission = self::stageSignature($signatures, 'submission');
+        $uhSig = self::stageSignature($signatures, 'uh_approval');
         $ocdSig = self::stageSignature($signatures, 'ocd_approval');
+
+        $uhState = match (true) {
+            $status === 'Unit Head Pending' => 'current',
+            $status === 'Unit Head Declined' => 'done',
+            default => 'done',
+        };
 
         $dcState = match (true) {
             $pastDivision && $dcAt !== null => 'done',
@@ -138,27 +152,42 @@ class GatePassPresenter
             default => 'pending',
         };
 
-        return [
-            [
-                'key' => 'filed', 'label' => 'Filed by', 'position' => ($r->requester_position ?? null) ?: 'Requester',
-                'name' => $r->requester_name ?? null, 'at' => $filedAt?->toISOString(), 'state' => 'done',
-                'note' => null, 'verify_token' => $submission?->verification_token,
-            ],
-            [
-                'key' => 'division_chief', 'label' => 'Division Chief', 'position' => 'Division Chief',
-                'name' => $dcState === 'skipped' ? null : ($dcSig?->signer?->name ?? $r->division_chief_name ?? null),
-                'at' => $dcAt?->toISOString(), 'state' => $dcState,
-                'note' => $dcState === 'skipped' ? 'Filed by a Division Chief or OCD staff, so no Division Chief step' : null,
-                'verify_token' => $dcSig?->verification_token,
-            ],
-            [
-                'key' => 'ocd', 'label' => 'OCD approval', 'position' => 'Office of the Campus Director',
+        $steps = [[
+            'key' => 'filed', 'label' => 'Filed by', 'position' => ($r->requester_position ?? null) ?: 'Requester',
+            'name' => $r->requester_name ?? null, 'at' => $filedAt?->toISOString(), 'state' => 'done',
+            'note' => null, 'verify_token' => $submission?->verification_token,
+        ]];
+
+        if ($hasUnitHead) {
+            $steps[] = [
+                'key' => 'unit_head', 'label' => 'Unit Head', 'position' => 'Unit Head',
+                'name' => $uhSig?->signer?->name ?? ($r->unit_head_name ?? null),
+                'at' => ($uhSig?->signed_at ?? self::parseMoment($r->unit_head_acted_at ?? null))?->toISOString(),
+                'state' => $uhState,
+                'note' => $status === 'Unit Head Declined' ? 'Declined' : null,
+                'verify_token' => $uhSig?->verification_token,
+            ];
+        }
+
+        $steps[] = [
+            'key' => 'division_chief', 'label' => 'Division Chief', 'position' => 'Division Chief',
+            'name' => $dcState === 'skipped' ? null : ($dcSig?->signer?->name ?? $r->division_chief_name ?? null),
+            'at' => $dcAt?->toISOString(), 'state' => $dcState,
+            'note' => $dcState === 'skipped' ? 'Filed by a Division Chief or OCD staff, so no Division Chief step' : ($status === 'Division Declined' ? 'Declined' : null),
+            'verify_token' => $dcSig?->verification_token,
+        ];
+
+        if ($campusDirectorStep) {
+            $steps[] = [
+                'key' => 'ocd', 'label' => 'Campus Director', 'position' => 'Office of the Campus Director',
                 'name' => $ocdSig?->signer?->name ?? 'Office of the Campus Director',
                 'at' => $ocdSig?->signed_at?->toISOString(), 'state' => $ocdState,
                 'note' => $status === 'OCD Declined' ? 'Declined' : null,
                 'verify_token' => $ocdSig?->verification_token,
-            ],
-        ];
+            ];
+        }
+
+        return $steps;
     }
 
     public static function parseDate(mixed $value): ?Carbon
