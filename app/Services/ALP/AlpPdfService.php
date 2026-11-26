@@ -351,6 +351,23 @@ class AlpPdfService
         return $this->render(view('alp.attendance', compact('session'))->render(), true);
     }
 
+    /**
+     * mPDF refuses a single WriteHTML() string longer than PHP's pcre.backtrack_limit (1,000,000 by default).
+     * A big club's accreditation package (many members, base64 signature images repeated on every form)
+     * goes past that, so lift the limit to fit this document and put it back afterwards.
+     */
+    private function writeHtml(Mpdf $mpdf, string $html): void
+    {
+        $previous = ini_get('pcre.backtrack_limit');
+        ini_set('pcre.backtrack_limit', (string) max((int) $previous, strlen($html) * 2));
+
+        try {
+            $mpdf->WriteHTML($html);
+        } finally {
+            ini_set('pcre.backtrack_limit', (string) $previous);
+        }
+    }
+
     private function render(string $html, bool $landscape = false, bool $compactMargins = false): string
     {
         $topMargin = $compactMargins ? self::COMPACT_MARGIN_TOP_MM : 25.4;
@@ -372,7 +389,7 @@ class AlpPdfService
         // cell, making that table's font inconsistent with the rest of the
         // form. Long role labels should wrap onto a second line instead.
         $mpdf->shrink_tables_to_fit = 0;
-        $mpdf->WriteHTML($html);
+        $this->writeHtml($mpdf, $html);
 
         return $mpdf->Output('', Destination::STRING_RETURN);
     }
@@ -403,7 +420,7 @@ class AlpPdfService
         ]);
         $mpdf->SetHTMLHeader('<img src="'.$headerPath.'" style="width:100%; display:block;">');
         $mpdf->SetHTMLFooter('<img src="'.$footerPath.'" style="width:100%; display:block;">');
-        $mpdf->WriteHTML($html);
+        $this->writeHtml($mpdf, $html);
 
         return $mpdf->Output('', Destination::STRING_RETURN);
     }
