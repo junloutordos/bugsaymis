@@ -42,7 +42,9 @@ class AlpWorkflowService
         if ($action === 'submit') {
             $deficiencies = $this->compliance->deficiencies($cycle);
             if ($deficiencies) {
-                throw ValidationException::withMessages(['compliance' => $deficiencies]);
+                // One message listing everything: the sign dialog only displays the first message of an error,
+                // which used to hide the rest and send advisers back one missing item at a time.
+                throw ValidationException::withMessages(['compliance' => "This package can't be submitted yet. Still missing: ".implode('; ', $deficiencies).'. For each form listed, open the Forms tab and click "Mark submitted" (the officer, student-record and class-list forms are generated for you but still need it).']);
             }
         }
         if ($action === 'close') {
