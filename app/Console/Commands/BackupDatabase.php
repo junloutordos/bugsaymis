@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Services\Backup\BackupAlert;
 use App\Services\Backup\DatabaseDumper;
+use App\Services\Backup\DriveBackupLister;
 use App\Services\Backup\DriveBackupUploader;
 use Google\Service\Drive as GoogleDrive;
 use Illuminate\Console\Command;
@@ -100,15 +101,7 @@ class BackupDatabase extends Command
      */
     private function pruneGoogleDriveBackups(GoogleDrive $service, string $folderId): void
     {
-        $response = $service->files->listFiles([
-            'q'                         => "'{$folderId}' in parents and name contains 'backup_' and trashed = false",
-            'fields'                    => 'files(id,name,createdTime)',
-            'orderBy'                   => 'createdTime',
-            'includeItemsFromAllDrives' => true,
-            'supportsAllDrives'         => true,
-        ]);
-
-        $files = $response->getFiles();
+        $files = app(DriveBackupLister::class)->list($service, $folderId)['files']; // oldest first
 
         if (count($files) <= self::DRIVE_RETENTION) {
             return;
@@ -120,6 +113,11 @@ class BackupDatabase extends Command
                 $service->files->delete($file->getId(), ['supportsAllDrives' => true]);
                 $this->line("Drive backup pruned: {$file->getName()}");
                 Log::info("Drive backup pruned: {$file->getName()}");
+            } catch (\Google\Service\Exception $e) {
+                if ($e->getCode() === 404) {
+                    continue; // already gone - Drive's index lags behind deletions
+                }
+                Log::warning("Failed to prune Drive backup {$file->getName()}: " . $e->getMessage());
             } catch (\Throwable $e) {
                 Log::warning("Failed to prune Drive backup {$file->getName()}: " . $e->getMessage());
             }

@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Services\Backup\BackupAlert;
+use App\Services\Backup\DriveBackupLister;
 use Google\Client as GoogleClient;
 use Google\Service\Drive as GoogleDrive;
 use Illuminate\Console\Command;
@@ -34,25 +35,18 @@ class BackupVerify extends Command
             $client->addScope(GoogleDrive::DRIVE);
 
             $service  = new GoogleDrive($client);
-            $response = $service->files->listFiles([
-                'q'                         => "'{$folderId}' in parents and name contains 'backup_' and trashed = false",
-                'fields'                    => 'files(id,name,createdTime)',
-                'orderBy'                   => 'createdTime desc',
-                'pageSize'                  => 1,
-                'includeItemsFromAllDrives' => true,
-                'supportsAllDrives'         => true,
-            ]);
-
-            $files = $response->getFiles();
+            $listing = app(DriveBackupLister::class)->list($service, $folderId);
+            $files   = $listing['files']; // oldest first
+            $pages   = $listing['pages'];
 
             if (empty($files)) {
                 $this->error('FAIL: No backup files found in Google Drive folder.');
                 Log::channel('security')->error('Backup verification failed: no backups found in Drive');
-                BackupAlert::send('Database backup MISSING', 'No backup files were found in the Google Drive backup folder.');
+                BackupAlert::send('Database backup MISSING', "No backup files were found in the Google Drive backup folder (checked {$pages} page(s) of results).");
                 return self::FAILURE;
             }
 
-            $latest      = $files[0];
+            $latest      = end($files);
             $createdTime = $latest->getCreatedTime(); // RFC 3339 UTC string
             $ageSeconds  = time() - (new \DateTimeImmutable($createdTime))->getTimestamp();
             $ageHours    = round($ageSeconds / 3600, 1);
