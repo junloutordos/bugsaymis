@@ -11,6 +11,7 @@ use App\Services\Pds\PdsExcelExporter;
 use App\Services\Pds\PdsFormMapper;
 use App\Services\Pds\PdsPdfService;
 use App\Services\Pds\PdsSigningService;
+use App\Services\Pds\PdsWesPdfService;
 use App\Services\AuditLogger;
 use App\Services\PdsTrainingContinuationService;
 use Carbon\Carbon;
@@ -449,28 +450,15 @@ class PDSController extends Controller
             'workExperienceSheets' => fn ($q) => $q->orderByDesc('id'),
         ]);
 
-        $html = view('pds.wes_pdf', compact('pds'))->render();
+        // Same signature rule as the PDS print/Excel: only a current (valid) signature is stamped.
+        $pdf = app(PdsWesPdfService::class)->pdf($pds, $this->signatureFor($pds));
 
-        $tmpDir = sys_get_temp_dir();
-        $mpdf   = new \Mpdf\Mpdf([
-            'mode'          => 'utf-8',
-            'format'        => 'A4',
-            'margin_left'   => 5,
-            'margin_right'  => 5,
-            'margin_top'    => 5,
-            'margin_bottom' => 5,
-            'tempDir'       => $tmpDir,
+        $surname = preg_replace('/[^A-Za-z0-9_-]+/', '_', (string) ($pds->personalInfo?->surname ?: 'WES'));
+
+        return response($pdf, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'.$surname.'_WorkExperienceSheet.pdf"',
         ]);
-
-        $mpdf->SetTitle('Work Experience Sheet — ' . ($pds->personalInfo?->surname ?? ''));
-        $mpdf->WriteHTML($html);
-
-        $tempFile = tempnam($tmpDir, 'wes_') . '.pdf';
-        $mpdf->Output($tempFile, 'F');
-
-        $name = ($pds->personalInfo?->surname ?? 'WES') . '_WorkExperienceSheet.pdf';
-
-        return response()->download($tempFile, $name)->deleteFileAfterSend(true);
     }
 
 public function uploadCsv(Request $request, Pds $pds)

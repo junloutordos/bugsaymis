@@ -1,202 +1,185 @@
 <!doctype html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
+  <title>Work Experience Sheet</title>
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: Arial, Helvetica, sans-serif;
-      font-size: 10pt;
-      color: #000;
-      background: #fff;
-    }
+    body { font-family: freesans, sans-serif; font-size: 9.5pt; color: #111827; line-height: 1.45; }
 
-    .attachment-label {
-      font-style: italic;
-      font-size: 10pt;
-      margin-bottom: 6px;
-    }
+    /* Title banner */
+    table.banner { width: 100%; border-collapse: collapse; margin-bottom: 0; }
+    table.banner td { background-color: #1f2a44; color: #ffffff; text-align: center; padding: 11px 10px 10px 10px; }
+    .banner-kicker { font-size: 8pt; font-style: italic; color: #cbd5e1; letter-spacing: 0.6pt; }
+    .banner-title { font-size: 17pt; font-weight: bold; letter-spacing: 3pt; }
+    .banner-rule { background-color: #b08d3c; height: 2px; font-size: 1px; line-height: 1px; }
 
-    .header-box {
-      border: 2px solid #000;
-      text-align: center;
-      padding: 8px 10px;
-      background: #818080ff;
-      font-size: 12pt;
-      font-weight: bold;
-      font-style: italic;
-      letter-spacing: 1px;
-      margin-bottom: 0;
-      color: #fff;
-    }
+    /* Instructions */
+    table.instr { width: 100%; border-collapse: collapse; margin-top: 10px; margin-bottom: 8px; }
+    table.instr td { background-color: #f1f5f9; border-left: 3px solid #1f2a44; padding: 7px 11px; font-size: 8.5pt; color: #334155; }
+    table.instr td.instr-head { width: 22mm; font-weight: bold; color: #1f2a44; font-style: normal; }
 
-    .instructions-box {
-      border: 1px solid #000;
-      border-top: none;
-      padding: 8px 12px;
-      font-size: 10pt;
-    }
-    .instructions-box strong { font-size: 10pt; }
-    .instructions-box p { margin-bottom: 4px; }
+    /* Applicant */
+    table.who { width: 100%; border-collapse: collapse; margin-bottom: 12px; border-bottom: 0.5pt solid #cbd5e1; }
+    table.who td { padding: 4px 2px 7px 2px; vertical-align: bottom; }
+    .who-label { font-size: 7.5pt; color: #64748b; letter-spacing: 0.8pt; text-transform: uppercase; }
+    .who-name { font-size: 12.5pt; font-weight: bold; color: #1f2a44; }
 
-    .entries-box {
-      padding: 0;
-      margin-top: 0;
-    }
+    /* Entry cards */
+    table.entry { width: 100%; border-collapse: collapse; border: 0.75pt solid #94a3b8; margin-bottom: 11px; }
+    table.entry td { vertical-align: top; }
+    td.eh-no { width: 25mm; background-color: #1f2a44; color: #ffffff; font-size: 8pt; font-weight: bold; letter-spacing: 1.2pt; padding: 7px 9px; }
+    td.eh-pos { background-color: #1f2a44; color: #ffffff; padding: 6px 9px 6px 4px; text-align: left; }
+    .eh-position { font-size: 10.5pt; font-weight: bold; }
+    .eh-duration { font-size: 8pt; color: #e2c98a; }
+    td.lbl { width: 46mm; background-color: #f8fafc; border-top: 0.5pt solid #e2e8f0; border-right: 0.5pt solid #e2e8f0; padding: 5px 9px; font-size: 8pt; font-weight: bold; color: #475569; }
+    td.val { border-top: 0.5pt solid #e2e8f0; padding: 5px 9px; }
+    td.sec { border-top: 0.5pt solid #cbd5e1; padding: 6px 9px 5px 9px; }
+    .sec-title { font-size: 8pt; font-weight: bold; color: #1f2a44; letter-spacing: 0.4pt; text-transform: uppercase; }
+    .sec-note { font-size: 8pt; font-weight: normal; color: #94a3b8; text-transform: none; letter-spacing: 0; }
+    .none { font-size: 8.5pt; font-style: italic; color: #94a3b8; }
+    ul.items { margin: 0; padding-left: 15px; }
+    ul.items li { margin-bottom: 0; }
+    td.item { padding: 0 9px 3px 9px; }
 
-    .entry {
-      margin-bottom: 0;
-      padding: 0;
-      border: 1px solid #000;
-    }
+    table.empty { width: 100%; border-collapse: collapse; border: 0.75pt dashed #94a3b8; }
+    table.empty td { padding: 22px; text-align: center; font-style: italic; color: #64748b; }
 
-    .entry ul {
-      list-style: disc;
-      margin-left: 24px;
-      margin-top: 4px;
-    }
-    .entry ul li { margin-bottom: 2px; line-height: 1.5; }
+    /* Signature */
+    table.signwrap { width: 100%; border-collapse: collapse; margin-top: 10px; page-break-inside: avoid; }
+    table.signwrap td { vertical-align: bottom; }
+    td.sign-qr { padding-right: 6px; }
+    .qr-note { font-size: 6pt; color: #64748b; }
+    .sign-ink { height: 14mm; }
+    .sign-name { font-size: 10pt; font-weight: bold; color: #111827; padding-top: 1px; }
+    td.sign-line { border-top: 0.75pt solid #111827; font-size: 8.5pt; font-style: italic; padding-top: 2px; }
+    .sign-date { font-size: 9.5pt; padding-top: 7px; }
+    td.stamp-cell { font-size: 6.5pt; color: #475569; padding-right: 10px; vertical-align: bottom; text-align: left; }
 
-    .entry ul.sub {
-      list-style: circle;
-      margin-left: 48px;
-    }
-
-    .field-row {
-      margin-bottom: 3px;
-      line-height: 1.6;
-    }
-    .field-label { }
-
-    .signature-block {
-      margin-top: 36px;
-      text-align: right;
-      padding-right: 40px;
-    }
-    .signature-line {
-      border-bottom: 1px solid #000;
-      width: 260px;
-      margin-left: auto;
-      margin-bottom: 4px;
-      height: 0;
-    }
-    .signature-caption {
-      font-size: 10pt;
-      text-align: center;
-      width: 260px;
-      margin-left: auto;
-      font-style: italic;
-    }
-    .date-line {
-      margin-top: 16px;
-      font-size: 10pt;
-    }
-
-    .no-entries {
-      padding: 20px;
-      text-align: center;
-      font-style: italic;
-      color: #555;
-      font-size: 10pt;
-    }
+    /* Running footer */
+    table.foot { width: 100%; border-collapse: collapse; border-top: 0.5pt solid #cbd5e1; font-size: 7.5pt; color: #64748b; }
+    table.foot td { padding-top: 3px; }
+    table.head { width: 100%; border-collapse: collapse; border-bottom: 0.5pt solid #cbd5e1; font-size: 7.5pt; color: #64748b; }
+    table.head td { padding-bottom: 3px; }
   </style>
 </head>
 <body>
 
-  <div class="attachment-label">Attachment to CS Form No. 212</div>
+<htmlpageheader name="runhead">
+  <table class="head"><tr>
+    <td>Attachment to CS Form No. 212 &nbsp;·&nbsp; <b>Work Experience Sheet</b></td>
+    <td style="text-align:right">{{ $fullName }}</td>
+  </tr></table>
+</htmlpageheader>
 
-  <div class="header-box">WORK EXPERIENCE SHEET</div>
+<htmlpagefooter name="runfoot">
+  <table class="foot"><tr>
+    <td>Generated {{ $generatedAt }}@if($sign['signed']) &nbsp;·&nbsp; Digitally signed {{ $sign['stamp'] }}@endif</td>
+    <td style="text-align:right">Page {PAGENO} of {nbpg}</td>
+  </tr></table>
+</htmlpagefooter>
+<sethtmlpageheader name="runhead" value="on" />
+<sethtmlpagefooter name="runfoot" value="on" />
 
-  <div class="instructions-box">
-    <p ><strong>Instructions:</strong>&nbsp;&nbsp;
-      <strong>1.</strong> <span style="font-style: italic;">Include only the work experiences relevant to the position being applied to.</span>
-    </p>
-    <p style="margin-left: 88px; font-style: italic;">
-      <strong>2.</strong> The duration should include start and finish dates, if known, month in abbreviated form,
-      if known, and year in full. For the current position, use the word <em>Present</em>, e.g., 1998-Present.
-      Work experience should be listed from most recent first.
-    </p>
-  </div>
+<div style="font-size:8.5pt; font-style:italic; color:#475569; margin-bottom:5px;">Attachment to CS Form No. 212</div>
 
-  <div class="entries-box">
-    @if($pds->workExperienceSheets->isEmpty())
-      <div class="no-entries">No work experience entries have been recorded.</div>
-    @else
-      @foreach($pds->workExperienceSheets as $entry)
-        <div class="entry">
-          <ul>
-            <li class="field-row">
-              <span class="field-label">Duration:</span>
-              {{ $entry->from_date ?? '' }}
-              @if($entry->from_date || $entry->to_date) – @endif
-              {{ $entry->to_date ?? '' }}
-            </li>
-            <li class="field-row">
-              <span class="field-label">Position:</span>
-              {{ $entry->position ?? '' }}
-            </li>
-            <li class="field-row">
-              <span class="field-label">Name of Office/Unit:</span>
-              {{ $entry->office_unit ?? '' }}
-            </li>
-            <li class="field-row">
-              <span class="field-label">Immediate Supervisor:</span>
-              {{ $entry->immediate_supervisor ?? '' }}
-            </li>
-            <li class="field-row">
-              <span class="field-label">Name of Agency/Organization and Location:</span>
-              {{ $entry->agency_organization_location ?? '' }}
-            </li>
-          </ul>
+<table class="banner">
+  <tr><td><span class="banner-title">WORK EXPERIENCE SHEET</span></td></tr>
+  <tr><td class="banner-rule" style="padding:0; background-color:#b08d3c; height:2px; font-size:1px; line-height:1px;">&nbsp;</td></tr>
+</table>
 
-          @php $accomplishments = $entry->accomplishments ?? []; @endphp
-          <ul style="margin-left: 40px; margin-top: 6px;">
-            <li class="field-label">List of Accomplishments and Contributions
-              @if(empty(array_filter($accomplishments))) (if any) @endif
-            </li>
-            @if(!empty(array_filter($accomplishments)))
-              <ul class="sub">
-                @foreach($accomplishments as $item)
-                  @if(trim($item ?? ''))
-                    <li>{{ trim($item) }}</li>
-                  @endif
-                @endforeach
-              </ul>
-            @endif
-          </ul>
+<table class="instr">
+  <tr>
+    <td class="instr-head">Instructions:</td>
+    <td style="border-left:0; padding-left:0;">
+      <b>1.</b> <i>Include only the work experiences relevant to the position being applied to.</i><br>
+      <b>2.</b> <i>The duration should include start and finish dates, if known, month in abbreviated form, if known, and year in full. For the current position, use the word <b>Present</b>, e.g., 1998-Present. Work experience should be listed from most recent first.</i>
+    </td>
+  </tr>
+</table>
 
-          @php $duties = $entry->summary_of_duties ?? []; @endphp
-          <ul style="margin-left: 40px; margin-top: 4px;">
-            <li class="field-label">Summary of Actual Duties</li>
-            @if(!empty(array_filter($duties)))
-              <ul class="sub">
-                @foreach($duties as $item)
-                  @if(trim($item ?? ''))
-                    <li>{{ trim($item) }}</li>
-                  @endif
-                @endforeach
-              </ul>
-            @endif
-          </ul>
-        </div>
-      @endforeach
+<table class="who">
+  <tr>
+    <td>
+      <div class="who-label">Employee / Applicant</div>
+      <div class="who-name">{{ $fullName !== '' ? $fullName : '—' }}</div>
+    </td>
+    <td style="text-align:right">
+      <div class="who-label">Entries</div>
+      <div class="who-name">{{ count($entries) }}</div>
+    </td>
+  </tr>
+</table>
+
+@if(empty($entries))
+  <table class="empty"><tr><td>No work experience entries have been recorded.</td></tr></table>
+@else
+  @foreach($entries as $e)
+    <table class="entry"@if($e['keep']) style="page-break-inside: avoid;"@endif>
+      <thead>
+        <tr>
+          <td class="eh-no">ENTRY {{ str_pad((string) $e['no'], 2, '0', STR_PAD_LEFT) }}</td>
+          <td class="eh-pos">
+            <div class="eh-position">{!! $e['position'] !== '' ? $e['position'] : '—' !!}</div>
+            @if($e['duration'] !== '')<div class="eh-duration">{!! $e['duration'] !!}</div>@endif
+          </td>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td class="lbl">Duration:</td><td class="val">{!! $e['duration'] !== '' ? $e['duration'] : '—' !!}</td></tr>
+        <tr><td class="lbl">Position:</td><td class="val">{!! $e['position'] !== '' ? $e['position'] : '—' !!}</td></tr>
+        <tr><td class="lbl">Name of Office/Unit:</td><td class="val">{!! $e['office'] !== '' ? $e['office'] : '—' !!}</td></tr>
+        <tr><td class="lbl">Immediate Supervisor:</td><td class="val">{!! $e['supervisor'] !== '' ? $e['supervisor'] : '—' !!}</td></tr>
+        <tr><td class="lbl">Name of Agency/Organization and Location:</td><td class="val">{!! $e['agency'] !== '' ? $e['agency'] : '—' !!}</td></tr>
+        {{-- One row per bullet: mPDF scales a whole table down if any single row is taller than a page.
+             The section title shares a row with its first bullet so it is never stranded at the foot of a page. --}}
+        <tr>
+          <td class="sec" colspan="2" style="padding-bottom:{{ empty($e['accomplishments']) ? '5px' : '0' }};">
+            <div class="sec-title">List of Accomplishments and Contributions <span class="sec-note">(if any)</span></div>
+            @if(empty($e['accomplishments']))<div class="none">None listed.</div>
+            @else<ul class="items"><li>{!! $e['accomplishments'][0] !!}</li></ul>@endif
+          </td>
+        </tr>
+        @foreach(array_slice($e['accomplishments'], 1) as $item)
+          <tr><td class="item" colspan="2"><ul class="items"><li>{!! $item !!}</li></ul></td></tr>
+        @endforeach
+        <tr>
+          <td class="sec" colspan="2" style="padding-bottom:{{ empty($e['duties']) ? '5px' : '0' }};">
+            <div class="sec-title">Summary of Actual Duties</div>
+            @if(empty($e['duties']))<div class="none">None listed.</div>
+            @else<ul class="items"><li>{!! $e['duties'][0] !!}</li></ul>@endif
+          </td>
+        </tr>
+        @foreach(array_slice($e['duties'], 1) as $item)
+          <tr><td class="item" colspan="2"><ul class="items"><li>{!! $item !!}</li></ul></td></tr>
+        @endforeach
+      </tbody>
+    </table>
+  @endforeach
+@endif
+
+{{-- One table so mPDF measures it as a unit and keeps it together on a single page --}}
+<table class="signwrap">
+  <tr>
+    <td class="stamp-cell">@if($sign['signed'])<b>Digitally signed</b> via PSHS-CRC MIS on {{ $sign['stamp'] }}. The signature covers the whole Personal Data Sheet, including this sheet.<br>Verify: {!! $sign['url'] !!}@else&nbsp;@endif</td>
+    @if($sign['signed'])
+      <td class="sign-qr" style="vertical-align:bottom; text-align:center; width:27mm;"><img src="{{ $sign['qr'] }}" style="width:21mm; height:21mm;"><br><span class="qr-note">Scan to verify</span></td>
     @endif
-  </div>
-
-  <div class="signature-block">
-    
-    <div class="signature-caption">
-      @php
-        $fn  = strtoupper($pds->personalInfo?->first_name ?? '');
-        $mi  = $pds->personalInfo?->middle_name ? strtoupper(substr($pds->personalInfo->middle_name, 0, 1)) . '.' : '';
-        $sn  = strtoupper($pds->personalInfo?->surname ?? '');
-        $fullName = trim("$fn $mi $sn");
-      @endphp
-      <strong>{{ $fullName }}</strong><div class="signature-line" style="margin-top:0;"></div>
-      (Signature over Printed Name<br>of Employee/Applicant)
-    </div>
-    <div class="date-line">Date: <strong><u>{{ now()->format('F d, Y') }}</u></strong></div>
-  </div>
+    <td style="width:77mm; vertical-align:bottom; text-align:center;">
+      <div class="sign-ink">@if($sign['ink'])<img src="{{ $sign['ink'] }}" style="height:14mm;">@else&nbsp;@endif</div>
+      <div class="sign-name">{{ $fullName }}</div>
+    </td>
+  </tr>
+  <tr>
+    <td></td>
+    @if($sign['signed'])<td></td>@endif
+    <td class="sign-line" style="text-align:center;">Signature over Printed Name<br>of Employee/Applicant</td>
+  </tr>
+  <tr>
+    <td></td>
+    @if($sign['signed'])<td></td>@endif
+    <td class="sign-date" style="text-align:left;">Date: <b>@if($sign['signed']){{ $sign['date'] }}@else<span style="color:#111827">_______________________</span>@endif</b></td>
+  </tr>
+</table>
 
 </body>
 </html>
