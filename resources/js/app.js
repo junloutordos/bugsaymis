@@ -1,5 +1,6 @@
 import '../css/app.css';
 import './bootstrap';
+import './Composables/usePwaInstall'; // early: catches the browser's one-time install event
 import '@fontsource/inter/index.css'
 
 
