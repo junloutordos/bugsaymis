@@ -2,6 +2,13 @@
 
 const SNOOZE_MS = 30 * 24 * 60 * 60 * 1000
 
+/** Dialog text for the modes a button cannot finish. */
+export const HELP_COPY = {
+  safari: "In Safari's menu bar, choose File, then Add to Dock. This needs macOS Sonoma or later. If you don't see it, use Chrome or Edge.",
+  'chromium-manual': 'To install, click the install icon in the address bar, or use the browser menu to install this page as an app. You can also reload the page and try again. If you see neither, Atlas may already be installed: check your Start menu or Applications.',
+  unsupported: "This browser can't install Atlas. Open Atlas in Google Chrome or Microsoft Edge.",
+}
+
 /** Windows and Mac computers only. iPadOS reports itself as a Mac, so touch points tell them apart. */
 export function isDesktopTarget(userAgent, maxTouchPoints = 0) {
   if (/Android|iPhone|iPad|iPod|Mobile/i.test(userAgent)) return false

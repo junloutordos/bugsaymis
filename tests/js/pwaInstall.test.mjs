@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { installMode, isDesktopTarget, shouldShowCard, snoozeUntil } from '../../resources/js/Utils/pwaInstall.js'
+import { HELP_COPY, installMode, isDesktopTarget, shouldShowCard, snoozeUntil } from '../../resources/js/Utils/pwaInstall.js'
 
 const WIN = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'
 const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)'
@@ -60,4 +60,10 @@ test('a missing or corrupt stored snooze counts as never dismissed', () => {
 
 test('"Not now" snoozes for 30 days', () => {
   assert.equal(snoozeUntil(1000), 1000 + 30 * 24 * 60 * 60 * 1000)
+})
+
+test('retry after cancelling: the Chrome help leads with how to install, not "already installed"', () => {
+  const copy = HELP_COPY['chromium-manual']
+  assert.match(copy, /^To install, click the install icon in the address bar/)
+  assert.ok(copy.indexOf('already be installed') > copy.indexOf('address bar'))
 })

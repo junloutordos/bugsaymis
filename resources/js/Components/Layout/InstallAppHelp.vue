@@ -4,15 +4,11 @@ import { computed } from 'vue'
 import AppModal from '@/Components/AppModal.vue'
 import AppButton from '@/Components/AppButton.vue'
 import { usePwaInstall } from '@/Composables/usePwaInstall'
+import { HELP_COPY } from '@/Utils/pwaInstall.js'
 
 const { mode, helpOpen, markInstalled, closeHelp } = usePwaInstall()
 
-const copy = {
-  safari: "In Safari's menu bar, choose File, then Add to Dock. This needs macOS Sonoma or later. If you don't see it, use Chrome or Edge.",
-  'chromium-manual': 'Atlas may already be installed. Check your Start menu or Applications. Otherwise, click the install icon in the address bar, or use the browser menu to install this page as an app.',
-  unsupported: "This browser can't install Atlas. Open Atlas in Google Chrome or Microsoft Edge.",
-}
-const text = computed(() => copy[mode.value])
+const text = computed(() => HELP_COPY[mode.value])
 
 const alreadyInstalled = () => {
   markInstalled()
