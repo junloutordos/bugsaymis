@@ -8,8 +8,12 @@
         <title inertia>{{ config('app.name', 'Atlas') }}</title>
 
         <link rel="icon" type="image/png" href="/favicon.png?v=2">
-        <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
-        <meta name="theme-color" content="#0A2A5E">
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
+        <meta name="theme-color" content="#0088F0">
+        {{-- Installable desktop app (employees). Student portal pages get no manifest. --}}
+        @unless(request()->is('student-portal', 'student-portal/*'))
+            <link rel="manifest" href="/manifest.json">
+        @endunless
 
         <!-- Fonts -->
         <link rel="preconnect" href="https://fonts.bunny.net">
