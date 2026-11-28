@@ -2,6 +2,7 @@
 import { computed, markRaw, reactive, ref } from 'vue'
 import { installMode, isDesktopTarget, shouldShowCard } from '@/Utils/pwaInstall.js'
 import { createInstallController } from '@/Utils/pwaInstallController.js'
+import { notifySuccess } from '@/Composables/useConfirm.js'
 
 const hasWindow = typeof window !== 'undefined'
 
@@ -10,7 +11,11 @@ const browserStorage = {
   setItem: (key, value) => window.localStorage.setItem(key, value),
 }
 
-const controller = createInstallController({ storage: browserStorage, wrap: reactive })
+const controller = createInstallController({
+  storage: browserStorage,
+  wrap: reactive,
+  onInstalled: () => notifySuccess('Atlas is installed'),
+})
 const standalone = ref(false)
 const helpOpen = ref(false)
 
@@ -23,7 +28,7 @@ if (hasWindow) {
     // Phones, tablets and Linux keep the browser's own behaviour.
     if (isDesktopTarget(navigator.userAgent, navigator.maxTouchPoints)) controller.capture(markRaw(event))
   })
-  window.addEventListener('appinstalled', () => controller.markInstalled())
+  window.addEventListener('appinstalled', () => controller.appInstalled())
 }
 
 const mode = computed(() => installMode({

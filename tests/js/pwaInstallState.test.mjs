@@ -59,3 +59,24 @@ test('a new install event means Atlas was uninstalled, so the installed flag cle
   c.capture(installEvent('accepted'))
   assert.equal(c.state.installed, false)
 })
+
+test('a successful install is confirmed exactly once, even though two browser signals report it', async () => {
+  let confirmations = 0
+  const c = createInstallController({ storage: memory(), now: () => 1000, onInstalled: () => { confirmations++ } })
+  c.capture(installEvent('accepted'))
+  await c.install()
+  c.appInstalled()
+  assert.equal(confirmations, 1)
+  c.capture(installEvent('accepted')) // uninstalled, then installed again from the address bar
+  c.appInstalled()
+  assert.equal(confirmations, 2)
+})
+
+test('no confirmation for "Already installed" or a cancelled install', async () => {
+  let confirmations = 0
+  const c = createInstallController({ storage: memory(), now: () => 1000, onInstalled: () => { confirmations++ } })
+  c.markInstalled()
+  c.capture(installEvent('dismissed'))
+  await c.install()
+  assert.equal(confirmations, 0)
+})

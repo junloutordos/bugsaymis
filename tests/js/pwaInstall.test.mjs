@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { HELP_COPY, installMode, isDesktopTarget, shouldShowCard, snoozeUntil } from '../../resources/js/Utils/pwaInstall.js'
+import { cardText, helpContent, installMode, isDesktopTarget, shouldShowCard, snoozeUntil } from '../../resources/js/Utils/pwaInstall.js'
 
 const WIN = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'
 const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)'
@@ -62,8 +62,30 @@ test('"Not now" snoozes for 30 days', () => {
   assert.equal(snoozeUntil(1000), 1000 + 30 * 24 * 60 * 60 * 1000)
 })
 
+test('wording names the right place for each system', () => {
+  assert.equal(cardText(CHROME_MAC), 'Open Atlas in its own window, right from your Dock.')
+  assert.equal(cardText(CHROME_WIN), 'Open Atlas in its own window, from your Start menu or taskbar.')
+  assert.doesNotMatch(helpContent('chromium-manual', CHROME_WIN).note, /Dock|Applications/)
+  assert.match(helpContent('chromium-manual', CHROME_MAC).note, /Applications/)
+})
+
+test("Safari help is three numbered steps using Apple's menu names", () => {
+  const help = helpContent('safari', SAFARI17_MAC)
+  assert.equal(help.title, 'Add Atlas to your Dock')
+  assert.deepEqual(help.steps.map((s) => s.menu), ['File', 'Add to Dock…', 'Add'])
+  assert.match(help.note, /macOS Sonoma or later/)
+  assert.match(help.note, /Chrome or Edge/)
+})
+
 test('retry after cancelling: the Chrome help leads with how to install, not "already installed"', () => {
-  const copy = HELP_COPY['chromium-manual']
-  assert.match(copy, /^To install, click the install icon in the address bar/)
-  assert.ok(copy.indexOf('already be installed') > copy.indexOf('address bar'))
+  const help = helpContent('chromium-manual', CHROME_WIN)
+  assert.match(help.text, /^To install, click the install icon in the address bar/)
+  assert.doesNotMatch(help.text, /already be installed/)
+  assert.match(help.note, /already be installed/)
+})
+
+test('modes with a button, or nothing to offer, have no help', () => {
+  assert.equal(helpContent('prompt', CHROME_WIN), null)
+  assert.equal(helpContent('hidden', CHROME_WIN), null)
+  assert.match(helpContent('unsupported', FIREFOX_WIN).text, /Google Chrome or Microsoft Edge/)
 })
