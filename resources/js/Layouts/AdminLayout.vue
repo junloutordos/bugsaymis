@@ -21,6 +21,8 @@ import SessionExpiredOverlay from '@/Components/Layout/SessionExpiredOverlay.vue
 import VersionHistoryModal from '@/Components/Layout/VersionHistoryModal.vue';
 import WhatsNewModal from '@/Components/Layout/WhatsNewModal.vue';
 import ApprovalReminderModal from '@/Components/Layout/ApprovalReminderModal.vue';
+import InstallAppCard from '@/Components/Layout/InstallAppCard.vue';
+import InstallAppHelp from '@/Components/Layout/InstallAppHelp.vue';
 import SignatureSetupModal from '@/Components/Layout/SignatureSetupModal.vue';
 import EmployeeIdSetupModal from '@/Components/Layout/EmployeeIdSetupModal.vue';
 import EssentialInfoSetupModal from '@/Components/Layout/EssentialInfoSetupModal.vue';
@@ -470,6 +472,10 @@ const sidebarSearchResultCount = computed(() =>
 
       <WhatsNewModal @dismissed="whatsNewDismissed = true" />
       <ApprovalReminderModal :blocked="showEmployeeIdSetupModal || showEssentialInfoSetupModal || showSignatureSetupModal || (!!page.props.appVersion?.unseen && !whatsNewDismissed)" />
+      <template v-if="user?.isEmployee">
+        <InstallAppCard />
+        <InstallAppHelp />
+      </template>
 
       <!-- Main -->
       <div class="flex min-w-0 flex-1 flex-col">
