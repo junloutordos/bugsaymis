@@ -5,7 +5,8 @@ const DISMISSED_KEY = 'atlas_install_dismissed_until'
 const DONE_KEY = 'atlas_install_done'
 
 /** `wrap` lets the composable pass Vue's reactive(). Storage may throw (private windows), so memory is the truth. */
-export function createInstallController({ storage, now = Date.now, wrap = (state) => state }) {
+export function createInstallController({ storage, now = Date.now, wrap = (state) => state, onInstalled = () => {} }) {
+  let announced = false
   const read = (key) => {
     try { return storage.getItem(key) } catch { return null }
   }
@@ -34,13 +35,23 @@ export function createInstallController({ storage, now = Date.now, wrap = (state
     setInstalled(true)
   }
 
+  /** A real install just happened. "accepted" and the appinstalled event both report it, so announce once. */
+  const appInstalled = () => {
+    markInstalled()
+    if (announced) return
+    announced = true
+    onInstalled()
+  }
+
   return {
     state,
     notNow,
     markInstalled,
+    appInstalled,
     /** The browser only offers this when Atlas is not installed, so an old "installed" flag is stale. */
     capture(event) {
       event.preventDefault()
+      announced = false
       state.promptEvent = event
       if (state.installed) setInstalled(false)
     },
@@ -51,7 +62,7 @@ export function createInstallController({ storage, now = Date.now, wrap = (state
       try {
         await event.prompt()
         const { outcome } = await event.userChoice
-        if (outcome === 'accepted') markInstalled()
+        if (outcome === 'accepted') appInstalled()
         else notNow()
       } catch {
         notNow()
