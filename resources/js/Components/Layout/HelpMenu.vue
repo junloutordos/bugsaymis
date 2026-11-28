@@ -1,10 +1,13 @@
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { usePage } from '@inertiajs/vue3'
+import { usePwaInstall } from '@/Composables/usePwaInstall'
 import TopbarMenu from '@/Components/Layout/TopbarMenu.vue'
 import {
   BookOpenIcon,
   BugAntIcon,
   ChevronDownIcon,
+  ComputerDesktopIcon,
   QuestionMarkCircleIcon,
   ShieldCheckIcon,
 } from '@heroicons/vue/24/outline'
@@ -22,6 +25,11 @@ const qmsLinks = [
 ]
 
 const qmsOpen = ref(false)
+
+const page = usePage()
+const { mode, install, openHelp } = usePwaInstall()
+const canOfferInstall = computed(() => !!page.props.auth?.user?.isEmployee && mode.value !== 'hidden')
+const installApp = () => (mode.value === 'prompt' ? install() : openHelp())
 
 const itemClass = 'group flex w-full items-start gap-3 px-3 py-2 text-left transition-colors hover:bg-slate-50 focus:bg-slate-50 focus:outline-none'
 </script>
@@ -93,6 +101,13 @@ const itemClass = 'group flex w-full items-start gap-3 px-3 py-2 text-left trans
           <span v-if="link.hint" class="block text-xs text-slate-400">{{ link.hint }}</span>
         </span>
       </a>
+      <button v-if="canOfferInstall" type="button" :class="itemClass" @click="close(); installApp()">
+        <ComputerDesktopIcon class="mt-0.5 h-4 w-4 shrink-0 text-slate-400 group-hover:text-indigo-600" />
+        <span class="min-w-0">
+          <span class="block text-sm font-medium text-slate-700">Install desktop app</span>
+          <span class="block text-xs text-slate-400">Open Atlas in its own window</span>
+        </span>
+      </button>
       <div class="my-1.5 border-t border-slate-100" role="separator"></div>
       <button type="button" :class="itemClass" @click="close(); emit('report-error')">
         <BugAntIcon class="mt-0.5 h-4 w-4 shrink-0 text-slate-400 group-hover:text-indigo-600" />
