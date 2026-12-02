@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\Approvals\InboxDetails;
 use App\Models\ClassRecord\ClassRecordAssessmentDeletionRequest;
 use App\Models\ClassRecord\ClassRecordQuarterApproval;
 use App\Models\ClassRecord\IlaComplianceSummary;
@@ -666,6 +667,9 @@ class ApprovalInboxService
         return [
             'id' => $r->id,
             'type' => 'leave_cancellations',
+            'details' => InboxDetails::rows(['Leave dates' => (is_array($r->dates) ? InboxDetails::dates($r->dates) : null) ?? InboxDetails::range($r->date_from, $r->date_to),
+                'Cancelling' => $r->cancellation_dates ? InboxDetails::dates($r->cancellation_dates) : 'Whole application', 'Days' => $r->days_applied]),
+            'scheduled_at' => InboxDetails::ymd(collect($r->cancellation_dates ?: [$r->date_from])->min()),
             'reference_no' => $r->control_no ?? "#{$r->id}",
             'requester_name' => $r->user?->name ?? '—',
             'filed_at' => $requestedAt,
@@ -710,6 +714,8 @@ class ApprovalInboxService
         return [
             'id' => $r->id,
             'type' => 'gate_pass_cancellations',
+            'details' => InboxDetails::rows(['Date' => InboxDetails::date($r->gatepass_date ?? null), 'Destination' => $r->destination ?? null]),
+            'scheduled_at' => GatePassPresenter::parseDate($r->gatepass_date ?? null)?->toDateString(),
             'reference_no' => $r->controlno ?? "#{$r->id}",
             'requester_name' => $r->requester_name ?? '—',
             'filed_at' => $requestedAt ? Carbon::parse($requestedAt)->toISOString() : null,
@@ -744,6 +750,8 @@ class ApprovalInboxService
         return [
             'id' => $r->id,
             'type' => 'it_job_requests',
+            'details' => InboxDetails::rows(['Event date' => InboxDetails::date($r->event_date), 'Category' => $r->category]),
+            'scheduled_at' => InboxDetails::ymd($r->event_date),
             'reference_no' => $r->itjr_no ?? "#{$r->id}",
             'requester_name' => $r->user?->name ?? '—',
             'filed_at' => $r->created_at?->toISOString(),
@@ -785,6 +793,8 @@ class ApprovalInboxService
         return [
             'id' => $r->id,
             'type' => 'pms_schedules',
+            'details' => InboxDetails::rows(['Office/Area' => $r->office_area, 'Frequency' => $r->frequency, 'School year' => $r->school_year]),
+            'scheduled_at' => null,
             'reference_no' => "PMS-{$r->id}",
             'requester_name' => $r->createdBy?->name ?? '—',
             'filed_at' => $r->created_at?->toISOString(),
@@ -813,6 +823,8 @@ class ApprovalInboxService
         return [
             'id' => $batch->id,
             'type' => 'class_schedules',
+            'details' => InboxDetails::rows(['Term' => $batch->academicTerm?->full_label, 'Entries' => count($batch->schedule_snapshot ?? [])]),
+            'scheduled_at' => null,
             'reference_no' => "SCHEDULE-{$batch->id}",
             'requester_name' => $batch->submitter?->name ?? 'CID Chief',
             'filed_at' => $batch->submitted_at?->toISOString(),
@@ -838,6 +850,8 @@ class ApprovalInboxService
         return [
             'id' => $approval->id,
             'type' => 'computer_lab_schedules',
+            'details' => InboxDetails::rows(['Term' => $approval->academicTerm?->full_label, 'Entries' => count($approval->schedule_snapshot ?? [])]),
+            'scheduled_at' => null,
             'reference_no' => "COMLAB-{$approval->id}",
             'requester_name' => $approval->submitter?->name ?? 'Science Research Assistant',
             'filed_at' => $approval->submitted_at?->toISOString(),
@@ -865,6 +879,9 @@ class ApprovalInboxService
         return [
             'id' => $r->id,
             'type' => 'vehicle_requests',
+            'details' => InboxDetails::rows(['Travel date' => $r->date_needed_multiple ? InboxDetails::dates($r->date_needed_multiple) : InboxDetails::date($r->date_needed),
+                'Departure / ETA' => implode(' / ', array_filter([InboxDetails::time($r->time_of_departure), InboxDetails::time($r->eta)])), 'Destination' => $r->destination, 'Passengers' => is_array($r->passengers) ? count($r->passengers) : $r->passengers]),
+            'scheduled_at' => InboxDetails::ymd($r->date_needed_multiple ? collect($r->date_needed_multiple)->min() : $r->date_needed),
             'reference_no' => "#{$r->id}",
             'requester_name' => $r->requester?->name ?? '—',
             'filed_at' => $r->created_at?->toISOString(),
@@ -920,6 +937,9 @@ class ApprovalInboxService
         return [
             'id' => $r->id,
             'type' => 'facility_requests',
+            'details' => InboxDetails::rows(['Event date' => InboxDetails::range($r->date_start, $r->date_end), 'Time' => InboxDetails::timeRange($r->time_start, $r->time_end),
+                'Venue' => $venueNames, 'Participants' => $r->participants]),
+            'scheduled_at' => InboxDetails::ymd($r->date_start),
             'reference_no' => $r->reference_no ?? "#{$r->id}",
             'requester_name' => $r->requester?->name ?? '—',
             'filed_at' => $r->created_at?->toISOString(),
@@ -966,6 +986,8 @@ class ApprovalInboxService
         return [
             'id' => $r->id,
             'type' => 'work_requests',
+            'details' => InboxDetails::rows(['Location' => implode(', ', array_filter([$r->division?->name, $r->office?->name])), 'Priority' => $r->priority, 'Expected completion' => InboxDetails::date($r->expected_completion_date)]),
+            'scheduled_at' => InboxDetails::ymd($r->expected_completion_date),
             'reference_no' => "#{$r->id}",
             'requester_name' => $r->requester?->name ?? '—',
             'filed_at' => $r->created_at?->toISOString(),
@@ -1000,6 +1022,8 @@ class ApprovalInboxService
         return [
             'id' => $r->id,
             'type' => 'service_requests',
+            'details' => InboxDetails::rows(['Date needed' => implode(' · ', array_filter([InboxDetails::date($r->date_needed), InboxDetails::time($r->time_needed)])), 'Copies' => $r->copies]),
+            'scheduled_at' => InboxDetails::ymd($r->date_needed),
             'reference_no' => "#{$r->id}",
             'requester_name' => $r->requester?->name ?? '—',
             'filed_at' => $r->created_at?->toISOString(),
@@ -1037,6 +1061,8 @@ class ApprovalInboxService
         return [
             'id' => $r->id,
             'type' => 'messengerial_requests',
+            'details' => InboxDetails::rows(['Destination' => $r->destination, 'Delivery' => $deliveryMethods, 'Consignee' => $r->consignee_name]),
+            'scheduled_at' => null,
             'reference_no' => $r->reference_no ?? "#{$r->id}",
             'requester_name' => $r->requestor ?? '—',
             'filed_at' => $r->created_at?->toISOString(),
@@ -1086,6 +1112,8 @@ class ApprovalInboxService
         return [
             'id' => $r->id,
             'type' => 'gate_passes',
+            'details' => InboxDetails::rows(['Date' => $g['date_label'], 'Time' => implode(' – ', array_filter([$g['time_out_label'], $g['time_in_label']])), 'Destination' => $g['destination'], 'Type' => $g['type']]),
+            'scheduled_at' => $g['date'],
             'reference_no' => $r->controlno ?? "#{$r->id}",
             'requester_name' => $r->requester_name ?? '—',
             'filed_at' => $g['filed_at'],
@@ -1170,6 +1198,8 @@ class ApprovalInboxService
         return [
             'id' => $a->id,
             'type' => $isUnlock ? 'class_record_unlock_requests' : 'class_record_quarters',
+            'details' => InboxDetails::rows(['Subject' => $record?->subject_name, 'Section' => $sectionLabel, 'Quarter' => 'Q'.$a->quarter, 'Teacher' => $record?->teacher?->name]),
+            'scheduled_at' => null,
             'reference_no' => "CR-{$a->class_record_id} · Q{$a->quarter}",
             'requester_name' => $a->requestedBy?->name ?? '—',
             'filed_at' => $a->requested_at?->toISOString(),
@@ -1198,6 +1228,8 @@ class ApprovalInboxService
         return [
             'id' => $r->id,
             'type' => 'wat_reviews',
+            'details' => InboxDetails::rows(['Week' => $weekLabel, 'Section' => $sectionLabel]),
+            'scheduled_at' => $week->toDateString(),
             'reference_no' => "WAT · {$sectionLabel}",
             'requester_name' => ($r->coordinatorBy?->name) ?? '—',
             'filed_at' => $since?->toISOString(),
@@ -1266,6 +1298,8 @@ class ApprovalInboxService
             $items[] = [
                 'id' => $packet->id,
                 'type' => 'scm_packet_signatures',
+                'details' => InboxDetails::rows(['Section' => $label, 'Quarter' => 'Q'.$packet->quarter, 'Your subjects' => $subjects]),
+                'scheduled_at' => null,
                 'reference_no' => "SCM · {$label}",
                 'requester_name' => $by ? (User::find($by)?->name ?? '—') : '—',
                 'filed_at' => $filed?->toISOString(),
@@ -1341,6 +1375,8 @@ class ApprovalInboxService
         return [
             'id' => $c->id,
             'type' => 'alp_cycles',
+            'details' => InboxDetails::rows(['Program' => $program, 'School year' => $sy]),
+            'scheduled_at' => null,
             'reference_no' => 'ALP · '.($c->program?->code ?? $program),
             'requester_name' => $c->adviser?->name ?? '—',
             'filed_at' => $since?->toISOString(),
@@ -1381,6 +1417,8 @@ class ApprovalInboxService
         return [
             'id' => $a->id,
             'type' => 'alp_activities',
+            'details' => InboxDetails::rows(['Dates' => InboxDetails::range($a->start_date, $a->end_date), 'Venue' => $a->venue, 'Risk' => $a->risk_level ? ucfirst($a->risk_level) : null]),
+            'scheduled_at' => InboxDetails::ymd($a->start_date),
             'reference_no' => 'ALP · '.($cycle?->program?->code ?? $program),
             'requester_name' => $a->preparer?->name ?? '—',
             'filed_at' => $a->updated_at?->toISOString(),
@@ -1413,6 +1451,8 @@ class ApprovalInboxService
         return [
             'id' => $r->id,
             'type' => 'ila_compliance_summaries',
+            'details' => InboxDetails::rows(['Section' => $sectionLabel, 'Quarter' => 'Q'.$r->quarter, 'Noncompliant' => $totals['noncompliant'] ?? null]),
+            'scheduled_at' => null,
             'reference_no' => "ILA · {$sectionLabel}",
             'requester_name' => $r->preparedBy?->name ?? '—',
             'filed_at' => $since?->toISOString(),
@@ -1448,6 +1488,8 @@ class ApprovalInboxService
         return [
             'id' => $r->id,
             'type' => 'submission_rating_reports',
+            'details' => InboxDetails::rows(['Unit' => $unit, 'Document' => $doc, 'Quarter' => 'Q'.$r->quarter]),
+            'scheduled_at' => null,
             'reference_no' => "Submission Rating · {$unit}",
             'requester_name' => $r->preparedBy?->name ?? '—',
             'filed_at' => $since?->toISOString(),
@@ -1480,6 +1522,8 @@ class ApprovalInboxService
         return [
             'id' => $r->id,
             'type' => 'work_substitution_plans',
+            'details' => InboxDetails::rows(['Dates' => InboxDetails::dates($r->periods->pluck('date')->unique()->values()->all()), 'Classes' => $r->periods->count(), 'Reason' => $r->reason]),
+            'scheduled_at' => InboxDetails::ymd($r->periods->pluck('date')->min()),
             'reference_no' => 'WSP #'.$r->id,
             'requester_name' => $r->teacher?->name ?? '—',
             'filed_at' => $r->submitted_at?->toISOString(),
@@ -1512,6 +1556,8 @@ class ApprovalInboxService
         return [
             'id' => $r->id,
             'type' => 'assessment_deletion_requests',
+            'details' => InboxDetails::rows(['Activity date' => InboxDetails::date($r->activity_date), 'Subject' => $classRecord?->subject_name, 'Section' => $sectionLabel]),
+            'scheduled_at' => InboxDetails::ymd($r->activity_date),
             'reference_no' => "#{$r->id}",
             'requester_name' => $r->requestedBy?->name ?? '—',
             'filed_at' => $r->created_at?->toISOString(),
@@ -1550,6 +1596,8 @@ class ApprovalInboxService
         return [
             'id' => $r->id,
             'type' => 'leave_applications',
+            'details' => InboxDetails::rows(['Leave dates' => (is_array($r->dates) ? InboxDetails::dates($r->dates) : null) ?? InboxDetails::range($r->date_from, $r->date_to), 'Days' => $r->days_applied, 'Pay' => $r->is_without_pay ? 'Without pay' : null]),
+            'scheduled_at' => InboxDetails::ymd(is_array($r->dates) && $r->dates ? collect($r->dates)->min() : $r->date_from),
             'reference_no' => $r->control_no ?? "#{$r->id}",
             'requester_name' => $r->user?->name ?? '—',
             'filed_at' => $r->created_at?->toISOString(),
@@ -1602,6 +1650,8 @@ class ApprovalInboxService
         return [
             'id' => $r->id,
             'type' => 'hr_document_requests',
+            'details' => InboxDetails::rows(['Date needed' => InboxDetails::date($r->needed_at), 'Purpose' => $r->purpose, 'Addressed to' => $r->addressed_to]),
+            'scheduled_at' => InboxDetails::ymd($r->needed_at),
             'reference_no' => $r->reference_no,
             'requester_name' => $r->requester?->name ?? '—',
             'filed_at' => $r->submitted_at?->toISOString(),
@@ -1640,6 +1690,8 @@ class ApprovalInboxService
         return [
             'id' => $r->id,
             'type' => 'coa_requests',
+            'details' => InboxDetails::rows(['Appearance' => InboxDetails::range($r->date_from, $r->date_to), 'Visitors' => $r->certificates->count(), 'Office visited' => $r->office_visited]),
+            'scheduled_at' => InboxDetails::ymd($r->date_from),
             'reference_no' => 'COA Request #'.$r->id,
             'requester_name' => $r->requester?->name ?? '—',
             'filed_at' => $r->created_at?->toISOString(),
