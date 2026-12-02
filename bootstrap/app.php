@@ -20,8 +20,9 @@ return Application::configure(basePath: dirname(__DIR__))
         apiPrefix: 'api',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        // Trust all proxies so HTTPS is detected correctly behind Cloudflare → ALB
-        $middleware->trustProxies(at: '*');
+        // Only the scheme is taken from the proxy chain (Cloudflare → ALB). X-Forwarded-For and -Host are
+        // client-forgeable: nginx's real_ip already puts the true client IP in REMOTE_ADDR, and Host is preserved.
+        $middleware->trustProxies(at: '*', headers: \Illuminate\Http\Request::HEADER_X_FORWARDED_PROTO);
 
         // FacePro2 and other direct-ADMS biometric terminals POST here with
         // no CSRF token — they're hardware, not a browser session. Trust
