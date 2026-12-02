@@ -11,6 +11,7 @@
  */
 import {
   SignalIcon,
+  FingerPrintIcon,
   PencilSquareIcon,
   HomeIcon,
   UsersIcon,
@@ -119,6 +120,12 @@ export const menuItems = [
     href: route("approvals.inbox"),
     icon: InboxIcon,
     roles: ["Administrator", "DivisionChief", "OCD", "GSU Head", "FAD Chief", "HR", "AUH", "ClassRecordApprover", "ScmTeacherSigner"],
+  },
+  {
+    label: "My Signature Activity",
+    routeName: "signature.activity",
+    href: route("signature.activity"),
+    icon: FingerPrintIcon,
   },
   {
     label: "Data Management",

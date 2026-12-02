@@ -243,6 +243,9 @@ const empCategoryLabel = {
           <FingerPrintIcon class="h-4 w-4" />
           {{ profile.has_signature ? 'Manage Signature & PIN' : 'Upload Signature' }}
         </AppButton>
+        <AppButton as="link" variant="secondary" class="ml-2 mt-2" :href="route('signature.activity')">
+          See where it was used
+        </AppButton>
       </AppCard>
 
       <!-- ── Two-step sign-in ──────────────────────────────────────────────── -->

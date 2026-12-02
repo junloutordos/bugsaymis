@@ -33,6 +33,7 @@ class AuditLogPresenter
 
     /** Plain phrases for action codes that do not read well when auto-humanised. */
     public const PHRASES = [
+        'signature.activity.viewed' => "Viewed someone's signature activity",
         'user.suspended' => 'Suspended a user account',
         'pds.signed' => 'Digitally signed their Personal Data Sheet',
         'system_setting.updated' => 'Changed a system setting',
