@@ -197,7 +197,32 @@ class ApprovalService
                     }
                     break;
             }
+
+            // Only a final answer is emailed: a rejection at any stage, or the Campus Director's approval.
+            if ($action === 'rejected') {
+                $this->emailDecision($application, 'declined', $remarks);
+            } elseif ($stage === 'campus_director') {
+                $this->emailDecision($application, 'approved', $remarks);
+            }
         });
+    }
+
+    private function emailDecision(LeaveApplication $application, string $outcome, ?string $remarks): void
+    {
+        \App\Services\Approvals\ApprovalDecisionNotifier::send(
+            $application->user,
+            'Leave Application',
+            $application->control_no ?? "#{$application->id}",
+            $outcome,
+            array_filter([
+                'Leave type' => $application->leaveType?->name,
+                'Dates' => \App\Support\Approvals\InboxDetails::dates($application->dates ?? [])
+                    ?? \App\Support\Approvals\InboxDetails::range($application->date_from, $application->date_to),
+                'Days' => (float) $application->days_applied,
+            ]),
+            $remarks ?: null,
+            route('hr.leave.show', $application->id),
+        );
     }
 
     /** Whether the applicant's division is headed by the Campus Director (role OCD). */
@@ -266,6 +291,7 @@ class ApprovalService
                 'Approved (automatic, after HR certification)',
                 route('hr.leave.index'),
             );
+            $this->emailDecision($application, 'approved', self::HEAD_OF_AGENCY_REMARKS);
         });
     }
 
