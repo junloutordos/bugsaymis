@@ -115,6 +115,11 @@ class AlpWorkflowService
             );
         }
 
+        // The adviser's final answer by email; review and recommendation steps stay in-app.
+        if (in_array($action, ['approve', 'return'], true) && $cycle->adviser?->id !== $actor->id) {
+            \App\Services\Approvals\ApprovalDecisionNotifier::send($cycle->adviser, 'ALP Accreditation Package', $cycle->program?->code ?? (string) $cycle->id, $action === 'approve' ? 'approved' : 'returned', remarks: $remarks, url: route('alp.cycles.show', $cycle));
+        }
+
         return $cycle->refresh();
     }
 

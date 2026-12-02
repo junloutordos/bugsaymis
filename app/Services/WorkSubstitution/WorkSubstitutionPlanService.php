@@ -385,6 +385,7 @@ class WorkSubstitutionPlanService
         $url = route('work-substitution-plans.show', $plan);
         $plan->loadMissing('periods.substitute');
         NotificationService::notifyUser($plan->teacher, 'Work Substitution Plan', $this->label($plan), 'Approved', $url);
+        \App\Services\Approvals\ApprovalDecisionNotifier::send($plan->teacher, 'Work Substitution Plan', $this->label($plan), 'approved', url: $url);
         foreach ($plan->periods->pluck('substitute')->unique('id') as $substitute) {
             NotificationService::notifyUser(
                 $substitute, 'Work Substitution Plan', $this->label($plan),
@@ -415,6 +416,7 @@ class WorkSubstitutionPlanService
             $plan->teacher, 'Work Substitution Plan', $this->label($plan),
             'Returned for revision', route('work-substitution-plans.show', $plan), trim($reason),
         );
+        \App\Services\Approvals\ApprovalDecisionNotifier::send($plan->teacher, 'Work Substitution Plan', $this->label($plan), 'returned', remarks: $reason, url: route('work-substitution-plans.pdf', $plan));
 
         return $plan->fresh();
     }

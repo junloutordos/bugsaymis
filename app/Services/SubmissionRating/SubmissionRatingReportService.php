@@ -507,6 +507,7 @@ class SubmissionRatingReportService
 
         if ($r->status === SubmissionRatingReport::STATUS_ACKNOWLEDGED) {
             $this->notifyHeadAndMembers($r);
+            \App\Services\Approvals\ApprovalDecisionNotifier::send(User::find($this->unitHeadId($r)), 'Submission Rating Report', $this->label($r), 'approved', url: route('submission-rating.index', ['quarter' => $r->quarter, 'type' => $r->document_type_id]));
         } else {
             $this->notifyNext($r);
         }
@@ -554,6 +555,7 @@ class SubmissionRatingReportService
 
         if ($head = User::find($this->unitHeadId($r))) {
             $this->notifyUser($head, $this->label($r), 'Returned by '.$user->name, route('submission-rating.index', ['quarter' => $r->quarter, 'type' => $r->document_type_id]), $reason);
+            \App\Services\Approvals\ApprovalDecisionNotifier::send($head, 'Submission Rating Report', $this->label($r), 'returned', remarks: $reason, url: route('submission-rating.index', ['quarter' => $r->quarter, 'type' => $r->document_type_id]));
         }
 
         return $r;

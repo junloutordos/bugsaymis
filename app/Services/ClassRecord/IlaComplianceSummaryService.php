@@ -258,6 +258,7 @@ class IlaComplianceSummaryService
         if ($s->status === IlaComplianceSummary::STATUS_APPROVED) {
             if ($prepared = User::find($s->prepared_by_id)) {
                 NotificationService::notifyUser($prepared, 'Summary of ILA Compliance', $this->label($s), 'Noted by the Campus Director', route('class-records.ila-summary.index', ['section' => $s->section_id, 'quarter' => $s->quarter]));
+                \App\Services\Approvals\ApprovalDecisionNotifier::send($prepared, 'Summary of ILA Compliance', $this->label($s), 'approved', url: route('class-records.ila-summary.index', ['section' => $s->section_id, 'quarter' => $s->quarter]));
             }
         } else {
             $this->notifyNext($s);
@@ -306,6 +307,7 @@ class IlaComplianceSummaryService
         $acidaa = $this->acidaaFor($s->school_year_id);
         if ($acidaa) {
             NotificationService::notifyUser($acidaa, 'Summary of ILA Compliance', $this->label($s), 'Returned by '.$user->name, route('class-records.ila-summary.index', ['section' => $s->section_id, 'quarter' => $s->quarter]), $reason);
+            \App\Services\Approvals\ApprovalDecisionNotifier::send($acidaa, 'Summary of ILA Compliance', $this->label($s), 'returned', remarks: $reason, url: route('class-records.ila-summary.index', ['section' => $s->section_id, 'quarter' => $s->quarter]));
         }
 
         return $s;

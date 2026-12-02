@@ -1557,6 +1557,8 @@ class ClassRecordAssessmentController extends Controller
             'review_remarks' => $request->input('remarks'),
         ]);
 
+        \App\Services\Approvals\ApprovalDecisionNotifier::send($deletionRequest->requestedBy, 'Assessment Deletion Request', $deletionRequest->title, 'approved', remarks: null);
+
         if ($teacher = $deletionRequest->requestedBy) {
             NotificationService::notifyUser(
                 $teacher,
@@ -1593,6 +1595,8 @@ class ClassRecordAssessmentController extends Controller
             'reviewed_at' => now(),
             'review_remarks' => $request->input('reason'),
         ]);
+
+        \App\Services\Approvals\ApprovalDecisionNotifier::send($deletionRequest->requestedBy, 'Assessment Deletion Request', $deletionRequest->title, 'declined', remarks: $request->input('reason'));
 
         if ($teacher = $deletionRequest->requestedBy) {
             NotificationService::notifyUser(

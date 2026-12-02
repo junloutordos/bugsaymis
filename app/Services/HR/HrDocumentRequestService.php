@@ -88,6 +88,7 @@ class HrDocumentRequestService
             'employee_visible_remarks' => $remarks,
         ]);
         $this->notifyRequester($request, 'Returned for additional information', $remarks);
+        \App\Services\Approvals\ApprovalDecisionNotifier::send($request->requester, 'HR Document Request', $request->reference_no, 'returned', remarks: $remarks, url: route('hr.document-requests.show', $request));
     }
 
     public function resubmit(HrDocumentRequest $request, User $requester, array $data): void
@@ -116,6 +117,7 @@ class HrDocumentRequestService
             'rejected_at' => now(),
         ]);
         $this->notifyRequester($request, 'Request rejected', $remarks);
+        \App\Services\Approvals\ApprovalDecisionNotifier::send($request->requester, 'HR Document Request', $request->reference_no, 'declined', remarks: $remarks, url: route('hr.document-requests.show', $request));
     }
 
     public function cancel(HrDocumentRequest $request, User $requester): void
@@ -174,6 +176,7 @@ class HrDocumentRequestService
         });
 
         $this->notifyHr($request->fresh(), 'Approved and signed by OCD — ready for issuance');
+        \App\Services\Approvals\ApprovalDecisionNotifier::send($request->requester, 'HR Document Request', $request->reference_no, 'approved', remarks: null, url: route('hr.document-requests.show', $request));
     }
 
     public function returnByOcd(HrDocumentRequest $request, User $ocd, string $remarks): void

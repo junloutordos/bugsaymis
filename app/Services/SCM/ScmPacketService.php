@@ -135,7 +135,11 @@ class ScmPacketService
     {
         abort_unless($p->status === 'checked', 422, 'Only a checked packet can be locked.');
 
-        return $this->move($p, 'lock', 'locked', ['locked_by' => $userId, 'locked_at' => now()], $userId);
+        $submitter = $p->submitted_by;
+        $locked = $this->move($p, 'lock', 'locked', ['locked_by' => $userId, 'locked_at' => now()], $userId);
+        $this->emailSubmitter($submitter, $locked, 'approved');
+
+        return $locked;
     }
 
     /** Make a locked packet's grades visible to its students; the notification job fans out push + email. */
@@ -168,7 +172,19 @@ class ScmPacketService
     {
         abort_unless(in_array($p->status, ['submitted', 'checked'], true), 422, 'Only a submitted or checked packet can be returned.');
 
-        return $this->move($p, 'return', 'draft', $this->clearedStamps($p), $userId, $reason);
+        $submitter = $p->submitted_by; // read before the stamps are cleared
+        $returned = $this->move($p, 'return', 'draft', $this->clearedStamps($p), $userId, $reason);
+        $this->emailSubmitter($submitter, $returned, 'returned', $reason);
+
+        return $returned;
+    }
+
+    private function emailSubmitter(?int $submitterId, ScmPacket $p, string $outcome, ?string $reason = null): void
+    {
+        \App\Services\Approvals\ApprovalDecisionNotifier::send(
+            $submitterId ? \App\Models\User::find($submitterId) : null,
+            'SCM Packet', "SCM-{$p->id}", $outcome, ['Quarter' => 'Q'.$p->quarter], $reason, route('scm.packets.show', $p),
+        );
     }
 
     /** Back to draft: every timestamp is cleared and a new signing round starts (earlier signatures stay as history). */

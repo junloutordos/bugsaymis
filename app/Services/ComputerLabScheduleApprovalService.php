@@ -116,6 +116,7 @@ class ComputerLabScheduleApprovalService
                 'Approved by CID Chief',
                 route('computer-labs.index', ['term_id' => $locked->academic_term_id]),
             );
+            \App\Services\Approvals\ApprovalDecisionNotifier::send($locked->submitter, 'Computer Laboratory Schedule', "COMLAB-{$locked->id}", 'approved', url: route('computer-labs.index', ['term_id' => $locked->academic_term_id]));
         });
     }
 
@@ -144,6 +145,7 @@ class ComputerLabScheduleApprovalService
                 route('computer-labs.index', ['term_id' => $locked->academic_term_id]),
                 $reason,
             );
+            \App\Services\Approvals\ApprovalDecisionNotifier::send($locked->submitter, 'Computer Laboratory Schedule', "COMLAB-{$locked->id}", 'returned', remarks: $reason, url: route('computer-labs.index', ['term_id' => $locked->academic_term_id]));
         });
     }
 

@@ -138,6 +138,7 @@ class ClassScheduleApprovalService
                 $batch->submitter, 'Class Schedule', "Schedule Batch #{$batch->id}",
                 'OCD Approved', route('faculty-loading.schedules.index', ['term_id' => $batch->academic_term_id]),
             );
+            \App\Services\Approvals\ApprovalDecisionNotifier::send($batch->submitter, 'Class Schedule', "Schedule Batch #{$batch->id}", 'approved', url: route('faculty-loading.schedules.index', ['term_id' => $batch->academic_term_id]));
         });
     }
 
@@ -159,6 +160,7 @@ class ClassScheduleApprovalService
                 $batch->submitter, 'Class Schedule', "Schedule Batch #{$batch->id}",
                 'Returned for Revision', route('faculty-loading.schedules.index', ['term_id' => $batch->academic_term_id]), $reason,
             );
+            \App\Services\Approvals\ApprovalDecisionNotifier::send($batch->submitter, 'Class Schedule', "Schedule Batch #{$batch->id}", 'returned', remarks: $reason, url: route('faculty-loading.schedules.index', ['term_id' => $batch->academic_term_id]));
         });
     }
 
