@@ -100,6 +100,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->scoped(\App\Services\Signature\SignatureEventRecorder::class);
+
         // Per-request cache of "who covers whom" — flushed on create/end; a new app instance starts empty.
         $this->app->singleton(\App\Services\Rbac\DelegationService::class);
         $this->app->singleton(\App\Services\SystemSettings::class);
@@ -186,6 +188,14 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // A PIN-gated action with no signature record is written once the response shows it went through.
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Foundation\Http\Events\RequestHandled::class, function ($event) {
+            $failed = $event->response->getStatusCode() >= 400
+                || ($event->request->hasSession() && $event->request->session()->has('errors'));
+            app(\App\Services\Signature\SignatureEventRecorder::class)->flush(! $failed);
+        });
+        \Illuminate\Support\Facades\Queue::after(fn () => app(\App\Services\Signature\SignatureEventRecorder::class)->flush());
+
         \App\Models\DigitalSignature::observe(\App\Observers\DigitalSignatureObserver::class);
         \App\Models\ApprovalSnapshot::observe(\App\Observers\ApprovalSnapshotObserver::class);
         // Any logout (including ones that never invalidate the session) ends a "view as" session with it.

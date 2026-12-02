@@ -60,6 +60,7 @@ class DigitalSignatureService
         }
 
         RateLimiter::clear($key);
+        app(\App\Services\Signature\SignatureEventRecorder::class)->authorised($user, 'pin');
 
         return true;
     }
@@ -233,7 +234,7 @@ class DigitalSignatureService
             ? $this->kmsSign($message)
             : [$this->hmacSign($message), 'hmac'];
 
-        return DigitalSignature::create([
+        $record = DigitalSignature::create([
             'signable_type'      => $signableType,
             'signable_id'        => $signableId,
             'signer_id'          => $signer->id,
@@ -245,6 +246,9 @@ class DigitalSignatureService
             'metadata'           => $metadata,
             'signed_at'          => now(),
         ]);
+        app(\App\Services\Signature\SignatureEventRecorder::class)->signed($record);
+
+        return $record;
     }
 
     /**

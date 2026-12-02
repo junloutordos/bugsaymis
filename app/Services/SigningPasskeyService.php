@@ -83,6 +83,7 @@ class SigningPasskeyService
 
         if ($spent) {
             request()->attributes->set($covered, true);
+            app(\App\Services\Signature\SignatureEventRecorder::class)->authorised($user, 'passkey');
         }
 
         return $spent;
