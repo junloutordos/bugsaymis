@@ -668,7 +668,7 @@ class ApprovalInboxService
             'id' => $r->id,
             'type' => 'leave_cancellations',
             'details' => InboxDetails::rows(['Leave dates' => (is_array($r->dates) ? InboxDetails::dates($r->dates) : null) ?? InboxDetails::range($r->date_from, $r->date_to),
-                'Cancelling' => $r->cancellation_dates ? InboxDetails::dates($r->cancellation_dates) : 'Whole application', 'Days' => $r->days_applied]),
+                'Cancelling' => $r->cancellation_dates ? InboxDetails::dates($r->cancellation_dates) : 'Whole application', 'Days' => $r->days_applied === null ? null : (float) $r->days_applied]),
             'scheduled_at' => InboxDetails::ymd(collect($r->cancellation_dates ?: [$r->date_from])->min()),
             'reference_no' => $r->control_no ?? "#{$r->id}",
             'requester_name' => $r->user?->name ?? '—',
@@ -1596,7 +1596,7 @@ class ApprovalInboxService
         return [
             'id' => $r->id,
             'type' => 'leave_applications',
-            'details' => InboxDetails::rows(['Leave dates' => (is_array($r->dates) ? InboxDetails::dates($r->dates) : null) ?? InboxDetails::range($r->date_from, $r->date_to), 'Days' => $r->days_applied, 'Pay' => $r->is_without_pay ? 'Without pay' : null]),
+            'details' => InboxDetails::rows(['Leave dates' => (is_array($r->dates) ? InboxDetails::dates($r->dates) : null) ?? InboxDetails::range($r->date_from, $r->date_to), 'Days' => $r->days_applied === null ? null : (float) $r->days_applied, 'Pay' => $r->is_without_pay ? 'Without pay' : null]),
             'scheduled_at' => InboxDetails::ymd(is_array($r->dates) && $r->dates ? collect($r->dates)->min() : $r->date_from),
             'reference_no' => $r->control_no ?? "#{$r->id}",
             'requester_name' => $r->user?->name ?? '—',

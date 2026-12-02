@@ -64,6 +64,15 @@ class InboxDetailsTest extends TestCase
         $this->assertSame('Dec 3, 2026, Dec 5, 2026, Dec 9, 2026', $this->detail($item, 'Leave dates'));
         $this->assertSame('2026-12-03', $item['scheduled_at']);
         $this->assertNull($this->detail($item, 'Pay'));
+        $this->assertSame('3', $this->detail($item, 'Days'));
+    }
+
+    public function test_half_day_leave_reads_as_a_plain_number(): void
+    {
+        $admin = $this->admin();
+        $this->leave(User::factory()->create(), ['dates' => ['2026-12-03'], 'days_applied' => 0.5]);
+
+        $this->assertSame('0.5', $this->detail($this->firstItems($admin)['leave_applications'], 'Days'));
     }
 
     public function test_requests_carry_their_dates(): void
