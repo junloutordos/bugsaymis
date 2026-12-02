@@ -20,33 +20,44 @@ class SignatureEventRecorder
 
     public function authorised(User $user, string $method): void
     {
-        // Testing or changing the PIN on the profile page signs nothing.
-        if (str_starts_with((string) $this->routeName(), 'profile.signature') || $this->viewingAsSomeone()) {
-            return;
-        }
-        $this->pending[$user->id] ??= ['method' => $method, 'signed' => false];
+        $this->safely(function () use ($user, $method) {
+            // Testing or changing the PIN on the profile page signs nothing.
+            if (str_starts_with((string) $this->routeName(), 'profile.signature') || $this->viewingAsSomeone()) {
+                return;
+            }
+            $this->pending[$user->id] ??= ['method' => $method, 'signed' => false];
+        });
     }
 
     public function signed(DigitalSignature $sig): void
     {
-        if ($sig->signer_type === Student::class || $this->viewingAsSomeone()) {
-            return;
-        }
-        $method = $this->pending[$sig->signer_id]['method'] ?? 'none';
-        if (isset($this->pending[$sig->signer_id])) {
-            $this->pending[$sig->signer_id]['signed'] = true;
-        }
+        $this->safely(function () use ($sig) {
+            if ($sig->signer_type === Student::class || $this->viewingAsSomeone()) {
+                return;
+            }
+            $method = $this->pending[$sig->signer_id]['method'] ?? null;
+            if ($method !== null) {
+                $this->pending[$sig->signer_id]['signed'] = true;
+            }
 
-        $this->safely(fn () => $this->write($this->context() + [
-            'user_id' => $sig->signer_id,
-            'digital_signature_id' => $sig->id,
-            'signable_type' => $sig->signable_type,
-            'signable_id' => $sig->signable_id,
-            'document_title' => Str::limit((string) $sig->document_title, 250, ''),
-            'module' => self::moduleFor($sig->signable_type, $this->routeName()),
-            'method' => $method,
-            'occurred_at' => $sig->signed_at,
-        ]));
+            // Signed by the system, or while someone else was the one at the keyboard: their device and
+            // address must not appear as the signer's.
+            $automatic = ! empty($sig->metadata['auto_approved'])
+                || ($method === null && (int) auth()->id() !== (int) $sig->signer_id);
+
+            $context = $automatic ? ['route_name' => null, 'ip_address' => null, 'user_agent' => null] : $this->context();
+
+            $this->write($context + [
+                'user_id' => $sig->signer_id,
+                'digital_signature_id' => $sig->id,
+                'signable_type' => $sig->signable_type,
+                'signable_id' => $sig->signable_id,
+                'document_title' => Str::limit((string) $sig->document_title, 250, ''),
+                'module' => self::moduleFor($sig->signable_type, $this->routeName()),
+                'method' => $automatic ? 'automatic' : ($method ?? 'none'),
+                'occurred_at' => $sig->signed_at,
+            ]);
+        });
     }
 
     /** End of a request or job: a PIN-gated action that made no signature record still shows, once. */

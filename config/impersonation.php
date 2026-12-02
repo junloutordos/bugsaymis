@@ -6,6 +6,7 @@ return [
 
     // Routes (by name) that must never run while viewing as another user.
     'blocked_routes' => [
+        'signature.activity.lock', // locking someone's signing is theirs to do
         'password.update',
         'profile.update',
         'profile.signature.pin',

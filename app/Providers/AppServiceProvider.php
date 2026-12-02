@@ -191,7 +191,7 @@ class AppServiceProvider extends ServiceProvider
         // A PIN-gated action with no signature record is written once the response shows it went through.
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Foundation\Http\Events\RequestHandled::class, function ($event) {
             $failed = $event->response->getStatusCode() >= 400
-                || ($event->request->hasSession() && $event->request->session()->has('errors'));
+                || ($event->request->hasSession() && ($event->request->session()->has('errors') || $event->request->session()->has('error')));
             app(\App\Services\Signature\SignatureEventRecorder::class)->flush(! $failed);
         });
         \Illuminate\Support\Facades\Queue::after(fn () => app(\App\Services\Signature\SignatureEventRecorder::class)->flush());

@@ -83,8 +83,37 @@ class SignatureEventCaptureTest extends TestCase
     public function test_signer_without_a_pin_is_method_none(): void
     {
         $u = $this->signer(null);
+        $this->actingAs($u);
         app(DigitalSignatureService::class)->sign($u, 'App\\Models\\GatePass', 1, 'GP', 'x');
         $this->assertSame('none', SignatureEvent::sole()->method);
+    }
+
+    public function test_a_signature_made_by_someone_else_carries_no_device_of_theirs(): void
+    {
+        $director = $this->signer();
+        $this->actingAs($this->signer()); // HR certifying; the system signs for the director
+        app(DigitalSignatureService::class)->sign($director, 'App\\Models\\GatePass', 1, 'GP', 'x');
+
+        $e = SignatureEvent::sole();
+        $this->assertSame(['automatic', null, null, null], [$e->method, $e->ip_address, $e->user_agent, $e->route_name]);
+    }
+
+    public function test_an_error_flash_means_nothing_was_authorised(): void
+    {
+        $u = $this->signer();
+        Route::post('/_t/demo.flash', function () {
+            app(DigitalSignatureService::class)->assertSigningPin(request()->user(), '123456');
+
+            return redirect('/')->with('error', 'Could not sign.');
+        })->middleware('web');
+        $this->actingAs($u)->post('/_t/demo.flash');
+
+        $this->assertSame(0, SignatureEvent::count());
+    }
+
+    public function test_view_as_sessions_cannot_lock_signing(): void
+    {
+        $this->assertContains('signature.activity.lock', config('impersonation.blocked_routes'));
     }
 
     public function test_a_logging_failure_does_not_break_signing(): void

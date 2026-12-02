@@ -60,7 +60,7 @@ class SignatureActivityController extends Controller
         return $request->validate([
             'q' => 'nullable|string|max:100',
             'module' => 'nullable|string|max:80',
-            'method' => 'nullable|in:pin,passkey,none,not_recorded',
+            'method' => 'nullable|in:pin,passkey,none,automatic,not_recorded',
             'from' => 'nullable|date_format:Y-m-d',
             'to' => 'nullable|date_format:Y-m-d',
         ]);
@@ -78,6 +78,8 @@ class SignatureActivityController extends Controller
             'modules' => $this->activity->modules($subject),
             'subject' => ['id' => $subject->id, 'name' => $subject->name],
             'isOwn' => $subject->id === $request->user()->id,
+            // While "viewing as" someone, their signing cannot be locked.
+            'canLock' => $subject->id === $request->user()->id && ! app(\App\Services\Impersonation\ImpersonationService::class)->isActive($request),
             'people' => $isAdmin ? User::employees()->orderBy('name')->get(['id', 'name']) : [],
         ]);
     }

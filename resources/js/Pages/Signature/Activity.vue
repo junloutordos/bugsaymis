@@ -21,6 +21,7 @@ const props = defineProps({
   modules: { type: Array, default: () => [] },
   subject: { type: Object, required: true },
   isOwn:   { type: Boolean, default: true },
+  canLock: { type: Boolean, default: true },
   people:  { type: Array, default: () => [] },
 })
 
@@ -69,7 +70,7 @@ async function lock() {
           <div class="flex flex-wrap gap-2 print:hidden">
             <AppButton as="a" variant="secondary" :href="exportUrl"><ArrowDownTrayIcon class="h-4 w-4" /> Export CSV</AppButton>
             <AppButton variant="secondary" @click="printPage"><PrinterIcon class="h-4 w-4" /> Print</AppButton>
-            <AppButton v-if="isOwn && !stats.locked" variant="danger" @click="lock"><ShieldExclamationIcon class="h-4 w-4" /> This wasn't me</AppButton>
+            <AppButton v-if="canLock && !stats.locked" variant="danger" @click="lock"><ShieldExclamationIcon class="h-4 w-4" /> This wasn't me</AppButton>
           </div>
         </template>
       </AppPageHeader>
