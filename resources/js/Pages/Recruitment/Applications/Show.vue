@@ -358,7 +358,7 @@ const type = computed(() => props.application.recruitment_type ?? {})
                      class="flex items-center justify-between text-sm py-1.5 border-b border-slate-100">
                   <span class="text-slate-700">{{ doc.document_type }}</span>
                   <div class="flex items-center gap-2">
-                    <a v-if="doc.drive_url" :href="doc.drive_url" target="_blank" rel="noopener"
+                    <a v-if="doc.drive_file_id || doc.file_path" :href="route('recruitment.applicants.documents.file', [doc.applicant_id, doc.id])" target="_blank" rel="noopener"
                        class="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-800 text-xs font-medium">
                       View <ArrowTopRightOnSquareIcon class="h-3.5 w-3.5" />
                     </a>

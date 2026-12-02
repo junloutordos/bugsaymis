@@ -71,7 +71,7 @@ class GoogleDriveService
      *
      * @return array{ file_id: string, link: string }
      */
-    public function uploadRaw(string $bytes, string $fileName, string $mimeType, ?string $folderId = null, bool $public = true): array
+    public function uploadRaw(string $bytes, string $fileName, string $mimeType, ?string $folderId = null, bool $public = false): array
     {
         $folder = $folderId ?? $this->folderId;
 
