@@ -284,7 +284,7 @@ class PMSController extends Controller
             PMS::class . $pms->id . 'noted_by',
         );
 
-        \App\Services\Approvals\ApprovalDecisionNotifier::send($pms->createdBy, 'PMS Schedule', $pms->title, 'approved', remarks: null);
+        \App\Services\Approvals\ApprovalDecisionNotifier::send($pms->createdBy, 'PMS Schedule', $pms->title ?? "PMS #{$pms->id}", 'approved', remarks: null);
 
         return back()->with('success', 'PMS Schedule approved.');
     }
@@ -316,7 +316,7 @@ class PMSController extends Controller
             remarks:    $data['reason'],
         );
 
-        \App\Services\Approvals\ApprovalDecisionNotifier::send($pms->createdBy, 'PMS Schedule', $pms->title, 'declined', remarks: $data['reason']);
+        \App\Services\Approvals\ApprovalDecisionNotifier::send($pms->createdBy, 'PMS Schedule', $pms->title ?? "PMS #{$pms->id}", 'declined', remarks: $data['reason']);
 
         return back()->with('success', 'PMS Schedule declined.');
     }

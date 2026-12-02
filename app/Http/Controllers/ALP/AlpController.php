@@ -751,9 +751,12 @@ class AlpController extends Controller
         $this->workflow->log($cycle, $request->user(), 'activity_'.$action, $activity, ['remarks' => $data['remarks'] ?? null]);
         if ($cycle->adviser && $cycle->adviser_id !== $request->user()->id) {
             NotificationService::notifyUser($cycle->adviser, 'ALP Activity', $cycle->program->code, str($activity->status)->title()->toString(), route('alp.cycles.show', $cycle), $data['remarks'] ?? null);
-        if (in_array($action, ['approve', 'return'], true)) {
-            \App\Services\Approvals\ApprovalDecisionNotifier::send($activity->preparer ?? $cycle->adviser, 'ALP Activity', $activity->title, $action === 'approve' ? 'approved' : 'returned', remarks: $data['remarks'] ?? null, url: route('alp.cycles.show', $cycle));
         }
+
+        // Its own condition: the preparer hears the answer even with no adviser, and never about their own decision.
+        $preparer = $activity->preparer ?? $cycle->adviser;
+        if (in_array($action, ['approve', 'return'], true) && $preparer?->id !== $request->user()->id) {
+            \App\Services\Approvals\ApprovalDecisionNotifier::send($preparer, 'ALP Activity', $activity->title, $action === 'approve' ? 'approved' : 'returned', remarks: $data['remarks'] ?? null, url: route('alp.cycles.show', $cycle));
         }
 
         return back()->with('success', 'ALP activity workflow updated.');

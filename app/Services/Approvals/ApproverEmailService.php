@@ -23,45 +23,71 @@ class ApproverEmailService
         'gate_passes', 'leave_cancellations', 'gate_pass_cancellations',
     ];
 
+    /**
+     * Roles that carry approval permissions without holding the stage: counting them would email every Administrator
+     * and unit head about each leave filed campus-wide.
+     */
+    private const BLANKET_ROLES = ['Administrator', 'AUH'];
+
     /** @return array{emailed: int, items: int} */
     public function run(): array
     {
         $result = ['emailed' => 0, 'items' => 0];
-        if (! config('approvals.emails_enabled')) {
-            return $result;
-        }
+        // Switched off, the run still records what arrives, so switching back on never releases a backlog.
+        $enabled = (bool) config('approvals.emails_enabled');
 
-        // The first run only records what is already waiting, so nobody gets the whole backlog at once.
-        $baseline = ! DB::table(self::TABLE)->where('item_type', 'baseline')->exists();
+        $this->eachEmployee(function (User $user) use (&$result, $enabled) {
+            // First time this person is checked: record what is already waiting, send nothing.
+            $seen = DB::table(self::TABLE)->where('user_id', $user->id)->where('item_type', 'baseline')->exists();
+            $this->notify($user, $enabled && $seen, $result);
+            if (! $seen) {
+                $this->record($user->id, 'baseline', 0, '');
+            }
+        });
 
-        User::employees()->where('status', '<>', 'inactive')->orderBy('id')->chunkById(50, function ($users) use (&$result, $baseline) {
+        return $result;
+    }
+
+    /** Who would be told about what, writing and sending nothing. @return array<string, array<string, int>> */
+    public function preview(): array
+    {
+        $out = [];
+        $this->eachEmployee(function (User $user) use (&$out) {
+            foreach ($this->itemsFor($user) as $tab) {
+                $n = count(array_filter($tab['items'], fn ($item) => $this->holdsStage($tab['type'], $item, $user) && ! $this->covered($tab['type'], $item, $user)));
+                if ($n) {
+                    $out["{$user->name} <{$user->email}>"][$tab['type']] = $n;
+                }
+            }
+        });
+
+        return $out;
+    }
+
+    private function eachEmployee(\Closure $work): void
+    {
+        User::employees()->where('status', '<>', 'inactive')->orderBy('id')->chunkById(50, function ($users) use ($work) {
             foreach ($users as $user) {
                 try {
-                    $this->notify($user, $baseline, $result);
+                    $work($user);
                 } catch (\Throwable $e) {
                     report($e);
                 }
             }
         });
-
-        if ($baseline) {
-            $this->record(0, 'baseline', 0, '');
-        }
-
-        return $result;
     }
 
-    private function notify(User $user, bool $baseline, array &$result): void
+    private function notify(User $user, bool $send, array &$result): void
     {
         foreach ($this->itemsFor($user) as $tab) {
             foreach ($tab['items'] as $item) {
                 $result['items']++;
-                // Status + filing time: a returned and resubmitted item counts as new again.
-                $stage = sha1(($item['status'] ?? '').'|'.($item['filed_at'] ?? ''));
+                // Status + filing time (+ a module's own key): a returned and resubmitted item counts as new again.
+                $stage = sha1(($item['status'] ?? '').'|'.($item['filed_at'] ?? '').'|'.($item['stage_key'] ?? ''));
 
                 // Recorded before queueing, so a retry or an overlapping run can never send it twice.
-                if (! $this->record($user->id, $tab['type'], $item['id'], $stage) || $baseline
-                    || ! $user->email || $this->covered($tab['type'], $item, $user)) {
+                if (! $this->record($user->id, $tab['type'], $item['id'], $stage) || ! $send || ! $user->email
+                    || ! $this->holdsStage($tab['type'], $item, $user) || $this->covered($tab['type'], $item, $user)) {
                     continue;
                 }
 
@@ -73,6 +99,18 @@ class ApproverEmailService
                 $result['emailed']++;
             }
         }
+    }
+
+    private function holdsStage(string $type, array $item, User $user): bool
+    {
+        $permission = match (true) {
+            $type === 'leave_applications' && ($item['status'] ?? null) === 'pending' => 'hr.leave.approve',
+            $type === 'alp_activities' => 'alp.approve',
+            default => null,
+        };
+
+        return $permission === null || $user->roles()->whereNotIn('name', self::BLANKET_ROLES)
+            ->whereHas('permissions', fn ($q) => $q->where('name', $permission))->exists();
     }
 
     /** The user's own stages only: an Administrator is not emailed about everything. */
@@ -89,8 +127,9 @@ class ApproverEmailService
 
         // Facility requests email the Division Chief and the FAD Chief; the GSU Head and OCD stages are silent.
         return $type === 'facility_requests' && match ($item['status'] ?? null) {
-            'Pending' => $user->hasRole('DivisionChief'),
-            'Pending FAD Approval' => $user->hasRole('FAD Chief') || str_contains($user->position ?? '', 'FAD'),
+            // A chief's own request escalates to the Campus Director, whom the module emails too.
+            'Pending' => $user->hasRole('DivisionChief') || $user->hasRole('OCD'),
+            'Pending FAD Approval' => str_contains($user->position ?? '', 'FAD'), // the module emails by position
             default => false,
         };
     }

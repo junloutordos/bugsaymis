@@ -166,6 +166,87 @@ class ApproverEmailTest extends TestCase
         $this->assertSame(1, $service->run()['emailed']);
     }
 
+    private function grant(User $u, string $roleName, string $perm): void
+    {
+        $role = Role::firstOrCreate(['name' => $roleName]);
+        $role->permissions()->syncWithoutDetaching([Permission::firstOrCreate(['name' => $perm], ['module' => 'x', 'description' => 'x'])->id]);
+        $u->roles()->syncWithoutDetaching([$role->id]);
+    }
+
+    public function test_blanket_role_grants_do_not_make_someone_the_hr_officer(): void
+    {
+        $this->grant(User::factory()->create(), 'Administrator', 'hr.leave.approve');
+        $this->grant(User::factory()->create(), 'AUH', 'hr.leave.approve');
+        $this->run_();
+        $this->leave();
+        $this->run_();
+        Mail::assertNothingQueued();
+    }
+
+    public function test_items_arriving_while_switched_off_are_not_sent_later(): void
+    {
+        $this->hr();
+        $this->run_();
+        config(['approvals.emails_enabled' => false]);
+        $this->leave();
+        $this->run_();
+        config(['approvals.emails_enabled' => true]);
+        $this->run_();
+        Mail::assertNothingQueued();
+    }
+
+    public function test_a_user_seen_for_the_first_time_gets_no_backlog(): void
+    {
+        $this->run_();
+        $this->leave();
+        $this->hr(); // appears after the first run
+        $this->run_();
+        Mail::assertNothingQueued();
+        $this->leave();
+        $this->run_();
+        Mail::assertQueuedCount(1);
+    }
+
+    public function test_escalated_facility_stage_already_emails_the_director(): void
+    {
+        $ocd = User::factory()->create();
+        $ocd->roles()->attach(Role::firstOrCreate(['name' => 'OCD']));
+        $service = app(ApproverEmailService::class);
+
+        $this->assertTrue($service->covered('facility_requests', ['status' => 'Pending'], $ocd));
+        $role = User::factory()->create();
+        $role->roles()->attach(Role::firstOrCreate(['name' => 'FAD Chief'])); // role only: the module emails by position
+        $this->assertFalse($service->covered('facility_requests', ['status' => 'Pending FAD Approval'], $role));
+    }
+
+    public function test_a_changed_stage_key_is_emailed_again(): void
+    {
+        $user = User::factory()->create();
+        $service = new class extends ApproverEmailService
+        {
+            public string $key = 'a';
+
+            protected function itemsFor(User $user): array
+            {
+                return [['type' => 'hr_document_requests', 'label' => 'HR Document Requests', 'items' => [[
+                    'id' => 1, 'status' => 'Pending OCD Approval', 'filed_at' => null, 'stage_key' => $this->key,
+                    'reference_no' => 'R', 'requester_name' => 'N', 'summary' => 'S', 'details' => []]]]];
+            }
+        };
+        $service->run();
+        $service->key = 'b';
+        $this->assertSame(User::count(), $service->run()['emailed']);
+    }
+
+    public function test_dry_run_writes_and_sends_nothing(): void
+    {
+        $this->hr();
+        $this->leave();
+        $this->artisan('approvals:email-pending', ['--dry-run' => true])->expectsOutputToContain('leave_applications: 1')->assertSuccessful();
+        $this->assertDatabaseCount('approval_email_notices', 0);
+        Mail::assertNothingQueued();
+    }
+
     public function test_kill_switch_sends_nothing(): void
     {
         $this->hr();

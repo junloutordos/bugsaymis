@@ -1650,6 +1650,7 @@ class ApprovalInboxService
         return [
             'id' => $r->id,
             'type' => 'hr_document_requests',
+            'stage_key' => (string) $r->updated_at, // sent back to the OCD after a return: tell them again
             'details' => InboxDetails::rows(['Date needed' => InboxDetails::date($r->needed_at), 'Purpose' => $r->purpose, 'Addressed to' => $r->addressed_to]),
             'scheduled_at' => InboxDetails::ymd($r->needed_at),
             'reference_no' => $r->reference_no,
