@@ -46,6 +46,7 @@
                   <th class="aip-c-ref">Reference No.</th>
                   <th class="aip-c-req">Requester</th>
                   <th>Summary</th>
+                  <th class="aip-c-det">Schedule / Details</th>
                   <th class="aip-c-date">Date Filed</th>
                   <th class="aip-c-status">Status</th>
                 </tr>
@@ -56,6 +57,10 @@
                   <td class="aip-c-ref">{{ item.reference_no ?? '—' }}</td>
                   <td class="aip-c-req">{{ item.requester_name ?? '—' }}</td>
                   <td>{{ item.summary || '—' }}</td>
+                  <td class="aip-c-det">
+                    <template v-if="item.details?.length"><div v-for="d in item.details" :key="d.label">{{ d.label }}: <strong>{{ d.value }}</strong></div></template>
+                    <template v-else>—</template>
+                  </td>
                   <td class="aip-c-date">{{ fmtDate(item.filed_at) }}</td>
                   <td class="aip-c-status">{{ item.status ?? '—' }}</td>
                 </tr>
@@ -132,12 +137,13 @@ html, body { margin: 0; padding: 0; background: #fff; }
 .aip-table { width: 100%; border-collapse: collapse; }
 .aip-table th, .aip-table td { border: 1px solid #000; padding: 3px 6px; font-size: 8.5pt; vertical-align: top; }
 .aip-table th { font-weight: 700; background: #f5f5f5; text-align: center; }
+.aip-c-det { width: 30%; }
 .aip-c-num { width: 28px; text-align: center; }
 .aip-c-ref { width: 95px; white-space: nowrap; }
 .aip-c-req { width: 120px; }
 .aip-c-date { width: 80px; white-space: nowrap; }
 .aip-c-status { width: 105px; }
-@page { margin: 0.25in 0 0 0; }
+@page { size: landscape; margin: 0.25in 0 0 0; }
 @media print {
   .aip-toolbar { display: none; }
   .aip-table thead { display: table-header-group; }

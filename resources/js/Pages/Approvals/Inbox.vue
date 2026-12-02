@@ -49,6 +49,7 @@
           <select v-if="activeTab !== 'wat_reviews'" v-model="sort" aria-label="Sort" class="rounded-lg border border-slate-200 bg-white py-2 pl-3 pr-9 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
             <option value="oldest">Oldest first</option>
             <option value="newest">Newest first</option>
+            <option value="soonest">Schedule: soonest first</option>
           </select>
         </AppFilterBar>
 
@@ -58,7 +59,7 @@
           @open="openModal" @done="onWatBulkDone" />
 
         <!-- Table -->
-        <AppTable v-else data-help="approvals-table" :is-empty="filteredItems.length === 0" :skeleton-cols="7">
+        <AppTable v-else data-help="approvals-table" :is-empty="filteredItems.length === 0" :skeleton-cols="8">
           <template #head>
             <tr>
               <th v-if="bulkAllowed" class="w-10 px-4 py-3">
@@ -69,6 +70,7 @@
               <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Requestor</th>
               <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Reference No.</th>
               <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Summary</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Schedule / Details</th>
               <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Filed At</th>
               <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
               <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Review</th>
@@ -87,11 +89,9 @@
             <td class="px-4 py-3 text-slate-700 font-mono text-xs">{{ item.reference_no }}</td>
             <td class="px-4 py-3 text-slate-700 max-w-xs">
               <p class="truncate">{{ item.summary }}</p>
-              <p v-if="item.event_label" class="mt-0.5 flex items-center gap-1.5 text-xs font-medium text-indigo-700">
-                <CalendarDaysIcon class="h-3.5 w-3.5 shrink-0" />
-                <span class="truncate">{{ item.event_label }}</span>
-                <span v-if="item.event_when" :class="['shrink-0 rounded-full px-1.5 py-px text-[10px] font-semibold', eventWhenClass(item.event_when)]">{{ item.event_when.label }}</span>
-              </p>
+            </td>
+            <td class="px-4 py-3 min-w-[13rem] max-w-xs align-top">
+              <KeyDetails :details="item.details" :when="item.event_when" />
             </td>
             <td class="px-4 py-3 whitespace-nowrap">
               <p class="text-xs text-slate-600">{{ formatDate(item.filed_at) }}</p>
@@ -126,11 +126,7 @@
                 </div>
               </div>
               <p class="text-sm text-slate-700">{{ item.summary }}</p>
-              <p v-if="item.event_label" class="flex flex-wrap items-center gap-1.5 text-xs font-medium text-indigo-700">
-                <CalendarDaysIcon class="h-3.5 w-3.5 shrink-0" />
-                <span>{{ item.event_label }}</span>
-                <span v-if="item.event_when" :class="['rounded-full px-1.5 py-px text-[10px] font-semibold', eventWhenClass(item.event_when)]">{{ item.event_when.label }}</span>
-              </p>
+              <KeyDetails :details="item.details" :when="item.event_when" />
               <div class="flex items-center justify-between pt-1">
                 <span :class="['text-xs', item.overdue ? 'font-semibold text-rose-600' : 'text-slate-400']">Filed {{ formatDate(item.filed_at) }} · {{ ageLabel(item.filed_at) }}</span>
                 <AppButton size="sm" @click="openModal(item)" title="View details and take action">
@@ -187,8 +183,9 @@ import WatInboxPanel from './WatInboxPanel.vue'
 import ApprovalBulkBar from './ApprovalBulkBar.vue'
 import InboxTabs from './InboxTabs.vue'
 import InboxDrawer from './InboxDrawer.vue'
+import KeyDetails from './KeyDetails.vue'
 import { skippedListNode } from './skippedList.js'
-import { formatDate, ageLabel, statusColor, eventWhenClass } from './inboxFormat.js'
+import { formatDate, ageLabel, statusColor } from './inboxFormat.js'
 import AppActionCell from '@/Components/AppActionCell.vue'
 import AppIconButton from '@/Components/AppIconButton.vue'
 
@@ -274,9 +271,14 @@ const filteredItems = computed(() => {
       (i.requester_name ?? '').toLowerCase().includes(q) ||
       (i.reference_no   ?? '').toLowerCase().includes(q) ||
       (i.summary        ?? '').toLowerCase().includes(q) ||
-      (i.event_label    ?? '').toLowerCase().includes(q))
+      (i.event_label    ?? '').toLowerCase().includes(q) ||
+      (i.details ?? []).some(d => d.value.toLowerCase().includes(q)))
   )
   const time = i => (i.filed_at ? new Date(i.filed_at).getTime() : Infinity)
+  // Soonest first: by the date the thing happens; undated rows go last, oldest filing first among themselves.
+  if (sort.value === 'soonest') {
+    return [...matched].sort((a, b) => (a.scheduled_at ?? '9999').localeCompare(b.scheduled_at ?? '9999') || time(a) - time(b))
+  }
   return [...matched].sort((a, b) => (sort.value === 'newest' ? time(b) - time(a) : time(a) - time(b)))
 })
 
