@@ -94,6 +94,9 @@ class FacilityRequestController extends Controller
             'isDivisionChief' => $isDivisionChief,
             'hasPin'       => ! empty($user->signature_pin),
             'signatureUri' => $this->sigService->getSignatureDataUri($user),
+            'hasPendingConfirmation' => FacilityRequest::where('requestor_id', $user->id)
+                ->where('status', 'Approved')
+                ->exists(),
         ]);
     }
 

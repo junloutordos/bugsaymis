@@ -26,6 +26,7 @@ const props = defineProps({
   can:          { type: Object,  default: () => ({}) },
   hasPin:       { type: Boolean, default: false },
   signatureUri: { type: String,  default: null },
+  hasPendingConfirmation: { type: Boolean, default: false },
 });
 const page = usePage();
 
@@ -300,11 +301,8 @@ async function handleCsmPinConfirm(pin) {
   showCsmModal.value = true
 }
 
-const hasPendingConfirmation = computed(() => {
-  const uid = page.props.auth?.user?.id
-  if (!uid) return false
-  return requestsList.value.some(r => r.status === 'Approved' && r.requestor_id === uid)
-})
+// Server-computed across all pages/filters; the current page alone can miss it.
+const hasPendingConfirmation = computed(() => props.hasPendingConfirmation)
 
 async function handleNewRequest() {
   if (hasPendingConfirmation.value) {
@@ -854,7 +852,7 @@ const bookingsForDate = (dt) => {
       service-key="facility"
       service-other-label=""
       @close="showCsmModal = false"
-      @submitted="showCsmModal = false"
+      @submitted="showCsmModal = false; router.reload({ only: ['requests', 'hasPendingConfirmation'] })"
     />
     <DigitalSignaturePin
       :show="showSubmitPin"
