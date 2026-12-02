@@ -162,7 +162,7 @@
       :signatureUri="signatureUri"
       :loading="pinModalLoading"
       :serverError="pinModalError"
-      :confirmLabel="bulkMode ? `Approve ${selectedItems.length}` : (pendingApproveItem?.type === 'wat_reviews' ? 'Sign' : 'Approve')"
+      :confirmLabel="bulkMode ? `Approve ${bulkIds.length}` : (pendingApproveItem?.type === 'wat_reviews' ? 'Sign' : 'Approve')"
       @confirm="handlePinConfirm"
       @cancel="handlePinCancel"
     />
@@ -170,7 +170,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { Head, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import { MagnifyingGlassIcon, EyeIcon, CheckCircleIcon, PrinterIcon, ChevronDownIcon, CalendarDaysIcon } from '@heroicons/vue/24/outline'
@@ -208,6 +208,17 @@ const toast = Swal.mixin({ toast: true, position: 'bottom-start', showConfirmBut
 // ── Local state ───────────────────────────────────────────────────────────────
 const localTabs    = ref(props.tabs.map(t => ({ ...t, items: [...t.items] })))
 const activeTab    = ref(props.initialTab ?? localTabs.value[0]?.type ?? null)
+
+// The server is the source of truth: whenever fresh tabs arrive (after an approve, a decline, a reload) rebuild the
+// local copy, keep the open tab if it still has work, and drop selections that no longer exist.
+watch(() => props.tabs, (fresh) => {
+  localTabs.value = fresh.map(t => ({ ...t, items: [...t.items] }))
+  const open = localTabs.value.find(t => t.type === activeTab.value)
+  if (!open || open.count === 0) activeTab.value = localTabs.value.find(t => t.count > 0)?.type ?? null
+  const live = new Set((localTabs.value.find(t => t.type === activeTab.value)?.items ?? []).map(i => i.id))
+  selected.value = new Set([...selected.value].filter(id => live.has(id)))
+})
+const refreshFromServer = () => router.reload({ only: ['tabs', 'totalCount'] })
 const search       = ref(props.filters?.search ?? '')
 const selectedItem  = ref(null)      // the item open in the drawer
 const detailLoading = ref(false)
@@ -219,6 +230,10 @@ const pinModalLoading = ref(false)
 const pendingApproveItem = ref(null)
 const pinModalError  = ref('')
 const bulkMode       = ref(false)
+const bulkIds        = ref([])        // ids fixed when the PIN modal opens, so the label and the request can never disagree with the screen
+
+// Whichever way the PIN modal closes, bulk mode ends with it.
+watch(showPinModal, open => { if (!open) { bulkMode.value = false; bulkIds.value = [] } })
 
 // Bulk selection: one tab at a time, cleared whenever the tab changes.
 const selected    = ref(new Set())
@@ -316,6 +331,7 @@ function removeItemFromTabs(type, id) {
 // Bulk sign finished: drop the signed cards from the tab.
 function onWatBulkDone(ids) {
   ids.forEach(id => removeItemFromTabs('wat_reviews', id))
+  refreshFromServer()
 }
 
 // ── Drawer ────────────────────────────────────────────────────────────────────
@@ -364,6 +380,7 @@ function advanceFrom(item) {
 
 // ── Approve ───────────────────────────────────────────────────────────────────
 async function confirmApprove(item) {
+  bulkMode.value = false   // a single approval is never a bulk one, whatever happened before
   if (CANCELLATION_TYPES.includes(item.type)) {
     const force = item.approve_label === 'Cancel now'
     const { isConfirmed, value: remarks } = await Swal.fire({
@@ -395,6 +412,8 @@ async function confirmApprove(item) {
 }
 
 function confirmBulk() {
+  if (selectedItems.value.length === 0) return   // nothing to sign — never open an "Approve 0" modal
+  bulkIds.value = selectedItems.value.map(i => i.id)
   bulkMode.value = true
   pendingApproveItem.value = null
   pinModalError.value = ''
@@ -403,7 +422,8 @@ function confirmBulk() {
 
 async function submitBulk(pin) {
   const type = activeTab.value
-  const ids = selectedItems.value.map(i => i.id)
+  const ids = bulkIds.value
+  if (ids.length === 0) { handlePinCancel(); return }
   pinModalError.value = ''
   pinModalLoading.value = true
   try {
@@ -411,7 +431,10 @@ async function submitBulk(pin) {
     showPinModal.value = false
     bulkMode.value = false
     data.approved.forEach(id => removeItemFromTabs(type, id))
-    clearSelection()
+    // Approved rows leave the selection; anything skipped stays ticked so it can be retried or reviewed.
+    selected.value = new Set([...selected.value].filter(id => !data.approved.includes(id)))
+    bulkIds.value = []
+    refreshFromServer()
     if (data.skipped.length) {
       await Swal.fire({
         icon: data.approved.length ? 'warning' : 'error',
@@ -450,6 +473,7 @@ function handlePinConfirm(pin) {
         showPinModal.value = false
         pendingApproveItem.value = null
         advanceFrom(item)
+        refreshFromServer()
         toast.fire({ icon: 'success', title: CANCELLATION_TYPES.includes(item.type) ? `${item.reference_no} cancelled` : `${item.reference_no} approved` })
       },
       onError: (errors) => {
@@ -480,6 +504,7 @@ function handlePinConfirm(pin) {
 
 function handlePinCancel() {
   bulkMode.value = false
+  bulkIds.value = []
   showPinModal.value = false
   pendingApproveItem.value = null
   pinModalError.value = ''
@@ -501,6 +526,7 @@ function submitDecline({ item, reason }) {
     {
       onSuccess: () => {
         advanceFrom(item)
+        refreshFromServer()
         toast.fire({ icon: 'info', title: `${item.reference_no} declined` })
       },
       onError: (errors) => {
