@@ -89,6 +89,9 @@ public function index(Request $request)
         'isAdmin'        => $isAdmin,
         'hasPin'         => ! empty($user->signature_pin),
         'signatureUri'   => $this->sigService->getSignatureDataUri($user),
+        'hasPendingConfirmation' => ! $isAdmin && ITJobRequest::where('user_id', $user->id)
+            ->where('status', 'Acted by MIS')
+            ->exists(),
     ]);
 }
 

@@ -187,7 +187,7 @@
       service-key="others"
       service-other-label="Request for Service"
       @close="showCsmModal = false"
-      @submitted="showCsmModal = false"
+      @submitted="showCsmModal = false; router.reload({ only: ['requests', 'hasPendingConfirmation'] })"
     />
   </AdminLayout>
 </template>
@@ -221,6 +221,7 @@ const props = defineProps({
   can:             { type: Object,  default: () => ({}) },
   hasPin:          { type: Boolean, default: false },
   signatureUri:    { type: String,  default: null },
+  hasPendingConfirmation: { type: Boolean, default: false },
 });
 const page = usePage();
 
@@ -228,11 +229,8 @@ const showCsmModal = ref(false)
 const requestToCsm = ref(null)
 function openCsmModal(req) { requestToCsm.value = req; showCsmModal.value = true }
 
-const hasPendingConfirmation = computed(() => {
-  const uid = page.props.auth?.user?.id
-  if (!uid) return false
-  return requestsList.value.some(r => r.status === 'Approved' && r.requestor_id === uid)
-})
+// Server-computed across all pages/filters; the current page alone can miss it.
+const hasPendingConfirmation = computed(() => props.hasPendingConfirmation)
 
 async function handleNewRequest() {
   if (hasPendingConfirmation.value) {

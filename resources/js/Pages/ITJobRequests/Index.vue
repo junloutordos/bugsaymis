@@ -36,6 +36,7 @@ const props = defineProps({
   isAdmin: { type: Boolean, default: false },
   hasPin: { type: Boolean, default: false },
   signatureUri: { type: String, default: null },
+  hasPendingConfirmation: { type: Boolean, default: false },
 })
 
 // Composable: modal/form/submit logic (pass current page's data)
@@ -130,10 +131,8 @@ const visibleRequests = computed(() => props.requests?.data ?? [])
 const currentPage = computed(() => props.requests?.current_page ?? 1)
 const totalPages = computed(() => props.requests?.last_page ?? 1)
 
-const hasPendingConfirmation = computed(() => {
-  if (!currentUser || userRole === 'Administrator') return false
-  return visibleRequests.value.some(req => req.status === 'Acted by MIS')
-})
+// Server-computed across all pages/filters; the current page alone can miss it.
+const hasPendingConfirmation = computed(() => props.hasPendingConfirmation)
 
 // ── CSM Survey modal ──────────────────────────────────────────────────────────
 const showCsmModal    = ref(false)
@@ -780,7 +779,7 @@ function handleSigCancel() {
         service-key="others"
         service-other-label="IT Job Request / Technical Assistance"
         @close="showCsmModal = false"
-        @submitted="showCsmModal = false"
+        @submitted="showCsmModal = false; router.reload({ only: ['requests', 'hasPendingConfirmation'] })"
       />
 
       <DigitalSignaturePin
