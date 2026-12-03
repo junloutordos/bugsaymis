@@ -1341,8 +1341,12 @@ class ApprovalInboxService
         $bypass = ! $this->personal;
         $out = [];
 
+        $statuses = ['pending_coordinator', 'reviewed', 'recommended'];
+        if ($access->isDsaChief($user)) {
+            array_push($statuses, 'accredited', 'closed'); // actingAction() keeps only those missing the signature
+        }
         $cycles = \App\Models\ALP\AlpProgramCycle::with(['program:id,name,code', 'schoolYear:id,name', 'adviser:id,name'])
-            ->whereIn('status', ['pending_coordinator', 'reviewed', 'recommended'])
+            ->whereIn('status', $statuses)
             ->orderBy('updated_at')->get()
             ->filter(fn ($c) => $access->actingAction($user, $c, $bypass) !== null)
             ->map(fn ($c) => $this->normaliseAlpCycle($c, $access->actingAction($user, $c, $bypass)))->values()->all();
@@ -1487,6 +1491,7 @@ class ApprovalInboxService
         $since = match ($action) {
             'review' => $c->submitted_at,
             'recommend' => $c->reviewed_at,
+            'late_recommend' => $c->accredited_at,
             default => $c->recommended_at,
         } ?? $c->updated_at;
         $program = $c->program?->name ?? 'ALP';
@@ -1503,14 +1508,17 @@ class ApprovalInboxService
             'status' => match ($action) {
                 'review' => 'Awaiting Coordinator review',
                 'recommend' => 'Awaiting DSA Chief recommendation',
+                'late_recommend' => 'Accredited, your recommendation signature is missing',
                 default => 'Awaiting Campus Director accreditation',
             },
             'approve_label' => match ($action) {
                 'review' => 'Sign & review',
                 'recommend' => 'Sign & recommend',
+                'late_recommend' => 'Sign recommendation',
                 default => 'Sign & accredit',
             },
             'summary' => trim("{$program} · {$sy} accreditation package"),
+            'can_decline' => $action !== 'late_recommend',
             'view_url' => route('alp.cycles.show', $c->id),
             'overdue' => $since !== null && $since->lt(now()->subDays(3)),
             'sections' => [[

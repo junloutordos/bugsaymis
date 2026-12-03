@@ -227,8 +227,9 @@ class AlpController extends Controller
                 'manage' => $this->access->canManage($request->user(), $cycle),
                 'coordinate' => $request->user()->isSuperAdmin() || $request->user()->hasAnyPermission(['alp.manage', 'alp.coordinate']) || (int) $cycle->coordinator_id === (int) $request->user()->id,
                 'certify' => $request->user()->isSuperAdmin() || $request->user()->hasPermission('alp.registrar-certify'),
-                'recommend' => $request->user()->isSuperAdmin() || $this->access->isDsaChief($request->user()),
-                'approve' => $request->user()->isSuperAdmin() || $this->access->isCampusDirector($request->user()),
+                'recommend' => $this->access->isDsaChief($request->user()),
+                'approve' => $this->access->isCampusDirector($request->user()),
+                'lateRecommend' => $this->access->actingAction($request->user(), $cycle) === 'late_recommend',
                 'activityApprove' => $request->user()->isSuperAdmin() || $request->user()->hasPermission('alp.approve'),
                 'reports' => $request->user()->isSuperAdmin() || $request->user()->hasAnyPermission(['alp.reports', 'alp.coordinate', 'alp.manage']),
             ],
@@ -647,7 +648,7 @@ class AlpController extends Controller
 
     public function transition(Request $request, AlpProgramCycle $cycle)
     {
-        $data = $request->validate(['action' => 'required|in:submit,review,recommend,approve,return,close', 'remarks' => 'nullable|string|max:3000', 'pin' => 'nullable|string']);
+        $data = $request->validate(['action' => 'required|in:submit,review,recommend,approve,return,close,late_recommend', 'remarks' => 'nullable|string|max:3000', 'pin' => 'nullable|string']);
         $action = $data['action'];
         if (in_array($action, ['submit', 'close'], true)) {
             $this->access->authorizeManage($request->user(), $cycle);
@@ -656,10 +657,13 @@ class AlpController extends Controller
             abort_unless($request->user()->isSuperAdmin() || $request->user()->hasAnyPermission(['alp.manage', 'alp.coordinate']) || (int) $cycle->coordinator_id === (int) $request->user()->id, 403);
         }
         if ($action === 'recommend') {
-            abort_unless($request->user()->isSuperAdmin() || $this->access->isDsaChief($request->user()), 403);
+            abort_unless($this->access->isDsaChief($request->user()), 403);
         }
         if ($action === 'approve') {
-            abort_unless($request->user()->isSuperAdmin() || $this->access->isCampusDirector($request->user()), 403);
+            abort_unless($this->access->isCampusDirector($request->user()), 403);
+        }
+        if ($action === 'late_recommend') {
+            abort_unless($this->access->actingAction($request->user(), $cycle) === 'late_recommend', 403);
         }
         if ($action === 'return') {
             abort_unless($request->user()->isSuperAdmin() || $request->user()->hasAnyPermission(['alp.coordinate', 'alp.approve']) || (int) $cycle->coordinator_id === (int) $request->user()->id, 403);

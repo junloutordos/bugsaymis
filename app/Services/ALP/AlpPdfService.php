@@ -454,7 +454,8 @@ class AlpPdfService
         $registrar = $this->campusRegistrar() ?? $registrarOfficer?->certifier;
 
         $dsaChief = $this->dsaChiefHolder();
-        $campusDirector = $this->campusDirector();
+        // The Director may sign from any of their OCD accounts; the name printed is the account that signed.
+        $campusDirector = $this->resolveStageSignatures($cycle)['campus_director']?->signer ?? $this->campusDirector();
 
         return [
             'adviser' => AlpNameFormatter::format($cycle->adviser?->name, $cycle->adviser),
@@ -514,7 +515,8 @@ class AlpPdfService
 
         $cycleSignatures = DigitalSignature::where('signable_type', AlpProgramCycle::class)
             ->where('signable_id', $cycle->id)
-            ->with('signer:id,electronic_signature')
+            ->with(['signer:id,name,position,electronic_signature', 'signer.roles'])
+            ->orderBy('id')
             ->get()
             ->keyBy(fn (DigitalSignature $sig) => $sig->metadata['stage'] ?? null);
 
@@ -532,11 +534,13 @@ class AlpPdfService
         $matching = fn (?DigitalSignature $sig, ?User $expectedSigner) => ($sig && $sig->signer && $expectedSigner
             && (int) $sig->signer_id === (int) $expectedSigner->id) ? $sig : null;
 
+        $director = $cycleSignatures->get('campus_director');
+
         return [
             'adviser' => $matching($cycleSignatures->get('adviser_submission'), $cycle->adviser),
             'coordinator' => $matching($cycleSignatures->get('alp_coordinator'), $cycle->coordinator),
             'dsa_chief' => $matching($cycleSignatures->get('acid_student_affairs'), $this->dsaChiefHolder()),
-            'campus_director' => $matching($cycleSignatures->get('campus_director'), $this->campusDirector()),
+            'campus_director' => $director?->signer?->hasRole('OCD') ? $director : null,
             'registrar' => $registrarSignature?->signer ? $registrarSignature : null,
         ];
     }
