@@ -101,32 +101,34 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
             ->where('path', 'announcements/.+')
             ->name('media');
 
-        // List all students linked to this parent
-        Route::get('/students', [StudentApiController::class, 'index'])->name('students.index');
+        // ── Parent accounts only ──────────────────────────────────────────────
+        // A parent reaches a child only through a link request the student confirms by email (LinkConfirmController).
+        // There is deliberately no direct "link" or "look up by barcode" route.
+        Route::middleware('parent.only')->group(function () {
+            // List all students linked to this parent
+            Route::get('/students', [StudentApiController::class, 'index'])->name('students.index');
 
-        // Look up a student by barcode (for parent to link their child)
-        Route::get('/students/{barcode}', [StudentApiController::class, 'findByBarcode'])->name('students.find');
+            // Unlink a student from this parent contact
+            Route::delete('/students/{barcode}/link', [StudentApiController::class, 'unlink'])->name('students.unlink');
 
-        // Link / unlink a student to this parent contact
-        Route::post('/students/{barcode}/link',   [StudentApiController::class, 'link'])->name('students.link');
-        Route::delete('/students/{barcode}/link', [StudentApiController::class, 'unlink'])->name('students.unlink');
+            // Secure child linking via student email confirmation
+            Route::get('/link-requests',        [LinkRequestController::class, 'index'])->name('link-requests.index');
+            Route::post('/link-requests',       [LinkRequestController::class, 'store'])->name('link-requests.store')
+                ->middleware('throttle:5,60,link-request');
+            Route::delete('/link-requests/{id}',[LinkRequestController::class, 'destroy'])->name('link-requests.destroy');
 
-        // Secure child linking via student email confirmation
-        Route::get('/link-requests',        [LinkRequestController::class, 'index'])->name('link-requests.index');
-        Route::post('/link-requests',       [LinkRequestController::class, 'store'])->name('link-requests.store');
-        Route::delete('/link-requests/{id}',[LinkRequestController::class, 'destroy'])->name('link-requests.destroy');
+            // Paginated attendance log for all linked students
+            Route::get('/attendance', [AttendanceApiController::class, 'index'])->name('attendance.index');
 
-        // Paginated attendance log for all linked students
-        Route::get('/attendance', [AttendanceApiController::class, 'index'])->name('attendance.index');
+            // Attendance summary for a specific student (today's IN/OUT)
+            Route::get('/attendance/{studentId}/today', [AttendanceApiController::class, 'today'])->name('attendance.today');
 
-        // Attendance summary for a specific student (today's IN/OUT)
-        Route::get('/attendance/{studentId}/today', [AttendanceApiController::class, 'today'])->name('attendance.today');
+            // Grades for a specific linked student (current school year)
+            Route::get('/students/{studentId}/grades', [GradeApiController::class, 'show'])->name('students.grades');
 
-        // Grades for a specific linked student (current school year)
-        Route::get('/students/{studentId}/grades', [GradeApiController::class, 'show'])->name('students.grades');
-
-        // Class schedule for a specific linked student (current school year)
-        Route::get('/students/{studentId}/schedule', [ScheduleApiController::class, 'show'])->name('students.schedule');
+            // Class schedule for a specific linked student (current school year)
+            Route::get('/students/{studentId}/schedule', [ScheduleApiController::class, 'show'])->name('students.schedule');
+        });
 
         // ── Student self-access (logged-in as student) ────────────────────────
         Route::prefix('student')->middleware('student.only')->name('student.')->group(function () {

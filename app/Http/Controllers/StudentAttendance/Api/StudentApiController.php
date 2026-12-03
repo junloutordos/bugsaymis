@@ -29,61 +29,6 @@ class StudentApiController extends Controller
     }
 
     /**
-     * GET /api/mobile/students/{barcode}
-     * Look up a student by their pisaysystemID barcode.
-     * Used by the parent app before linking a child.
-     */
-    public function findByBarcode(string $barcode): JsonResponse
-    {
-        $student = DB::table('students')
-            ->where('pisaysystemID', $barcode)
-            ->first();
-
-        if (! $student) {
-            return response()->json(['message' => 'Student not found.'], 404);
-        }
-
-        return response()->json([
-            'student' => $this->formatStudent($student),
-        ]);
-    }
-
-    /**
-     * POST /api/mobile/students/{barcode}/link
-     * Link the authenticated parent contact to a student.
-     */
-    public function link(Request $request, string $barcode): JsonResponse
-    {
-        $student = DB::table('students')->where('pisaysystemID', $barcode)->first();
-
-        if (! $student) {
-            return response()->json(['message' => 'Student not found.'], 404);
-        }
-
-        $validated = $request->validate([
-            'relationship' => ['nullable', 'string', 'max:50'],
-        ]);
-
-        $parentContact = $request->user();
-
-        // Upsert the pivot row
-        DB::table('student_parent_contact')->upsert(
-            [
-                'student_id'        => $student->id,
-                'parent_contact_id' => $parentContact->id,
-                'relationship'      => $validated['relationship'] ?? 'guardian',
-            ],
-            ['student_id', 'parent_contact_id'],
-            ['relationship'],
-        );
-
-        return response()->json([
-            'message' => 'Student linked successfully.',
-            'student' => $this->formatStudent($student),
-        ]);
-    }
-
-    /**
      * DELETE /api/mobile/students/{barcode}/link
      * Unlink a student from the parent contact.
      */
