@@ -51,7 +51,7 @@ class AlpController extends Controller
     public function noticeFile(AlpNotice $notice, AlpNoticeFile $file)
     {
         $student = $this->student();
-        abort_unless($this->notices->visibleToStudent($notice, $student) && (int) $file->alp_notice_id === (int) $notice->id, 404);
+        abort_unless($this->notices->visibleToStudent($notice, $student) && (int) $file->alp_notice_id === (int) $notice->id && ! $file->removed_at, 404);
         $this->notices->markRead($notice, $student);
 
         return $this->files->stream($file->file_id);

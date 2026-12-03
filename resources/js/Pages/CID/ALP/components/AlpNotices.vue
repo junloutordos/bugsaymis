@@ -1,9 +1,9 @@
 <script setup>
 // "Notices" tab of an ALP club: the coordinator posts memos, class suspensions and advisories that members read in
-// the Student Portal. Published notices are corrected or archived, never deleted.
+// the Student Portal. Published notices are corrected, archived or deleted (a deleted one keeps its record).
 import { ref, computed, onMounted } from 'vue'
 import axios from 'axios'
-import { PlusIcon, PencilSquareIcon, ArchiveBoxIcon, MegaphoneIcon } from '@heroicons/vue/24/outline'
+import { PlusIcon, PencilSquareIcon, ArchiveBoxIcon, TrashIcon, MegaphoneIcon } from '@heroicons/vue/24/outline'
 import AppButton from '@/Components/AppButton.vue'
 import AppIconButton from '@/Components/AppIconButton.vue'
 import EmptyState from '@/Components/EmptyState.vue'
@@ -63,6 +63,20 @@ async function archive(n) {
     showError(e, { fallback: 'Could not archive the notice.' })
   }
 }
+async function destroy(n) {
+  const reason = await promptReason({
+    title: 'Delete this notice?', text: 'It is removed for everyone, including members. The record is kept for the audit.',
+    label: 'Reason', placeholder: 'e.g. Posted by mistake', confirmText: 'Delete', minLength: 3, destructive: true,
+  })
+  if (!reason) return
+  try {
+    await axios.delete(`/cid/alp/notices/${n.id}`, { data: { reason } })
+    notifySuccess('Notice deleted')
+    await load()
+  } catch (e) {
+    showError(e, { fallback: 'Could not delete the notice.' })
+  }
+}
 </script>
 
 <template>
@@ -87,9 +101,12 @@ async function archive(n) {
     </div>
     <div v-else-if="shown.length" class="space-y-3">
       <AlpNoticeCard v-for="n in shown" :key="n.id" :notice="n" :show-clubs="true">
-        <template v-if="canPost && n.status !== 'archived'" #actions>
-          <AppIconButton label="Edit notice" @click="openEdit(n)"><PencilSquareIcon class="h-4 w-4" /></AppIconButton>
-          <AppIconButton label="Archive notice" variant="danger" @click="archive(n)"><ArchiveBoxIcon class="h-4 w-4" /></AppIconButton>
+        <template v-if="canPost" #actions>
+          <template v-if="n.status !== 'archived'">
+            <AppIconButton label="Edit notice" @click="openEdit(n)"><PencilSquareIcon class="h-4 w-4" /></AppIconButton>
+            <AppIconButton label="Archive notice" @click="archive(n)"><ArchiveBoxIcon class="h-4 w-4" /></AppIconButton>
+          </template>
+          <AppIconButton label="Delete notice" variant="danger" @click="destroy(n)"><TrashIcon class="h-4 w-4" /></AppIconButton>
         </template>
       </AlpNoticeCard>
     </div>

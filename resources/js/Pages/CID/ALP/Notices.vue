@@ -15,7 +15,7 @@ import AlpNoticeCard from '@/Components/ALP/AlpNoticeCard.vue'
 import AlpNoticeComposer from '@/Components/ALP/AlpNoticeComposer.vue'
 import { notifySuccess, promptReason } from '@/Composables/useConfirm'
 import { useErrorHandler } from '@/Composables/useErrorHandler'
-import { DocumentArrowDownIcon, MagnifyingGlassIcon, MegaphoneIcon, PlusIcon, PencilSquareIcon, ArchiveBoxIcon } from '@heroicons/vue/24/outline'
+import { DocumentArrowDownIcon, MagnifyingGlassIcon, MegaphoneIcon, PlusIcon, PencilSquareIcon, ArchiveBoxIcon, TrashIcon } from '@heroicons/vue/24/outline'
 import { CATEGORIES } from '@/Utils/alpNotice'
 
 const props = defineProps({
@@ -35,7 +35,7 @@ const composer = ref({ show: false, editing: null })
 const openNew = () => { composer.value = { show: true, editing: null } }
 const openEdit = (n) => { composer.value = { show: true, editing: n } }
 const reload = () => router.reload({ only: ['rows'], preserveScroll: true })
-const canEdit = (n) => props.canPost && n.status !== 'archived' && (props.canPostToAll || n.clubs.every((c) => props.postableClubs.some((p) => p.id === c.id)))
+const canManage = (n) => props.canPost && (props.canPostToAll || n.clubs.every((c) => props.postableClubs.some((p) => p.id === c.id)))
 
 async function archive(n) {
   const reason = await promptReason({
@@ -49,6 +49,21 @@ async function archive(n) {
     reload()
   } catch (e) {
     showError(e, { fallback: 'Could not archive the notice.' })
+  }
+}
+
+async function destroy(n) {
+  const reason = await promptReason({
+    title: 'Delete this notice?', text: 'It is removed for everyone, including members. The record is kept for the audit.',
+    label: 'Reason', placeholder: 'e.g. Posted by mistake', confirmText: 'Delete', minLength: 3, destructive: true,
+  })
+  if (!reason) return
+  try {
+    await axios.delete(`/cid/alp/notices/${n.id}`, { data: { reason } })
+    notifySuccess('Notice deleted')
+    reload()
+  } catch (e) {
+    showError(e, { fallback: 'Could not delete the notice.' })
   }
 }
 
@@ -134,9 +149,12 @@ const FIELD = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 te
 
       <div v-if="shown.length" class="space-y-3">
         <AlpNoticeCard v-for="n in shown" :key="n.id" :notice="n" :show-clubs="true">
-          <template v-if="canEdit(n)" #actions>
-            <AppIconButton label="Edit notice" @click="openEdit(n)"><PencilSquareIcon class="h-4 w-4" /></AppIconButton>
-            <AppIconButton label="Archive notice" variant="danger" @click="archive(n)"><ArchiveBoxIcon class="h-4 w-4" /></AppIconButton>
+          <template v-if="canManage(n)" #actions>
+            <template v-if="n.status !== 'archived'">
+              <AppIconButton label="Edit notice" @click="openEdit(n)"><PencilSquareIcon class="h-4 w-4" /></AppIconButton>
+              <AppIconButton label="Archive notice" @click="archive(n)"><ArchiveBoxIcon class="h-4 w-4" /></AppIconButton>
+            </template>
+            <AppIconButton label="Delete notice" variant="danger" @click="destroy(n)"><TrashIcon class="h-4 w-4" /></AppIconButton>
           </template>
         </AlpNoticeCard>
         <nav v-if="totalPages > 1" class="flex items-center justify-between pt-2 text-sm text-slate-600" aria-label="Pagination">

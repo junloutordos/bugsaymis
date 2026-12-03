@@ -13,7 +13,7 @@ use App\Services\ALP\AlpPdfService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-/** DSA-25 (Constitution): no forced page break; long sections may split; signatures stay together with the end of Article VI. */
+/** DSA-25 (Constitution): no forced page break; long sections may split; Article VI flows; the signature block stays together. */
 class AlpConstitutionPaginationTest extends TestCase
 {
     use RefreshDatabase;
@@ -35,7 +35,7 @@ class AlpConstitutionPaginationTest extends TestCase
         return [$cycle->fresh(), $document->fresh()];
     }
 
-    public function test_article_iv_no_longer_forces_a_new_page_and_signatures_are_kept_together(): void
+    public function test_no_forced_page_break_and_article_vi_flows_while_signatures_stay_together(): void
     {
         [, $document] = $this->constitution(1);
 
@@ -43,11 +43,11 @@ class AlpConstitutionPaginationTest extends TestCase
 
         $this->assertStringNotContainsString('<div class="page-break"></div>', $html);
         $this->assertStringContainsString('class="constitution"', $html);
-        // Article VI opens the keep-together block, and the signatures sit inside it.
+        // Article VI flows with the articles above it; only the signature block is kept together.
         $keep = strpos($html, 'class="sig-keep');
         $this->assertNotFalse($keep);
-        $this->assertLessThan(strpos($html, 'Article VI.'), $keep);
-        $this->assertGreaterThan(strpos($html, 'Article VI.'), strpos($html, 'Prepared by:'));
+        $this->assertGreaterThan(strpos($html, 'Procedure of amendments'), $keep);
+        $this->assertGreaterThan($keep, strpos($html, 'Prepared by:'));
     }
 
     public function test_short_and_long_constitutions_render_and_long_ones_span_pages(): void
