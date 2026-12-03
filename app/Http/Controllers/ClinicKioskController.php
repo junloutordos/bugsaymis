@@ -38,7 +38,7 @@ class ClinicKioskController extends Controller
     public function store(Request $request)
     {
         $rules = [
-            'pisay' => 'nullable|string|max:255',
+            'pisay' => 'required|string|max:255',
             'consultation_type' => 'required|in:walk-in,scheduled',
             'concern' => 'required|string|max:2000',
         ];
@@ -48,7 +48,7 @@ class ClinicKioskController extends Controller
             $rules['physician_schedule_id'] = 'nullable|integer|exists:physician_schedule,id';
         }
 
-        $data = $request->validate($rules);
+        $data = $request->validate($rules, ['pisay.required' => 'Please enter your PISAY ID.']);
 
         // Transactional create and availability check
         DB::beginTransaction();
@@ -93,6 +93,12 @@ class ClinicKioskController extends Controller
                     DB::rollBack();
                     throw ValidationException::withMessages(['pisay' => ['PISAY ID not found']]);
                 }
+            }
+
+            // Stops accidental double submissions and repeated filing under one ID.
+            if (Consultation::where('requestor_type', 'student')->where('requestor_id', $studentId)
+                ->where('created_at', '>', now()->subMinutes(5))->exists()) {
+                throw ValidationException::withMessages(['pisay' => ['A visit was already logged for this ID. Please wait 5 minutes.']]);
             }
 
             // Create a Consultation record for both walk-in and scheduled

@@ -78,6 +78,12 @@ class GuidanceKioskController extends Controller
                 }
             }
 
+            // Stops accidental double submissions and repeated filing under one ID.
+            if (DB::table('guidance_consultations')->where('consultation_type', 'student')->where('requestor_id', $studentId)
+                ->where('created_at', '>', Carbon::now()->subMinutes(5)->toDateTimeString())->exists()) {
+                throw ValidationException::withMessages(['pisay' => ['A request was already sent for this ID. Please wait 5 minutes.']]);
+            }
+
             $now = Carbon::now()->toDateTimeString();
 
             $assembledConcern = is_array($data['concerns']) ? implode(', ', $data['concerns']) : (string) ($data['concerns'] ?? '');

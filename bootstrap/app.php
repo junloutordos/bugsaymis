@@ -22,6 +22,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // Only the scheme is taken from the proxy chain (Cloudflare → ALB). X-Forwarded-For and -Host are
         // client-forgeable: nginx's real_ip already puts the true client IP in REMOTE_ADDR, and Host is preserved.
+        $middleware->prepend(\App\Http\Middleware\TrustKnownHosts::class);
+
         $middleware->trustProxies(at: '*', headers: \Illuminate\Http\Request::HEADER_X_FORWARDED_PROTO);
 
         // FacePro2 and other direct-ADMS biometric terminals POST here with
