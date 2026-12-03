@@ -21,6 +21,7 @@ const props = defineProps({
     officerForms:  { type: Array, default: () => [] },
     notices:       { type: Array, default: () => [] },
     unreadNotices: { type: Number, default: 0 },
+    certificates:  { type: Array, default: () => [] },
 })
 
 // ── Notices ──────────────────────────────────────────────────────────────────
@@ -169,6 +170,15 @@ async function confirm() {
                     </template>
                 </div>
             </AppCard>
+
+            <section v-if="certificates.length" class="space-y-3">
+                <h2 class="font-heading text-base font-semibold text-indigo-900">My certificates</h2>
+                <a v-for="c in certificates" :key="c.id" :href="route('student-portal.alp.certificate', c.id)" target="_blank" rel="noopener"
+                    class="block rounded-xl border border-slate-200 bg-white p-4 hover:border-indigo-300">
+                    <p class="text-sm font-semibold text-slate-800">Certificate of Completion · {{ c.club }}</p>
+                    <p class="text-xs text-slate-500">S.Y. {{ c.school_year }} · {{ c.certificate_no }}</p>
+                </a>
+            </section>
 
             <!-- Forms the student signs as the ALP President / Treasurer -->
             <section v-if="officerForms.length" class="space-y-3">

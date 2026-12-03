@@ -1370,7 +1370,44 @@ class ApprovalInboxService
             $out['alp_reports'] = ['ALP Reports', $reports];
         }
 
+        // Certificates are approved as one batch per club.
+        $certificates = app(\App\Services\ALP\AlpCertificateService::class);
+        $batches = \App\Models\ALP\AlpProgramCycle::with(['program:id,name,code', 'adviser:id,name', 'coordinator:id,name'])
+            ->whereIn('id', \App\Models\ALP\AlpCertificate::whereIn('status', ['pending_coordinator', 'pending_cid'])->select('alp_program_cycle_id'))
+            ->get()->filter(fn ($c) => $certificates->canSign($c, $user))
+            ->map(fn ($c) => $this->normaliseAlpCertificates($c, $certificates->stage($c)))->values()->all();
+        if ($batches !== []) {
+            $out['alp_certificates'] = ['ALP Certificates', $batches];
+        }
+
         return $out;
+    }
+
+    private function normaliseAlpCertificates(\App\Models\ALP\AlpProgramCycle $c, string $stage): array
+    {
+        $rows = \App\Models\ALP\AlpCertificate::where('alp_program_cycle_id', $c->id)->where('status', 'pending_'.$stage)->orderBy('certificate_no')->get();
+        $program = $c->program?->name ?? 'ALP';
+        $filed = $rows->min('submitted_at');
+
+        return [
+            'id' => $c->id,
+            'type' => 'alp_certificates',
+            'details' => InboxDetails::rows(['Program' => $program, 'Certificates' => (string) $rows->count()]),
+            'scheduled_at' => null,
+            'reference_no' => 'ALP · '.($c->program?->code ?? $program),
+            'requester_name' => $c->adviser?->name ?? '—',
+            'filed_at' => $filed?->toISOString(),
+            'stage_key' => $stage,
+            'status' => 'Awaiting '.($stage === 'cid' ? 'CID Chief' : 'ALP Coordinator').' approval',
+            'approve_label' => 'Approve & sign',
+            'summary' => "{$rows->count()} completion certificate(s) · {$program}",
+            'view_url' => route('alp.certificates.preview', $c->id),
+            'overdue' => $filed !== null && $filed->lt(now()->subDays(3)),
+            'sections' => [[
+                'title' => 'Completion certificates',
+                'fields' => $rows->map(fn ($r) => ['label' => $r->certificate_no, 'value' => trim($r->data['student_name'].' · '.$r->data['grade_section'], ' ·')])->all(),
+            ]],
+        ];
     }
 
     private function normaliseAlpReport(\App\Models\ALP\AlpReport $r, array $stage): array

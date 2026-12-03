@@ -44,7 +44,18 @@ class AlpController extends Controller
             'officerForms' => $this->officerForms->formsFor($student),
             'notices' => $notices->map(fn (AlpNotice $n) => $this->notices->present($n, 'student-portal.alp.notices.file') + ['unread' => in_array($n->id, $unread, true)])->values()->all(),
             'unreadNotices' => count($unread),
+            'certificates' => \App\Models\ALP\AlpCertificate::where('status', 'approved')
+                ->whereHas('membership', fn ($q) => $q->where('student_id', $student->id))->latest('id')->get()
+                ->map(fn ($c) => ['id' => $c->id, 'certificate_no' => $c->certificate_no, 'club' => $c->data['club'], 'school_year' => $c->data['school_year']])->all(),
         ]);
+    }
+
+    /** The student's own approved ALP completion certificate. */
+    public function certificate(\App\Models\ALP\AlpCertificate $certificate, \App\Services\ALP\AlpCertificateService $certificates)
+    {
+        abort_unless($certificate->status === 'approved' && (int) $certificate->membership?->student_id === (int) $this->student()->id, 404);
+
+        return response($certificates->pdf($certificate), 200, ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'inline; filename="'.$certificate->certificate_no.'.pdf"']);
     }
 
     /** A memo attached to a notice of the student's own club; opening it marks the notice read. */

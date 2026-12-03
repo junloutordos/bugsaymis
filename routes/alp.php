@@ -1,10 +1,16 @@
 <?php
 
+use App\Http\Controllers\ALP\AlpCertificateController;
 use App\Http\Controllers\ALP\AlpAttendanceController;
 use App\Http\Controllers\ALP\AlpController;
 use App\Http\Controllers\ALP\AlpNoticeController;
 use App\Http\Controllers\ALP\AlpPdfController;
 use Illuminate\Support\Facades\Route;
+
+// Signing, and a signer's preview of the certificates. Both outside the ALP permission group because the CID Chief may hold no ALP
+// permission; the controller admits only the club's signers and managers.
+Route::middleware('auth')->post('/cid/alp/cycles/{cycle}/certificates/sign', [AlpCertificateController::class, 'sign'])->name('alp.certificates.sign');
+Route::middleware('auth')->get('/cid/alp/cycles/{cycle}/certificates/preview.pdf', [AlpCertificateController::class, 'preview'])->name('alp.certificates.preview');
 
 Route::middleware(['auth', 'permission:alp.view|alp.manage|alp.advise|alp.coordinate|alp.registrar-certify|alp.approve|alp.reports|alp.audit'])
     ->prefix('cid/alp')

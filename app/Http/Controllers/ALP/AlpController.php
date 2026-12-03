@@ -210,6 +210,7 @@ class AlpController extends Controller
             'financialSummary' => $balances,
             'attendanceSummary' => $attendanceSummary,
             'reportSigning' => $reportSigning,
+            'certificates' => app(\App\Services\ALP\AlpCertificateService::class)->overview($cycle, $request->user()),
             'reportPeriods' => collect(['accomplishment', 'attendance_summary', 'attendance_infractions', 'financial', 'coordinator', 'adviser_evaluation'])
                 ->mapWithKeys(fn ($type) => [$type => $periods->options($cycle->schoolYear, $type)]),
             'riskChecklistItems' => AlpComplianceService::RISK_CHECKLIST_ITEMS,

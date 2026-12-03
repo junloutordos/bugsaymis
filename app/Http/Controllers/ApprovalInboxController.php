@@ -65,6 +65,7 @@ class ApprovalInboxController extends Controller
         'alp_cycles',
         'alp_activities',
         'alp_reports',
+        'alp_certificates',
     ];
 
     /**
@@ -721,6 +722,14 @@ class ApprovalInboxController extends Controller
 
                 return [\App\Models\ALP\AlpActivity::class, $record];
 
+            case 'alp_certificates':
+                $record = \App\Models\ALP\AlpProgramCycle::find($id);
+                if (! $record) {
+                    abort(404);
+                }
+
+                return [\App\Models\ALP\AlpProgramCycle::class, $record];
+
             case 'alp_reports':
                 $record = \App\Models\ALP\AlpReport::find($id);
                 if (! $record) {
@@ -971,6 +980,13 @@ class ApprovalInboxController extends Controller
                 }
                 abort(403, 'This ALP package is not waiting for you.');
 
+            case 'alp_certificates':
+                $certificates = app(\App\Services\ALP\AlpCertificateService::class);
+                if (! in_array($certificates->stage($record), ['coordinator', 'cid'], true) || $certificates->canSign($record, $user)) {
+                    break;
+                }
+                abort(403, 'These certificates are not waiting for your signature.');
+
             case 'alp_reports':
                 if ($record->status !== 'submitted' || app(\App\Services\ALP\AlpReportSigningService::class)->canSign($record, $user)) {
                     break;
@@ -1051,6 +1067,8 @@ class ApprovalInboxController extends Controller
             'alp_cycles' => ['pending_coordinator', 'reviewed', 'recommended'],
             'alp_activities' => ['submitted'],
             'alp_reports' => ['submitted'],
+            // The batch is the club's closed cycle; which certificates are pending is checked by the service.
+            'alp_certificates' => ['closed'],
         ];
 
         $allowed = $pendingStatuses[$type] ?? [];
@@ -1257,6 +1275,11 @@ class ApprovalInboxController extends Controller
 
                 return back()->with('success', 'ALP activity approved and signed.');
 
+            case 'alp_certificates':
+                $count = app(\App\Services\ALP\AlpCertificateService::class)->sign($record, $user, $request->input('pin'));
+
+                return back()->with('success', "{$count} certificate(s) approved and signed.");
+
             case 'alp_reports':
                 app(\App\Services\ALP\AlpReportSigningService::class)->sign($record, $user, $request->input('pin'));
 
@@ -1449,6 +1472,11 @@ class ApprovalInboxController extends Controller
                 app(\App\Http\Controllers\ALP\AlpController::class)->activityAction($request, $record->cycle, $record);
 
                 return back()->with('success', 'ALP activity returned to the adviser.');
+
+            case 'alp_certificates':
+                app(\App\Services\ALP\AlpCertificateService::class)->returnBatch($record, $user, (string) $request->input('reason'));
+
+                return back()->with('success', 'Certificates returned to the adviser.');
 
             case 'alp_reports':
                 app(\App\Services\ALP\AlpReportSigningService::class)->returnReport($record, $user, (string) $request->input('reason'));

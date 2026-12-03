@@ -20,6 +20,7 @@ import AlpRichField from './Partials/AlpRichField.vue'
 import { plainLength } from '@/Utils/alpRichText'
 import AlpAttendanceGrid from './components/AlpAttendanceGrid.vue'
 import AlpNotices from './components/AlpNotices.vue'
+import AlpCertificates from './components/AlpCertificates.vue'
 import { ArrowTopRightOnSquareIcon, CheckCircleIcon, DocumentArrowDownIcon, ExclamationTriangleIcon, MagnifyingGlassIcon, PlusIcon, TrashIcon } from '@heroicons/vue/24/outline'
 import { useErrorHandler } from '@/Composables/useErrorHandler'
 import SearchInput from '@/Components/SearchInput.vue'
@@ -35,6 +36,7 @@ const props = defineProps({
   officerSignatureStatus: { type: Object, default: () => ({ forms: [], summary: { signed: 0, total: 0 } }) },
   financialSummary: Object, attendanceSummary: Array, abilities: Object,
   reportSigning: { type: Object, default: () => ({}) }, reportPeriods: { type: Object, default: () => ({}) },
+  certificates: { type: Object, required: true },
   hasPin: Boolean, signatureUri: { type: String, default: null }, integrationLinks: Array, riskChecklistItems: Array,
   letterSectionLimit: { type: Number, default: 400 }, letterSectionFields: { type: Object, default: () => ({}) }, richFields: { type: Object, default: () => ({}) }, fieldOrder: { type: Object, default: () => ({}) }, fieldMeta: { type: Object, default: () => ({}) }, radioFields: { type: Object, default: () => ({}) },
 })
@@ -48,6 +50,7 @@ const tabs = [
   { key: 'notices', label: 'Notices' },
   { key: 'finance', label: 'Finance' },
   { key: 'reports', label: 'Reports' },
+  { key: 'certificates', label: 'Certificates' },
   { key: 'audit', label: 'Audit Trail' },
 ]
 const activeTab = ref('overview')
@@ -307,6 +310,7 @@ const onReportTypeChange = () => {
 const addAssessmentRow = () => reportForm.data.assessment.push(emptyAssessmentRow())
 const removeAssessmentRow = (index) => reportForm.data.assessment.splice(index, 1)
 const saveReport = (status) => { reportForm.status = status; reportForm.post(route('alp.reports.store', props.cycle.id), { preserveScroll: true }) }
+const approvedCertificateIds = computed(() => new Set(props.certificates.rows.filter(row => row.status === 'approved').map(row => row.membership_id)))
 const activeMembers = computed(() => props.cycle.memberships.filter(item => item.status === 'active'))
 const workflowActions = computed(() => {
   const status = props.cycle.status
@@ -470,14 +474,14 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
                 </div>
               </td>
               <td :class="TD"><span :class="member.accountability ? 'text-danger-600' : 'text-success-600'">{{ member.accountability || 'Clear' }}</span></td>
-              <td :class="TD"><div class="flex flex-wrap gap-1.5"><AppButton v-if="abilities.manage" size="sm" variant="ghost" @click="setAccountability(member)">Accountability</AppButton><AppButton as="a" :href="route('alp.members.consent-form.pdf', [cycle.id, member.id])" target="_blank" size="sm" variant="secondary">Consent Form</AppButton><AppButton v-if="member.completed_at" as="a" :href="route('alp.members.certificate', [cycle.id, member.id])" target="_blank" size="sm" variant="secondary">Certificate</AppButton><AppIconButton intent="remove" v-if="abilities.manage && ['draft', 'returned'].includes(cycle.status)" label="Remove member" @click="removeMember(member)" /></div></td>
+              <td :class="TD"><div class="flex flex-wrap gap-1.5"><AppButton v-if="abilities.manage" size="sm" variant="ghost" @click="setAccountability(member)">Accountability</AppButton><AppButton as="a" :href="route('alp.members.consent-form.pdf', [cycle.id, member.id])" target="_blank" size="sm" variant="secondary">Consent Form</AppButton><AppButton v-if="approvedCertificateIds.has(member.id)" as="a" :href="route('alp.members.certificate', [cycle.id, member.id])" target="_blank" size="sm" variant="secondary">Certificate</AppButton><AppIconButton intent="remove" v-if="abilities.manage && ['draft', 'returned'].includes(cycle.status)" label="Remove member" @click="removeMember(member)" /></div></td>
             </tr>
             <template #mobileCard>
               <div v-for="member in cycle.memberships" :key="member.id" class="space-y-2 p-4">
                 <div class="flex items-start justify-between gap-2"><div><p class="text-sm font-semibold text-slate-800">{{ member.student?.full_name }}</p><p class="text-xs text-slate-500">Grade {{ member.enrollment?.grade_level }} {{ member.enrollment?.section?.sectionname }}</p></div><AppBadge :color="statusColor(member.consent_status)">{{ label(member.consent_status) }}</AppBadge></div>
                 <p v-if="member.status === 'active'" class="text-xs"><AppBadge :color="member.class_list_signed ? 'green' : 'amber'">Class list: {{ member.class_list_signed ? 'Signed' : 'Not yet' }}</AppBadge></p>
                 <p class="text-xs" :class="member.accountability ? 'text-danger-600' : 'text-success-600'">Accountability: {{ member.accountability || 'Clear' }}</p>
-                <div class="flex flex-wrap gap-1.5 pt-1"><AppButton v-if="abilities.manage" size="sm" variant="ghost" @click="setAccountability(member)">Accountability</AppButton><AppButton as="a" :href="route('alp.members.consent-form.pdf', [cycle.id, member.id])" target="_blank" size="sm" variant="secondary">Consent Form</AppButton><AppButton v-if="member.completed_at" as="a" :href="route('alp.members.certificate', [cycle.id, member.id])" target="_blank" size="sm" variant="secondary">Certificate</AppButton><AppButton v-if="abilities.manage && ['draft', 'returned'].includes(cycle.status)" size="sm" variant="danger" @click="removeMember(member)">Remove</AppButton></div>
+                <div class="flex flex-wrap gap-1.5 pt-1"><AppButton v-if="abilities.manage" size="sm" variant="ghost" @click="setAccountability(member)">Accountability</AppButton><AppButton as="a" :href="route('alp.members.consent-form.pdf', [cycle.id, member.id])" target="_blank" size="sm" variant="secondary">Consent Form</AppButton><AppButton v-if="approvedCertificateIds.has(member.id)" as="a" :href="route('alp.members.certificate', [cycle.id, member.id])" target="_blank" size="sm" variant="secondary">Certificate</AppButton><AppButton v-if="abilities.manage && ['draft', 'returned'].includes(cycle.status)" size="sm" variant="danger" @click="removeMember(member)">Remove</AppButton></div>
               </div>
             </template>
             <template #empty><EmptyState title="No members assigned" /></template>
@@ -614,6 +618,10 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
           </AppTable>
         </AppCard>
         </div>
+      </template>
+
+      <template v-else-if="activeTab === 'certificates'">
+        <AlpCertificates :cycle-id="cycle.id" :certificates="certificates" @sign="signPost('Sign certificates', route('alp.certificates.sign', cycle.id))" />
       </template>
 
       <template v-else-if="activeTab === 'notices'">
