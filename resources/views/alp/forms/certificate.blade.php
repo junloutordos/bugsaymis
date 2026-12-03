@@ -11,7 +11,7 @@
     .sig-space img { max-height: 11mm; max-width: 55mm; }
 </style>
 <div class="page">
-    <img class="logo" src="{{ public_path('images/alp-logo.png') }}" alt="ALP">
+    <img class="logo" src="{{ public_path('images/alp-mark.png') }}" alt="ALP">
     <h1>CERTIFICATE OF COMPLETION</h1>
     <p>This certificate is proudly presented to</p>
     <div class="name">{{ $data['student_name'] }}</div>

@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\ALP\AlpAnecdotalController;
 use App\Http\Controllers\ALP\AlpCertificateController;
+use App\Http\Controllers\ALP\AlpDownloadableController;
+use App\Http\Controllers\ALP\AlpReportRegisterController;
 use App\Http\Controllers\ALP\AlpAttendanceController;
 use App\Http\Controllers\ALP\AlpController;
 use App\Http\Controllers\ALP\AlpNoticeController;
@@ -20,6 +22,11 @@ Route::middleware(['auth', 'permission:alp.view|alp.manage|alp.advise|alp.coordi
     ->group(function () {
         Route::get('/', [AlpController::class, 'index'])->name('index');
         Route::get('/calendar', [AlpController::class, 'calendar'])->name('calendar.index');
+        Route::get('/reports/{type}', AlpReportRegisterController::class)->name('reports.index');
+        Route::get('/downloadables', [AlpDownloadableController::class, 'index'])->name('downloadables.index');
+        Route::post('/downloadables', [AlpDownloadableController::class, 'store'])->name('downloadables.store');
+        Route::get('/downloadables/{downloadable}', [AlpDownloadableController::class, 'download'])->whereNumber('downloadable')->name('downloadables.download');
+        Route::delete('/downloadables/{downloadable}', [AlpDownloadableController::class, 'destroy'])->whereNumber('downloadable')->name('downloadables.destroy');
         Route::get('/calendar-summary.pdf', [AlpPdfController::class, 'calendarSummary'])->name('calendar.summary.pdf');
         Route::get('/members', [AlpController::class, 'membersIndex'])->name('members.index');
         Route::get('/unassigned', [AlpController::class, 'unassignedIndex'])->name('unassigned.index');
