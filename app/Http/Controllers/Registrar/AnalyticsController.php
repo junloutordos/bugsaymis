@@ -131,6 +131,7 @@ class AnalyticsController extends Controller
             ->join('students as s', 's.id', '=', 'se.student_id')
             ->where('se.school_year_id', $schoolYearId)
             ->where('se.status', 'enrolled')
+            ->whereNotNull('se.section_id')
             ->selectRaw("COALESCE(NULLIF(TRIM(s.sex), ''), 'Unspecified') as sex, COUNT(*) as count")
             ->groupBy('sex')
             ->pluck('count', 'sex');
@@ -144,6 +145,7 @@ class AnalyticsController extends Controller
             ->join('students as s', 's.id', '=', 'se.student_id')
             ->where('se.school_year_id', $schoolYearId)
             ->where('se.status', 'enrolled')
+            ->whereNotNull('se.section_id')
             ->whereNotNull('s.birthday')
             ->where('s.birthday', '<>', '0000-00-00')
             ->select('se.grade_level', 's.birthday')
@@ -159,6 +161,7 @@ class AnalyticsController extends Controller
         // ── Demographics: enrollment type breakdown ─────────────────────────────
         $enrollmentTypeDist = StudentEnrollment::where('school_year_id', $schoolYearId)
             ->where('status', 'enrolled')
+            ->whereNotNull('section_id')
             ->selectRaw('enrollment_type, COUNT(*) as count')
             ->groupBy('enrollment_type')
             ->pluck('count', 'enrollment_type');

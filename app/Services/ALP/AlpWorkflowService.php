@@ -34,6 +34,10 @@ class AlpWorkflowService
             'close' => ['from' => ['accredited'], 'to' => 'closed', 'step' => 'year_end_close', 'sequence' => 10, 'snapshot' => 'certified'],
         ];
 
+        if ($action === 'late_recommend') {
+            return $this->signLateRecommendation($cycle, $actor, $pin);
+        }
+
         $transition = $map[$action] ?? null;
         if (! $transition || ! in_array($cycle->status, $transition['from'], true)) {
             throw ValidationException::withMessages(['action' => 'This action is not valid for the current ALP status.']);
@@ -119,6 +123,28 @@ class AlpWorkflowService
         if (in_array($action, ['approve', 'return'], true) && $cycle->adviser?->id !== $actor->id) {
             \App\Services\Approvals\ApprovalDecisionNotifier::send($cycle->adviser, 'ALP Accreditation Package', $cycle->program?->code ?? (string) $cycle->id, $action === 'approve' ? 'approved' : 'returned', remarks: $remarks, url: route('alp.cycles.show', $cycle));
         }
+
+        return $cycle->refresh();
+    }
+
+    /** The ACIDSA's own signature added to an ALP accredited without it. Nothing else about the cycle changes. */
+    private function signLateRecommendation(AlpProgramCycle $cycle, User $actor, ?string $pin): AlpProgramCycle
+    {
+        $this->verifyPinWhenConfigured($actor, $pin);
+
+        DB::transaction(function () use ($cycle, $actor) {
+            $locked = AlpProgramCycle::lockForUpdate()->findOrFail($cycle->id);
+            abort_unless($this->access->needsLateRecommendation($locked), 409, 'This recommendation is already signed.');
+            $this->signatures->sign(
+                $actor,
+                AlpProgramCycle::class,
+                $cycle->id,
+                "ALP {$cycle->program?->name} - recommended (signed after accreditation)",
+                json_encode([$cycle->id, $cycle->school_year_id, 'recommended', now()->toISOString()]),
+                ['stage' => 'acid_student_affairs', 'action' => 'late_recommend']
+            );
+            $this->log($cycle, $actor, 'cycle_late_recommend', $cycle);
+        });
 
         return $cycle->refresh();
     }

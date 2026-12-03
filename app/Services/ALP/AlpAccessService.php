@@ -2,6 +2,7 @@
 
 namespace App\Services\ALP;
 
+use App\Models\DigitalSignature;
 use App\Models\ALP\AlpProgramCycle;
 use App\Models\FacultyLoading\Designation;
 use App\Models\FacultyLoading\LoadAssignment;
@@ -43,11 +44,34 @@ class AlpAccessService
     private const DSA_CHIEF_DESIGNATION_CODES = ['ACIDSA', 'SUP-ACIDSA'];
 
     /** Current holder of the Supervisory ACIDSA (DSA Chief) designation, scoped to the current school year when one exists. */
-    public function dsaChiefHolder(): ?User
+    private function dsaChiefDesignationIds(): \Illuminate\Support\Collection
     {
-        $designationIds = Designation::whereIn('code', self::DSA_CHIEF_DESIGNATION_CODES)
+        return Designation::whereIn('code', self::DSA_CHIEF_DESIGNATION_CODES)
             ->orWhere('name', 'like', 'Assistant CID Chief for Student Affairs%')
             ->pluck('id');
+    }
+
+    /**
+     * An accredited ALP of the current school year whose recommendation was never signed by anyone who has held
+     * ACIDSA (e.g. an Administrator clicked it). The ACIDSA may sign it late; the accreditation stands.
+     */
+    public function needsLateRecommendation(AlpProgramCycle $cycle): bool
+    {
+        if (! in_array($cycle->status, ['accredited', 'closed'], true)
+            || (int) $cycle->school_year_id !== (int) SchoolYear::where('is_current', true)->value('id')) {
+            return false;
+        }
+
+        return ! DigitalSignature::where('signable_type', AlpProgramCycle::class)
+            ->where('signable_id', $cycle->id)
+            ->where('metadata->stage', 'acid_student_affairs')
+            ->whereIn('signer_id', LoadAssignment::whereIn('designation_id', $this->dsaChiefDesignationIds())->select('user_id'))
+            ->exists();
+    }
+
+    public function dsaChiefHolder(): ?User
+    {
+        $designationIds = $this->dsaChiefDesignationIds();
 
         $currentSyId = SchoolYear::where('is_current', true)->value('id');
 
@@ -102,8 +126,10 @@ class AlpAccessService
 
         return match ($cycle->status) {
             'pending_coordinator' => ($admin || $this->isCoordinatorFor($user, $cycle)) ? 'review' : null,
-            'reviewed' => ($admin || $this->isDsaChief($user)) ? 'recommend' : null,
-            'recommended' => ($admin || $this->isCampusDirector($user)) ? 'approve' : null,
+            // Recommending and accrediting are the officers' own signatures: no administrator override.
+            'reviewed' => $this->isDsaChief($user) ? 'recommend' : null,
+            'recommended' => $this->isCampusDirector($user) ? 'approve' : null,
+            'accredited', 'closed' => $this->isDsaChief($user) && $this->needsLateRecommendation($cycle) ? 'late_recommend' : null,
             default => null,
         };
     }

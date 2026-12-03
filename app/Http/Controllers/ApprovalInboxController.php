@@ -983,8 +983,9 @@ class ApprovalInboxController extends Controller
 
             case 'alp_cycles':
                 // A package that already moved on falls through to the 409.
-                if (! in_array($record->status, ['pending_coordinator', 'reviewed', 'recommended'], true)
-                    || app(\App\Services\ALP\AlpAccessService::class)->actingAction($user, $record) !== null) {
+                $access = app(\App\Services\ALP\AlpAccessService::class);
+                if ($access->actingAction($user, $record) !== null
+                    || ! (in_array($record->status, ['pending_coordinator', 'reviewed', 'recommended'], true) || in_array($record->status, ['accredited', 'closed'], true))) {
                     break;
                 }
                 abort(403, 'This ALP package is not waiting for you.');
@@ -1079,7 +1080,8 @@ class ApprovalInboxController extends Controller
             'hr_document_requests' => ['pending_ocd_approval'],
             'coa_requests' => ['requested'],
             'scm_packet_signatures' => ['submitted', 'checked'],
-            'alp_cycles' => ['pending_coordinator', 'reviewed', 'recommended'],
+            // accredited/closed: only the ACIDSA's late signature, which authorizeAction() has already checked.
+            'alp_cycles' => ['pending_coordinator', 'reviewed', 'recommended', 'accredited', 'closed'],
             'alp_activities' => ['submitted'],
             'alp_reports' => ['submitted'],
             // The batch is the club's closed cycle; which certificates are pending is checked by the service.
@@ -1282,6 +1284,7 @@ class ApprovalInboxController extends Controller
                 return back()->with('success', match ($action) {
                     'review' => 'ALP package reviewed and signed. The DSA Chief has been notified.',
                     'recommend' => 'ALP package recommended and signed. The Campus Director has been notified.',
+                    'late_recommend' => 'Recommendation signed. The ALP stays accredited.',
                     default => 'ALP accredited and signed.',
                 });
 

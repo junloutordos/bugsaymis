@@ -149,7 +149,7 @@ const confirmSign = (pin) => {
     onFinish: () => { gate.value.loading = false },
   })
 }
-const transitionLabel = { submit: 'Submit package', review: 'Sign & review', recommend: 'Sign & recommend', approve: 'Sign & accredit', close: 'Sign & close year' }
+const transitionLabel = { submit: 'Submit package', review: 'Sign & review', recommend: 'Sign & recommend', late_recommend: 'Sign recommendation', approve: 'Sign & accredit', close: 'Sign & close year' }
 const transition = async (action) => {
   const url = route('alp.cycles.transition', props.cycle.id)
   if (action === 'return') {
@@ -321,6 +321,7 @@ const workflowActions = computed(() => {
   if (props.abilities.coordinate && status === 'pending_coordinator') actions.push(['review', 'Begin review'])
   if (props.abilities.recommend && status === 'reviewed') actions.push(['recommend', 'Recommend'])
   if (props.abilities.approve && status === 'recommended') actions.push(['approve', 'Accredit'])
+  if (props.abilities.lateRecommend) actions.push(['late_recommend', 'Sign recommendation'])
   if ((props.abilities.coordinate || props.abilities.recommend || props.abilities.approve) && ['pending_coordinator', 'reviewed', 'recommended'].includes(status)) actions.push(['return', 'Return'])
   if (props.abilities.manage && status === 'accredited') actions.push(['close', 'Close year'])
   return actions
