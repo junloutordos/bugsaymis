@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Recruitment;
 
 use App\Http\Controllers\Controller;
+use App\Services\GoogleDriveService;
+use App\Support\SafeFile;
 use App\Http\Requests\Recruitment\StoreApplicantRequest;
 use App\Models\Applicant;
 use App\Models\ApplicantDocument;
@@ -133,6 +135,25 @@ class ApplicantController extends Controller
         ]);
 
         return back()->with('success', 'Document uploaded.');
+    }
+
+    /** Applicant files are private (Drive, S3 staging or local disk); staff read them through here. */
+    public function documentFile(Applicant $applicant, ApplicantDocument $document, GoogleDriveService $drive)
+    {
+        abort_unless((int) $document->applicant_id === (int) $applicant->id, 404);
+
+        if ($document->drive_file_id) {
+            $bytes = $drive->download($document->drive_file_id)['content'];
+        } elseif (str_starts_with((string) $document->file_path, 's3-pending:')) {
+            $bytes = Storage::disk('s3')->get(substr($document->file_path, strlen('s3-pending:')));
+        } else {
+            $bytes = Storage::disk('local')->get((string) $document->file_path);
+        }
+        abort_if($bytes === null, 404);
+
+        $name = $document->original_name ?: basename((string) $document->file_path);
+
+        return response($bytes, 200, SafeFile::headers($bytes, $name));
     }
 
     public function verifyDocument(Request $request, Applicant $applicant, ApplicantDocument $document)

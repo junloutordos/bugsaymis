@@ -641,6 +641,8 @@ public function showOCDDeclineForm(ITJobRequest $jobRequest, $ocd)
 
     public function confirmCompletion(Request $request, ITJobRequest $jobRequest)
     {
+        abort_unless((int) $jobRequest->user_id === (int) $request->user()->id, 403);
+
         // Idempotency: already completed — return early without duplicate entry
         if ($jobRequest->status === 'Request Completed') {
             return back()->with('success', 'Request already confirmed.');

@@ -2204,6 +2204,9 @@ Route::middleware('auth')->get('/library/statistics/report', [\App\Http\Controll
         Route::delete('/applicants/{applicant}', [\App\Http\Controllers\Recruitment\ApplicantController::class, 'destroy'])
             ->name('applicants.destroy');
         // Documents
+        Route::get('/applicants/{applicant}/documents/{document}/file', [\App\Http\Controllers\Recruitment\ApplicantController::class, 'documentFile'])
+            ->middleware('permission:recruitment.view|recruitment.manage')
+            ->name('applicants.documents.file');
         Route::post('/applicants/{applicant}/documents', [\App\Http\Controllers\Recruitment\ApplicantController::class, 'uploadDocument'])
             ->name('applicants.documents.upload');
         Route::patch('/applicants/{applicant}/documents/{document}/verify', [\App\Http\Controllers\Recruitment\ApplicantController::class, 'verifyDocument'])
@@ -2280,10 +2283,12 @@ Route::prefix('jobs')->name('recruitment.public.')->group(function () {
     Route::get('/track', [\App\Http\Controllers\Recruitment\PublicVacancyController::class, 'trackForm'])
         ->name('track');
     Route::post('/track', [\App\Http\Controllers\Recruitment\PublicVacancyController::class, 'track'])
+        ->middleware('throttle:20,1,job-track')
         ->name('track.submit');
     Route::get('/{vacancy}', [\App\Http\Controllers\Recruitment\PublicVacancyController::class, 'show'])
         ->name('vacancies.show');
     Route::post('/{vacancy}/apply', [\App\Http\Controllers\Recruitment\PublicVacancyController::class, 'apply'])
+        ->middleware('throttle:20,60,job-apply')
         ->name('vacancies.apply');
 });
 /*

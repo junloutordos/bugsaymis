@@ -138,7 +138,6 @@ class PublicVacancyController extends Controller
         // Validate, decode, and upload the consolidated documents file
         $allowedExts = ['pdf', 'doc', 'docx'];
         $filename    = $validated['documents_filename'];
-        $mime        = $validated['documents_mime'] ?? 'application/octet-stream';
         $ext         = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
 
         if (! in_array($ext, $allowedExts, true)) {
@@ -152,6 +151,19 @@ class PublicVacancyController extends Controller
         if (strlen($raw) > 10 * 1024 * 1024) {
             return response()->json([
                 'errors' => ['documents_base64' => ['File exceeds the 10MB limit.']],
+            ], 422);
+        }
+
+        // Trust the bytes, not the client's file name or MIME claim: the content must match the extension.
+        [$magic, $mime] = match ($ext) {
+            'pdf' => ['%PDF-', 'application/pdf'],
+            'doc' => ["\xD0\xCF\x11\xE0", 'application/msword'],
+            'docx' => ["PK\x03\x04", 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+        };
+
+        if ($raw === false || ! str_starts_with($raw, $magic)) {
+            return response()->json([
+                'errors' => ['documents_base64' => ['The file content does not match its .'.$ext.' extension.']],
             ], 422);
         }
 
@@ -289,7 +301,9 @@ class PublicVacancyController extends Controller
         }
 
         // Get documents for this applicant
-        $docs = ApplicantDocument::where('applicant_id', $application->applicant_id)->get();
+        // Public page: names and status only, never file locations.
+        $docs = ApplicantDocument::where('applicant_id', $application->applicant_id)
+            ->get(['id', 'document_type', 'original_name', 'status']);
 
         return Inertia::render('Recruitment/Public/TrackApplication', [
             'result' => [

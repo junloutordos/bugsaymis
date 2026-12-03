@@ -54,7 +54,7 @@ class UploadApplicantDocumentsToDrive implements ShouldQueue
             return;
         }
 
-        $result = $drive->uploadRaw($raw, $this->driveFileName, $this->mimeType);
+        $result = $drive->uploadRaw($raw, $this->driveFileName, $this->mimeType, public: false);
 
         $document->update([
             'drive_file_id' => $result['file_id'],

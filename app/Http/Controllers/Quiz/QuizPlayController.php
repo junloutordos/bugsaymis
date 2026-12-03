@@ -11,6 +11,7 @@ use App\Models\Quiz\QuizSession;
 use App\Services\Quiz\QuizScoringService;
 use App\Services\Quiz\QuizSessionService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Inertia\Inertia;
 
 class QuizPlayController extends Controller
@@ -32,6 +33,7 @@ class QuizPlayController extends Controller
     public function lookupPin(Request $request)
     {
         $data = $request->validate(['pin' => ['required', 'digits:6']]);
+        $this->blockPinGuessing($request);
 
         $session = QuizSession::with('quiz')
             ->where('game_pin', $data['pin'])
@@ -40,6 +42,8 @@ class QuizPlayController extends Controller
             ->first();
 
         if (!$session) {
+            $this->countWrongPin($request);
+
             return response()->json(['message' => 'That PIN isn\'t live right now.'], 404);
         }
 
@@ -59,10 +63,17 @@ class QuizPlayController extends Controller
             'student_id' => ['nullable', 'integer'],
         ]);
 
+        $this->blockPinGuessing($request);
+
         $session = QuizSession::where('game_pin', $data['pin'])
             ->where('status', QuizSession::STATUS_LOBBY)
             ->latest('id')
-            ->firstOrFail();
+            ->first();
+
+        if (! $session) {
+            $this->countWrongPin($request);
+            abort(404);
+        }
 
         $player = $this->sessionService->joinPlayer(
             $session,
@@ -215,6 +226,17 @@ class QuizPlayController extends Controller
             'total_score' => $player->total_score,
             'current_streak' => $player->current_streak,
         ]);
+    }
+
+    /** Only wrong PINs count: a whole class joins from the same campus IP at the same moment. */
+    private function blockPinGuessing(Request $request): void
+    {
+        abort_if(RateLimiter::tooManyAttempts('quiz-pin-miss|'.$request->ip(), 30), 429, 'Too many wrong PINs. Wait a minute and try again.');
+    }
+
+    private function countWrongPin(Request $request): void
+    {
+        RateLimiter::hit('quiz-pin-miss|'.$request->ip(), 60);
     }
 
     private function rosterFor($session): array

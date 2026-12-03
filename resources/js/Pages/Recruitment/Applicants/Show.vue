@@ -226,7 +226,7 @@ const docTypes = [
                 <div v-if="doc.remarks" class="text-xs text-slate-500 mt-0.5">{{ doc.remarks }}</div>
               </div>
               <div class="flex items-center gap-2">
-                <a v-if="doc.drive_url" :href="doc.drive_url" target="_blank" rel="noopener"
+                <a v-if="doc.drive_file_id || doc.file_path" :href="route('recruitment.applicants.documents.file', [doc.applicant_id, doc.id])" target="_blank" rel="noopener"
                    class="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-800 text-xs font-medium">
                   View <ArrowTopRightOnSquareIcon class="h-3.5 w-3.5" />
                 </a>

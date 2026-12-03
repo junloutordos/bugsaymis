@@ -193,8 +193,6 @@ const docStatusBadgeColor = {
                 <AppBadge :color="docStatusBadgeColor[doc.status] ?? 'slate'" class="capitalize">
                   {{ doc.status }}
                 </AppBadge>
-                <a v-if="doc.drive_url" :href="doc.drive_url" target="_blank"
-                   class="text-xs text-blue-600 hover:underline">View →</a>
               </div>
             </div>
           </div>
