@@ -185,7 +185,7 @@ class AlpFormsPdfTest extends TestCase
 
         // A client-submitted 'data' payload for an auto-computed report type must be ignored server-side.
         $this->actingAs($user)->post(route('alp.reports.store', $cycle), [
-            'report_type' => 'financial', 'period' => 'Q1', 'status' => 'draft',
+            'report_type' => 'financial', 'period' => 'Year-end', 'status' => 'draft',
             'data' => ['income' => ['membership_fees' => ['amount' => 999999]]],
         ])->assertSessionHasNoErrors();
 
@@ -210,7 +210,7 @@ class AlpFormsPdfTest extends TestCase
         ]);
 
         $this->actingAs($user)->post(route('alp.reports.store', $cycle), [
-            'report_type' => 'accomplishment', 'period' => 'Q1', 'status' => 'draft',
+            'report_type' => 'accomplishment', 'period' => 'Year-end', 'status' => 'draft',
             'data' => ['assessment' => [['strength' => 'Good turnout', 'weakness' => '', 'gap' => '', 'recommendation' => '']]],
         ])->assertSessionHasNoErrors();
 

@@ -1359,7 +1359,49 @@ class ApprovalInboxService
             }
         }
 
+        // Reports wait on one person at a time, in the order of their signature block (never on an administrator).
+        $signing = app(\App\Services\ALP\AlpReportSigningService::class);
+        $reports = \App\Models\ALP\AlpReport::with(['cycle.program:id,name,code', 'cycle.schoolYear:id,name', 'preparer:id,name'])
+            ->where('status', 'submitted')->whereIn('report_type', array_keys(\App\Services\ALP\AlpReportSigningService::CHAINS))
+            ->oldest('submitted_at')->get()
+            ->filter(fn ($r) => $signing->canSign($r, $user))
+            ->map(fn ($r) => $this->normaliseAlpReport($r, $signing->nextStage($r)))->values()->all();
+        if ($reports !== []) {
+            $out['alp_reports'] = ['ALP Reports', $reports];
+        }
+
         return $out;
+    }
+
+    private function normaliseAlpReport(\App\Models\ALP\AlpReport $r, array $stage): array
+    {
+        $program = $r->cycle?->program?->name ?? 'ALP';
+        $title = \App\Services\ALP\AlpReportSigningService::title($r);
+
+        return [
+            'id' => $r->id,
+            'type' => 'alp_reports',
+            'details' => InboxDetails::rows(['Program' => $program, 'Period' => $r->period]),
+            'scheduled_at' => null,
+            'reference_no' => 'ALP · '.($r->cycle?->program?->code ?? $program),
+            'requester_name' => $r->preparer?->name ?? '—',
+            'filed_at' => $r->submitted_at?->toISOString(),
+            'stage_key' => $stage['stage'],
+            'status' => 'Awaiting '.$stage['label'].' signature',
+            'approve_label' => 'Sign',
+            'summary' => "{$title} · {$r->period} · {$program}",
+            'view_url' => route('alp.reports.pdf', [$r->alp_program_cycle_id, $r->id]),
+            'overdue' => $r->submitted_at !== null && $r->submitted_at->lt(now()->subDays(3)),
+            'sections' => [[
+                'title' => 'ALP report',
+                'fields' => [
+                    ['label' => 'Report', 'value' => $title],
+                    ['label' => 'Period', 'value' => $r->period],
+                    ['label' => 'Program', 'value' => $program],
+                    ['label' => 'You sign as', 'value' => $stage['label']],
+                ],
+            ]],
+        ];
     }
 
     private function normaliseAlpCycle(\App\Models\ALP\AlpProgramCycle $c, string $action): array

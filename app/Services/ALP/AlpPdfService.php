@@ -285,6 +285,7 @@ class AlpPdfService
         'accomplishment' => 'alp.forms.report-35-accomplishment',
         'attendance_summary' => 'alp.forms.report-36-attendance-summary',
         'coordinator' => 'alp.forms.report-37-coordinator',
+        'attendance_infractions' => 'alp.forms.report-attendance-infractions',
     ];
 
     public function report(AlpReport $report): string
@@ -316,21 +317,17 @@ class AlpPdfService
         }
 
         $officerMap = $this->officerForms->signaturesFor($report->cycle);
+        $signing = app(AlpReportSigningService::class);
+        $printed = $signing->printed($report);
 
         return view($view, [
             'report' => $report,
             'cycle' => $report->cycle,
             'signatories' => $this->resolveSignatories($report->cycle),
-            // Every report role (adviser/coordinator/dsa_chief) is one of the
-            // cycle's own accreditation signatories, not a signer specific to
-            // this report — so the image shown here is the same cycle-level
-            // one the accreditation package shows, and the QR verifies the
-            // same accreditation chain. The report's own approval still gets
-            // its own DigitalSignature (signReportApproval()) for the
-            // separate alp-report verify page, just not printed here.
-            'signatureImages' => $this->resolveSignatureImages($report->cycle),
-            'signatureDates' => $this->resolveSignatureDates($report->cycle),
-            'sigFooter' => $this->sigFooter($report->cycle, $officerMap),
+            // Only the signatures given for THIS report print on it (never the club's accreditation signatures).
+            'signatureImages' => $printed['images'],
+            'signatureDates' => $printed['dates'],
+            'sigFooter' => $signing->footer($report),
             'formCode' => $this->formCode($report->form_code, $report->version_no, $report->revision_no),
         ] + $this->officerSignatureData($report, $officerMap))->render();
     }

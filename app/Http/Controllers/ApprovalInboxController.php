@@ -64,6 +64,7 @@ class ApprovalInboxController extends Controller
         'scm_packet_signatures',
         'alp_cycles',
         'alp_activities',
+        'alp_reports',
     ];
 
     /**
@@ -720,6 +721,14 @@ class ApprovalInboxController extends Controller
 
                 return [\App\Models\ALP\AlpActivity::class, $record];
 
+            case 'alp_reports':
+                $record = \App\Models\ALP\AlpReport::find($id);
+                if (! $record) {
+                    abort(404);
+                }
+
+                return [\App\Models\ALP\AlpReport::class, $record];
+
             case 'ila_compliance_summaries':
                 $record = \App\Models\ClassRecord\IlaComplianceSummary::find($id);
                 if (! $record) {
@@ -962,6 +971,12 @@ class ApprovalInboxController extends Controller
                 }
                 abort(403, 'This ALP package is not waiting for you.');
 
+            case 'alp_reports':
+                if ($record->status !== 'submitted' || app(\App\Services\ALP\AlpReportSigningService::class)->canSign($record, $user)) {
+                    break;
+                }
+                abort(403, 'This report is not waiting for your signature.');
+
             case 'alp_activities':
                 if ($record->status !== 'submitted' || $user->isSuperAdmin() || $user->hasPermission('alp.approve')) {
                     break;
@@ -1035,6 +1050,7 @@ class ApprovalInboxController extends Controller
             'scm_packet_signatures' => ['submitted', 'checked'],
             'alp_cycles' => ['pending_coordinator', 'reviewed', 'recommended'],
             'alp_activities' => ['submitted'],
+            'alp_reports' => ['submitted'],
         ];
 
         $allowed = $pendingStatuses[$type] ?? [];
@@ -1241,6 +1257,11 @@ class ApprovalInboxController extends Controller
 
                 return back()->with('success', 'ALP activity approved and signed.');
 
+            case 'alp_reports':
+                app(\App\Services\ALP\AlpReportSigningService::class)->sign($record, $user, $request->input('pin'));
+
+                return back()->with('success', 'ALP report signed.');
+
             case 'coa_requests':
                 app(CoaRequestService::class)
                     ->approveByOcd($record, $user, $request->input('pin'));
@@ -1428,6 +1449,11 @@ class ApprovalInboxController extends Controller
                 app(\App\Http\Controllers\ALP\AlpController::class)->activityAction($request, $record->cycle, $record);
 
                 return back()->with('success', 'ALP activity returned to the adviser.');
+
+            case 'alp_reports':
+                app(\App\Services\ALP\AlpReportSigningService::class)->returnReport($record, $user, (string) $request->input('reason'));
+
+                return back()->with('success', 'ALP report returned for revision.');
 
             case 'coa_requests':
                 app(CoaRequestService::class)

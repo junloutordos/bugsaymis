@@ -34,6 +34,7 @@ const props = defineProps({
   classListProgress: { type: Object, default: () => ({ signed: 0, total: 0, unsigned_membership_ids: [] }) },
   officerSignatureStatus: { type: Object, default: () => ({ forms: [], summary: { signed: 0, total: 0 } }) },
   financialSummary: Object, attendanceSummary: Array, abilities: Object,
+  reportSigning: { type: Object, default: () => ({}) }, reportPeriods: { type: Object, default: () => ({}) },
   hasPin: Boolean, signatureUri: { type: String, default: null }, integrationLinks: Array, riskChecklistItems: Array,
   letterSectionLimit: { type: Number, default: 400 }, letterSectionFields: { type: Object, default: () => ({}) }, richFields: { type: Object, default: () => ({}) }, fieldOrder: { type: Object, default: () => ({}) }, fieldMeta: { type: Object, default: () => ({}) }, radioFields: { type: Object, default: () => ({}) },
 })
@@ -290,10 +291,15 @@ const setReceipt = async (event) => { const file = event.target.files?.[0]; if (
 const saveFinance = () => financeForm.post(route('alp.finances.store', props.cycle.id), { preserveScroll: true, onSuccess: () => financeForm.reset() })
 
 const emptyAssessmentRow = () => ({ strength: '', weakness: '', gap: '', recommendation: '' })
-const reportForm = useForm({ report_type: 'accomplishment', period: 'Year-end', data: { assessment: [emptyAssessmentRow()] }, status: 'draft' })
+const reportForm = useForm({ report_type: 'accomplishment', period: 'Year-end', data: { assessment: [emptyAssessmentRow()] }, status: 'draft', not_applicable: false })
 const isAssessmentReport = computed(() => ['accomplishment', 'coordinator'].includes(reportForm.report_type))
-const isAutoComputedReport = computed(() => ['financial', 'attendance_summary'].includes(reportForm.report_type))
+const isAutoComputedReport = computed(() => ['financial', 'attendance_summary', 'attendance_infractions'].includes(reportForm.report_type))
+const periodOptions = computed(() => props.reportPeriods[reportForm.report_type] || [])
+// A club with ledger entries has figures to report, so "Not Applicable" is only offered with an empty ledger.
+const canMarkNotApplicable = computed(() => reportForm.report_type === 'financial' && props.cycle.financial_entries.length === 0)
 const onReportTypeChange = () => {
+  reportForm.not_applicable = false
+  if (!periodOptions.value.includes(reportForm.period)) reportForm.period = 'Year-end'
   if (isAssessmentReport.value) reportForm.data = { assessment: [emptyAssessmentRow()] }
   else if (isAutoComputedReport.value) reportForm.data = {}
   else reportForm.data = { narrative: '' }
@@ -641,12 +647,24 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
             <AppSelect v-model="reportForm.report_type" label="Report type" :show-blank="false" @update:model-value="onReportTypeChange">
               <option value="accomplishment">Accomplishment</option>
               <option value="attendance_summary">Attendance summary</option>
+              <option value="attendance_infractions">Attendance infractions</option>
               <option value="financial">Financial</option>
               <option value="coordinator">Coordinator</option>
               <option value="adviser_evaluation">Adviser evaluation</option>
             </AppSelect>
-            <AppInput v-model="reportForm.period" label="Period" />
+            <div>
+              <AppSelect v-model="reportForm.period" label="Period" :show-blank="false">
+                <option v-for="option in periodOptions" :key="option" :value="option">{{ option }}</option>
+              </AppSelect>
+              <p v-if="reportForm.errors.period" class="mt-1 text-xs text-danger-600">{{ reportForm.errors.period }}</p>
+            </div>
           </div>
+
+          <label v-if="canMarkNotApplicable" class="mt-3 flex cursor-pointer items-start gap-3 rounded-xl bg-slate-50 p-3">
+            <input v-model="reportForm.not_applicable" type="checkbox" class="mt-0.5 rounded border-slate-300 text-indigo-600" />
+            <span><span class="block text-sm font-medium text-slate-800">Not Applicable</span><span class="block text-xs text-slate-500">This ALP has no money to account for. The same form is produced with every blank filled “N/A”, and still goes to the signatories.</span></span>
+          </label>
+          <p v-if="reportForm.errors.not_applicable" class="mt-1 text-xs text-danger-600">{{ reportForm.errors.not_applicable }}</p>
 
           <p v-if="isAutoComputedReport" class="mt-3 rounded-lg bg-indigo-50 px-3 py-2 text-xs text-indigo-700">This report is generated automatically from this ALP's Finance/Attendance records — no manual entry needed. Save it, then use Preview PDF to see the computed figures.</p>
 
@@ -668,7 +686,7 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
 
           <div class="mt-3 flex gap-2"><AppButton variant="secondary" :loading="reportForm.processing" @click="saveReport('draft')">Save draft</AppButton><AppButton :loading="reportForm.processing" @click="saveReport('submitted')">Submit report</AppButton></div>
         </AppCard>
-        <div v-if="cycle.reports.length" class="grid gap-4 lg:grid-cols-2"><AppCard v-for="report in cycle.reports" :key="report.id"><div class="flex justify-between gap-3"><div><h2 class="font-heading text-sm font-semibold text-slate-800">{{ label(report.report_type) }}</h2><p class="text-sm text-slate-500">{{ report.period }}</p></div><AppBadge :color="statusColor(report.status)">{{ label(report.status) }}</AppBadge></div><div class="mt-4 flex gap-2"><AppButton as="a" :href="route('alp.reports.pdf', [cycle.id, report.id])" target="_blank" size="sm" variant="secondary">PDF</AppButton><AppButton v-if="(abilities.coordinate || abilities.approve) && report.status === 'submitted'" size="sm" variant="success" @click="signPost('Sign & approve', route('alp.reports.approve', [cycle.id, report.id]))">Approve</AppButton></div></AppCard></div>
+        <div v-if="cycle.reports.length" class="grid gap-4 lg:grid-cols-2"><AppCard v-for="report in cycle.reports" :key="report.id"><div class="flex justify-between gap-3"><div><h2 class="font-heading text-sm font-semibold text-slate-800">{{ label(report.report_type) }}</h2><p class="text-sm text-slate-500">{{ report.period }}</p></div><AppBadge :color="statusColor(report.status)">{{ label(report.status) }}</AppBadge></div><ol v-if="reportSigning[report.id] && report.status !== 'draft'" class="mt-3 space-y-1.5"><li v-for="(step, i) in reportSigning[report.id].stages" :key="step.stage" class="flex items-start gap-2 text-xs"><span :class="['mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold', step.state === 'signed' ? 'bg-success-100 text-success-700' : step.state === 'next' && report.status === 'submitted' ? 'bg-warning-100 text-warning-700' : 'bg-slate-100 text-slate-500']">{{ i + 1 }}</span><span class="min-w-0 flex-1 text-slate-700">{{ step.label }} · <span class="text-slate-500">{{ step.name || 'No one assigned' }}</span></span><span class="shrink-0 text-slate-500">{{ step.state === 'signed' ? date(step.signed_at) : step.state === 'next' && report.status === 'submitted' ? 'Their turn' : 'Waiting' }}</span></li></ol><div class="mt-4 flex gap-2"><AppButton as="a" :href="route('alp.reports.pdf', [cycle.id, report.id])" target="_blank" size="sm" variant="secondary">PDF</AppButton><AppButton v-if="reportSigning[report.id]?.canSign" size="sm" variant="success" @click="signPost('Sign report', route('alp.reports.approve', [cycle.id, report.id]))">Sign</AppButton><AppButton v-else-if="!reportSigning[report.id] && (abilities.coordinate || abilities.approve) && report.status === 'submitted'" size="sm" variant="success" @click="signPost('Sign & approve', route('alp.reports.approve', [cycle.id, report.id]))">Approve</AppButton></div></AppCard></div>
         <AppCard v-else><EmptyState title="No reports prepared" /></AppCard>
         </div>
       </template>

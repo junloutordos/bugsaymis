@@ -85,6 +85,24 @@ class OfficerFormVerifyTest extends TestCase
         $this->assertNull($entries[0]['badge_id']);
     }
 
+    public function test_the_financial_report_is_signed_treasurer_first(): void
+    {
+        $cycle = $this->alpCycle();
+        $pres = $this->officer($cycle, 'Prez', 'President', true);
+        $treasurer = $this->officer($cycle, 'Purse', 'Treasurer');
+        $report = $this->report($cycle);
+        $service = app(OfficerFormSigningService::class);
+
+        try {
+            $service->sign($pres, $report, 'president', '123456');
+            $this->fail('The President signed before the Treasurer.');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            $this->assertStringContainsString('Treasurer signs', $e->getMessage());
+        }
+        $service->sign($treasurer, $report, 'treasurer', '123456');
+        $this->assertNotNull($service->sign($pres, $report, 'president', '123456'));
+    }
+
     public function test_a_tampered_signature_row_is_invalid(): void
     {
         $cycle = $this->alpCycle();
