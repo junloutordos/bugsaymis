@@ -31,16 +31,22 @@ class AnalyticsDemographicsTest extends TestCase
         $withdrawn = $this->makeStudent(['sex' => 'Male']);
 
         StudentEnrollment::create([
-            'student_id' => $male, 'school_year_id' => $schoolYear->id, 'section_id' => null,
+            'student_id' => $male, 'school_year_id' => $schoolYear->id, 'section_id' => 1,
             'grade_level' => 7, 'enrollment_type' => 'new', 'status' => 'enrolled', 'enrollment_date' => '2026-07-20',
         ]);
         StudentEnrollment::create([
-            'student_id' => $female, 'school_year_id' => $schoolYear->id, 'section_id' => null,
+            'student_id' => $female, 'school_year_id' => $schoolYear->id, 'section_id' => 1,
             'grade_level' => 7, 'enrollment_type' => 'returning', 'status' => 'enrolled', 'enrollment_date' => '2026-07-20',
         ]);
         StudentEnrollment::create([
-            'student_id' => $withdrawn, 'school_year_id' => $schoolYear->id, 'section_id' => null,
+            'student_id' => $withdrawn, 'school_year_id' => $schoolYear->id, 'section_id' => 1,
             'grade_level' => 7, 'enrollment_type' => 'new', 'status' => 'withdrawn', 'enrollment_date' => '2026-07-20',
+        ]);
+
+        $pending = $this->makeStudent(['sex' => 'Male', 'birthday' => now()->subYears(20)->toDateString(), 'province' => 'Agusan Del Norte']);
+        StudentEnrollment::create([
+            'student_id' => $pending, 'school_year_id' => $schoolYear->id, 'section_id' => null,
+            'grade_level' => 7, 'enrollment_type' => 'new', 'status' => 'enrolled', 'enrollment_date' => '2026-07-20',
         ]);
 
         $response = $this->actingAs($this->userWithPermission('students.analytics.view'))
@@ -52,9 +58,9 @@ class AnalyticsDemographicsTest extends TestCase
             ->where('sexDist.Female', 1)
             ->where('enrollmentTypeDist.new', 1)
             ->where('enrollmentTypeDist.returning', 1)
-            ->where('statusMix.enrolled', 2)
+            ->where('statusMix.enrolled', 3)
             ->where('statusMix.withdrawn', 1)
-            ->where('pendingPlacementCount', 2)
+            ->where('pendingPlacementCount', 1)
             ->where('ageByGrade.7', 12.5)
             ->where('geographic.provinces.0.code', '160200000')
             ->where('geographic.provinces.0.count', 2)
@@ -75,7 +81,7 @@ class AnalyticsDemographicsTest extends TestCase
         ]);
         $studentId = $this->makeStudent(['province' => 'Agusan Del Norte', 'municipal' => 'City of Butuan']);
         StudentEnrollment::create([
-            'student_id' => $studentId, 'school_year_id' => $schoolYear->id, 'section_id' => null,
+            'student_id' => $studentId, 'school_year_id' => $schoolYear->id, 'section_id' => 1,
             'grade_level' => 7, 'enrollment_type' => 'new', 'status' => 'enrolled', 'enrollment_date' => '2026-07-20',
         ]);
 

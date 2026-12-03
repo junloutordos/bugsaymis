@@ -479,7 +479,11 @@ const printBreakdownUrl = computed(() => route('registrar.analytics.geographic-p
                 <span class="truncate">{{ city.name }}</span>
                 <span class="text-slate-500 shrink-0 ml-2">{{ city.count }}</span>
               </li>
-              <li v-if="!province.cities.length" class="text-xs text-slate-400 italic">No matched cities</li>
+              <li v-if="!province.cities.length && !province.unidentified_count" class="text-xs text-slate-400 italic">No matched cities</li>
+              <li v-if="province.unidentified_count" class="flex items-center justify-between text-xs text-amber-700">
+                <span class="truncate">Unidentified city</span>
+                <span class="shrink-0 ml-2">{{ province.unidentified_count }}</span>
+              </li>
             </ul>
           </div>
 
@@ -499,6 +503,10 @@ const printBreakdownUrl = computed(() => route('registrar.analytics.geographic-p
                 <li v-for="city in province.cities" :key="city.code" class="flex items-center justify-between text-xs text-slate-600">
                   <span class="truncate">{{ city.name }}</span>
                   <span class="text-slate-500 shrink-0 ml-2">{{ city.count }}</span>
+                </li>
+                <li v-if="province.unidentified_count" class="flex items-center justify-between text-xs text-amber-700">
+                  <span class="truncate">Unidentified city</span>
+                  <span class="shrink-0 ml-2">{{ province.unidentified_count }}</span>
                 </li>
               </ul>
             </div>

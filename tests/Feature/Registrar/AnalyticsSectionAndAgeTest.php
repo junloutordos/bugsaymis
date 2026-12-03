@@ -44,7 +44,7 @@ class AnalyticsSectionAndAgeTest extends TestCase
         foreach ([$real, $corrupted] as $studentId) {
             StudentEnrollment::create([
                 'student_id' => $studentId, 'school_year_id' => $schoolYear->id,
-                'section_id' => null, 'grade_level' => 8, 'enrollment_type' => 'new',
+                'section_id' => 1, 'grade_level' => 8, 'enrollment_type' => 'new',
                 'status' => 'enrolled', 'enrollment_date' => '2026-07-20',
             ]);
         }
