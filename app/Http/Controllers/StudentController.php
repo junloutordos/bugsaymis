@@ -198,6 +198,8 @@ class StudentController extends Controller
 
     public function create()
     {
+        $this->authorize('manage-students');
+
         $columns = collect(DB::select("SHOW COLUMNS FROM students"))->map(fn($c) => (array) $c)->all();
         return Inertia::render('Students/Index', [
             'students' => [],

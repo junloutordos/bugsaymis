@@ -27,7 +27,9 @@ class ConsultationController extends Controller
         } else {
             // Prefer requestor_id (added by migrations). Fall back to old `requestor` string column if necessary.
             if (Schema::hasColumn('consultations', 'requestor_id')) {
-                $query = Consultation::where('requestor_id', $user->id);
+                // Student ids overlap user ids, so a student's record must not appear as the employee's own.
+                $query = Consultation::where('requestor_id', $user->id)
+                    ->where(fn ($q) => $q->whereNull('requestor_type')->orWhere('requestor_type', '<>', 'student'));
             } elseif (Schema::hasColumn('consultations', 'requestor')) {
                 // Some installations may still store requestor as email or name in `requestor` column
                 $query = Consultation::where('requestor', $user->email ?? $user->name ?? $user->id);
@@ -357,8 +359,13 @@ class ConsultationController extends Controller
         $user = $request->user();
         $data = $request->only(['reason', 'contact', 'consultation_type', 'physician_schedule_id', 'scheduled_at']);
 
+        // Only clinic staff may file for someone else; everyone else files as themselves.
+        if (! $user->hasPermission('health.manage')) {
+            $data['requestor_id'] = $user->id;
+            $data['requestor_type'] = 'employee';
+        }
         // Prefer explicit requestor_id/requestor_type from the request (e.g., staff-created appointments).
-        if ($request->filled('requestor_id')) {
+        elseif ($request->filled('requestor_id')) {
             $data['requestor_id'] = $request->input('requestor_id');
             $data['requestor_type'] = $request->input('requestor_type') ?? '';
             if ($data['requestor_type'] === 'student') {
@@ -717,6 +724,14 @@ class ConsultationController extends Controller
      */
     public function print(Consultation $consultation)
     {
+        // Health data: clinic staff, or the employee the record is about. Student ids overlap user ids.
+        $user = request()->user();
+        abort_unless(
+            $user->hasAnyPermission(['health.view', 'health.manage'])
+                || ($consultation->requestor_type !== 'student' && (int) $consultation->requestor_id === (int) $user->id),
+            403
+        );
+
         // Enrich requestor data (reuse same approach as index transform)
         $requestor = [
             'name' => $consultation->requestor ?? null,
