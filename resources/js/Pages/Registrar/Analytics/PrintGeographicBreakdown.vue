@@ -43,13 +43,18 @@
             <tbody>
               <template v-for="province in breakdown.caraga" :key="province.code">
                 <tr v-for="(city, idx) in province.cities" :key="city.code" class="geo-data-row">
-                  <td v-if="idx === 0" :rowspan="province.cities.length" class="geo-col-province geo-province-cell">
+                  <td v-if="idx === 0" :rowspan="province.cities.length + (province.unidentified_count ? 1 : 0)" class="geo-col-province geo-province-cell">
                     {{ province.name }}<br /><span class="geo-province-total">({{ province.total }})</span>
                   </td>
                   <td class="geo-col-city">{{ city.name }}</td>
                   <td class="geo-col-count">{{ city.count }}</td>
                 </tr>
-                <tr v-if="!province.cities.length" class="geo-data-row">
+                <tr v-if="province.unidentified_count" class="geo-data-row">
+                  <td v-if="!province.cities.length" class="geo-col-province geo-province-cell">{{ province.name }}<br /><span class="geo-province-total">({{ province.total }})</span></td>
+                  <td class="geo-col-city">Unidentified city</td>
+                  <td class="geo-col-count">{{ province.unidentified_count }}</td>
+                </tr>
+                <tr v-if="!province.cities.length && !province.unidentified_count" class="geo-data-row">
                   <td class="geo-col-province geo-province-cell">{{ province.name }}<br /><span class="geo-province-total">(0)</span></td>
                   <td class="geo-col-city" colspan="2">No municipalities/cities on record</td>
                 </tr>
@@ -73,11 +78,16 @@
               <tbody>
                 <template v-for="province in breakdown.other" :key="province.code">
                   <tr v-for="(city, idx) in province.cities" :key="city.code" class="geo-data-row">
-                    <td v-if="idx === 0" :rowspan="province.cities.length" class="geo-col-province geo-province-cell">
+                    <td v-if="idx === 0" :rowspan="province.cities.length + (province.unidentified_count ? 1 : 0)" class="geo-col-province geo-province-cell">
                       {{ province.name }}<br /><span class="geo-province-total">({{ province.total }})</span>
                     </td>
                     <td class="geo-col-city">{{ city.name }}</td>
                     <td class="geo-col-count">{{ city.count }}</td>
+                  </tr>
+                  <tr v-if="province.unidentified_count" class="geo-data-row">
+                    <td v-if="!province.cities.length" class="geo-col-province geo-province-cell">{{ province.name }}<br /><span class="geo-province-total">({{ province.total }})</span></td>
+                    <td class="geo-col-city">Unidentified city</td>
+                    <td class="geo-col-count">{{ province.unidentified_count }}</td>
                   </tr>
                 </template>
               </tbody>

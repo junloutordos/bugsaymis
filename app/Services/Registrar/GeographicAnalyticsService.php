@@ -2,10 +2,25 @@
 
 namespace App\Services\Registrar;
 
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 class GeographicAnalyticsService
 {
+    /**
+     * "Actively enrolled": enrolled AND placed in a section, the same rule as
+     * the analytics KPI card and the Students list. Pending Placement students
+     * are left out of every geographic figure.
+     */
+    private function activeEnrollments(int $schoolYearId): Builder
+    {
+        return DB::table('student_enrollments as se')
+            ->join('students as s', 's.id', '=', 'se.student_id')
+            ->where('se.school_year_id', $schoolYearId)
+            ->where('se.status', 'enrolled')
+            ->whereNotNull('se.section_id');
+    }
+
     /**
      * Student counts by province of origin for the given school year, matched
      * against psgc_provinces by name (student addresses are free text entered
@@ -16,12 +31,7 @@ class GeographicAnalyticsService
      */
     public function provinceCounts(int $schoolYearId): array
     {
-        $raw = DB::table('student_enrollments as se')
-            ->join('students as s', 's.id', '=', 'se.student_id')
-            ->where('se.school_year_id', $schoolYearId)
-            ->where('se.status', 'enrolled')
-            ->whereNotNull('s.province')
-            ->where('s.province', '<>', '')
+        $raw = $this->activeEnrollments($schoolYearId)
             ->selectRaw('s.province, COUNT(*) as count')
             ->groupBy('s.province')
             ->get();
@@ -59,10 +69,7 @@ class GeographicAnalyticsService
         }
         $provinceKey = $this->coreKey($provinceName);
 
-        $rows = DB::table('student_enrollments as se')
-            ->join('students as s', 's.id', '=', 'se.student_id')
-            ->where('se.school_year_id', $schoolYearId)
-            ->where('se.status', 'enrolled')
+        $rows = $this->activeEnrollments($schoolYearId)
             ->whereNotNull('s.province')
             ->where('s.province', '<>', '')
             ->select('s.province', 's.municipal')
@@ -119,9 +126,16 @@ class GeographicAnalyticsService
         $other = collect($this->provinceCounts($schoolYearId)['provinces'])
             ->reject(fn ($p) => in_array($p['code'], $caragaCodes, true))
             ->map(function ($p) use ($schoolYearId) {
-                $cities = collect($this->cityCounts($schoolYearId, $p['code'])['cities'])->sortByDesc('count')->values();
+                $counts = $this->cityCounts($schoolYearId, $p['code']);
+                $cities = collect($counts['cities'])->sortByDesc('count')->values();
 
-                return ['code' => $p['code'], 'name' => $p['name'], 'cities' => $cities->all(), 'total' => $p['count']];
+                return [
+                    'code'               => $p['code'],
+                    'name'               => $p['name'],
+                    'cities'             => $cities->all(),
+                    'unidentified_count' => $counts['unmatched_count'],
+                    'total'              => (int) $p['count'],
+                ];
             })
             ->sortByDesc('total')
             ->values()
@@ -133,7 +147,8 @@ class GeographicAnalyticsService
     /** Every city in a province with its count, including zero-count cities — see caragaBreakdown(). */
     private function fullProvinceBreakdown(int $schoolYearId, string $provinceCode, string $provinceName): array
     {
-        $matched = collect($this->cityCounts($schoolYearId, $provinceCode)['cities'])->keyBy('code');
+        $counts  = $this->cityCounts($schoolYearId, $provinceCode);
+        $matched = collect($counts['cities'])->keyBy('code');
 
         $cities = DB::table('psgc_cities')
             ->where('province_code', $provinceCode)
@@ -150,7 +165,8 @@ class GeographicAnalyticsService
             'code'   => $provinceCode,
             'name'   => $provinceName,
             'cities' => $cities->all(),
-            'total'  => $cities->sum('count'),
+            'unidentified_count' => $counts['unmatched_count'],
+            'total'  => $cities->sum('count') + $counts['unmatched_count'],
         ];
     }
 
@@ -168,11 +184,8 @@ class GeographicAnalyticsService
         $provinceKey = $this->coreKey($provinceName);
         $cityKey     = $this->coreKey($cityName);
 
-        return DB::table('student_enrollments as se')
-            ->join('students as s', 's.id', '=', 'se.student_id')
+        return $this->activeEnrollments($schoolYearId)
             ->leftJoin('sections as sec', 'sec.id', '=', 'se.section_id')
-            ->where('se.school_year_id', $schoolYearId)
-            ->where('se.status', 'enrolled')
             ->whereNotNull('s.province')
             ->where('s.province', '<>', '')
             ->select('s.firstname', 's.lastname', 's.middlename', 's.houseno', 's.barangay', 's.municipal', 's.province', 'se.grade_level', 'sec.sectionname')
@@ -208,11 +221,8 @@ class GeographicAnalyticsService
             $cityKeysByProvinceCode[$city->province_code][$this->coreKey($city->name)] = true;
         }
 
-        $rows = DB::table('student_enrollments as se')
-            ->join('students as s', 's.id', '=', 'se.student_id')
+        $rows = $this->activeEnrollments($schoolYearId)
             ->leftJoin('sections as sec', 'sec.id', '=', 'se.section_id')
-            ->where('se.school_year_id', $schoolYearId)
-            ->where('se.status', 'enrolled')
             ->select('s.firstname', 's.lastname', 's.middlename', 's.houseno', 's.barangay', 's.municipal', 's.province', 'se.grade_level', 'sec.sectionname')
             ->get();
 

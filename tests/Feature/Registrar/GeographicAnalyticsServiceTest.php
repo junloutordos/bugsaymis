@@ -32,7 +32,7 @@ class GeographicAnalyticsServiceTest extends TestCase
         foreach ([$matchedA, $matchedB, $unmatched] as $studentId) {
             StudentEnrollment::create([
                 'student_id' => $studentId, 'school_year_id' => $schoolYear->id,
-                'section_id' => null, 'grade_level' => 7, 'enrollment_type' => 'new',
+                'section_id' => 1, 'grade_level' => 7, 'enrollment_type' => 'new',
                 'status' => 'enrolled', 'enrollment_date' => '2026-07-20',
             ]);
         }
@@ -60,7 +60,7 @@ class GeographicAnalyticsServiceTest extends TestCase
         $studentId = $this->makeStudent(['province' => 'Agusan Del Norte', 'municipal' => 'City of Butuan']);
         StudentEnrollment::create([
             'student_id' => $studentId, 'school_year_id' => $schoolYear->id,
-            'section_id' => null, 'grade_level' => 7, 'enrollment_type' => 'new',
+            'section_id' => 1, 'grade_level' => 7, 'enrollment_type' => 'new',
             'status' => 'enrolled', 'enrollment_date' => '2026-07-20',
         ]);
 
@@ -98,7 +98,7 @@ class GeographicAnalyticsServiceTest extends TestCase
             $studentId = $this->makeStudent(['province' => 'Agusan Del Norte', 'municipal' => $municipal]);
             StudentEnrollment::create([
                 'student_id' => $studentId, 'school_year_id' => $schoolYear->id,
-                'section_id' => null, 'grade_level' => 7, 'enrollment_type' => 'new',
+                'section_id' => 1, 'grade_level' => 7, 'enrollment_type' => 'new',
                 'status' => 'enrolled', 'enrollment_date' => '2026-07-20',
             ]);
         }
@@ -171,7 +171,7 @@ class GeographicAnalyticsServiceTest extends TestCase
         foreach ([$goodProvinceAndCity, $badProvince, $badCity] as $studentId) {
             StudentEnrollment::create([
                 'student_id' => $studentId, 'school_year_id' => $schoolYear->id,
-                'section_id' => null, 'grade_level' => 7, 'enrollment_type' => 'new',
+                'section_id' => 1, 'grade_level' => 7, 'enrollment_type' => 'new',
                 'status' => 'enrolled', 'enrollment_date' => '2026-07-20',
             ]);
         }
@@ -218,7 +218,7 @@ class GeographicAnalyticsServiceTest extends TestCase
         foreach ([...$butuanStudents, $surigaoStudent, $iloiloStudent] as $studentId) {
             StudentEnrollment::create([
                 'student_id' => $studentId, 'school_year_id' => $schoolYear->id,
-                'section_id' => null, 'grade_level' => 7, 'enrollment_type' => 'new',
+                'section_id' => 1, 'grade_level' => 7, 'enrollment_type' => 'new',
                 'status' => 'enrolled', 'enrollment_date' => '2026-07-20',
             ]);
         }
@@ -246,6 +246,63 @@ class GeographicAnalyticsServiceTest extends TestCase
         $this->assertSame(['Iloilo'], $other->keys()->all());
         $this->assertSame(1, $other['Iloilo']['total']);
         $this->assertSame([['code' => '063022000', 'name' => 'City of Iloilo', 'count' => 1]], $other['Iloilo']['cities']);
+    }
+
+    public function test_every_geographic_figure_excludes_students_pending_section_placement(): void
+    {
+        [$schoolYear] = $this->seedButuan();
+        $this->enrol($schoolYear, ['province' => 'Agusan Del Norte', 'municipal' => 'Butuan City'], 1);
+        $this->enrol($schoolYear, ['province' => 'Agusan Del Norte', 'municipal' => 'Butuan City'], null);
+        $this->enrol($schoolYear, ['province' => 'Atlantis'], null);
+
+        $service = new GeographicAnalyticsService();
+
+        $this->assertSame(1, (int) $service->provinceCounts($schoolYear->id)['provinces'][0]['count']);
+        $this->assertSame(0, (int) $service->provinceCounts($schoolYear->id)['unmatched_count']);
+        $this->assertSame(1, $service->cityCounts($schoolYear->id, '160200000')['cities'][0]['count']);
+        $this->assertSame(1, (int) $service->caragaBreakdown($schoolYear->id)['caraga'][0]['total']);
+        $this->assertCount(1, $service->studentsInCity($schoolYear->id, '160200000', '160202000'));
+        $this->assertSame([], $service->unidentifiableAddresses($schoolYear->id));
+    }
+
+    public function test_totals_account_for_unidentified_city_and_blank_province(): void
+    {
+        [$schoolYear] = $this->seedButuan();
+        $this->enrol($schoolYear, ['province' => 'Agusan Del Norte', 'municipal' => 'Butuan City'], 1);
+        $this->enrol($schoolYear, ['province' => 'Agusan Del Norte', 'municipal' => 'Nowhere'], 1);
+        $this->enrol($schoolYear, ['province' => null], 1);
+        $this->enrol($schoolYear, ['province' => ''], 1);
+
+        $service = new GeographicAnalyticsService();
+
+        $province = $service->caragaBreakdown($schoolYear->id)['caraga'][0];
+        $this->assertSame(2, (int) $province['total']);
+        $this->assertSame(1, $province['unidentified_count']);
+        $this->assertSame(2, (int) $service->provinceCounts($schoolYear->id)['unmatched_count']);
+    }
+
+    private function seedButuan(): array
+    {
+        DB::table('psgc_provinces')->insert([
+            'code' => '160200000', 'name' => 'Agusan Del Norte', 'region_code' => '160000000', 'type' => 'province',
+        ]);
+        DB::table('psgc_cities')->insert([
+            'code' => '160202000', 'name' => 'City of Butuan', 'province_code' => '160200000', 'region_code' => '160000000',
+        ]);
+
+        return [SchoolYear::create([
+            'name' => '2026-2027', 'start_date' => '2026-07-01', 'end_date' => '2027-06-30',
+            'is_current' => true, 'status' => 'active',
+        ])];
+    }
+
+    private function enrol(SchoolYear $schoolYear, array $student, ?int $sectionId): void
+    {
+        StudentEnrollment::create([
+            'student_id' => $this->makeStudent($student), 'school_year_id' => $schoolYear->id,
+            'section_id' => $sectionId, 'grade_level' => 7, 'enrollment_type' => 'new',
+            'status' => 'enrolled', 'enrollment_date' => '2026-07-20',
+        ]);
     }
 
     private function makeStudent(array $overrides = []): int

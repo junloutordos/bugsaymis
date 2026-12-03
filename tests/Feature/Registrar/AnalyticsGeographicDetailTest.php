@@ -78,7 +78,7 @@ class AnalyticsGeographicDetailTest extends TestCase
         foreach ([$good, $bad] as $studentId) {
             StudentEnrollment::create([
                 'student_id' => $studentId, 'school_year_id' => $schoolYear->id,
-                'section_id' => null, 'grade_level' => 7, 'enrollment_type' => 'new',
+                'section_id' => 1, 'grade_level' => 7, 'enrollment_type' => 'new',
                 'status' => 'enrolled', 'enrollment_date' => '2026-07-20',
             ]);
         }
@@ -105,7 +105,7 @@ class AnalyticsGeographicDetailTest extends TestCase
         $studentId = $this->makeStudent(['province' => 'Agusan Del Norte', 'municipal' => 'Butuan City']);
         StudentEnrollment::create([
             'student_id' => $studentId, 'school_year_id' => $schoolYear->id,
-            'section_id' => null, 'grade_level' => 7, 'enrollment_type' => 'new',
+            'section_id' => 1, 'grade_level' => 7, 'enrollment_type' => 'new',
             'status' => 'enrolled', 'enrollment_date' => '2026-07-20',
         ]);
 
@@ -135,7 +135,7 @@ class AnalyticsGeographicDetailTest extends TestCase
         $studentId = $this->makeStudent(['province' => 'Agusan Del Norte', 'municipal' => 'Butuan City']);
         StudentEnrollment::create([
             'student_id' => $studentId, 'school_year_id' => $schoolYear->id,
-            'section_id' => null, 'grade_level' => 7, 'enrollment_type' => 'new',
+            'section_id' => 1, 'grade_level' => 7, 'enrollment_type' => 'new',
             'status' => 'enrolled', 'enrollment_date' => '2026-07-20',
         ]);
 
