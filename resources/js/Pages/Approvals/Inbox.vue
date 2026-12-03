@@ -138,7 +138,9 @@
           </template>
 
           <template #empty>
-            <EmptyState :title="search ? 'No results match your search.' : 'No pending items in this tab.'" />
+            <EmptyState :title="filtersHideEverything ? 'Nothing matches your search or filter.' : 'No pending items in this tab.'">
+              <AppButton v-if="filtersHideEverything" size="sm" variant="secondary" class="mt-3" @click="clearFilters">Clear filters</AppButton>
+            </EmptyState>
           </template>
         </AppTable>
       </template>
@@ -261,6 +263,10 @@ const subtitle = computed(() => pendingTotal.value
   ? `${pendingTotal.value} pending${overdueTotal.value ? ` · ${overdueTotal.value} overdue` : ''}`
   : 'Nothing is waiting for you')
 const overdueCount = computed(() => (activeTabData.value?.items ?? []).filter(i => i.overdue).length)
+// The "Overdue only" button goes away with the last overdue item, so the filter must go with it.
+watch(overdueCount, n => { if (n === 0) overdueOnly.value = false })
+const filtersHideEverything = computed(() => !!(search.value.trim() || overdueOnly.value) && (activeTabData.value?.items.length ?? 0) > 0)
+function clearFilters() { search.value = ''; overdueOnly.value = false }
 
 const filteredItems = computed(() => {
   const items = activeTabData.value?.items ?? []
@@ -489,7 +495,6 @@ function handlePinConfirm(pin) {
         showPinModal.value = false
         pendingApproveItem.value = null
         advanceFrom(item)
-        refreshFromServer()
         toast.fire({ icon: 'success', title: CANCELLATION_TYPES.includes(item.type) ? `${item.reference_no} cancelled` : `${item.reference_no} approved` })
       },
       onError: (errors) => {
@@ -542,7 +547,6 @@ function submitDecline({ item, reason }) {
     {
       onSuccess: () => {
         advanceFrom(item)
-        refreshFromServer()
         toast.fire({ icon: 'info', title: `${item.reference_no} declined` })
       },
       onError: (errors) => {
