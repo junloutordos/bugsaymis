@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ALP\AlpAnecdotalController;
 use App\Http\Controllers\ALP\AlpCertificateController;
 use App\Http\Controllers\ALP\AlpAttendanceController;
 use App\Http\Controllers\ALP\AlpController;
@@ -10,6 +11,7 @@ use Illuminate\Support\Facades\Route;
 // Signing, and a signer's preview of the certificates. Both outside the ALP permission group because the CID Chief may hold no ALP
 // permission; the controller admits only the club's signers and managers.
 Route::middleware('auth')->post('/cid/alp/cycles/{cycle}/certificates/sign', [AlpCertificateController::class, 'sign'])->name('alp.certificates.sign');
+Route::middleware('auth')->get('/cid/alp/anecdotals/{report}.pdf', [AlpAnecdotalController::class, 'pdf'])->whereNumber('report')->name('alp.anecdotals.pdf');
 Route::middleware('auth')->get('/cid/alp/cycles/{cycle}/certificates/preview.pdf', [AlpCertificateController::class, 'preview'])->name('alp.certificates.preview');
 
 Route::middleware(['auth', 'permission:alp.view|alp.manage|alp.advise|alp.coordinate|alp.registrar-certify|alp.approve|alp.reports|alp.audit'])
@@ -36,6 +38,9 @@ Route::middleware(['auth', 'permission:alp.view|alp.manage|alp.advise|alp.coordi
         Route::put('/cycles/{cycle}/members/{membership}/consent', [AlpController::class, 'updateConsent'])->name('members.consent');
         Route::put('/cycles/{cycle}/members/{membership}/accountability', [AlpController::class, 'updateAccountability'])->name('members.accountability');
         Route::get('/cycles/{cycle}/members/{membership}/certificate.pdf', [AlpPdfController::class, 'certificate'])->name('members.certificate');
+        Route::post('/cycles/{cycle}/anecdotals', [AlpAnecdotalController::class, 'store'])->name('anecdotals.store');
+        Route::post('/cycles/{cycle}/anecdotals/{report}/resend', [AlpAnecdotalController::class, 'resend'])->name('anecdotals.resend');
+        Route::post('/cycles/{cycle}/anecdotals/{report}/withdraw', [AlpAnecdotalController::class, 'withdraw'])->name('anecdotals.withdraw');
         Route::get('/cycles/{cycle}/members/{membership}/consent-form.pdf', [AlpPdfController::class, 'consentForm'])->name('members.consent-form.pdf');
         Route::post('/cycles/{cycle}/officers', [AlpController::class, 'storeOfficer'])->name('officers.store');
         Route::delete('/cycles/{cycle}/officers/{officer}', [AlpController::class, 'destroyOfficer'])->name('officers.destroy');

@@ -52,6 +52,13 @@ Route::prefix('/letter/{token}')->where(['token' => '[A-Za-z0-9]{48}'])->group(f
     Route::post('/acknowledge', [\App\Http\Controllers\CorrespondencePublicController::class, 'acknowledge'])->middleware('throttle:10,1')->name('correspondence.public.acknowledge');
 });
 
+// ── ALP anecdotal report (SWR-2026-0067) — parent/guardian secure link, public, no auth ──
+Route::prefix('/alp-report/{token}')->where(['token' => '[A-Za-z0-9]{48}'])->group(function () {
+    Route::get('/',        [\App\Http\Controllers\ALP\AlpAnecdotalParentController::class, 'show'])->middleware('throttle:60,1')->name('alp.anecdotal.parent.show');
+    Route::post('/verify', [\App\Http\Controllers\ALP\AlpAnecdotalParentController::class, 'verify'])->middleware('throttle:10,1')->name('alp.anecdotal.parent.verify');
+    Route::post('/sign',   [\App\Http\Controllers\ALP\AlpAnecdotalParentController::class, 'sign'])->middleware('throttle:10,1')->name('alp.anecdotal.parent.sign');
+});
+
 // ── GAD Data Dashboard — public, no auth ─────────────────────────────────────
 Route::get('/gad-data', [\App\Http\Controllers\GadDataController::class, 'index'])
     ->name('gad-data');

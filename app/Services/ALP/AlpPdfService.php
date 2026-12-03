@@ -385,6 +385,12 @@ class AlpPdfService
      * list-report PDFs (e.g. ITJobRequestPdfService::exportList) — full-width
      * header/footer images on every page, with content padded independently.
      */
+    /** Portrait page in the standard form margins, without letterhead. */
+    public function plain(string $html): string
+    {
+        return $this->render($html);
+    }
+
     /** Portrait page on the campus letterhead (used by the ALP certificate). */
     public function withLetterhead(string $html): string
     {

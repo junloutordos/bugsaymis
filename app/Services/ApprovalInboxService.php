@@ -1380,7 +1380,48 @@ class ApprovalInboxService
             $out['alp_certificates'] = ['ALP Certificates', $batches];
         }
 
+        // Anecdotal reports the parent has signed wait for the CID Chief.
+        if ((int) $certificates->cidChief()?->id === (int) $user->id) {
+            $anecdotals = \App\Models\ALP\AlpAnecdotalReport::with(['membership.student', 'cycle.program:id,name,code', 'cycle.adviser:id,name'])
+                ->where('status', 'awaiting_cid')->oldest('parent_signed_at')->get()
+                ->map(fn ($r) => $this->normaliseAlpAnecdotal($r))->values()->all();
+            if ($anecdotals !== []) {
+                $out['alp_anecdotals'] = ['ALP Anecdotal Reports', $anecdotals];
+            }
+        }
+
         return $out;
+    }
+
+    private function normaliseAlpAnecdotal(\App\Models\ALP\AlpAnecdotalReport $r): array
+    {
+        $program = $r->cycle?->program?->name ?? 'ALP';
+        $student = $r->membership?->student?->full_name ?? '—';
+
+        return [
+            'id' => $r->id,
+            'type' => 'alp_anecdotals',
+            'details' => InboxDetails::rows(['Scholar' => $student, 'Program' => $program, 'Quarter' => $r->quarter]),
+            'scheduled_at' => null,
+            'reference_no' => 'CID-16 · '.($r->cycle?->program?->code ?? $program),
+            'requester_name' => $r->cycle?->adviser?->name ?? '—',
+            'filed_at' => $r->parent_signed_at?->toISOString(),
+            'status' => 'Awaiting CID Chief signature',
+            'approve_label' => 'Note & sign',
+            'takes_remarks' => true,
+            'summary' => "Anecdotal report · {$student} · {$program}",
+            'view_url' => route('alp.anecdotals.pdf', $r->id),
+            'overdue' => $r->parent_signed_at !== null && $r->parent_signed_at->lt(now()->subDays(3)),
+            'sections' => [[
+                'title' => 'Anecdotal report',
+                'fields' => [
+                    ['label' => 'Scholar', 'value' => $student],
+                    ['label' => 'Quarter', 'value' => $r->quarter],
+                    ['label' => 'Signed by parent', 'value' => $r->parent_name],
+                    ['label' => 'Report', 'value' => $r->narrative],
+                ],
+            ]],
+        ];
     }
 
     private function normaliseAlpCertificates(\App\Models\ALP\AlpProgramCycle $c, string $stage): array

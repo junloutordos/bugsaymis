@@ -21,6 +21,7 @@ import { plainLength } from '@/Utils/alpRichText'
 import AlpAttendanceGrid from './components/AlpAttendanceGrid.vue'
 import AlpNotices from './components/AlpNotices.vue'
 import AlpCertificates from './components/AlpCertificates.vue'
+import AlpAnecdotals from './components/AlpAnecdotals.vue'
 import { ArrowTopRightOnSquareIcon, CheckCircleIcon, DocumentArrowDownIcon, ExclamationTriangleIcon, MagnifyingGlassIcon, PlusIcon, TrashIcon } from '@heroicons/vue/24/outline'
 import { useErrorHandler } from '@/Composables/useErrorHandler'
 import SearchInput from '@/Components/SearchInput.vue'
@@ -36,7 +37,7 @@ const props = defineProps({
   officerSignatureStatus: { type: Object, default: () => ({ forms: [], summary: { signed: 0, total: 0 } }) },
   financialSummary: Object, attendanceSummary: Array, abilities: Object,
   reportSigning: { type: Object, default: () => ({}) }, reportPeriods: { type: Object, default: () => ({}) },
-  certificates: { type: Object, required: true },
+  certificates: { type: Object, required: true }, anecdotals: { type: Array, default: () => [] }, isAdviser: Boolean,
   hasPin: Boolean, signatureUri: { type: String, default: null }, integrationLinks: Array, riskChecklistItems: Array,
   letterSectionLimit: { type: Number, default: 400 }, letterSectionFields: { type: Object, default: () => ({}) }, richFields: { type: Object, default: () => ({}) }, fieldOrder: { type: Object, default: () => ({}) }, fieldMeta: { type: Object, default: () => ({}) }, radioFields: { type: Object, default: () => ({}) },
 })
@@ -50,6 +51,7 @@ const tabs = [
   { key: 'notices', label: 'Notices' },
   { key: 'finance', label: 'Finance' },
   { key: 'reports', label: 'Reports' },
+  { key: 'anecdotals', label: 'Anecdotal' },
   { key: 'certificates', label: 'Certificates' },
   { key: 'audit', label: 'Audit Trail' },
 ]
@@ -133,16 +135,16 @@ const saveProgram = () => programForm.put(route('alp.program.update', props.cycl
 
 // Every signing action asks for the signature PIN or a passkey tap in one modal (same as the other modules).
 const gate = ref({ show: false, label: 'Confirm', url: '', data: {}, loading: false, error: '' })
-const signPost = (label, url, data = {}) => {
+const signPost = (label, url, data = {}, done = null) => {
   if (!props.hasPin) return Swal.fire('Set your signature PIN first', 'ALP approvals are signed with your PIN or passkey. Set it up in Profile → Digital Signature, then try again.', 'info')
-  gate.value = { show: true, label, url, data, loading: false, error: '' }
+  gate.value = { show: true, label, url, data, done, loading: false, error: '' }
 }
 const confirmSign = (pin) => {
   gate.value.loading = true
   gate.value.error = ''
   router.post(gate.value.url, { ...gate.value.data, pin }, {
     preserveScroll: true,
-    onSuccess: () => { gate.value.show = false },
+    onSuccess: () => { gate.value.show = false; gate.value.done?.() },
     onError: errs => { gate.value.error = errs.pin || Object.values(errs)[0] || 'Could not sign.' },
     onFinish: () => { gate.value.loading = false },
   })
@@ -618,6 +620,10 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
           </AppTable>
         </AppCard>
         </div>
+      </template>
+
+      <template v-else-if="activeTab === 'anecdotals'">
+        <AlpAnecdotals :cycle-id="cycle.id" :rows="anecdotals" :members="activeMembers" :is-adviser="isAdviser" @sign="e => signPost('Sign and send', e.url, e.data, e.done)" />
       </template>
 
       <template v-else-if="activeTab === 'certificates'">

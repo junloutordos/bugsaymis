@@ -1,14 +1,14 @@
 <style>
-    body { font-family: Arial, Helvetica, sans-serif; color: #111; font-size: 11.5pt; }
+    body { font-family: Arial, Helvetica, sans-serif; color: #111; font-size: 10.5pt; }
     .page { padding: 0 20mm; }
-    .logo { height: 26mm; margin-bottom: 3mm; }
-    h1 { font-size: 17pt; margin: 0 0 4mm; }
-    .name { font-size: 17pt; font-weight: bold; margin-top: 6mm; }
-    .grade { font-weight: bold; margin-bottom: 6mm; }
-    p { margin: 0 0 4mm; text-align: justify; line-height: 1.35; }
-    .sig { margin-top: 3mm; }
-    .sig-space { height: 13mm; }
-    .sig-space img { max-height: 13mm; max-width: 55mm; }
+    .logo { height: 22mm; margin-bottom: 1mm; }
+    h1 { font-size: 16pt; margin: 0 0 3mm; }
+    .name { font-size: 16pt; font-weight: bold; margin-top: 4mm; }
+    .grade { font-weight: bold; margin-bottom: 4mm; }
+    p { margin: 0 0 3mm; text-align: justify; line-height: 1.3; }
+    .sig { margin-top: 1mm; }
+    .sig-space { height: 11mm; }
+    .sig-space img { max-height: 11mm; max-width: 55mm; }
 </style>
 <div class="page">
     <img class="logo" src="{{ public_path('images/alp-logo.png') }}" alt="ALP">
@@ -36,5 +36,5 @@
         </div>
     @endforeach
 
-    <p style="margin-top: 7mm; font-size: 10pt; text-align: left">Issued pursuant to BOT Resolution No. 2025-06-163.<br>Certificate No.: <strong>{{ $certificate->certificate_no }}</strong></p>
+    <p style="margin-top: 4mm; font-size: 9pt; text-align: left">Issued pursuant to BOT Resolution No. 2025-06-163.<br>Certificate No.: <strong>{{ $certificate->certificate_no }}</strong></p>
 </div>
