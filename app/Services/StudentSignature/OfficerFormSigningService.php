@@ -112,6 +112,7 @@ class OfficerFormSigningService
                         $status === 'signed' => null,
                         ! $setupComplete => 'Set up your signature and PIN first.',
                         $locked => 'Your signing is locked. Unlock it in your signature settings.',
+                        $slot === 'president' && $this->awaitsTreasurer($cycle, $form) => 'Waiting for the Treasurer to sign first.',
                         default => null,
                     };
                     $rows[] = [
@@ -135,6 +136,41 @@ class OfficerFormSigningService
         return $rows;
     }
 
+    /** True on a financial report whose current Treasurer has not validly signed yet. */
+    private function awaitsTreasurer(AlpProgramCycle $cycle, AlpDocument|AlpReport $form): bool
+    {
+        if (! $form instanceof AlpReport || $form->report_type !== 'financial' || ! $this->officers->officerFor($cycle, 'treasurer')) {
+            return false;
+        }
+
+        return ! ($this->signaturesFor($cycle)[self::key($form)]['treasurer']['valid'] ?? false);
+    }
+
+    /** Tell the officer whose turn it is on a report (push and email). Never blocks the action that caused it. */
+    public function notifyTurn(AlpReport $report, string $slot): void
+    {
+        $cycle = AlpProgramCycle::with('program')->find($report->alp_program_cycle_id);
+        $student = $cycle ? $this->officers->officerFor($cycle, $slot)?->membership?->student : null;
+        if (! $student) {
+            return;
+        }
+        $program = $cycle->program?->name ?? 'your ALP';
+        $forms = [['title' => self::TITLES[$report->report_type] ?? 'ALP report', 'form_code' => $report->form_code, 'slot' => $slot, 'stale' => false]];
+        try {
+            app(\App\Services\StudentAttendance\StudentPushService::class)->send((int) $student->id, 'Report waiting for your signature', 'The '.$forms[0]['title'].' of '.$program.' needs your e-signature.', ['type' => 'alp_officer_forms']);
+        } catch (\Throwable $e) {
+            logger()->warning('ALP officer turn push failed', ['student_id' => $student->id, 'error' => $e->getMessage()]);
+        }
+        $email = trim((string) $student->student_email);
+        if ($email !== '') {
+            try {
+                \Illuminate\Support\Facades\Mail::to($email)->send(new \App\Mail\AlpOfficerFormReminderMail($student, $forms, $program));
+            } catch (\Throwable $e) {
+                logger()->warning('ALP officer turn email failed', ['student_id' => $student->id, 'error' => $e->getMessage()]);
+            }
+        }
+    }
+
     /** 403 unless the student currently holds that slot for the form's cycle and the form has it. */
     public function assertCanSign(Student $student, AlpDocument|AlpReport $form, string $slot): void
     {
@@ -144,6 +180,10 @@ class OfficerFormSigningService
             403
         );
 
+        // DSA-34 is signed Treasurer first, then the President.
+        if ($slot === 'president' && $this->awaitsTreasurer($cycle, $form)) {
+            throw ValidationException::withMessages(['status' => 'The ALP Treasurer signs this financial report first.']);
+        }
         if ($cycle->status === 'closed') {
             throw ValidationException::withMessages(['status' => 'This ALP cycle is closed.']);
         }
@@ -199,6 +239,9 @@ class OfficerFormSigningService
                 ],
             );
             $this->creds->recordEvent($student, 'alp.officer_form_signed', ['form' => self::key($form), 'slot' => $slot, 'cycle_id' => $cycleId]);
+            if ($slot === 'treasurer' && $form instanceof AlpReport && $form->report_type === 'financial' && $form->status === 'submitted') {
+                $this->notifyTurn($form, 'president');
+            }
 
             return $sig;
         });

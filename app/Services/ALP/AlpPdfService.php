@@ -285,23 +285,13 @@ class AlpPdfService
         'accomplishment' => 'alp.forms.report-35-accomplishment',
         'attendance_summary' => 'alp.forms.report-36-attendance-summary',
         'coordinator' => 'alp.forms.report-37-coordinator',
+        'attendance_infractions' => 'alp.forms.report-attendance-infractions',
     ];
 
     public function report(AlpReport $report): string
     {
         // Non-QMS report types (adviser_evaluation, ...) keep the old generic layout on a landscape sheet.
         return $this->render($this->reportHtml($report), ! isset(self::REPORT_VIEWS[$report->report_type]));
-    }
-
-    public function certificate(AlpMembership $membership): string
-    {
-        $membership->loadMissing(['student', 'cycle.program', 'cycle.schoolYear', 'cycle.adviser', 'cycle.coordinator']);
-        $signatureImages = $this->resolveSignatureImages($membership->cycle);
-        $signatureDates = $this->resolveSignatureDates($membership->cycle);
-        $sigFooter = $this->sigFooter($membership->cycle);
-        $html = view('alp.certificate', compact('membership', 'signatureImages', 'signatureDates', 'sigFooter'))->render();
-
-        return $this->render($html, true);
     }
 
     /** The report's HTML (before it becomes a PDF). */
@@ -316,21 +306,17 @@ class AlpPdfService
         }
 
         $officerMap = $this->officerForms->signaturesFor($report->cycle);
+        $signing = app(AlpReportSigningService::class);
+        $printed = $signing->printed($report);
 
         return view($view, [
             'report' => $report,
             'cycle' => $report->cycle,
             'signatories' => $this->resolveSignatories($report->cycle),
-            // Every report role (adviser/coordinator/dsa_chief) is one of the
-            // cycle's own accreditation signatories, not a signer specific to
-            // this report — so the image shown here is the same cycle-level
-            // one the accreditation package shows, and the QR verifies the
-            // same accreditation chain. The report's own approval still gets
-            // its own DigitalSignature (signReportApproval()) for the
-            // separate alp-report verify page, just not printed here.
-            'signatureImages' => $this->resolveSignatureImages($report->cycle),
-            'signatureDates' => $this->resolveSignatureDates($report->cycle),
-            'sigFooter' => $this->sigFooter($report->cycle, $officerMap),
+            // Only the signatures given for THIS report print on it (never the club's accreditation signatures).
+            'signatureImages' => $printed['images'],
+            'signatureDates' => $printed['dates'],
+            'sigFooter' => $signing->footer($report),
             'formCode' => $this->formCode($report->form_code, $report->version_no, $report->revision_no),
         ] + $this->officerSignatureData($report, $officerMap))->render();
     }
@@ -399,6 +385,18 @@ class AlpPdfService
      * list-report PDFs (e.g. ITJobRequestPdfService::exportList) — full-width
      * header/footer images on every page, with content padded independently.
      */
+    /** Portrait page in the standard form margins, without letterhead. */
+    public function plain(string $html): string
+    {
+        return $this->render($html);
+    }
+
+    /** Portrait page on the campus letterhead (used by the ALP certificate). */
+    public function withLetterhead(string $html): string
+    {
+        return $this->renderWithLetterhead($html);
+    }
+
     private function renderWithLetterhead(string $html, bool $landscape = false): string
     {
         $headerPath = public_path('images/report_header.jpeg');

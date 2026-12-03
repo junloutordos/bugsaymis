@@ -1,0 +1,242 @@
+<?php
+
+namespace App\Services\ALP;
+
+use App\Models\ALP\AlpProgramCycle;
+use App\Models\ALP\AlpReport;
+use App\Models\DigitalSignature;
+use App\Models\User;
+use App\Services\SnapshotService;
+use App\Services\DigitalSignatureService;
+use App\Services\StudentSignature\FormContentSnapshot;
+use App\Services\StudentSignature\OfficerFormSigningService;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Each ALP report is signed in the order of its own signature block, and only those signatures print on it. A staff
+ * signature is bound to the report's content (FormContentSnapshot): change the figures and it has to be signed again.
+ * ALP officers (students) sign through OfficerFormSigningService; staff stages wait for them.
+ */
+class AlpReportSigningService
+{
+    public const CHAINS = [
+        'accomplishment' => ['adviser', 'coordinator', 'acidsa'],
+        'attendance_summary' => ['adviser', 'coordinator', 'acidsa'],
+        'attendance_infractions' => ['adviser', 'coordinator', 'acidsa'],
+        'financial' => ['treasurer', 'president', 'adviser', 'acidsa'],
+        'coordinator' => ['coordinator', 'acidsa'],
+    ];
+
+    private const OFFICERS = ['treasurer', 'president'];
+
+    private const LABELS = [
+        'treasurer' => 'ALP Treasurer', 'president' => 'ALP President', 'adviser' => 'ALP Adviser',
+        'coordinator' => 'ALP Coordinator', 'acidsa' => 'Assistant CID Chief for Student Affairs',
+    ];
+
+    /** The signature block's role name for each staff stage. */
+    private const PRINT_KEYS = ['adviser' => 'adviser', 'coordinator' => 'coordinator', 'acidsa' => 'dsa_chief'];
+
+    private const STAGE_PREFIX = 'alp_report_';
+
+    public function __construct(
+        private readonly DigitalSignatureService $signatures,
+        private readonly FormContentSnapshot $snapshot,
+        private readonly AlpAccessService $access,
+        private readonly AlpWorkflowService $workflow,
+        private readonly SnapshotService $snapshots,
+    ) {}
+
+    public function hasChain(AlpReport $report): bool
+    {
+        return isset(self::CHAINS[$report->report_type]);
+    }
+
+    public static function title(AlpReport $report): string
+    {
+        return ucwords(str_replace('_', ' ', $report->report_type)).' Report';
+    }
+
+    /**
+     * @return array<int, array{stage: string, label: string, name: ?string, user_id: ?int, signed_at: ?\Illuminate\Support\Carbon, state: string}>
+     *                                                                                                                          state: signed | next | waiting
+     */
+    public function status(AlpReport $report): array
+    {
+        if (! $this->hasChain($report)) {
+            return [];
+        }
+        $cycle = $report->cycle()->with(['adviser', 'coordinator', 'program', 'schoolYear'])->first();
+        $staff = $this->validStaffSignatures($report, $cycle);
+        $officers = app(OfficerFormSigningService::class);
+        $officerEntries = array_intersect(self::CHAINS[$report->report_type], self::OFFICERS)
+            ? ($officers->signaturesFor($cycle)[OfficerFormSigningService::key($report)] ?? [])
+            : [];
+        $resolver = app(AlpOfficerResolver::class);
+
+        $pendingFound = false;
+
+        return array_map(function (string $stage) use ($cycle, $staff, $officerEntries, $resolver, &$pendingFound) {
+            if (in_array($stage, self::OFFICERS, true)) {
+                $student = $resolver->officerFor($cycle, $stage)?->membership?->student;
+                $name = $student?->full_name;
+                $userId = null;
+                $signedAt = ($officerEntries[$stage]['valid'] ?? false) ? $officerEntries[$stage]['signed_at'] : null;
+            } else {
+                $holder = $this->holder($cycle, $stage);
+                $name = $holder?->name;
+                $userId = $holder?->id;
+                $signedAt = ($staff[$stage] ?? null)?->signed_at;
+            }
+            // Nothing after the first unsigned stage counts as someone's turn.
+            $state = $signedAt && ! $pendingFound ? 'signed' : ($pendingFound ? 'waiting' : 'next');
+            $pendingFound = $pendingFound || $state !== 'signed';
+
+            return ['stage' => $stage, 'label' => self::LABELS[$stage], 'name' => $name, 'user_id' => $userId, 'signed_at' => $state === 'signed' ? $signedAt : null, 'state' => $state];
+        }, self::CHAINS[$report->report_type]);
+    }
+
+    /** The stage a submitted report is waiting on, or null. */
+    public function nextStage(AlpReport $report): ?array
+    {
+        return $report->status === 'submitted' ? collect($this->status($report))->firstWhere('state', 'next') : null;
+    }
+
+    /** Exactly the person printed on the form signs; there is no administrator bypass. */
+    public function canSign(AlpReport $report, User $user): bool
+    {
+        return (int) ($this->nextStage($report)['user_id'] ?? 0) === (int) $user->id;
+    }
+
+    public function sign(AlpReport $report, User $user, ?string $pin, string $remarks = ''): void
+    {
+        Cache::lock('alp-report-sign:'.$report->id, 10)->block(5, function () use ($report, $user, $pin, $remarks) {
+            $report->refresh();
+            abort_unless($report->status === 'submitted', 422, 'Only a submitted report can be signed.');
+            abort_unless($this->canSign($report, $user), 403, 'This report is not waiting for your signature.');
+            $this->workflow->verifyPinWhenConfigured($user, $pin);
+
+            $stage = $this->nextStage($report)['stage'];
+            $this->signatures->sign(
+                $user,
+                AlpReport::class,
+                $report->id,
+                'ALP '.self::title($report).($report->form_code ? " ({$report->form_code})" : ''),
+                $this->snapshot->canonical($report),
+                ['stage' => self::STAGE_PREFIX.$stage, 'cycle_id' => $report->alp_program_cycle_id, 'period' => $report->period],
+            );
+            $this->snapshots->recordApproval($report, 'alp_report_'.$stage, 1, 'approved', $user, $remarks);
+            $this->workflow->log($report->cycle, $user, 'report_signed', $report, ['stage' => $stage]);
+            $this->settle($report, $user);
+        });
+    }
+
+    /** Mark approved once every stage has signed (also after an unchanged report is resubmitted). */
+    public function settle(AlpReport $report, ?User $actor = null): void
+    {
+        $report->refresh();
+        if ($report->status !== 'submitted' || ! $this->hasChain($report)) {
+            return;
+        }
+        $stages = collect($this->status($report));
+        if ($stages->every(fn ($s) => $s['state'] === 'signed')) {
+            $report->update(['status' => 'approved', 'reviewed_by' => $actor?->id ?? $stages->last()['user_id'], 'approved_at' => now()]);
+        }
+    }
+
+    public function returnReport(AlpReport $report, User $user, string $reason): void
+    {
+        abort_unless($this->canSign($report, $user), 403, 'This report is not waiting for you.');
+        $report->update(['status' => 'returned']);
+        $this->snapshots->recordApproval($report, 'alp_report_return', 1, 'returned', $user, $reason);
+        $this->workflow->log($report->cycle, $user, 'report_returned', $report, ['reason' => $reason]);
+    }
+
+    /**
+     * Staff signature images and dates for the printed report, keyed by the signature block's role names.
+     *
+     * @return array{images: array<string, ?string>, dates: array<string, \Illuminate\Support\Carbon>}
+     */
+    public function printed(AlpReport $report): array
+    {
+        $cycle = $report->cycle()->with(['adviser', 'coordinator', 'program', 'schoolYear'])->first();
+        $images = $dates = [];
+        foreach ($this->validStaffSignatures($report, $cycle) + $this->legacyApproval($report, $cycle) as $stage => $signature) {
+            $images[self::PRINT_KEYS[$stage]] = $this->signatures->getImageDataUriFromPath($signature->signer?->electronic_signature);
+            $dates[self::PRINT_KEYS[$stage]] = $signature->signed_at;
+        }
+
+        return compact('images', 'dates');
+    }
+
+    /** Verification QR for this report's own signatures; null while nobody has signed it. */
+    public function footer(AlpReport $report): ?array
+    {
+        $officers = collect(app(OfficerFormSigningService::class)->signaturesFor($report->cycle)[OfficerFormSigningService::key($report)] ?? [])
+            ->where('valid', true)->count();
+        $count = count($this->printed($report)['dates']) + $officers;
+        if ($count === 0) {
+            return null;
+        }
+        $params = ['type' => 'alp-report', 'id' => $report->id];
+        // Officers are students: their names are listed only to someone holding the signed link printed on the form.
+        $url = $officers > 0 ? \Illuminate\Support\Facades\URL::signedRoute('document.verify.doc', $params) : route('document.verify.doc', $params);
+
+        return ['qr' => base64_encode(\SimpleSoftwareIO\QrCode\Facades\QrCode::format('svg')->size(120)->margin(1)->generate($url)), 'url' => $url, 'count' => $count];
+    }
+
+    public function holder(AlpProgramCycle $cycle, string $stage): ?User
+    {
+        return match ($stage) {
+            'adviser' => $cycle->adviser,
+            'coordinator' => $cycle->coordinator,
+            'acidsa' => $this->access->dsaChiefHolder(),
+            default => null,
+        };
+    }
+
+    /** @return array<string, DigitalSignature> stage => its latest signature, if the right person signed this content */
+    private function validStaffSignatures(AlpReport $report, AlpProgramCycle $cycle): array
+    {
+        $rows = DigitalSignature::where('signable_type', AlpReport::class)->where('signable_id', $report->id)
+            ->where('metadata->stage', 'like', self::STAGE_PREFIX.'%')
+            ->with('signer:id,electronic_signature')->orderBy('id')->get()
+            ->keyBy(fn (DigitalSignature $s) => substr((string) ($s->metadata['stage'] ?? ''), strlen(self::STAGE_PREFIX)));
+        if ($rows->isEmpty()) {
+            return [];
+        }
+        $hash = $this->snapshot->hash($report->fresh());
+
+        $valid = [];
+        foreach (array_keys(self::PRINT_KEYS) as $stage) {
+            $signature = $rows->get($stage);
+            if ($signature && hash_equals($hash, (string) $signature->document_hash)
+                && (int) $signature->signer_id === (int) $this->holder($cycle, $stage)?->id) {
+                $valid[$stage] = $signature;
+            }
+        }
+
+        return $valid;
+    }
+
+    /** Reports approved before the signing chain carry one "report_review" signature: print it where its signer sits. */
+    private function legacyApproval(AlpReport $report, AlpProgramCycle $cycle): array
+    {
+        if ($report->status !== 'approved') {
+            return [];
+        }
+        $signature = DigitalSignature::where('signable_type', AlpReport::class)->where('signable_id', $report->id)
+            ->where('metadata->stage', 'report_review')->with('signer:id,electronic_signature')->latest('id')->first();
+        if (! $signature) {
+            return [];
+        }
+        foreach (['coordinator', 'acidsa'] as $stage) {
+            if ((int) $this->holder($cycle, $stage)?->id === (int) $signature->signer_id) {
+                return [$stage => $signature];
+            }
+        }
+
+        return [];
+    }
+}

@@ -1,7 +1,10 @@
 @extends('alp.forms._layout')
 @php
     $data = $report->data ?? [];
-    $peso = fn ($amount) => 'PHP '.number_format((float) $amount, 2);
+    // A club with no money to account for files the same form with every blank filled "N/A" (SWR-2026-0068).
+    $na = (bool) data_get($data, 'not_applicable');
+    $peso = fn ($amount) => $na ? 'N/A' : 'PHP '.number_format((float) $amount, 2);
+    $text = fn ($key) => $na ? 'N/A' : data_get($data, $key);
     $income = data_get($data, 'income', []);
     $expenses = data_get($data, 'expenses', []);
 @endphp
@@ -20,9 +23,9 @@
 <table class="bordered">
     <thead><tr><th>Category</th><th>Description</th><th style="text-align:right">Amount</th></tr></thead>
     <tbody>
-        <tr><td>Membership Fees <span style="font-weight:normal">(amount collected from the members if applicable)</span></td><td>{{ data_get($income, 'membership_fees.description') }}</td><td style="text-align:right">{{ $peso(data_get($income, 'membership_fees.amount', 0)) }}</td></tr>
-        <tr><td>Income Generating Activities <span style="font-weight:normal">(if applicable)</span></td><td>{{ data_get($income, 'income_generating.description') }}</td><td style="text-align:right">{{ $peso(data_get($income, 'income_generating.amount', 0)) }}</td></tr>
-        <tr><td>Other Sources of Income <span style="font-weight:normal">(donations, grants, subsidies, etc., if applicable)</span></td><td>{{ data_get($income, 'other_sources.description') }}</td><td style="text-align:right">{{ $peso(data_get($income, 'other_sources.amount', 0)) }}</td></tr>
+        <tr><td>Membership Fees <span style="font-weight:normal">(amount collected from the members if applicable)</span></td><td>{{ $text('income.membership_fees.description') }}</td><td style="text-align:right">{{ $peso(data_get($income, 'membership_fees.amount', 0)) }}</td></tr>
+        <tr><td>Income Generating Activities <span style="font-weight:normal">(if applicable)</span></td><td>{{ $text('income.income_generating.description') }}</td><td style="text-align:right">{{ $peso(data_get($income, 'income_generating.amount', 0)) }}</td></tr>
+        <tr><td>Other Sources of Income <span style="font-weight:normal">(donations, grants, subsidies, etc., if applicable)</span></td><td>{{ $text('income.other_sources.description') }}</td><td style="text-align:right">{{ $peso(data_get($income, 'other_sources.amount', 0)) }}</td></tr>
     </tbody>
 </table>
 <p style="text-align:right"><strong>TOTAL OPERATING INCOME: {{ $peso(data_get($data, 'total_income', 0)) }}</strong></p>
@@ -32,9 +35,9 @@
 <table class="bordered">
     <thead><tr><th>Category</th><th>Description</th><th style="text-align:right">Amount</th></tr></thead>
     <tbody>
-        <tr><td>A. Sponsored Activity Expenses <span style="font-weight:normal">(incurred from events and activities sponsored by ALP)</span></td><td>{{ data_get($expenses, 'sponsored_activity.description') }}</td><td style="text-align:right">{{ $peso(data_get($expenses, 'sponsored_activity.amount', 0)) }}</td></tr>
-        <tr><td>B. Administrative/Operational Expenses <span style="font-weight:normal">(materials, communication, transportation, etc.)</span></td><td>{{ data_get($expenses, 'administrative.description') }}</td><td style="text-align:right">{{ $peso(data_get($expenses, 'administrative.amount', 0)) }}</td></tr>
-        <tr><td>C. Other Expenses <span style="font-weight:normal">(specify any additional allowable expenses)</span></td><td>{{ data_get($expenses, 'other.description') }}</td><td style="text-align:right">{{ $peso(data_get($expenses, 'other.amount', 0)) }}</td></tr>
+        <tr><td>A. Sponsored Activity Expenses <span style="font-weight:normal">(incurred from events and activities sponsored by ALP)</span></td><td>{{ $text('expenses.sponsored_activity.description') }}</td><td style="text-align:right">{{ $peso(data_get($expenses, 'sponsored_activity.amount', 0)) }}</td></tr>
+        <tr><td>B. Administrative/Operational Expenses <span style="font-weight:normal">(materials, communication, transportation, etc.)</span></td><td>{{ $text('expenses.administrative.description') }}</td><td style="text-align:right">{{ $peso(data_get($expenses, 'administrative.amount', 0)) }}</td></tr>
+        <tr><td>C. Other Expenses <span style="font-weight:normal">(specify any additional allowable expenses)</span></td><td>{{ $text('expenses.other.description') }}</td><td style="text-align:right">{{ $peso(data_get($expenses, 'other.amount', 0)) }}</td></tr>
     </tbody>
 </table>
 <p style="text-align:right"><strong>TOTAL OPERATING EXPENSES: {{ $peso(data_get($data, 'total_expenses', 0)) }}</strong></p>

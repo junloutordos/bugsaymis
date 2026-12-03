@@ -85,7 +85,7 @@ h1, h2, h3, .article-heading, .section-label { page-break-after: avoid; }
 table.bordered tr, .sig-table, .article-section { page-break-inside: avoid; }
 table.bordered thead { display: table-header-group; }
 
-/* Constitution (DSA-25): articles run on continuously; a long section may split across sheets. Article VI is kept with
-   the signature block, which never splits. */
+/* Constitution (DSA-25): articles run on continuously; a long section may split across sheets. The signature
+   block never splits. */
 .constitution .article-section { page-break-inside: auto; }
 .sig-keep { page-break-inside: avoid; }

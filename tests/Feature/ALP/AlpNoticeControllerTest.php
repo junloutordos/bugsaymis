@@ -111,15 +111,84 @@ class AlpNoticeControllerTest extends TestCase
         $this->actingAs($coordinator)->putJson(route('alp.notices.update', $id), ['title' => 'Again'])->assertStatus(422);
     }
 
-    public function test_archive_needs_a_reason_and_notices_cannot_be_deleted(): void
+    public function test_archive_needs_a_reason(): void
     {
         $coordinator = $this->user();
         $cycle = $this->cycle($coordinator);
         $id = $this->actingAs($coordinator)->postJson(route('alp.notices.store'), $this->payload($cycle))->json('notice.id');
 
         $this->actingAs($coordinator)->postJson(route('alp.notices.archive', $id), [])->assertStatus(422)->assertJsonValidationErrors('reason');
-        $this->actingAs($coordinator)->deleteJson("/cid/alp/notices/{$id}")->assertStatus(405);
         $this->assertSame(1, AlpNotice::count());
+    }
+
+    public function test_an_attachment_can_be_removed_and_replaced_while_the_record_is_kept(): void
+    {
+        $coordinator = $this->user();
+        $cycle = $this->cycle($coordinator);
+        $res = $this->actingAs($coordinator)->postJson(route('alp.notices.store'), $this->payload($cycle) + ['files' => [['name' => 'Wrong.pdf', 'data' => $this->pdf()]]]);
+        $id = $res->json('notice.id');
+        $old = $res->json('notice.files.0');
+
+        $this->actingAs($coordinator)->putJson(route('alp.notices.update', $id), ['remove_file_ids' => [$old['id']], 'files' => [['name' => 'Right.pdf', 'data' => $this->pdf()]]])
+            ->assertOk()->assertJsonCount(1, 'notice.files')->assertJsonPath('notice.files.0.name', 'Right.pdf');
+
+        $this->actingAs($coordinator)->get($old['url'])->assertNotFound();
+        $this->assertDatabaseHas('alp_notice_files', ['id' => $old['id'], 'removed_by' => $coordinator->id]);
+    }
+
+    public function test_a_file_of_another_notice_cannot_be_removed_through_this_one(): void
+    {
+        $coordinator = $this->user();
+        $cycle = $this->cycle($coordinator);
+        $a = $this->actingAs($coordinator)->postJson(route('alp.notices.store'), $this->payload($cycle) + ['files' => [['name' => 'A.pdf', 'data' => $this->pdf()]]]);
+        $b = $this->actingAs($coordinator)->postJson(route('alp.notices.store'), $this->payload($cycle, ['title' => 'Notice B']));
+
+        $this->actingAs($coordinator)->putJson(route('alp.notices.update', $b->json('notice.id')), ['remove_file_ids' => [$a->json('notice.files.0.id')]])->assertOk();
+
+        $this->actingAs($coordinator)->get($a->json('notice.files.0.url'))->assertOk();
+    }
+
+    public function test_a_notice_never_holds_more_than_five_live_attachments(): void
+    {
+        $coordinator = $this->user();
+        $cycle = $this->cycle($coordinator);
+        $files = fn (int $n) => array_map(fn ($i) => ['name' => "F{$i}.pdf", 'data' => $this->pdf()], range(1, $n));
+        $res = $this->actingAs($coordinator)->postJson(route('alp.notices.store'), $this->payload($cycle) + ['files' => $files(5)]);
+        $id = $res->json('notice.id');
+
+        $this->actingAs($coordinator)->putJson(route('alp.notices.update', $id), ['files' => $files(1)])->assertStatus(422)->assertJsonValidationErrors('files');
+        $this->actingAs($coordinator)->putJson(route('alp.notices.update', $id), ['remove_file_ids' => [$res->json('notice.files.0.id')], 'files' => $files(1)])
+            ->assertOk()->assertJsonCount(5, 'notice.files');
+    }
+
+    public function test_deleting_a_notice_hides_it_everywhere_but_keeps_the_record(): void
+    {
+        $coordinator = $this->user();
+        $cycle = $this->cycle($coordinator);
+        $res = $this->actingAs($coordinator)->postJson(route('alp.notices.store'), $this->payload($cycle) + ['files' => [['name' => 'Memo.pdf', 'data' => $this->pdf()]]]);
+        $id = $res->json('notice.id');
+
+        $this->actingAs($coordinator)->deleteJson(route('alp.notices.destroy', $id), [])->assertStatus(422)->assertJsonValidationErrors('reason');
+        $this->actingAs($this->user())->deleteJson(route('alp.notices.destroy', $id), ['reason' => 'Not mine'])->assertForbidden();
+        $this->actingAs($coordinator)->deleteJson(route('alp.notices.destroy', $id), ['reason' => 'Posted by mistake'])->assertOk();
+
+        $this->assertDatabaseHas('alp_notices', ['id' => $id, 'status' => 'deleted', 'deleted_by' => $coordinator->id, 'delete_reason' => 'Posted by mistake']);
+        $this->actingAs($coordinator)->getJson(route('alp.cycles.notices.index', $cycle))->assertJsonCount(0, 'notices');
+        $this->assertCount(0, app(\App\Services\ALP\AlpNoticeService::class)->register($coordinator, []));
+        $this->assertCount(0, app(\App\Services\ALP\AlpNoticeService::class)->suspensionsFor($cycle));
+        $this->actingAs($coordinator)->get($res->json('notice.files.0.url'))->assertNotFound();
+        $this->actingAs($coordinator)->putJson(route('alp.notices.update', $id), ['title' => 'Again'])->assertNotFound();
+        $this->actingAs($coordinator)->postJson(route('alp.notices.archive', $id), ['reason' => 'Again'])->assertNotFound();
+    }
+
+    public function test_an_archived_notice_can_still_be_deleted(): void
+    {
+        $coordinator = $this->user();
+        $cycle = $this->cycle($coordinator);
+        $id = $this->actingAs($coordinator)->postJson(route('alp.notices.store'), $this->payload($cycle))->json('notice.id');
+        $this->actingAs($coordinator)->postJson(route('alp.notices.archive', $id), ['reason' => 'Superseded'])->assertOk();
+
+        $this->actingAs($coordinator)->deleteJson(route('alp.notices.destroy', $id), ['reason' => 'Duplicate'])->assertOk();
     }
 
     public function test_the_cycle_notice_list_is_visible_to_people_who_can_view_the_cycle(): void

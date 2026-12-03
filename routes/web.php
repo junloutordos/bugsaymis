@@ -52,6 +52,13 @@ Route::prefix('/letter/{token}')->where(['token' => '[A-Za-z0-9]{48}'])->group(f
     Route::post('/acknowledge', [\App\Http\Controllers\CorrespondencePublicController::class, 'acknowledge'])->middleware('throttle:10,1')->name('correspondence.public.acknowledge');
 });
 
+// ── ALP anecdotal report (SWR-2026-0067) — parent/guardian secure link, public, no auth ──
+Route::prefix('/alp-report/{token}')->where(['token' => '[A-Za-z0-9]{48}'])->group(function () {
+    Route::get('/',        [\App\Http\Controllers\ALP\AlpAnecdotalParentController::class, 'show'])->middleware('throttle:60,1')->name('alp.anecdotal.parent.show');
+    Route::post('/verify', [\App\Http\Controllers\ALP\AlpAnecdotalParentController::class, 'verify'])->middleware('throttle:10,1')->name('alp.anecdotal.parent.verify');
+    Route::post('/sign',   [\App\Http\Controllers\ALP\AlpAnecdotalParentController::class, 'sign'])->middleware('throttle:10,1')->name('alp.anecdotal.parent.sign');
+});
+
 // ── GAD Data Dashboard — public, no auth ─────────────────────────────────────
 Route::get('/gad-data', [\App\Http\Controllers\GadDataController::class, 'index'])
     ->name('gad-data');
@@ -3537,6 +3544,7 @@ Route::prefix('student-portal')->name('student-portal.')->group(function () {
         // My ALP — the student's ALP membership and signing their row of the Official Class List (DSA-29)
         Route::get('/alp', [\App\Http\Controllers\StudentPortal\AlpController::class, 'index'])->name('alp');
         Route::get('/alp/notices/{notice}/files/{file}', [\App\Http\Controllers\StudentPortal\AlpController::class, 'noticeFile'])->whereNumber(['notice', 'file'])->name('alp.notices.file');
+        Route::get('/alp/certificates/{certificate}', [\App\Http\Controllers\StudentPortal\AlpController::class, 'certificate'])->whereNumber('certificate')->name('alp.certificate');
         Route::post('/alp/notices/{notice}/read', [\App\Http\Controllers\StudentPortal\AlpController::class, 'noticeRead'])->whereNumber('notice')->name('alp.notices.read');
         Route::post('/alp/notices/read-all', [\App\Http\Controllers\StudentPortal\AlpController::class, 'noticesReadAll'])->name('alp.notices.read-all');
         Route::post('/alp/memberships/{membership}/sign', [\App\Http\Controllers\StudentPortal\AlpController::class, 'sign'])

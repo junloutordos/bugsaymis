@@ -88,6 +88,7 @@ class AlpNoticeController extends Controller
         $this->access->authorizeView($request->user(), $cycle);
 
         $notices = AlpNotice::whereHas('cycles', fn ($q) => $q->where('alp_program_cycles.id', $cycle->id))
+            ->where('status', '<>', 'deleted')
             ->with(['files', 'cycles.program:id,code,name', 'creator:id,name'])
             ->orderByDesc('date_issued')->orderByDesc('id')->get();
 
@@ -119,15 +120,30 @@ class AlpNoticeController extends Controller
 
     public function update(Request $request, AlpNotice $notice): JsonResponse
     {
-        $data = $request->validate($this->rules($request, updating: true), $this->messages());
+        $this->abortIfDeleted($notice);
+        $data = $request->validate($this->rules($request, updating: true) + [
+            'remove_file_ids' => ['sometimes', 'array'],
+            'remove_file_ids.*' => ['integer'],
+        ], $this->messages());
 
         $notice = $this->notices->update($notice, $request->user(), $data, $data['files'] ?? []);
 
         return response()->json(['notice' => $this->present($notice->load(['files', 'cycles.program:id,code,name', 'creator:id,name']))]);
     }
 
+    public function destroy(Request $request, AlpNotice $notice): JsonResponse
+    {
+        $this->abortIfDeleted($notice);
+        $data = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:500']], ['reason.required' => 'Say why this notice is being deleted.']);
+
+        $this->notices->delete($notice, $request->user(), $data['reason']);
+
+        return response()->json(['deleted' => true]);
+    }
+
     public function archive(Request $request, AlpNotice $notice): JsonResponse
     {
+        $this->abortIfDeleted($notice);
         $data = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:500']], ['reason.required' => 'Say why this notice is being archived.']);
 
         $notice = $this->notices->archive($notice, $request->user(), $data['reason']);
@@ -138,11 +154,17 @@ class AlpNoticeController extends Controller
     /** An attachment, streamed from the private bucket to staff who can view one of the notice's clubs. */
     public function file(Request $request, AlpNotice $notice, AlpNoticeFile $file)
     {
-        abort_unless((int) $file->alp_notice_id === (int) $notice->id, 404);
+        $this->abortIfDeleted($notice);
+        abort_unless((int) $file->alp_notice_id === (int) $notice->id && ! $file->removed_at, 404);
         $user = $request->user();
         abort_unless($notice->cycles->contains(fn (AlpProgramCycle $cycle) => $this->access->canView($user, $cycle)), 403);
 
         return $this->files->stream($file->file_id);
+    }
+
+    private function abortIfDeleted(AlpNotice $notice): void
+    {
+        abort_if($notice->status === 'deleted', 404);
     }
 
     private function present(AlpNotice $n): array

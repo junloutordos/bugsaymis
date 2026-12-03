@@ -19,7 +19,8 @@ defineProps({
     <div :class="hero ? 'px-5 py-5 sm:px-6 sm:py-6' : ''">
       <AppBreadcrumb v-if="breadcrumb?.length" :items="breadcrumb" />
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-x-4 gap-y-3">
-        <div>
+        <div v-if="$slots.logo" class="shrink-0"><slot name="logo" /></div>
+        <div class="mr-auto min-w-0">
           <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 leading-tight tracking-tight">{{ title }}</h1>
           <p v-if="subtitle" class="mt-1 text-sm text-slate-500">{{ subtitle }}</p>
         </div>

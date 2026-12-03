@@ -1,10 +1,20 @@
 <?php
 
+use App\Http\Controllers\ALP\AlpAnecdotalController;
+use App\Http\Controllers\ALP\AlpCertificateController;
+use App\Http\Controllers\ALP\AlpDownloadableController;
+use App\Http\Controllers\ALP\AlpReportRegisterController;
 use App\Http\Controllers\ALP\AlpAttendanceController;
 use App\Http\Controllers\ALP\AlpController;
 use App\Http\Controllers\ALP\AlpNoticeController;
 use App\Http\Controllers\ALP\AlpPdfController;
 use Illuminate\Support\Facades\Route;
+
+// Signing, and a signer's preview of the certificates. Both outside the ALP permission group because the CID Chief may hold no ALP
+// permission; the controller admits only the club's signers and managers.
+Route::middleware('auth')->post('/cid/alp/cycles/{cycle}/certificates/sign', [AlpCertificateController::class, 'sign'])->name('alp.certificates.sign');
+Route::middleware('auth')->get('/cid/alp/anecdotals/{report}.pdf', [AlpAnecdotalController::class, 'pdf'])->whereNumber('report')->name('alp.anecdotals.pdf');
+Route::middleware('auth')->get('/cid/alp/cycles/{cycle}/certificates/preview.pdf', [AlpCertificateController::class, 'preview'])->name('alp.certificates.preview');
 
 Route::middleware(['auth', 'permission:alp.view|alp.manage|alp.advise|alp.coordinate|alp.registrar-certify|alp.approve|alp.reports|alp.audit'])
     ->prefix('cid/alp')
@@ -12,6 +22,11 @@ Route::middleware(['auth', 'permission:alp.view|alp.manage|alp.advise|alp.coordi
     ->group(function () {
         Route::get('/', [AlpController::class, 'index'])->name('index');
         Route::get('/calendar', [AlpController::class, 'calendar'])->name('calendar.index');
+        Route::get('/reports/{type}', AlpReportRegisterController::class)->name('reports.index');
+        Route::get('/downloadables', [AlpDownloadableController::class, 'index'])->name('downloadables.index');
+        Route::post('/downloadables', [AlpDownloadableController::class, 'store'])->name('downloadables.store');
+        Route::get('/downloadables/{downloadable}', [AlpDownloadableController::class, 'download'])->whereNumber('downloadable')->name('downloadables.download');
+        Route::delete('/downloadables/{downloadable}', [AlpDownloadableController::class, 'destroy'])->whereNumber('downloadable')->name('downloadables.destroy');
         Route::get('/calendar-summary.pdf', [AlpPdfController::class, 'calendarSummary'])->name('calendar.summary.pdf');
         Route::get('/members', [AlpController::class, 'membersIndex'])->name('members.index');
         Route::get('/unassigned', [AlpController::class, 'unassignedIndex'])->name('unassigned.index');
@@ -30,6 +45,9 @@ Route::middleware(['auth', 'permission:alp.view|alp.manage|alp.advise|alp.coordi
         Route::put('/cycles/{cycle}/members/{membership}/consent', [AlpController::class, 'updateConsent'])->name('members.consent');
         Route::put('/cycles/{cycle}/members/{membership}/accountability', [AlpController::class, 'updateAccountability'])->name('members.accountability');
         Route::get('/cycles/{cycle}/members/{membership}/certificate.pdf', [AlpPdfController::class, 'certificate'])->name('members.certificate');
+        Route::post('/cycles/{cycle}/anecdotals', [AlpAnecdotalController::class, 'store'])->name('anecdotals.store');
+        Route::post('/cycles/{cycle}/anecdotals/{report}/resend', [AlpAnecdotalController::class, 'resend'])->name('anecdotals.resend');
+        Route::post('/cycles/{cycle}/anecdotals/{report}/withdraw', [AlpAnecdotalController::class, 'withdraw'])->name('anecdotals.withdraw');
         Route::get('/cycles/{cycle}/members/{membership}/consent-form.pdf', [AlpPdfController::class, 'consentForm'])->name('members.consent-form.pdf');
         Route::post('/cycles/{cycle}/officers', [AlpController::class, 'storeOfficer'])->name('officers.store');
         Route::delete('/cycles/{cycle}/officers/{officer}', [AlpController::class, 'destroyOfficer'])->name('officers.destroy');
@@ -53,12 +71,13 @@ Route::middleware(['auth', 'permission:alp.view|alp.manage|alp.advise|alp.coordi
         Route::post('/cycles/{cycle}/reports', [AlpController::class, 'storeReport'])->name('reports.store');
         Route::post('/cycles/{cycle}/reports/{report}/approve', [AlpController::class, 'approveReport'])->name('reports.approve');
         Route::get('/cycles/{cycle}/reports/{report}.pdf', [AlpPdfController::class, 'report'])->name('reports.pdf');
-        // Notices (SWR-2026-0060): posted by the ALP Coordinator; no delete route on purpose — published notices are archived.
+        // Notices (SWR-2026-0060): posted by the ALP Coordinator. Delete (SWR-2026-0065) hides a notice but keeps its record.
         Route::get('/cycles/{cycle}/notices', [AlpNoticeController::class, 'index'])->name('cycles.notices.index');
         Route::get('/notices', [AlpNoticeController::class, 'register'])->name('notices.index');
         Route::get('/notices.pdf', [AlpNoticeController::class, 'registerPdf'])->name('notices.pdf');
         Route::post('/notices', [AlpNoticeController::class, 'store'])->name('notices.store');
         Route::put('/notices/{notice}', [AlpNoticeController::class, 'update'])->whereNumber('notice')->name('notices.update');
+        Route::delete('/notices/{notice}', [AlpNoticeController::class, 'destroy'])->whereNumber('notice')->name('notices.destroy');
         Route::post('/notices/{notice}/archive', [AlpNoticeController::class, 'archive'])->whereNumber('notice')->name('notices.archive');
         Route::get('/notices/{notice}/files/{file}', [AlpNoticeController::class, 'file'])->whereNumber(['notice', 'file'])->name('notices.files.show');
         Route::get('/cycles/{cycle}/files/{fileId}', [AlpController::class, 'file'])

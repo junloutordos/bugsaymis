@@ -62,7 +62,6 @@
     </tbody>
 </table>
 
-<div class="page-break"></div>
 <h2>IV. ALP Safety Preparations</h2>
 <p class="field-line">Participants with medical needs:@if(! filled(data_get($content, 'participants_with_medical_needs'))) <span class="fill"></span>@endif</p>
 @if(filled(data_get($content, 'participants_with_medical_needs')))<div class="boxed">@include('alp.forms._rich', ['value' => data_get($content, 'participants_with_medical_needs')])</div>@endif

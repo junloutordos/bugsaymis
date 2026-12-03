@@ -34,6 +34,14 @@ class AlpRiskPlanFormattingTest extends TestCase
         return $document->fresh();
     }
 
+    public function test_safety_preparations_do_not_force_a_new_page(): void
+    {
+        $html = app(AlpPdfService::class)->documentHtml($this->riskDocument([]));
+
+        $this->assertStringContainsString('IV. ALP Safety Preparations', $html);
+        $this->assertStringNotContainsString('<div class="page-break"></div>', $html);
+    }
+
     public function test_long_free_text_fields_are_rich_fields(): void
     {
         $rich = AlpComplianceService::RICH_FIELDS['risk_plan'];

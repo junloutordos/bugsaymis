@@ -46,13 +46,12 @@
 <div class="article-section"><span class="section-label">Section II: Meeting process</span>@include('alp.forms._rich', ['value' => data_get($content, 'a5_meeting_process')])</div>
 <div class="article-section"><span class="section-label">Section III: Absenteeism</span>@include('alp.forms._rich', ['value' => data_get($content, 'a5_absenteeism')])</div>
 
-</div>
-
-{{-- Article VI + officer footer + signatures stay together, so the last page never holds signatures alone. --}}
-<div class="sig-keep constitution">
 <div class="article-heading article-heading-centered">Article VI. Amendments</div>
 <div class="article-section"><span class="section-label">Section 1: Procedure of amendments</span>@include('alp.forms._rich', ['value' => data_get($content, 'a6_amendments')])</div>
+</div>
 
+{{-- Article VI flows with the rest (SWR-2026-0071); only the signature block is kept unsplit. --}}
+<div class="sig-keep">
 @include('alp.forms._signatures', ['rows' => [
     [['action' => 'Prepared by:', 'name' => $signatories['president'] ?? null, 'role' => $signatories['president_title'] ?? 'ALP President', 'signature' => $officerSignatures['president']['image'] ?? null, 'signed_at' => $officerSignatures['president']['signed_at'] ?? null]],
     [

@@ -177,8 +177,6 @@ class AlpNoticeServiceTest extends TestCase
         $this->assertSame('Superseded by memo 113', $notice->archive_reason);
         $this->assertSame($coordinator->id, (int) $notice->archived_by);
         $this->assertSame(1, AlpActivityLog::where('action', 'notice_archived')->count());
-        $this->assertTrue(method_exists($notice, 'delete'), 'model delete exists but the service offers no destroy');
-        $this->assertFalse(method_exists($this->service(), 'delete'));
     }
 
     public function test_a_notice_cannot_be_archived_twice(): void

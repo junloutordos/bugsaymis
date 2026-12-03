@@ -34,6 +34,7 @@ const step = ref('form') // form | preview
 const form = reactive(blank())
 const errors = ref({})
 const saving = ref(false)
+const removedIds = ref([]) // attachments already on the notice that are to be taken down on save
 const picking = ref(false)
 
 const suspending = computed(() => SUSPENDING.includes(form.category))
@@ -46,6 +47,7 @@ watch(() => props.show, (open) => {
   if (!open) return
   step.value = 'form'
   errors.value = {}
+  removedIds.value = []
   Object.assign(form, blank())
   if (props.editing) {
     const n = props.editing
@@ -75,10 +77,12 @@ const audienceLabel = computed(() => {
   return names.length > 2 ? `${names.length} clubs` : names.join(' and ') || 'the chosen clubs'
 })
 
+const keptFiles = computed(() => (props.editing?.files ?? []).filter((f) => !removedIds.value.includes(f.id)))
+
 async function pickFiles(event) {
   picking.value = true
   try {
-    form.files = [...form.files, ...(await readFiles(event.target.files))].slice(0, 5)
+    form.files = [...form.files, ...(await readFiles(event.target.files))].slice(0, 5 - keptFiles.value.length)
   } catch (e) {
     notifyError(e.message, 'Attachment not added')
   } finally {
@@ -92,7 +96,7 @@ const previewNotice = computed(() => ({
   memo_no: form.memo_no, issued_by: form.issued_by, date_issued: form.date_issued,
   effective_from: form.effective_from || null, effective_to: form.effective_to || form.effective_from || null,
   audience: form.audience, clubs: props.clubs.filter((c) => form.clubIds.includes(c.id)),
-  files: [...(props.editing?.files ?? []), ...form.files.map((f) => ({ name: f.name, mime: f.mime, size: f.size }))],
+  files: [...keptFiles.value, ...form.files.map((f) => ({ name: f.name, mime: f.mime, size: f.size }))],
 }))
 
 function toPreview() {
@@ -119,7 +123,7 @@ async function publish() {
   }
   try {
     if (props.editing) {
-      await axios.put(`/cid/alp/notices/${props.editing.id}`, payload)
+      await axios.put(`/cid/alp/notices/${props.editing.id}`, { ...payload, remove_file_ids: removedIds.value })
     } else {
       await axios.post('/cid/alp/notices', {
         ...payload, school_year_id: props.schoolYearId, audience: form.audience,
@@ -243,15 +247,20 @@ async function publish() {
           <span class="text-xs text-slate-500">PDF, JPG or PNG · up to 10 MB each · up to 5 files</span>
           <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" class="sr-only" @change="pickFiles" />
         </label>
-        <ul v-if="editing?.files?.length || form.files.length" class="mt-2 space-y-1.5">
-          <li v-for="f in editing?.files ?? []" :key="`old-${f.id}`" class="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-1.5 text-xs text-slate-600">
+        <ul v-if="keptFiles.length || form.files.length" class="mt-2 space-y-1.5">
+          <li v-for="f in keptFiles" :key="`old-${f.id}`" class="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-1.5 text-xs text-slate-600">
             <span class="truncate font-medium">{{ f.name }}</span><span class="shrink-0 text-slate-400">{{ fileSize(f.size) }} · already attached</span>
+            <button type="button" class="ml-auto shrink-0 rounded p-0.5 text-slate-400 hover:text-danger-600" :aria-label="`Remove ${f.name}`" @click="removedIds.push(f.id)"><XMarkIcon class="h-4 w-4" /></button>
           </li>
           <li v-for="(f, i) in form.files" :key="f.name + i" class="flex items-center gap-2 rounded-lg bg-indigo-50/60 px-3 py-1.5 text-xs text-slate-700">
             <span class="truncate font-medium">{{ f.name }}</span><span class="shrink-0 text-slate-400">{{ fileSize(f.size) }}</span>
             <button type="button" class="ml-auto shrink-0 rounded p-0.5 text-slate-400 hover:text-danger-600" :aria-label="`Remove ${f.name}`" @click="form.files.splice(i, 1)"><XMarkIcon class="h-4 w-4" /></button>
           </li>
         </ul>
+        <p v-if="removedIds.length" class="mt-1 text-xs text-slate-500">
+          {{ removedIds.length }} attached file{{ removedIds.length > 1 ? 's' : '' }} will be removed when you save.
+          <button type="button" class="font-medium text-indigo-600 hover:text-indigo-700" @click="removedIds = []">Undo</button>
+        </p>
         <p v-if="err('files')" class="mt-1 text-xs text-danger-600">{{ err('files') }}</p>
       </div>
 

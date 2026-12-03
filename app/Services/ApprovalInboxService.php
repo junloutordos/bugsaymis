@@ -1359,7 +1359,127 @@ class ApprovalInboxService
             }
         }
 
+        // Reports wait on one person at a time, in the order of their signature block (never on an administrator).
+        $signing = app(\App\Services\ALP\AlpReportSigningService::class);
+        $reports = \App\Models\ALP\AlpReport::with(['cycle.program:id,name,code', 'cycle.schoolYear:id,name', 'preparer:id,name'])
+            ->where('status', 'submitted')->whereIn('report_type', array_keys(\App\Services\ALP\AlpReportSigningService::CHAINS))
+            ->oldest('submitted_at')->get()
+            ->filter(fn ($r) => $signing->canSign($r, $user))
+            ->map(fn ($r) => $this->normaliseAlpReport($r, $signing->nextStage($r)))->values()->all();
+        if ($reports !== []) {
+            $out['alp_reports'] = ['ALP Reports', $reports];
+        }
+
+        // Certificates are approved as one batch per club.
+        $certificates = app(\App\Services\ALP\AlpCertificateService::class);
+        $batches = \App\Models\ALP\AlpProgramCycle::with(['program:id,name,code', 'adviser:id,name', 'coordinator:id,name'])
+            ->whereIn('id', \App\Models\ALP\AlpCertificate::whereIn('status', ['pending_coordinator', 'pending_cid'])->select('alp_program_cycle_id'))
+            ->get()->filter(fn ($c) => $certificates->canSign($c, $user))
+            ->map(fn ($c) => $this->normaliseAlpCertificates($c, $certificates->stage($c)))->values()->all();
+        if ($batches !== []) {
+            $out['alp_certificates'] = ['ALP Certificates', $batches];
+        }
+
+        // Anecdotal reports the parent has signed wait for the CID Chief.
+        if ((int) $certificates->cidChief()?->id === (int) $user->id) {
+            $anecdotals = \App\Models\ALP\AlpAnecdotalReport::with(['membership.student', 'cycle.program:id,name,code', 'cycle.adviser:id,name'])
+                ->where('status', 'awaiting_cid')->oldest('parent_signed_at')->get()
+                ->map(fn ($r) => $this->normaliseAlpAnecdotal($r))->values()->all();
+            if ($anecdotals !== []) {
+                $out['alp_anecdotals'] = ['ALP Anecdotal Reports', $anecdotals];
+            }
+        }
+
         return $out;
+    }
+
+    private function normaliseAlpAnecdotal(\App\Models\ALP\AlpAnecdotalReport $r): array
+    {
+        $program = $r->cycle?->program?->name ?? 'ALP';
+        $student = $r->membership?->student?->full_name ?? '—';
+
+        return [
+            'id' => $r->id,
+            'type' => 'alp_anecdotals',
+            'details' => InboxDetails::rows(['Scholar' => $student, 'Program' => $program, 'Quarter' => $r->quarter]),
+            'scheduled_at' => null,
+            'reference_no' => 'CID-16 · '.($r->cycle?->program?->code ?? $program),
+            'requester_name' => $r->cycle?->adviser?->name ?? '—',
+            'filed_at' => $r->parent_signed_at?->toISOString(),
+            'status' => 'Awaiting CID Chief signature',
+            'approve_label' => 'Note & sign',
+            'takes_remarks' => true,
+            'summary' => "Anecdotal report · {$student} · {$program}",
+            'view_url' => route('alp.anecdotals.pdf', $r->id),
+            'overdue' => $r->parent_signed_at !== null && $r->parent_signed_at->lt(now()->subDays(3)),
+            'sections' => [[
+                'title' => 'Anecdotal report',
+                'fields' => [
+                    ['label' => 'Scholar', 'value' => $student],
+                    ['label' => 'Quarter', 'value' => $r->quarter],
+                    ['label' => 'Signed by parent', 'value' => $r->parent_name],
+                    ['label' => 'Report', 'value' => $r->narrative],
+                ],
+            ]],
+        ];
+    }
+
+    private function normaliseAlpCertificates(\App\Models\ALP\AlpProgramCycle $c, string $stage): array
+    {
+        $rows = \App\Models\ALP\AlpCertificate::where('alp_program_cycle_id', $c->id)->where('status', 'pending_'.$stage)->orderBy('certificate_no')->get();
+        $program = $c->program?->name ?? 'ALP';
+        $filed = $rows->min('submitted_at');
+
+        return [
+            'id' => $c->id,
+            'type' => 'alp_certificates',
+            'details' => InboxDetails::rows(['Program' => $program, 'Certificates' => (string) $rows->count()]),
+            'scheduled_at' => null,
+            'reference_no' => 'ALP · '.($c->program?->code ?? $program),
+            'requester_name' => $c->adviser?->name ?? '—',
+            'filed_at' => $filed?->toISOString(),
+            'stage_key' => $stage,
+            'status' => 'Awaiting '.($stage === 'cid' ? 'CID Chief' : 'ALP Coordinator').' approval',
+            'approve_label' => 'Approve & sign',
+            'summary' => "{$rows->count()} completion certificate(s) · {$program}",
+            'view_url' => route('alp.certificates.preview', $c->id),
+            'overdue' => $filed !== null && $filed->lt(now()->subDays(3)),
+            'sections' => [[
+                'title' => 'Completion certificates',
+                'fields' => $rows->map(fn ($r) => ['label' => $r->certificate_no, 'value' => trim($r->data['student_name'].' · '.$r->data['grade_section'], ' ·')])->all(),
+            ]],
+        ];
+    }
+
+    private function normaliseAlpReport(\App\Models\ALP\AlpReport $r, array $stage): array
+    {
+        $program = $r->cycle?->program?->name ?? 'ALP';
+        $title = \App\Services\ALP\AlpReportSigningService::title($r);
+
+        return [
+            'id' => $r->id,
+            'type' => 'alp_reports',
+            'details' => InboxDetails::rows(['Program' => $program, 'Period' => $r->period]),
+            'scheduled_at' => null,
+            'reference_no' => 'ALP · '.($r->cycle?->program?->code ?? $program),
+            'requester_name' => $r->preparer?->name ?? '—',
+            'filed_at' => $r->submitted_at?->toISOString(),
+            'stage_key' => $stage['stage'],
+            'status' => 'Awaiting '.$stage['label'].' signature',
+            'approve_label' => 'Sign',
+            'summary' => "{$title} · {$r->period} · {$program}",
+            'view_url' => route('alp.reports.pdf', [$r->alp_program_cycle_id, $r->id]),
+            'overdue' => $r->submitted_at !== null && $r->submitted_at->lt(now()->subDays(3)),
+            'sections' => [[
+                'title' => 'ALP report',
+                'fields' => [
+                    ['label' => 'Report', 'value' => $title],
+                    ['label' => 'Period', 'value' => $r->period],
+                    ['label' => 'Program', 'value' => $program],
+                    ['label' => 'You sign as', 'value' => $stage['label']],
+                ],
+            ]],
+        ];
     }
 
     private function normaliseAlpCycle(\App\Models\ALP\AlpProgramCycle $c, string $action): array

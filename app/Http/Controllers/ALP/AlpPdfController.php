@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\ALP;
 
 use App\Http\Controllers\Controller;
+use App\Models\ALP\AlpCertificate;
 use App\Models\ALP\AlpActivity;
 use App\Models\ALP\AlpDocument;
 use App\Models\ALP\AlpMembership;
@@ -10,6 +11,7 @@ use App\Models\ALP\AlpProgramCycle;
 use App\Models\ALP\AlpReport;
 use App\Models\ALP\AlpSession;
 use App\Models\FacultyLoading\SchoolYear;
+use App\Services\ALP\AlpCertificateService;
 use App\Services\ALP\AlpAccessService;
 use App\Services\ALP\AlpFileService;
 use App\Services\ALP\AlpPdfService;
@@ -110,23 +112,16 @@ class AlpPdfController extends Controller
         return $this->response($this->pdf->report($report), 'ALP-'.$report->report_type.'-'.$report->period.'.pdf');
     }
 
-    public function certificate(Request $request, AlpProgramCycle $cycle, AlpMembership $membership)
+    public function certificate(Request $request, AlpProgramCycle $cycle, AlpMembership $membership, AlpCertificateService $certificates)
     {
-        $this->access->authorizeManage($request->user(), $cycle);
+        // The CID Chief approves these without necessarily holding any ALP permission, so the signers may open them too.
+        $user = $request->user();
+        abort_unless($this->access->canManage($user, $cycle) || (int) $cycle->coordinator_id === (int) $user->id || (int) $certificates->cidChief()?->id === (int) $user->id, 403);
         abort_unless($membership->alp_program_cycle_id === $cycle->id, 404);
-        abort_unless($cycle->status === 'closed' && $membership->status === 'completed', 422, 'Certificates are available after successful year-end completion.');
-        $bytes = $this->pdf->certificate($membership);
-        if (! $membership->completion_certificate_file_id) {
-            $fileId = $this->files->storeBytes(
-                "{$cycle->school_year_id}/{$cycle->id}/certificates",
-                "student-{$membership->student_id}.pdf",
-                $bytes,
-            );
-            $membership->update(['completion_certificate_file_id' => $fileId, 'completed_at' => now()]);
-            $this->workflow->log($cycle, $request->user(), 'completion_certificate_issued', $membership);
-        }
+        $certificate = AlpCertificate::where('alp_membership_id', $membership->id)->first();
+        abort_unless($certificate?->status === 'approved', 422, 'This certificate is not yet approved by the CID Chief.');
 
-        return $this->response($bytes, 'ALP-Certificate-'.$membership->student->pisaysystemID.'.pdf');
+        return $this->response($certificates->pdf($certificate), 'ALP-Certificate-'.$certificate->certificate_no.'.pdf');
     }
 
     public function attendance(Request $request, AlpProgramCycle $cycle, AlpSession $session)

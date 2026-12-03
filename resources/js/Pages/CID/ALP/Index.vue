@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { Head, Link, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
+import Dropdown from '@/Components/Dropdown.vue'
 import AppBadge from '@/Components/AppBadge.vue'
 import AppButton from '@/Components/AppButton.vue'
 import AppCard from '@/Components/AppCard.vue'
@@ -11,6 +12,9 @@ import AppTable from '@/Components/AppTable.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import {
   AcademicCapIcon,
+  ArrowDownTrayIcon,
+  ChevronDownIcon,
+  DocumentChartBarIcon,
   ArrowPathIcon,
   CalendarDaysIcon,
   MegaphoneIcon,
@@ -27,6 +31,13 @@ const props = defineProps({
   stats: { type: Object, default: () => ({}) },
   canSync: Boolean,
 })
+
+const REPORT_LINKS = [
+  ['accomplishment', 'Accomplishment'],
+  ['attendance_summary', 'Attendance Summary'],
+  ['attendance_infractions', 'Attendance Infractions'],
+  ['anecdotal', 'Anecdotal'],
+]
 
 const statusColor = (status) => ({
   accredited: 'green',
@@ -59,8 +70,10 @@ const TD = 'px-4 py-3 text-sm text-slate-600'
       <AppPageHeader
         hero
         title="Alternative Learning Program"
-        subtitle="Manage QMS-controlled accreditation, membership, activities, attendance, financial records, and year-end reporting."
       >
+        <template #logo>
+          <img src="/images/alp-mark.png" alt="ALP logo" class="h-14 w-auto" />
+        </template>
         <template #actions>
           <AppSelect
             :model-value="selectedSchoolYearId"
@@ -78,6 +91,22 @@ const TD = 'px-4 py-3 text-sm text-slate-600'
           <AppButton as="link" variant="secondary" :href="route('alp.notices.index')">
             <MegaphoneIcon class="h-4 w-4" />
             Notices
+          </AppButton>
+          <Dropdown align="right" width="56">
+            <template #trigger>
+              <AppButton variant="secondary" aria-haspopup="menu">
+                <DocumentChartBarIcon class="h-4 w-4" />
+                Reports
+                <ChevronDownIcon class="h-4 w-4" />
+              </AppButton>
+            </template>
+            <template #content>
+              <Link v-for="[type, name] in REPORT_LINKS" :key="type" :href="route('alp.reports.index', type)" class="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-50">{{ name }}</Link>
+            </template>
+          </Dropdown>
+          <AppButton as="link" variant="secondary" :href="route('alp.downloadables.index')">
+            <ArrowDownTrayIcon class="h-4 w-4" />
+            Downloadables
           </AppButton>
           <AppButton v-if="canSync" variant="secondary" @click="sync">
             <ArrowPathIcon class="h-4 w-4" />
@@ -110,7 +139,6 @@ const TD = 'px-4 py-3 text-sm text-slate-600'
       <AppCard
         :padded="false"
         title="Program cycles"
-        subtitle="Generated from active ALA Adviser designations; legacy designation codes remain unchanged."
       >
         <AppTable :is-empty="cycles.length === 0" :skeleton-cols="6" :card="false">
           <template #head>

@@ -23,8 +23,8 @@ const panel = ref(null)
 const showDecline = ref(false)
 const reason = ref('')
 const isWat = computed(() => props.item?.type === 'wat_reviews')
-// WAT reviews and SCM packets are returned to their owner for revision rather than declined.
-const isReturn = computed(() => ['wat_reviews', 'scm_packet_signatures'].includes(props.item?.type))
+// WAT reviews, SCM packets and ALP reports are returned to their owner for revision rather than declined.
+const isReturn = computed(() => ['wat_reviews', 'scm_packet_signatures', 'alp_reports', 'alp_certificates', 'alp_anecdotals'].includes(props.item?.type))
 const canDecline = computed(() => reason.value.trim().length > 0)
 
 // A new item starts clean; opening moves focus into the panel.

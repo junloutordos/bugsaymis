@@ -13,7 +13,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * ALP Notices: posted by the ALP Coordinator (the cycle's coordinator, or anyone with alp.coordinate / alp.manage),
- * read by the active members of the clubs they are addressed to. A published notice is archived, never deleted.
+ * read by the active members of the clubs they are addressed to. A notice or attachment that is taken down stays in the database for the audit.
  */
 class AlpNoticeService
 {
@@ -89,14 +89,22 @@ class AlpNoticeService
         });
     }
 
-    /** Corrections after publishing: the wording and dates, plus more attachments. Files are never removed (audit). */
+    public const MAX_FILES = 5;
+
+    /** Corrections after publishing: the wording, dates and attachments. A removed file keeps its row (audit). */
     public function update(AlpNotice $notice, User $actor, array $data, array $files = []): AlpNotice
     {
         abort_if($notice->status === 'archived', 422, 'An archived notice can no longer be edited.');
         $this->authorizePost($actor, $notice->audience, $notice->cycles);
+
+        // Only this notice's own files can be removed; ids of other notices are ignored.
+        $removing = $notice->files()->whereIn('id', $data['remove_file_ids'] ?? [])->get();
+        if ($files && $notice->files()->count() - $removing->count() + count($files) > self::MAX_FILES) {
+            throw ValidationException::withMessages(['files' => 'Attach at most '.self::MAX_FILES.' files to one notice.']);
+        }
         $stored = array_map(fn (array $file) => $this->storeFile($file), $files);
 
-        return DB::transaction(function () use ($notice, $actor, $data, $stored) {
+        return DB::transaction(function () use ($notice, $actor, $data, $stored, $removing) {
             $notice->update([
                 'category' => $data['category'] ?? $notice->category,
                 'title' => trim($data['title'] ?? $notice->title),
@@ -107,11 +115,14 @@ class AlpNoticeService
                 'effective_from' => $data['effective_from'] ?? $notice->effective_from,
                 'effective_to' => $data['effective_to'] ?? $data['effective_from'] ?? $notice->effective_to,
             ]);
+            foreach ($removing as $file) {
+                $file->update(['removed_at' => now(), 'removed_by' => $actor->id]);
+            }
             foreach ($stored as $file) {
                 $notice->files()->create($file + ['uploaded_by' => $actor->id]);
             }
             foreach ($notice->cycles as $cycle) {
-                $this->workflow->log($cycle, $actor, 'notice_updated', $notice, ['title' => $notice->title]);
+                $this->workflow->log($cycle, $actor, 'notice_updated', $notice, ['title' => $notice->title] + ($removing->isEmpty() ? [] : ['removed_files' => $removing->pluck('original_name')->all()]));
             }
 
             return $notice->refresh();
@@ -129,6 +140,17 @@ class AlpNoticeService
         }
 
         return $notice->refresh();
+    }
+
+    /** Take a notice down for everyone. The row, its files and the reason stay in the database. */
+    public function delete(AlpNotice $notice, User $actor, string $reason): void
+    {
+        $this->authorizePost($actor, $notice->audience, $notice->cycles);
+
+        $notice->update(['status' => 'deleted', 'deleted_at' => now(), 'deleted_by' => $actor->id, 'delete_reason' => $reason]);
+        foreach ($notice->cycles as $cycle) {
+            $this->workflow->log($cycle, $actor, 'notice_deleted', $notice, ['title' => $notice->title, 'reason' => $reason]);
+        }
     }
 
     /** Published notices addressed to a club the student is an active member of, newest first. */
@@ -237,7 +259,7 @@ class AlpNoticeService
      */
     public function register(User $user, array $filters): Collection
     {
-        $query = AlpNotice::query()->with(['files', 'cycles.program:id,code,name', 'creator:id,name']);
+        $query = AlpNotice::query()->where('status', '<>', 'deleted')->with(['files', 'cycles.program:id,code,name', 'creator:id,name']);
 
         if (! $this->seesAllClubs($user)) {
             $query->whereHas('cycles', fn ($q) => $q->where('alp_program_cycles.coordinator_id', $user->id)->orWhere('alp_program_cycles.adviser_id', $user->id));

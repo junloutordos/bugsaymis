@@ -408,6 +408,20 @@ async function confirmApprove(item) {
     return handlePinConfirm(null)
   }
 
+  pendingRemarks.value = ''
+  if (item.takes_remarks) {
+    const { isConfirmed, value } = await Swal.fire({
+      title: 'Remarks (optional)',
+      input: 'textarea',
+      inputPlaceholder: 'Printed beside your signature on the form…',
+      inputAttributes: { 'aria-label': 'Remarks', maxlength: 1000 },
+      showCancelButton: true,
+      confirmButtonText: 'Continue to sign',
+    })
+    if (!isConfirmed) return
+    pendingRemarks.value = (value ?? '').trim()
+  }
+
   pendingApproveItem.value = item
   pinModalError.value = ''
   showPinModal.value = true
@@ -465,7 +479,7 @@ function handlePinConfirm(pin) {
 
   const payload = {}
   if (pin) payload.pin = pin
-  if (CANCELLATION_TYPES.includes(item.type)) payload.remarks = pendingRemarks.value
+  if (CANCELLATION_TYPES.includes(item.type) || item.takes_remarks) payload.remarks = pendingRemarks.value
 
   router.post(
     route('approvals.approve', { type: item.type, id: item.id }),

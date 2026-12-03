@@ -188,6 +188,13 @@ class AlpController extends Controller
 
         $headOfficer = app(AlpOfficerResolver::class)->officerFor($cycle, 'president');
 
+        $signing = app(\App\Services\ALP\AlpReportSigningService::class);
+        $reportSigning = $cycle->reports->filter(fn ($r) => $signing->hasChain($r))->mapWithKeys(fn ($r) => [$r->id => [
+            'stages' => $signing->status($r),
+            'canSign' => $signing->canSign($r, $request->user()),
+        ]]);
+        $periods = app(\App\Services\ALP\AlpReportPeriod::class);
+
         return Inertia::render('CID/ALP/Show', [
             'cycle' => $cycle,
             // What the printed forms will show for the head officer (a null name prints a blank line).
@@ -202,6 +209,13 @@ class AlpController extends Controller
             'yearEndDeficiencies' => $this->compliance->yearEndDeficiencies($cycle),
             'financialSummary' => $balances,
             'attendanceSummary' => $attendanceSummary,
+            'reportSigning' => $reportSigning,
+            'anecdotals' => $this->access->canManage($request->user(), $cycle) || (int) $cycle->coordinator_id === (int) $request->user()->id
+                ? app(\App\Services\ALP\AlpAnecdotalService::class)->listFor($cycle) : [],
+            'isAdviser' => (int) $cycle->adviser_id === (int) $request->user()->id,
+            'certificates' => app(\App\Services\ALP\AlpCertificateService::class)->overview($cycle, $request->user()),
+            'reportPeriods' => collect(['accomplishment', 'attendance_summary', 'attendance_infractions', 'financial', 'coordinator', 'adviser_evaluation'])
+                ->mapWithKeys(fn ($type) => [$type => $periods->options($cycle->schoolYear, $type)]),
             'riskChecklistItems' => AlpComplianceService::RISK_CHECKLIST_ITEMS,
             'letterSectionLimit' => AlpComplianceService::LETTER_SECTION_MAX_CHARS,
             'letterSectionFields' => AlpComplianceService::LETTER_SECTION_FIELDS,
@@ -817,7 +831,8 @@ class AlpController extends Controller
             }
         };
         $data = $request->validate([
-            'report_type' => 'required|in:accomplishment,attendance_summary,financial,coordinator,adviser_evaluation',
+            'report_type' => 'required|in:accomplishment,attendance_summary,attendance_infractions,financial,coordinator,adviser_evaluation',
+            'not_applicable' => 'nullable|boolean',
             'period' => 'required|string|max:40', 'status' => 'required|in:draft,submitted',
             'data' => 'nullable|array',
             'data.assessment' => 'nullable|array',
@@ -828,15 +843,24 @@ class AlpController extends Controller
             'data.narrative' => 'nullable|string|max:5000',
         ]);
 
+        $periods = app(\App\Services\ALP\AlpReportPeriod::class);
+        [$from, $to] = $periods->range($cycle->schoolYear, $data['report_type'], $data['period']);
+
+        $notApplicable = $data['report_type'] === 'financial' && ($data['not_applicable'] ?? false);
+        if ($notApplicable && $cycle->financialEntries()->exists()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['not_applicable' => 'This ALP has financial entries, so its financial report cannot be marked Not Applicable.']);
+        }
+
         // Financial/attendance-summary/activities figures are always
         // server-computed from the ledger and roster — never accepted from
         // the client — so a submitted/approved report is an immutable,
         // trustworthy snapshot of what actually happened, matching how the
         // rest of the system treats approval snapshots.
         $reportData = match ($data['report_type']) {
-            'financial' => $this->financialReportData($cycle),
-            'attendance_summary' => ['rows' => $this->attendanceSummary($cycle)],
-            'accomplishment', 'coordinator' => $this->activitiesReportData($cycle) + ['assessment' => $data['data']['assessment'] ?? []],
+            'financial' => $this->financialReportData($cycle) + ($notApplicable ? ['not_applicable' => true] : []),
+            'attendance_summary' => ['rows' => $this->attendanceSummary($cycle, $from, $to)],
+            'attendance_infractions' => ['rows' => $this->attendanceInfractions($cycle, $from, $to)],
+            'accomplishment', 'coordinator' => $this->activitiesReportData($cycle, $from, $to) + ['assessment' => $data['data']['assessment'] ?? []],
             default => $data['data'] ?? [],
         };
 
@@ -853,15 +877,31 @@ class AlpController extends Controller
                 'version_no' => 2, 'revision_no' => 0,
                 'data' => $reportData, 'status' => $data['status'], 'prepared_by' => $request->user()->id,
                 'submitted_at' => $data['status'] === 'submitted' ? now() : null,
+                'reviewed_by' => null, 'approved_at' => null,
             ]
         );
         $this->workflow->log($cycle, $request->user(), 'report_'.$data['status'], $report);
+        $signing = app(\App\Services\ALP\AlpReportSigningService::class);
+        $signing->settle($report);
+        if (($signing->nextStage($report->fresh())['stage'] ?? null) === 'treasurer') {
+            app(\App\Services\StudentSignature\OfficerFormSigningService::class)->notifyTurn($report, 'treasurer');
+        }
 
         return back()->with('success', 'ALP report saved.');
     }
 
     public function approveReport(Request $request, AlpProgramCycle $cycle, AlpReport $report)
     {
+        $signing = app(\App\Services\ALP\AlpReportSigningService::class);
+        if ($signing->hasChain($report)) {
+            abort_unless($report->alp_program_cycle_id === $cycle->id, 422);
+            $data = $request->validate(['pin' => 'nullable|string', 'remarks' => 'nullable|string|max:2000']);
+            $signing->sign($report, $request->user(), $data['pin'] ?? null, $data['remarks'] ?? '');
+
+            return back()->with('success', 'ALP report signed.');
+        }
+
+        // Report types without a form (adviser evaluation) keep the single approval.
         abort_unless($request->user()->isSuperAdmin() || $request->user()->hasAnyPermission(['alp.coordinate', 'alp.approve']) || (int) $cycle->coordinator_id === (int) $request->user()->id, 403);
         abort_unless($report->alp_program_cycle_id === $cycle->id && $report->status === 'submitted', 422);
         $data = $request->validate(['pin' => 'nullable|string', 'remarks' => 'nullable|string|max:2000']);
@@ -922,12 +962,20 @@ class AlpController extends Controller
         return compact('opening', 'income', 'expenses', 'turnover') + ['available' => $opening + $income - $expenses - $turnover];
     }
 
-    private function attendanceSummary(AlpProgramCycle $cycle): array
+    private function sessionsWithin(AlpProgramCycle $cycle, ?string $from, ?string $to): \Illuminate\Support\Collection
     {
-        $sessionCount = $cycle->sessions->count();
+        return $cycle->sessions->filter(fn ($s) => (! $from || $s->session_date->toDateString() >= $from) && (! $to || $s->session_date->toDateString() <= $to))
+            ->sortBy('session_date')->values();
+    }
 
-        return $cycle->memberships->map(function ($membership) use ($cycle, $sessionCount) {
-            $records = $cycle->sessions->flatMap->attendance->where('alp_membership_id', $membership->id);
+    private function attendanceSummary(AlpProgramCycle $cycle, ?string $from = null, ?string $to = null): array
+    {
+        $sessions = $this->sessionsWithin($cycle, $from, $to);
+        $sessionCount = $sessions->count();
+        $attendance = $sessions->flatMap->attendance;
+
+        return $cycle->memberships->map(function ($membership) use ($attendance, $sessionCount) {
+            $records = $attendance->where('alp_membership_id', $membership->id);
 
             return [
                 'membership_id' => $membership->id, 'name' => $membership->student?->full_name,
@@ -936,6 +984,26 @@ class AlpController extends Controller
                 'cutting' => $records->where('status', 'cutting')->count(), 'excused' => $records->where('status', 'excused')->count(),
             ];
         })->values()->all();
+    }
+
+    /** Members with at least one absence, tardiness or cutting in the period, with the dates. */
+    private function attendanceInfractions(AlpProgramCycle $cycle, ?string $from, ?string $to): array
+    {
+        $sessions = $this->sessionsWithin($cycle, $from, $to);
+
+        return $cycle->memberships->map(function ($membership) use ($sessions) {
+            $found = $sessions->map(function ($session) use ($membership) {
+                $status = $session->attendance->firstWhere('alp_membership_id', $membership->id)?->status;
+
+                return in_array($status, ['absent', 'tardy', 'cutting'], true) ? ['status' => $status, 'date' => $session->session_date->format('M j')." ({$status})"] : null;
+            })->filter()->values();
+
+            return [
+                'membership_id' => $membership->id, 'name' => $membership->student?->full_name,
+                'absent' => $found->where('status', 'absent')->count(), 'tardy' => $found->where('status', 'tardy')->count(),
+                'cutting' => $found->where('status', 'cutting')->count(), 'dates' => $found->pluck('date')->all(),
+            ];
+        })->filter(fn ($row) => $row['dates'] !== [])->sortBy('name')->values()->all();
     }
 
     /**
@@ -976,11 +1044,13 @@ class AlpController extends Controller
      * activity's own accomplishments note, falling back to its completion
      * highlights.
      */
-    private function activitiesReportData(AlpProgramCycle $cycle): array
+    private function activitiesReportData(AlpProgramCycle $cycle, ?string $from = null, ?string $to = null): array
     {
         $cycle->loadMissing('activities');
 
-        return ['activities' => $cycle->activities->where('status', 'completed')->sortBy('start_date')->map(fn ($activity) => [
+        return ['activities' => $cycle->activities->where('status', 'completed')
+            ->filter(fn ($a) => (! $from || $a->start_date?->toDateString() >= $from) && (! $to || ($a->start_date && $a->start_date->toDateString() <= $to)))
+            ->sortBy('start_date')->map(fn ($activity) => [
             'date' => $activity->start_date?->format('M j, Y'),
             'title' => $activity->title,
             'learning_outcomes' => $activity->learning_outcomes,
