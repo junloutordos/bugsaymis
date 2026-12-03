@@ -139,7 +139,7 @@ function submit() {
     onError: (errors) => {
       if (errors && errors.pisay) {
         const pisayMsg = Array.isArray(errors.pisay) ? errors.pisay.join(' ') : errors.pisay
-        Swal.fire({ icon: 'error', title: 'PISAY ID not found', text: pisayMsg }).then(() => {
+        Swal.fire({ icon: 'error', title: pisayMsg === 'PISAY ID not found' ? 'PISAY ID not found' : 'Please check', text: pisayMsg }).then(() => {
           if (pisayInput.value && typeof pisayInput.value.focus === 'function') pisayInput.value.focus()
         })
         return

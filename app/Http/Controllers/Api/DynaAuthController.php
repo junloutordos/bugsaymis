@@ -121,7 +121,7 @@ class DynaAuthController extends Controller
     private function issueToken(User $user, string $deviceName): JsonResponse
     {
         $user->tokens()->where('name', $deviceName)->delete();
-        $token = $user->createToken($deviceName, ['dyna'])->plainTextToken;
+        $token = $user->createToken($deviceName, ['dyna'], now()->addDays(90))->plainTextToken;
 
         return response()->json([
             'token' => $token,
