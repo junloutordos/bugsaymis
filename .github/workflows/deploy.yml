@@ -70,14 +70,6 @@ jobs:
             -t $ECR/crcmis/app:${{ github.sha }} \
             --push .
 
-      - name: Build and push nginx
-        run: |
-          docker buildx build --platform linux/amd64 \
-            --progress=plain \
-            -t $ECR/crcmis/nginx:${{ github.sha }} \
-            -f nginx/Dockerfile \
-            --push .
-
       - name: Update ECS task definition and deploy
         env:
           STATUS_BUCKET: ${{ vars.STATUS_BUCKET }}
@@ -92,18 +84,16 @@ jobs:
 
           echo "Current task definition: $CURRENT_TASK_DEF"
 
-          # Fetch its full JSON, then replace image URIs for app and nginx containers
+          # Fetch its full JSON, then replace the app image URI
           NEW_TASK_DEF=$(aws ecs describe-task-definition \
             --task-definition "$CURRENT_TASK_DEF" \
             --query 'taskDefinition' \
             --output json | \
             jq --arg app "$ECR/crcmis/app:${{ github.sha }}" \
-               --arg nginx "$ECR/crcmis/nginx:${{ github.sha }}" \
                --arg statusBucket "$STATUS_BUCKET" \
                --arg statusDist "$STATUS_DISTRIBUTION_ID" \
             '.containerDefinitions |= map(
               if (.image | contains("crcmis/app")) then .image = $app
-              elif (.image | contains("crcmis/nginx")) then .image = $nginx
               else . end
             )
             # Status page: the independent status site is published from the MIS. Idempotent, and skipped until the
