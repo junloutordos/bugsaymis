@@ -350,7 +350,8 @@ class DigitalSignatureService
             return null;
         }
 
-        $message = $record->document_hash . '|' . $token . '|' . $record->signer_id;
+        // signed_as_id: the id the seal was made with, when the account has since been renumbered.
+        $message = $record->document_hash . '|' . $token . '|' . ($record->signed_as_id ?? $record->signer_id);
         $valid   = $record->signature_type === 'kms'
             ? $this->kmsVerify($message, $record->signature)
             : hash_equals($this->hmacSign($message), $record->signature);

@@ -4,6 +4,7 @@ namespace App\Services\HomeroomAttendance;
 
 use App\Models\HomeroomAttendance\AdmissionSlip;
 use App\Models\User;
+use App\Support\RenumberedUsers;
 use App\Services\DigitalSignatureService;
 use App\Services\PersonNameFormatter;
 use Mpdf\Mpdf;
@@ -22,10 +23,12 @@ class AdmissionSlipPdfService
     {
         $slip->loadMissing(['student', 'section', 'issuedBy', 'adviser']);
 
-        $teacherIds = collect($slip->subjects_snapshot ?? [])->pluck('teacher_id')->unique()->filter();
+        // The snapshot is signed content and keeps the ids of the day; translate for lookups.
+        $rows = collect($slip->subjects_snapshot ?? [])->map(fn ($row) => ['teacher_id' => RenumberedUsers::current((int) $row['teacher_id'])] + $row);
+        $teacherIds = $rows->pluck('teacher_id')->unique()->filter();
         $teacherNames = User::whereIn('id', $teacherIds)->pluck('name', 'id');
 
-        $subjects = collect($slip->subjects_snapshot ?? [])->map(fn ($row) => [
+        $subjects = $rows->map(fn ($row) => [
             'subject_name' => $row['subject_name'],
             'teacher_name' => $teacherNames->get($row['teacher_id']),
             'teacher_id'   => (int) $row['teacher_id'],
