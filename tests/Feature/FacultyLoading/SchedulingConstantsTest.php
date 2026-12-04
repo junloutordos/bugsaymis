@@ -14,6 +14,8 @@ use Tests\TestCase;
  */
 class SchedulingConstantsTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     // ── Grade Group mapping ───────────────────────────────────────────────────
 
     public function test_grade_group_mapping(): void

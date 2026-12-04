@@ -17,6 +17,8 @@ use Tests\TestCase;
 
 class DevRealCommitTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use RefreshDatabase;
 
     private User $admin;

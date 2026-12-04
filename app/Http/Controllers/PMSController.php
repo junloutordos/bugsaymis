@@ -161,6 +161,8 @@ class PMSController extends Controller
         }
 
         // Create PMS
+        $this->requirePin($request);
+
         $pms = PMS::create([
             'title'           => $data['title'],
             'frequency'       => $data['frequency'],
@@ -260,6 +262,8 @@ class PMSController extends Controller
         if ($pms->approval_status !== 'pending') {
             return back()->with('error', 'This schedule has already been acted upon.');
         }
+
+        $this->requirePin($request);
 
         $pms->update([
             'approval_status' => 'approved',

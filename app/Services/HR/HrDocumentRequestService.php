@@ -386,9 +386,7 @@ class HrDocumentRequestService
         if (! $user->electronic_signature) {
             throw ValidationException::withMessages(['signature' => 'Upload your electronic signature before signing.']);
         }
-        if ($user->signature_pin && (! $pin || ! $this->signatures->verifyPin($user, $pin))) {
-            throw ValidationException::withMessages(['pin' => 'Invalid signing PIN.']);
-        }
+        $this->signatures->assertSigningPin($user, $pin);
     }
 
     private function snapshotSignature(User $user, HrDocumentRequest $request, string $stage): string

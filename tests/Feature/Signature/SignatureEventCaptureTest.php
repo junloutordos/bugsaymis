@@ -80,19 +80,12 @@ class SignatureEventCaptureTest extends TestCase
         $this->assertSame(0, SignatureEvent::count());
     }
 
-    public function test_signer_without_a_pin_is_method_none(): void
-    {
-        $u = $this->signer(null);
-        $this->actingAs($u);
-        app(DigitalSignatureService::class)->sign($u, 'App\\Models\\GatePass', 1, 'GP', 'x');
-        $this->assertSame('none', SignatureEvent::sole()->method);
-    }
 
     public function test_a_signature_made_by_someone_else_carries_no_device_of_theirs(): void
     {
         $director = $this->signer();
         $this->actingAs($this->signer()); // HR certifying; the system signs for the director
-        app(DigitalSignatureService::class)->sign($director, 'App\\Models\\GatePass', 1, 'GP', 'x');
+        app(DigitalSignatureService::class)->sign($director, 'App\\Models\\GatePass', 1, 'GP', 'x', ['auto_approved' => true]);
 
         $e = SignatureEvent::sole();
         $this->assertSame(['automatic', null, null, null], [$e->method, $e->ip_address, $e->user_agent, $e->route_name]);
@@ -126,7 +119,9 @@ class SignatureEventCaptureTest extends TestCase
             }
         });
 
-        $sig = app(DigitalSignatureService::class)->sign($this->signer(), 'App\\Models\\GatePass', 1, 'GP', 'x');
+        $u = $this->signer();
+        app(DigitalSignatureService::class)->assertSigningPin($u, '123456');
+        $sig = app(DigitalSignatureService::class)->sign($u, 'App\\Models\\GatePass', 1, 'GP', 'x');
         $this->assertDatabaseHas('digital_signatures', ['id' => $sig->id]);
     }
 }

@@ -186,6 +186,8 @@ class VehicleRequestController extends Controller
             return redirect()->back()->withInput()->withErrors(['vehicle' => "The vehicle {$vehicleName} is already booked on: {$datesStr}"]);
         }
 
+        $this->requirePin($request);
+
         $vr = VehicleRequest::create([
             'requestor_id' => $user->id,
             'purpose' => $request->input('purpose'),
@@ -262,6 +264,8 @@ class VehicleRequestController extends Controller
         }
 
         if ($vehicleRequest->status === 'Pending FAD Approval') return back()->with('success', 'Already forwarded for FAD approval.');
+
+        $this->requirePin($request);
 
         $vehicleRequest->status = 'Pending FAD Approval';
         $vehicleRequest->save();
@@ -806,6 +810,8 @@ class VehicleRequestController extends Controller
                 return back()->with('error', 'This request is not pending FAD approval.');
             }
 
+            $this->requirePin($request);
+
             $vehicleRequest->update(['status' => 'FAD Approved']);
             if ($vehicleRequest->requester) { NotificationService::notifyUser($vehicleRequest->requester, 'Vehicle Request', "#{$vehicleRequest->id}", 'FAD recommendation recorded', route('vehicle-requests.index')); }
 
@@ -959,6 +965,8 @@ class VehicleRequestController extends Controller
                 return back()->with('error', 'This request is not yet ready for OCD approval.');
             }
 
+            $this->requirePin($request);
+
             $vehicleRequest->update(['status' => 'OCD Approved']);
             if ($vehicleRequest->requester) { NotificationService::notifyUser($vehicleRequest->requester, 'Vehicle Request', "#{$vehicleRequest->id}", 'Fully Approved — request scheduled', route('vehicle-requests.index')); }
 
@@ -1018,6 +1026,8 @@ class VehicleRequestController extends Controller
         if ($vehicleRequest->requestor_id !== $request->user()->id) {
             abort(403);
         }
+
+        $this->requirePin($request);
 
         $this->performSign(
             $request,

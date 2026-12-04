@@ -15,6 +15,8 @@ use Tests\TestCase;
 /** Sign-off rules carried over from the record-level flow, plus the retired endpoints' behaviour. */
 class QuarterApprovalRulesTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use BuildsClassRecordWorld;
     use RefreshDatabase;
 

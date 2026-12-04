@@ -24,6 +24,8 @@ use Tests\TestCase;
 /** The QMS package of an accredited ALP carries the Director's and ACIDSA's own signatures. */
 class AlpAccreditationSignaturesTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use RefreshDatabase;
 
     private SchoolYear $sy;

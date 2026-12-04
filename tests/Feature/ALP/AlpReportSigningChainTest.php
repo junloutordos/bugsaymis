@@ -26,6 +26,8 @@ use Tests\TestCase;
 /** SWR-2026-0066/0068/0069: every report is signed in order, by the people printed on it, for what it says. */
 class AlpReportSigningChainTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use RefreshDatabase;
 
     private SchoolYear $sy;

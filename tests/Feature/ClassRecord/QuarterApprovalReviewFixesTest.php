@@ -18,6 +18,8 @@ use Tests\TestCase;
 /** Regression tests for the whole-branch review's Critical/Important findings. */
 class QuarterApprovalReviewFixesTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use BuildsClassRecordWorld;
     use RefreshDatabase;
 

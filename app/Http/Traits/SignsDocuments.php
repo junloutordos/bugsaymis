@@ -9,32 +9,18 @@ use Illuminate\Http\Request;
 trait SignsDocuments
 {
     /**
-     * Pre-flight check for performSign(): whether the signer's PIN (if they
-     * have one set) would actually pass, without creating a DigitalSignature
-     * record. Lets a caller block a state-changing action (e.g. a workflow
-     * stage transition) BEFORE it commits, instead of committing the
-     * transition first and only afterward discovering the signature failed
-     * (which silently leaves an unsigned certification with no way to
-     * cleanly undo the transition).
+     * Call BEFORE any state change that ends in a signature: refuses (422 on `pin`) unless the signer
+     * gave their PIN or passkey, so nothing is approved or filed and then left unsigned.
      */
-    private function canSign(Request $request): bool
+    private function requirePin(Request $request): void
     {
-        $signer = $request->user();
-
-        if (empty($signer->signature_pin)) {
-            return true;
-        }
-
-        $pin = $request->input('pin');
-
-        return $pin && $this->sigService->verifyPin($signer, $pin);
+        $this->sigService->assertSigningPin($request->user(), $request->input('pin'));
     }
 
     /**
      * Attempt to create a DigitalSignature record for the given signable.
      *
-     * - If the signer has a PIN, the request must supply a matching `pin` field.
-     * - If no PIN is set, the signature is recorded automatically.
+     * - The request must supply the signer's PIN (or passkey) in `pin`.
      * - Returns true if a DigitalSignature record was created, false otherwise
      *   (missing/incorrect PIN, or signing failed) — callers that gate an
      *   approval on the signature should check this before mutating state.
@@ -52,11 +38,10 @@ trait SignsDocuments
     ): bool {
         $signer = $request->user();
 
-        if (! empty($signer->signature_pin)) {
-            $pin = $request->input('pin');
-            if (! $pin || ! $this->sigService->verifyPin($signer, $pin)) {
-                return false;
-            }
+        try {
+            $this->requirePin($request);
+        } catch (\Illuminate\Validation\ValidationException) {
+            return false;
         }
 
         try {

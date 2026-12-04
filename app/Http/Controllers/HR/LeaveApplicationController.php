@@ -182,6 +182,8 @@ class LeaveApplicationController extends Controller
             $data['supporting_document'] = app(LeaveDocumentStore::class)->store($documentDataUri, $user->id);
         }
 
+        $this->requirePin($request);
+
         $leaveApplication = LeaveApplication::create($data);
 
         $this->performSign($request, LeaveApplication::class, $leaveApplication->id,
@@ -377,10 +379,8 @@ class LeaveApplicationController extends Controller
         // otherwise a wrong/missing PIN silently leaves the application
         // advanced (e.g. status='hr_verified') with no matching
         // DigitalSignature record, and nobody finds out until printing.
-        if ($isSigningAction && ! $this->canSign($request)) {
-            return back()->withErrors([
-                'pin' => 'Incorrect signature PIN. This action was not recorded — please try again.',
-            ]);
+        if ($isSigningAction) {
+            $this->requirePin($request);
         }
 
         $this->approvals->processLeave(
@@ -407,7 +407,7 @@ class LeaveApplicationController extends Controller
 
             if (! $signed) {
                 // The stage transition already committed (processLeave() ran
-                // in its own transaction) — the PIN passed canSign() above,
+                // in its own transaction) — the PIN passed requirePin() above,
                 // so this is an unexpected failure (e.g. signing service
                 // error), not a wrong PIN. Surface it so HR knows to use the
                 // "Re-sign" affordance rather than assuming it worked.
@@ -465,11 +465,7 @@ class LeaveApplicationController extends Controller
             'This stage already has a signature on file.'
         );
 
-        if (! $this->canSign($request)) {
-            return back()->withErrors([
-                'pin' => 'Incorrect signature PIN. Signature was not saved — please try again.',
-            ]);
-        }
+        $this->requirePin($request);
 
         $signed = $this->performSign($request, LeaveApplication::class, $leaveApplication->id,
             $stage,

@@ -18,6 +18,8 @@ use Tests\TestCase;
 
 class ReleaseSigningTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use RefreshDatabase, CreatesTeacherEvaluationFixtures, CreatesReportViewers, ReadiesSigner;
 
     protected Period $period;

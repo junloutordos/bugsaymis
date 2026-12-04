@@ -41,9 +41,7 @@ class RehearsalTest extends TestCase
                 dispatch(function () {});
                 $svc = app(DigitalSignatureService::class);
                 $user = $request->user();
-                if (! empty($user->signature_pin)) {
-                    abort_unless($svc->verifyPin($user, (string) $request->input('pin')), 422, 'The digital signature PIN is incorrect.');
-                }
+                $svc->assertSigningPin($user, $request->input('pin'));
                 $svc->sign($user, 'test', 1, 'Test doc', 'content');
 
                 return response()->json(['ok' => true]);
@@ -51,6 +49,7 @@ class RehearsalTest extends TestCase
 
             Route::post('/_imp/sign-boom', function (Request $request) {
                 DB::table('audit_logs')->insert(['action' => 'state-change-marker', 'created_at' => now(), 'updated_at' => now()]);
+                app(DigitalSignatureService::class)->assertSigningPin($request->user(), $request->input('pin'));
                 app(DigitalSignatureService::class)->sign($request->user(), 'test', 1, 'Test doc', 'content');
                 throw new \RuntimeException('PDF stamping failed');
             })->name('imp.sign-boom');
@@ -200,8 +199,8 @@ class RehearsalTest extends TestCase
         // The record itself is refused.
         try {
             $svc->sign($this->target, 'test', 1, 'Test doc', 'content');
-            $this->fail('expected the creating hook to refuse');
-        } catch (\RuntimeException) {
+            $this->fail('expected the signature to be refused');
+        } catch (\RuntimeException|\Illuminate\Validation\ValidationException) {
         }
         $this->assertSame(0, DigitalSignature::count());
     }

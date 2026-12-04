@@ -309,6 +309,8 @@ class GatePassController extends Controller
         // Controlled form: passes filed from this release on print on Rev2 (older ones keep Rev1).
         $insert['form_rev'] = GatePassForm::REV2;
 
+        $this->requirePin($request);
+
         $created = GatePass::create($insert);
         $id = $created->id;
 
@@ -451,11 +453,8 @@ class GatePassController extends Controller
                     $data['status'] = 'Approved';
                 }
                 // Check the signing PIN BEFORE saving the status, so a wrong PIN can't leave an approved pass with no signature.
-                if ($data['status'] === 'Approved' && ! $this->canSign($request)) {
-                    return response()->json([
-                        'message' => 'Incorrect signature PIN. This action was not recorded — please try again.',
-                        'errors'  => ['pin' => ['Incorrect signature PIN. This action was not recorded — please try again.']],
-                    ], 422);
+                if ($data['status'] === 'Approved') {
+                    $this->requirePin($request);
                 }
                 $allowed = array_merge($allowed, ['status', 'decline_reason', 'date_time_approved', 'date_time_declined']);
             }
@@ -501,6 +500,10 @@ class GatePassController extends Controller
             && trim((string) ($update['actual_timein'] ?? '')) !== '') {
             $update['hr_checked_by'] = $user->id;
             $update['hr_checked_at'] = now();
+        }
+
+        if (($data['status'] ?? null) === 'Division Approved') {
+            $this->requirePin($request);
         }
 
         GatePass::where('id', $id)->update($update);
@@ -1032,8 +1035,8 @@ class GatePassController extends Controller
         $approving = $request->action === 'approve';
 
         // Check the signing PIN BEFORE changing the status, so a wrong PIN can't leave an approved pass with no signature.
-        if ($approving && ! $this->canSign($request)) {
-            return back()->withErrors(['pin' => 'Incorrect signature PIN. This action was not recorded — please try again.']);
+        if ($approving) {
+            $this->requirePin($request);
         }
 
         $update = ['status' => $approving ? 'OCD Approved' : 'OCD Declined', 'updated_at' => now()];
@@ -1117,12 +1120,8 @@ class GatePassController extends Controller
         $approving = $request->action === 'approve';
 
         // Check the signing PIN BEFORE changing the status, so a wrong PIN can't leave a recommended pass with no signature.
-        if ($approving && ! $this->canSign($request)) {
-            $message = 'Incorrect signature PIN. This action was not recorded — please try again.';
-
-            return $request->expectsJson()
-                ? response()->json(['message' => $message, 'errors' => ['pin' => [$message]]], 422)
-                : back()->withErrors(['pin' => $message]);
+        if ($approving) {
+            $this->requirePin($request);
         }
 
         $update = [

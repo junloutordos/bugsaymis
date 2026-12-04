@@ -14,6 +14,8 @@ use Tests\TestCase;
 /** The signed slip: drawn signatures from the employee, Unit Head and approver reach the PDF. */
 class GatePassPdfSignaturesTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use RefreshDatabase;
 
     private function signaturePath(string $name): string

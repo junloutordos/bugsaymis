@@ -101,6 +101,8 @@ class ServiceRequestController extends Controller
         $skipsDc = \App\Support\Rbac\RequestAccess::skipsDivisionChiefStage($user);
         $data['status'] = $skipsDc ? 'Approved' : 'Pending';
 
+        $this->requirePin($request);
+
         $sr = ServiceRequest::create($data);
 
         if ($skipsDc) {
@@ -314,6 +316,8 @@ class ServiceRequestController extends Controller
         if ($serviceRequest->status === 'Approved') {
             return back()->with('success', 'Already approved');
         }
+
+        $this->requirePin($request);
 
         if (! $this->performSign($request, ServiceRequest::class, $serviceRequest->id,
             'dc_approval',
@@ -662,6 +666,8 @@ class ServiceRequestController extends Controller
         $request->validate(['action' => 'required|in:approve,reject']);
 
         if ($request->action === 'approve') {
+            $this->requirePin($request);
+
             if (! $this->performSign($request, ServiceRequest::class, $serviceRequest->id,
                 'fad_approval',
                 "Service Request #{$serviceRequest->id}",

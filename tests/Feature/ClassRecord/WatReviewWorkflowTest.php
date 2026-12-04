@@ -27,6 +27,8 @@ use Tests\TestCase;
  */
 class WatReviewWorkflowTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use BuildsClassRecordWorld;
     use RefreshDatabase;
 

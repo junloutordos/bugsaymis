@@ -16,6 +16,8 @@ use Tests\TestCase;
 /** QMS 4.10: Unit Head recommends → Division Chief approves (final); Campus Director only for a Division Chief's own request. */
 class GatePassWorkflowTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use RefreshDatabase;
 
     private function user(array $attrs = [], array $permissions = ['hr.gatepass.view'], ?string $roleName = null): User
@@ -251,20 +253,16 @@ class GatePassWorkflowTest extends TestCase
         $this->assertSame('Unit Head Pending', $gp->fresh()->status);
     }
 
-    public function test_division_chief_email_link_approves_to_final_and_not_before_the_unit_head(): void
+    public function test_division_chief_email_link_approves_nothing(): void
     {
         Mail::fake();
-        [$gp, $staff, $chief] = $this->pendingForChief();
-        $url = \Illuminate\Support\Facades\URL::signedRoute('gatepass.approve', ['id' => $gp->id, 'chief' => $chief->id]);
+        [$gp, , $chief] = $this->pendingForChief();
 
-        $this->get($url)->assertOk();
+        $this->get(\Illuminate\Support\Facades\URL::signedRoute('gatepass.approve', ['id' => $gp->id, 'chief' => $chief->id]))
+            ->assertRedirect(route('approvals.inbox'));
 
-        $this->assertSame('Approved', $gp->fresh()->status);
-        Mail::assertSent(\App\Mail\GatePassStatusMail::class, fn ($m) => $m->hasTo($staff->email));
-
-        [$waiting, , $chief2] = $this->pendingWithUnitHead($this->uhUser());
-        $this->get(\Illuminate\Support\Facades\URL::signedRoute('gatepass.approve', ['id' => $waiting->id, 'chief' => $chief2->id]))->assertOk();
-        $this->assertSame('Unit Head Pending', $waiting->fresh()->status);
+        $this->assertSame('Pending', $gp->fresh()->status);
+        Mail::assertNotSent(\App\Mail\GatePassStatusMail::class);
     }
 
     public function test_legacy_division_approved_pass_still_completes_through_the_campus_director(): void
@@ -343,7 +341,7 @@ class GatePassWorkflowTest extends TestCase
         Mail::fake();
         [$gp, , $chief] = $this->chiefWithPin();
 
-        $this->actingAs($chief)->post("/inbox/gate_passes/{$gp->id}/approve", ['pin' => '000000'])->assertSessionHasErrors('message');
+        $this->actingAs($chief)->post("/inbox/gate_passes/{$gp->id}/approve", ['pin' => '000000'])->assertSessionHasErrors('pin');
 
         $this->assertSame('Pending', $gp->fresh()->status);
     }

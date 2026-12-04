@@ -38,7 +38,7 @@ class DigitalSignatureService
         }
 
         if ($pin === self::PASSKEY_SENTINEL) {
-            return app(SigningPasskeyService::class)->consume($user);
+            return app(SigningPasskeyService::class)->consume($user) && $this->markVerified($user);
         }
 
         if (empty($user->signature_pin)) {
@@ -62,15 +62,22 @@ class DigitalSignatureService
         RateLimiter::clear($key);
         app(\App\Services\Signature\SignatureEventRecorder::class)->authorised($user, 'pin');
 
+        return $this->markVerified($user);
+    }
+
+    /** Remembered on the request object only, so a PIN check never outlives the request that made it. */
+    protected function markVerified(User $user): bool
+    {
+        request()->attributes->set('signature.verified.'.$user->getKey(), true);
+
         return true;
     }
 
     /**
-     * Enforce PIN verification for a signing action. No-op if the user has
-     * never set a signature PIN (PIN signing is opt-in — matches the pattern
-     * already live in IssuanceController::assertSigningPin()), unless $required.
+     * The gate for every signing action: the signer's PIN (or passkey tap) is mandatory.
+     * A signer who has not set a PIN cannot sign until they do.
      */
-    public function assertSigningPin(User $user, ?string $pin, bool $required = false): void
+    public function assertSigningPin(User $user, ?string $pin): void
     {
         // Every flow that announces a signing step lands here — including signers with no PIN, which never
         // reach verifyPin(). While an Administrator views as someone, this is a Rehearsal (rolled back); outside
@@ -93,7 +100,7 @@ class DigitalSignatureService
         }
 
         if ($pin === self::PASSKEY_SENTINEL) {
-            if (! app(SigningPasskeyService::class)->consume($user)) {
+            if (! $this->verifyPin($user, $pin)) {
                 throw ValidationException::withMessages([
                     'pin' => 'Passkey confirmation expired. Tap your passkey again or use your PIN.',
                 ]);
@@ -103,16 +110,9 @@ class DigitalSignatureService
         }
 
         if (empty($user->signature_pin)) {
-            // PIN signing is opt-in — except when signing on someone else's behalf (a delegate, see
-            // Access Control → Delegations): then the signer must have their OWN PIN, so the signature
-            // can never go through unverified.
-            if ($required) {
-                throw ValidationException::withMessages([
-                    'pin' => 'Set your own digital signature PIN first (Profile → Digital Signature). You are signing on someone else\'s behalf, so it is required.',
-                ]);
-            }
-
-            return;
+            throw ValidationException::withMessages([
+                'pin' => 'Set your digital signature PIN first (Profile → Digital Signature). Signing requires your PIN or passkey.',
+            ]);
         }
 
         if (empty($pin) || ! $this->verifyPin($user, $pin)) {
@@ -224,6 +224,14 @@ class DigitalSignatureService
     ): DigitalSignature {
         if ($signer->signature_locked_at !== null) { // the lock holds on every signing path, PIN or not
             throw ValidationException::withMessages(['pin' => 'Your digital signing is locked. Unlock it from Profile → Digital Signature first.']);
+        }
+
+        // Backstop for every signing path: no signature without this signer's PIN or passkey in this request.
+        // The exceptions are system auto-approvals and an Administrator's rolled-back Rehearsal.
+        if (! request()->attributes->get('signature.verified.'.$signer->getKey())
+            && empty($metadata['auto_approved'])
+            && ! app(\App\Services\Impersonation\ImpersonationService::class)->isRehearsing()) {
+            throw ValidationException::withMessages(['pin' => 'Enter your digital signature PIN to sign.']);
         }
 
         $token        = (string) Str::uuid();

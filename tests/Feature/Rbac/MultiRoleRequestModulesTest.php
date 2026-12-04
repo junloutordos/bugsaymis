@@ -20,6 +20,8 @@ use Tests\TestCase;
  */
 class MultiRoleRequestModulesTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use RefreshDatabase;
 
     private const ROLE_PERMS = [

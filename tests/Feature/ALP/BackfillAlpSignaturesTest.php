@@ -16,6 +16,8 @@ use Tests\TestCase;
 
 class BackfillAlpSignaturesTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use RefreshDatabase;
 
     private function fixtures(): array

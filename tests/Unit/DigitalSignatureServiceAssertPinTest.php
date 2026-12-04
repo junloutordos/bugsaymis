@@ -13,11 +13,11 @@ class DigitalSignatureServiceAssertPinTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_no_op_when_user_has_no_pin_set(): void
+    public function test_throws_when_user_has_no_pin_set(): void
     {
         $user = User::factory()->create(['signature_pin' => null]);
+        $this->expectException(ValidationException::class);
         (new DigitalSignatureService())->assertSigningPin($user, null);
-        $this->assertTrue(true);
     }
 
     public function test_throws_when_pin_set_but_none_given(): void

@@ -32,6 +32,8 @@ use Tests\TestCase;
  */
 class WatScheduleChangedNoticeTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use BuildsClassRecordWorld;
     use RefreshDatabase;
 

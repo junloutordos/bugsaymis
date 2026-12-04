@@ -110,7 +110,7 @@ class GoogleAuthController extends Controller
 
         $role = $user->role ?? 'staff';
 
-        return redirect($this->getRedirectPath($role));
+        return redirect()->intended($this->getRedirectPath($role));
     }
 
     /**

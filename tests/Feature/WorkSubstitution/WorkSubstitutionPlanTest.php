@@ -28,6 +28,8 @@ use Tests\TestCase;
  */
 class WorkSubstitutionPlanTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use RefreshDatabase;
 
     private SchoolYear $sy;

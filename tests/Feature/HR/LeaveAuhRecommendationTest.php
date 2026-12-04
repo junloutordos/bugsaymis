@@ -30,6 +30,8 @@ use Tests\TestCase;
  */
 class LeaveAuhRecommendationTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use RefreshDatabase;
 
     private SchoolYear $sy;

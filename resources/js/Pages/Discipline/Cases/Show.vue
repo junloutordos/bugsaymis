@@ -1,4 +1,5 @@
 <script setup>
+import Swal from 'sweetalert2'
 import { ref, computed } from 'vue'
 import { Head, Link, router, useForm } from '@inertiajs/vue3'
 import axios from 'axios'
@@ -81,7 +82,7 @@ const showReceivePin = ref(false)
 const receivePin = ref('')
 function receive() {
   if (props.hasPin) { showReceivePin.value = true; return }
-  router.put(route('discipline.cases.receive', c.value.id), {}, { preserveScroll: true })
+  Swal.fire({ icon: 'warning', title: 'Set your signature PIN first', text: 'Receiving a case is signed with your PIN. Set it in Profile → Digital Signature.' })
 }
 function confirmReceive() {
   router.put(route('discipline.cases.receive', c.value.id), { pin: receivePin.value }, {

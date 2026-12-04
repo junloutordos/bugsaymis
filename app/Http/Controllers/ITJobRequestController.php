@@ -191,6 +191,8 @@ public function index(Request $request)
             return back()->withErrors(['title' => 'Duplicate request detected. Please wait before submitting again.']);
         }
 
+        $this->sigService->assertSigningPin($request->user(), $request->input('pin'));
+
         try {
             $jobRequest = $this->createJobRequest($validated, $request->user());
         } catch (\RuntimeException $e) {
@@ -555,6 +557,10 @@ public function showOCDDeclineForm(ITJobRequest $jobRequest, $ocd)
         ? 'Acted by MIS'
         : 'MIS Assessed the Request';
 
+    if ($isActedByMIS) {
+        $this->sigService->assertSigningPin($request->user(), $request->input('pin'));
+    }
+
     DB::transaction(function () use ($jobRequest, $validated, $status, $isActedByMIS, $request) {
         $jobRequest->update(array_merge($validated, [
             'status' => $status,
@@ -695,6 +701,8 @@ public function showOCDDeclineForm(ITJobRequest $jobRequest, $ocd)
             ->exists();
 
         if (! $alreadySigned) {
+            $this->sigService->assertSigningPin($request->user(), $request->input('pin'));
+
             $this->trySign(
                 $request,
                 $jobRequest,
@@ -749,6 +757,8 @@ public function showOCDDeclineForm(ITJobRequest $jobRequest, $ocd)
         ]);
 
         if ($request->action === 'approve') {
+            $this->sigService->assertSigningPin($request->user(), $request->input('pin'));
+
             $jobRequest->update([
                 'division_chief_approval' => true,
                 'dc_approval_date' => now(),
@@ -839,6 +849,8 @@ public function showOCDDeclineForm(ITJobRequest $jobRequest, $ocd)
         ]);
 
         if ($request->action === 'approve') {
+            $this->sigService->assertSigningPin($request->user(), $request->input('pin'));
+
             $jobRequest->update([
                 'ocd_approval'     => true,
                 'ocd_approval_date' => now(),
@@ -1081,13 +1093,10 @@ public function showOCDDeclineForm(ITJobRequest $jobRequest, $ocd)
     ): void {
         $signer = $request->user();
 
-        // Users who have set a PIN must provide the correct one to sign.
-        // Users without a PIN are signed automatically (signature image in PDF).
-        if (! empty($signer->signature_pin)) {
-            $pin = $request->input('pin');
-            if (! $pin || ! $this->sigService->verifyPin($signer, $pin)) {
-                return;
-            }
+        try {
+            $this->sigService->assertSigningPin($signer, $request->input('pin'));
+        } catch (\Illuminate\Validation\ValidationException) {
+            return;
         }
 
         try {

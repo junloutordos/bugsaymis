@@ -28,6 +28,8 @@ use Tests\TestCase;
  */
 class AlpPackageAndRegistrarTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use MakesAlpFixtures, MakesStudentSignatureFixtures, RefreshDatabase;
 
     private const IMG = 'data:image/png;base64,';

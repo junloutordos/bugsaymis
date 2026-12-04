@@ -13,6 +13,8 @@ use Tests\TestCase;
 
 class GatePassWordingTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use RefreshDatabase;
 
     private function pass(string $status, ?int $unitHeadId = null): GatePass
@@ -37,16 +39,12 @@ class GatePassWordingTest extends TestCase
         $this->assertStringContainsString('Campus Director', $mail->render());
     }
 
-    public function test_a_division_chief_link_on_a_pass_still_with_the_unit_head_says_not_waiting_for_you(): void
+    public function test_a_division_chief_email_link_only_opens_the_inbox(): void
     {
         $chief = User::factory()->create();
-        $division = Division::create(['division_name' => 'D', 'acronym' => 'TD', 'division_chief_id' => $chief->id, 'status' => 'active']);
         $gp = $this->pass('Unit Head Pending', User::factory()->create()->id);
-        User::where('badge_id', $gp->badgeNumber)->update(['division_id' => $division->id]);
 
         $this->actingAs($chief)->get(URL::signedRoute('gatepass.approve', ['id' => $gp->id, 'chief' => $chief->id]))
-            ->assertOk()
-            ->assertSee('not waiting for your approval')
-            ->assertDontSee('Office of the Campus Director');
+            ->assertRedirect(route('approvals.inbox'));
     }
 }

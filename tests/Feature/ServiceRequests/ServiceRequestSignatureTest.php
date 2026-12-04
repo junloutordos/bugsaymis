@@ -14,6 +14,8 @@ use Tests\TestCase;
 
 class ServiceRequestSignatureTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use RefreshDatabase;
 
     private function grantPermissions(User $user, array $permissionNames): void
@@ -76,7 +78,7 @@ class ServiceRequestSignatureTest extends TestCase
             'pin' => '9999',
         ]);
 
-        $response->assertSessionHas('error');
+        $response->assertSessionHasErrors('pin');
         $this->assertEquals('Pending', $serviceRequest->fresh()->status);
         $this->assertDatabaseMissing('digital_signatures', [
             'signable_type' => ServiceRequest::class,
@@ -137,7 +139,7 @@ class ServiceRequestSignatureTest extends TestCase
             'pin'    => '9999',
         ]);
 
-        $response->assertSessionHas('error');
+        $response->assertSessionHasErrors('pin');
         $this->assertEquals('Approved', $serviceRequest->fresh()->status);
         $this->assertDatabaseMissing('digital_signatures', [
             'signable_type' => ServiceRequest::class,

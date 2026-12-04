@@ -14,6 +14,8 @@ use Tests\TestCase;
 
 class DivisionChiefIpcrV2ControllerTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use RefreshDatabase;
 
     public function test_division_chief_can_approve_targets_of_their_own_division_employee(): void

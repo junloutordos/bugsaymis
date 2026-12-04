@@ -19,6 +19,8 @@ use Tests\TestCase;
 /** QMS 4.10 in the Approvals Inbox and the approval timeline. */
 class GatePassInboxTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use RefreshDatabase;
 
     private User $unitHead;

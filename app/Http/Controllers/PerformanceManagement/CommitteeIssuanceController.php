@@ -345,9 +345,7 @@ class CommitteeIssuanceController extends Controller
 
     private function assertPin(User $user, ?string $pin): void
     {
-        if (! empty($user->signature_pin) && (empty($pin) || ! $this->sigService->verifyPin($user, $pin))) {
-            throw ValidationException::withMessages(['pin' => 'The digital signature PIN is incorrect.']);
-        }
+        $this->sigService->assertSigningPin($user, $pin);
     }
 
     // ── Committee issuance code + committee-owned types ───────────────────────

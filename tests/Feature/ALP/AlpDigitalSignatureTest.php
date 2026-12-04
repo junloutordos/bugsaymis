@@ -24,6 +24,8 @@ use Tests\TestCase;
  */
 class AlpDigitalSignatureTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use RefreshDatabase;
 
     private function userWith(array $permissions): User

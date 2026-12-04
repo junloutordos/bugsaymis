@@ -116,7 +116,7 @@ class QuarterApprovalService
             abort_if($missing !== [], 422, 'Character Rating is not complete for Quarter '.$quarter.'. Still pending: '.implode(', ', $missing).'. Open the Character Rating tab and mark it complete before submitting.');
         }
 
-        $this->signatures->assertSigningPin($user, $pin, $this->coveredTeacher($record, $user) !== null);
+        $this->signatures->assertSigningPin($user, $pin);
 
         $approval = DB::transaction(function () use ($record, $quarter, $user) {
             $row = ClassRecordQuarter::firstOrCreate(
@@ -179,7 +179,7 @@ class QuarterApprovalService
             abort(422, "{$covered->name} has already signed this submission.");
         }
 
-        $this->signatures->assertSigningPin($user, $pin, $covered !== null);
+        $this->signatures->assertSigningPin($user, $pin);
         $this->sign($sub, $user, self::STAGE_COSIGN, $this->behalfMeta($record, $user));
 
         return $sub;
@@ -366,7 +366,7 @@ class QuarterApprovalService
         abort_unless($latest && $latest->status === Approval::STATUS_APPROVED, 422, 'Only an approved quarter can be unlocked.');
         abort_if(Approval::where('class_record_id', $record->id)->where('quarter', $quarter)->open()->exists(), 422, 'An approval is already open for this quarter.');
 
-        $this->signatures->assertSigningPin($user, $pin, $this->coveredTeacher($record, $user) !== null);
+        $this->signatures->assertSigningPin($user, $pin);
 
         $route = $this->resolveRoute($record);
         $row = Approval::create([

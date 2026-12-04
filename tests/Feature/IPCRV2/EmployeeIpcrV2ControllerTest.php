@@ -12,6 +12,8 @@ use Tests\TestCase;
 
 class EmployeeIpcrV2ControllerTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use RefreshDatabase;
 
     private function employee(): User

@@ -16,6 +16,8 @@ use Tests\TestCase;
 /** ERR-2026-0201: the inbox flashed "Gate pass approved." even when GatePassController::update() refused. */
 class InboxGatePassDecisionTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use RefreshDatabase;
 
     private User $chief;

@@ -13,6 +13,8 @@ use Tests\TestCase;
 
 class PmsEquipmentsSignatureTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use RefreshDatabase;
 
     public function test_printable_schedule_receives_the_preparers_signature_image(): void

@@ -12,6 +12,8 @@ use Tests\TestCase;
 
 class IpcrV2WorkflowServiceTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use RefreshDatabase;
 
     private function period(string $status = 'open'): IPCRRatingPeriod

@@ -15,6 +15,8 @@ use Tests\TestCase;
 
 class ServiceRequestChiefSkipTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use RefreshDatabase;
 
     private function giveRole(User $user, string $name, array $perms = []): void

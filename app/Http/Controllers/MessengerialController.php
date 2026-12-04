@@ -151,6 +151,8 @@ class MessengerialController extends Controller
         }
 
         // Generate reference number in transaction-safe way
+        $this->requirePin($request);
+
         $referenceNo = null;
         DB::transaction(function () use (&$referenceNo, $prefix) {
             $year = date('Y');
@@ -434,6 +436,8 @@ class MessengerialController extends Controller
         $request->validate(['action' => 'required|in:approve,reject']);
 
         if ($request->action === 'approve') {
+            $this->requirePin($request);
+
             $messengerialRequest->status = 'Approved';
             $messengerialRequest->save();
             if ($messengerialRequest->user) { NotificationService::notifyUser($messengerialRequest->user, 'Messengerial Request', $messengerialRequest->reference_no ?? "#{$messengerialRequest->id}", 'Approved by Division Chief', route('messengerial.index')); }

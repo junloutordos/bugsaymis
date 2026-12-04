@@ -13,6 +13,8 @@ use Tests\TestCase;
 
 class DisciplineCaseWorkflowTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use DatabaseTransactions;
 
     private function officer(): User

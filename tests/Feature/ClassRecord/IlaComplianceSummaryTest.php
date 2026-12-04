@@ -19,6 +19,8 @@ use Tests\TestCase;
 /** Summary of ILA Compliance (SWR-2026-0026): per-scholar math, ACIDAA → CID Chief → Campus Director chain. */
 class IlaComplianceSummaryTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use BuildsClassRecordWorld;
     use RefreshDatabase;
 

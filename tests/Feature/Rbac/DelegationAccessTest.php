@@ -295,7 +295,8 @@ class DelegationAccessTest extends TestCase
     {
         $this->delegate(['class_records']);   // a delegation exists, but the teacher signs for themselves
 
-        $approval = app(QuarterApprovalService::class)->submit($this->record, 1, $this->teacher->fresh(), null);
+        $this->setPin($this->teacher, '123456');
+        $approval = app(QuarterApprovalService::class)->submit($this->record, 1, $this->teacher->fresh(), '123456');
         $sig = DigitalSignature::where('signable_id', $approval->id)->firstOrFail();
 
         $this->assertSame($this->teacher->id, $sig->signer_id);

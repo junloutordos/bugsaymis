@@ -198,6 +198,8 @@ class DisciplineCaseController extends Controller
             return back()->with('success', 'Case already received.');
         }
 
+        $this->sigService->assertSigningPin($request->user(), $request->input('pin'));
+
         $case->update([
             'status'      => 'received',
             'received_by' => $request->user()->id,
@@ -273,6 +275,8 @@ class DisciplineCaseController extends Controller
         }
 
         $from = $case->status;
+        $this->sigService->assertSigningPin($request->user(), $request->input('pin'));
+
         $case->update([
             'status'      => $validated['outcome'],
             'sanction'    => $validated['sanction'] ?? null,
@@ -504,11 +508,10 @@ class DisciplineCaseController extends Controller
     {
         $signer = $request->user();
 
-        if (! empty($signer->signature_pin)) {
-            $pin = $request->input('pin');
-            if (! $pin || ! $this->sigService->verifyPin($signer, $pin)) {
-                return;
-            }
+        try {
+            $this->sigService->assertSigningPin($signer, $request->input('pin'));
+        } catch (\Illuminate\Validation\ValidationException) {
+            return;
         }
 
         try {

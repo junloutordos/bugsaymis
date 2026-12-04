@@ -14,6 +14,8 @@ use Tests\TestCase;
 
 class GatePassFilingAccessTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use RefreshDatabase;
 
     private function user(array $permissions = ['hr.gatepass.view'], array $attrs = [], ?string $roleName = null): User

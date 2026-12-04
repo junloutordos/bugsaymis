@@ -12,6 +12,8 @@ use Tests\TestCase;
 /** Generic one-type, one-PIN bulk approve in the Approvals Inbox (exercised through the ILA compliance summaries). */
 class InboxBulkApproveTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use BuildsClassRecordWorld;
     use RefreshDatabase;
 

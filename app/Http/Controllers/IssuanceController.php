@@ -360,13 +360,7 @@ class IssuanceController extends Controller
 
     private function assertSigningPin(Request $request, array $data): void
     {
-        if (! empty($request->user()->signature_pin)) {
-            if (empty($data['pin']) || ! $this->sigService->verifyPin($request->user(), $data['pin'])) {
-                throw ValidationException::withMessages([
-                    'pin' => 'The digital signature PIN is incorrect.',
-                ]);
-            }
-        }
+        $this->sigService->assertSigningPin($request->user(), $data['pin'] ?? null);
     }
 
     private function assertHasRecipientSelection(array $data): void

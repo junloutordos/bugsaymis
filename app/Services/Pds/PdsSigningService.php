@@ -24,7 +24,7 @@ final class PdsSigningService
         // Only the owner signs — an Administrator or HR viewer cannot sign someone else's PDS.
         abort_unless($pds->user_id === $signer->id, 403);
 
-        $this->signatures->assertSigningPin($signer, $pin, false);
+        $this->signatures->assertSigningPin($signer, $pin);
         // Signing a legal statement needs a real credential, not just a logged-in session (a rehearsal by an admin is exempt).
         if ($pin !== DigitalSignatureService::PASSKEY_SENTINEL && empty($signer->signature_pin) && ! app(ImpersonationService::class)->rehearsalApplies()) {
             throw ValidationException::withMessages(['pin' => 'Set your digital signature PIN first (Profile → Digital Signature), then sign your PDS.']);

@@ -12,6 +12,8 @@ use Tests\TestCase;
 
 class LeaveApprovalWorkflowTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use RefreshDatabase;
 
     private User $approver;

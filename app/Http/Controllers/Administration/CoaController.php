@@ -115,13 +115,7 @@ class CoaController extends Controller
         }
 
         // Verify the PIN once up front so we fail before any state changes
-        $signer = $request->user();
-        if (! empty($signer->signature_pin)) {
-            $pin = $request->input('pin');
-            if (! $pin || ! $this->sigService->verifyPin($signer, $pin)) {
-                return back()->withErrors(['pin' => 'Invalid signing PIN.']);
-            }
-        }
+        $this->requirePin($request);
 
         DB::transaction(function () use ($request, $visit) {
             $visit->update(['status' => 'issued', 'issued_at' => now()]);

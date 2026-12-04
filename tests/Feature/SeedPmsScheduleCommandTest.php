@@ -15,6 +15,8 @@ use Tests\TestCase;
 
 class SeedPmsScheduleCommandTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use RefreshDatabase;
 
     private function user(?string $pin = null): User

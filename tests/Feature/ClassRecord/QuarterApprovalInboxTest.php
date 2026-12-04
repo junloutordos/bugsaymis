@@ -13,6 +13,8 @@ use Tests\TestCase;
 
 class QuarterApprovalInboxTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use BuildsClassRecordWorld;
     use RefreshDatabase;
 

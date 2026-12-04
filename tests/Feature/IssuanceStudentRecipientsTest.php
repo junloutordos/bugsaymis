@@ -25,6 +25,8 @@ use Tests\TestCase;
  */
 class IssuanceStudentRecipientsTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use RefreshDatabase;
 
     private function admin(): User

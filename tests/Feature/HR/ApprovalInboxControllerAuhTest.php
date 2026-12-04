@@ -23,6 +23,8 @@ use Tests\TestCase;
  */
 class ApprovalInboxControllerAuhTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use RefreshDatabase;
 
     private function makeUnitHead(): User

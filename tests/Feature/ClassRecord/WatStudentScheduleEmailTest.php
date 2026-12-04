@@ -29,6 +29,8 @@ use Tests\TestCase;
  */
 class WatStudentScheduleEmailTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use BuildsClassRecordWorld;
     use RefreshDatabase;
 

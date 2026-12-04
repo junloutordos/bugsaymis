@@ -12,6 +12,8 @@ use Tests\TestCase;
 
 class AdminIpcrV2ControllerTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use RefreshDatabase;
 
     public function test_administrator_sees_every_record_unscoped(): void

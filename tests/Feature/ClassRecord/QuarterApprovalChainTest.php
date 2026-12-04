@@ -16,6 +16,8 @@ use Tests\TestCase;
 
 class QuarterApprovalChainTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use BuildsClassRecordWorld;
     use RefreshDatabase;
 

@@ -18,6 +18,8 @@ use Tests\TestCase;
  */
 class LeaveHeadOfAgencyAutoApprovalTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use RefreshDatabase;
 
     private User $ocd;

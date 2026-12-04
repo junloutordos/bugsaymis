@@ -13,6 +13,8 @@ use Tests\TestCase;
 
 class QuarterApprovalFooterTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use BuildsClassRecordWorld;
     use RefreshDatabase;
 

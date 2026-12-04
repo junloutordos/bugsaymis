@@ -12,6 +12,8 @@ use Tests\TestCase;
 
 class VehicleRequestCancellationTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use RefreshDatabase;
 
     private function grantVehiclesManage(User $user): void

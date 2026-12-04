@@ -150,6 +150,8 @@ class WorkRequestController extends Controller
             $data['division_chief_id'] = $dcId;
         }
 
+        $this->requirePin($request);
+
         $wr = WorkRequest::create($data);
 
         WorkRequestTrackingLog::create([
@@ -231,6 +233,8 @@ class WorkRequestController extends Controller
 
         if ($workRequest->division_chief_id && (int) $workRequest->division_chief_id !== (int) $user->id) abort(403);
         if (in_array($workRequest->status, ['Approved','Pending GSU Approval'])) return back()->with('success', 'Already processed');
+
+        $this->requirePin($request);
 
         $workRequest->status = 'Pending GSU Approval';
         $workRequest->save();
@@ -767,6 +771,8 @@ class WorkRequestController extends Controller
         }
 
         if ($request->action === 'approve') {
+            $this->requirePin($request);
+
             $workRequest->update(['status' => 'FAD Approved']);
             if ($workRequest->requester) { NotificationService::notifyUser($workRequest->requester, 'Work Request', "#{$workRequest->id}", 'Approved by FAD', route('work-requests.index')); }
 

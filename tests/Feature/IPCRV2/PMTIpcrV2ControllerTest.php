@@ -14,6 +14,8 @@ use Tests\TestCase;
 
 class PMTIpcrV2ControllerTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use RefreshDatabase;
 
     private function pmtUser(): User

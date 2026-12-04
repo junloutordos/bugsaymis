@@ -13,6 +13,8 @@ use Tests\TestCase;
 
 class FacilityRequestCancellationTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use RefreshDatabase;
 
     private function grantFacilitiesManage(User $user): void

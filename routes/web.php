@@ -266,7 +266,7 @@ Route::prefix('it-job-requests')->group(function () {
         ->middleware(['auth', 'permission:it.requests.manage']);
 
     // GET — Signed link to approve request
-    Route::get('dc/approve/{jobRequest}/{chief}', [ITJobRequestController::class, 'approveByDivisionChiefSigned'])
+    Route::get('dc/approve/{jobRequest}/{chief}', [\App\Http\Controllers\EmailApprovalLinkController::class, 'open'])
         ->name('it-job-requests.dc.approve')
         ->middleware('signed');
 
@@ -281,7 +281,7 @@ Route::prefix('it-job-requests')->group(function () {
 
 
     // OCD signed routes
-    Route::get('ocd/approve/{jobRequest}/{ocd}', [ITJobRequestController::class, 'approveByOCDSigned'])
+    Route::get('ocd/approve/{jobRequest}/{ocd}', [\App\Http\Controllers\EmailApprovalLinkController::class, 'open'])
         ->name('it-job-requests.ocd.approve')
         ->middleware('signed');
 
@@ -664,7 +664,7 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
     Route::post('/hr/gatepass', [\App\Http\Controllers\HumanResource\GatePassController::class, 'store'])
         ->name('gatepass.store');
     // Division chief approve/decline via signed links (email)
-    Route::get('/hr/gatepass/{id}/approve/{chief}', [\App\Http\Controllers\HumanResource\GatePassController::class, 'approveByDivisionChief'])
+    Route::get('/hr/gatepass/{id}/approve/{chief}', [\App\Http\Controllers\EmailApprovalLinkController::class, 'open'])
         ->name('gatepass.approve')
         ->middleware(['signed']);
 
@@ -678,11 +678,11 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
 
     // OCD signed routes for gatepass (Office of the Campus Director)
     // GET only shows the gate pass; the POST (same signed URL) is what approves.
-    Route::get('/hr/gatepass/{id}/ocd/approve/{ocd}', [\App\Http\Controllers\HumanResource\GatePassController::class, 'showOcdReview'])
+    Route::get('/hr/gatepass/{id}/ocd/approve/{ocd}', [\App\Http\Controllers\EmailApprovalLinkController::class, 'open'])
         ->name('gatepass.ocd.approve')
         ->middleware(['signed']);
 
-    Route::post('/hr/gatepass/{id}/ocd/approve/{ocd}', [\App\Http\Controllers\HumanResource\GatePassController::class, 'approveByOCD'])
+    Route::post('/hr/gatepass/{id}/ocd/approve/{ocd}', [\App\Http\Controllers\EmailApprovalLinkController::class, 'open'])
         ->name('gatepass.ocd.approve.submit')
         ->middleware(['signed']);
 
@@ -916,7 +916,7 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
         ->middleware('permission:facilities.manage');
 
     // Division chief approve/decline via signed links for Work Requests
-    Route::get('/work-requests/{workRequest}/approve/{chief}', [\App\Http\Controllers\WorkRequestController::class, 'approveByDivisionChief'])
+    Route::get('/work-requests/{workRequest}/approve/{chief}', [\App\Http\Controllers\EmailApprovalLinkController::class, 'open'])
         ->name('work-requests.approve')
         ->middleware(['signed']);
 
@@ -936,7 +936,7 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
         ->name('work-requests.decline.submit')
         ->middleware(['signed']);
     // FAD approval signed routes
-    Route::get('/work-requests/{workRequest}/fad/approve/{chief}', [\App\Http\Controllers\WorkRequestController::class, 'approveByFADChief'])
+    Route::get('/work-requests/{workRequest}/fad/approve/{chief}', [\App\Http\Controllers\EmailApprovalLinkController::class, 'open'])
         ->name('work-requests.fad.approve')
         ->middleware(['signed']);
 
@@ -969,12 +969,12 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
     });
     // Division chief approval via signed link
     // Signed approval link: includes the approver id so the link can be used from email
-    Route::get('/vehicle-requests/{vehicleRequest}/approve/{chief}', [VehicleRequestController::class, 'approveByDivisionChief'])
+    Route::get('/vehicle-requests/{vehicleRequest}/approve/{chief}', [\App\Http\Controllers\EmailApprovalLinkController::class, 'open'])
         ->name('vehicle-requests.approve')
         ->middleware(['signed']);
 
     // FAD approval via signed link (sent to FAD users)
-    Route::get('/vehicle-requests/{vehicleRequest}/fad/approve/{fad}', [VehicleRequestController::class, 'fadApproveByEmail'])
+    Route::get('/vehicle-requests/{vehicleRequest}/fad/approve/{fad}', [\App\Http\Controllers\EmailApprovalLinkController::class, 'open'])
         ->name('vehicle-requests.fad.approve')
         ->middleware(['signed']);
 
@@ -983,7 +983,7 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
         ->middleware(['signed']);
 
     // OCD approval via signed link (sent to OCD users)
-    Route::get('/vehicle-requests/{vehicleRequest}/ocd/approve/{ocd}', [VehicleRequestController::class, 'approveByOCD'])
+    Route::get('/vehicle-requests/{vehicleRequest}/ocd/approve/{ocd}', [\App\Http\Controllers\EmailApprovalLinkController::class, 'open'])
         ->name('vehicle-requests.ocd.approve')
         ->middleware(['signed']);
 
@@ -1006,7 +1006,7 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
         ->middleware(['signed']);
 
     // Facility Requests: Division chief approve/decline via signed links
-    Route::get('/facility-requests/{facilityRequest}/approve/{chief}', [\App\Http\Controllers\FacilityRequestController::class, 'approveByDivisionChief'])
+    Route::get('/facility-requests/{facilityRequest}/approve/{chief}', [\App\Http\Controllers\EmailApprovalLinkController::class, 'open'])
         ->name('facility-requests.approve')
         ->middleware(['signed']);
 
@@ -1025,7 +1025,7 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
         ->middleware(['signed']);
 
     // FAD approval signed routes (sent to FAD Chief users after Division Chief approval)
-    Route::get('/facility-requests/{facilityRequest}/fad/approve/{chief}', [\App\Http\Controllers\FacilityRequestController::class, 'approveByFAD'])
+    Route::get('/facility-requests/{facilityRequest}/fad/approve/{chief}', [\App\Http\Controllers\EmailApprovalLinkController::class, 'facilityFad'])
         ->name('facility-requests.fad.approve')
         ->middleware(['signed']);
 
@@ -1039,7 +1039,7 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
 
 
     // Service Requests: Division chief approve/decline via signed links
-    Route::get('/service-requests/{serviceRequest}/approve/{chief}', [\App\Http\Controllers\ServiceRequestController::class, 'approveByDivisionChief'])
+    Route::get('/service-requests/{serviceRequest}/approve/{chief}', [\App\Http\Controllers\EmailApprovalLinkController::class, 'open'])
         ->name('service-requests.approve')
         ->middleware(['signed']);
 
@@ -1056,7 +1056,7 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
         ->middleware(['signed']);
 
     // FAD approval signed routes (sent to FAD Chief users after Division Chief approval)
-    Route::get('/service-requests/{serviceRequest}/fad/approve/{chief}', [\App\Http\Controllers\ServiceRequestController::class, 'approveByFAD'])
+    Route::get('/service-requests/{serviceRequest}/fad/approve/{chief}', [\App\Http\Controllers\EmailApprovalLinkController::class, 'open'])
         ->name('service-requests.fad.approve')
         ->middleware(['signed']);
 
@@ -1090,7 +1090,7 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
         ->middleware(['signed']);
 
     // Messengerial: Division chief approve/decline via signed links (sent by email)
-    Route::get('/messengerial/{messengerialRequest}/approve/{chief}', [\App\Http\Controllers\MessengerialController::class, 'approveByDivisionChief'])
+    Route::get('/messengerial/{messengerialRequest}/approve/{chief}', [\App\Http\Controllers\EmailApprovalLinkController::class, 'open'])
         ->name('messengerial.approve')
         ->middleware(['signed']);
 

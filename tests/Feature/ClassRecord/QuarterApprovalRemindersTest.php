@@ -16,6 +16,8 @@ use Tests\TestCase;
 
 class QuarterApprovalRemindersTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use BuildsClassRecordWorld;
     use RefreshDatabase;
 

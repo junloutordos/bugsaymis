@@ -15,6 +15,8 @@ use Tests\TestCase;
 
 class WorkRequestApprovalFlowTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use RefreshDatabase;
 
     private User $divisionChief;
@@ -115,7 +117,7 @@ class WorkRequestApprovalFlowTest extends TestCase
         $this->assertSame('Pending GSU Approval', $wr->fresh()->status);
 
         $fadUrl = URL::signedRoute('work-requests.fad.approve', ['workRequest' => $wr->id, 'chief' => $this->fadChief->id]);
-        $this->actingAs($this->fadChief)->get($fadUrl)->assertOk();
+        $this->actingAs($this->fadChief)->get($fadUrl)->assertRedirect(route('approvals.inbox'));
 
         $this->assertSame('Pending GSU Approval', $wr->fresh()->status, 'FAD Chief must not be able to approve before GSU Head.');
     }
@@ -132,8 +134,9 @@ class WorkRequestApprovalFlowTest extends TestCase
             ->get(route('work-requests.gsu.approve', ['workRequest' => $wr->id, 'gsu' => $this->gsuHead->id]));
         $this->assertSame('GSU Approved', $wr->fresh()->status);
 
-        $fadUrl = URL::signedRoute('work-requests.fad.approve', ['workRequest' => $wr->id, 'chief' => $this->fadChief->id]);
-        $this->actingAs($this->fadChief)->get($fadUrl);
+        // The emailed link only opens the inbox; the FAD Chief approves there.
+        $this->actingAs($this->fadChief)
+            ->post("/inbox/work_requests/{$wr->id}/approve");
         $this->assertSame('FAD Approved', $wr->fresh()->status);
     }
 

@@ -12,6 +12,8 @@ use Tests\TestCase;
 
 class ClassRecordFooterTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use BuildsClassRecordWorld;
     use RefreshDatabase;
 

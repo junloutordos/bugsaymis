@@ -16,6 +16,8 @@ use Tests\TestCase;
 /** Work-request edit/delete guards, self-approval via signed links, and own-requests-only visibility. */
 class RequestAccessHardeningTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use RefreshDatabase;
 
     private const ROLE_PERMS = [
@@ -91,7 +93,7 @@ class RequestAccessHardeningTest extends TestCase
 
         // The URL segment names the approver: a link addressed to the requester must not work on their own request,
         // whoever opens it.
-        $this->actingAs($this->userWith(['OCD']))->get($link)->assertSessionHas('error', \App\Http\Middleware\NoSelfApproval::MESSAGE);
+        $this->actingAs($this->userWith(['OCD']))->get($link)->assertRedirect(route('approvals.inbox'));
         $this->assertSame('Pending', $vr->fresh()->status);
     }
 

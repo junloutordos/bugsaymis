@@ -427,7 +427,7 @@ class WeeklyAssessmentTrackerController extends Controller
         abort_if($mine->isEmpty(), 422, 'You have no sections left to review for this week.');
 
         // A user who only covers the coordinator (Access Control → Delegations) must sign with their OWN PIN.
-        $this->signatures->assertSigningPin($user, $validated['pin'] ?? null, ! empty($user->coveredUserIds('wat')));
+        $this->signatures->assertSigningPin($user, $validated['pin'] ?? null);
 
         $done = 0;
         $skipped = [];

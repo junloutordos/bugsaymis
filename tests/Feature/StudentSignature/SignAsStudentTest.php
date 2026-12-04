@@ -13,6 +13,8 @@ use Tests\TestCase;
 
 class SignAsStudentTest extends TestCase
 {
+    use \Tests\Support\AssumesSignerPin;
+
     use MakesStudentSignatureFixtures, RefreshDatabase;
 
     private DigitalSignatureService $svc;

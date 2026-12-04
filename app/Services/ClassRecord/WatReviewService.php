@@ -274,7 +274,7 @@ class WatReviewService
         abort_unless($this->canCoordinate($user, $sectionId, $schoolYearId), 403, 'Only the Homeroom Coordinator of this section can review its WAT.');
         $covered = app(DelegationService::class)->onBehalfOf($user, array_filter([(int) $this->coordinatorFor($sectionId, $schoolYearId)?->id]), 'wat');
         if (! $pinVerified) {
-            $this->signatures->assertSigningPin($user, $pin, $covered !== null);
+            $this->signatures->assertSigningPin($user, $pin);
         }
 
         $review = $this->ensure($sectionId, $schoolYearId, $weekStart);

@@ -223,6 +223,8 @@ class FacilityRequestController extends Controller
         $data['date_filed'] = now();
         $data['status'] = 'Pending';
 
+        $this->requirePin($request);
+
         $fr = FacilityRequest::create($data);
 
         // If requester asked for IT assistance, create IT Job Request (once) inside a transaction
@@ -476,6 +478,8 @@ class FacilityRequestController extends Controller
         if (in_array($facilityRequest->status, ['Pending FAD Approval', 'Approved', 'Cancelled'])) {
             return back()->with('success', 'Already forwarded for FAD approval.');
         }
+
+        $this->requirePin($request);
 
         if (! $this->performSign($request, FacilityRequest::class, $facilityRequest->id,
             'dc_approval',
@@ -1087,6 +1091,8 @@ class FacilityRequestController extends Controller
         $request->validate(['action' => 'required|in:approve,reject']);
 
         if ($request->action === 'approve') {
+            $this->requirePin($request);
+
             if (! $this->performSign($request, FacilityRequest::class, $facilityRequest->id,
                 'fad_approval',
                 "Facility Request #{$facilityRequest->id}",
@@ -1157,6 +1163,8 @@ class FacilityRequestController extends Controller
         $request->validate(['action' => 'required|in:approve,reject']);
 
         if ($request->action === 'approve') {
+            $this->requirePin($request);
+
             if (! $this->performSign($request, FacilityRequest::class, $facilityRequest->id,
                 'ocd_approval',
                 "Facility Request #{$facilityRequest->id}",
@@ -1183,6 +1191,8 @@ class FacilityRequestController extends Controller
         if ($facilityRequest->requestor_id !== $request->user()->id) {
             abort(403);
         }
+
+        $this->requirePin($request);
 
         $this->performSign(
             $request,

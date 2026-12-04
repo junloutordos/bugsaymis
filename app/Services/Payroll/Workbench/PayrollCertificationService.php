@@ -107,7 +107,7 @@ class PayrollCertificationService
             }
         }
 
-        $this->signatures->assertSigningPin($signer, $pin, true);   // throws a ValidationException on a bad / missing PIN
+        $this->signatures->assertSigningPin($signer, $pin);   // throws a ValidationException on a bad / missing PIN
 
         return DB::transaction(function () use ($p, $row, $slotCode, $signer) {
             $p = PayrollPeriod::lockForUpdate()->findOrFail($p->id);
