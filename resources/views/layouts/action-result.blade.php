@@ -27,13 +27,15 @@
     <style>
         *{box-sizing:border-box}
         html,body{margin:0;padding:0}
-        body{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 16px;background:#F4F6FA;color:#334155;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:15px;line-height:1.6;-webkit-font-smoothing:antialiased}
-        main{width:100%;max-width:480px}
+        body{min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:0 16px 40px;background:#EEF3FA;color:#334155;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:15px;line-height:1.6;-webkit-font-smoothing:antialiased}
+        main{width:100%;max-width:480px;position:relative}
+        .band{position:absolute;top:0;left:0;right:0;height:190px;background-color:#0068D6;background-image:radial-gradient(rgba(255,255,255,.16) 1.2px,transparent 1.2px);background-size:18px 18px}
+        body{position:relative}
+        main{padding-top:36px}
         .brand{display:block;margin:0 0 20px}
-        .brand img{display:block;height:28px;width:auto}
+        .brand img{display:block;height:40px;width:auto;margin:0 auto}
 
-        .card{background:#FFFFFF;border:1px solid #E3E8EF;border-radius:12px;overflow:hidden}
-        .card::before{content:"";display:block;height:4px;background:#0068D6}
+        .card{background:#FFFFFF;border:1px solid #DFE8F4;border-radius:18px;overflow:hidden;box-shadow:0 10px 30px rgba(10,42,94,.10)}
         .card-inner{padding:32px}
 
         .status-icon{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;margin:0 0 20px;border-radius:999px}
@@ -77,7 +79,7 @@
         .btn-danger:hover{background:#991B1B}
 
         .note{margin:16px 4px 0;font-size:13px;line-height:20px;color:#64748B}
-        footer{margin:24px 4px 0;font-size:12px;line-height:18px;color:#8492A6}
+        footer{margin:24px 4px 0;font-size:12px;line-height:18px;color:#6B7A93;text-align:center}
         footer a{color:#64748B}
 
         @media (max-width:520px){
@@ -91,9 +93,10 @@
     </style>
 </head>
 <body>
+<div class="band" aria-hidden="true"></div>
 <main>
     <a class="brand" href="{{ url('/') }}" aria-label="Atlas home">
-        <img src="{{ asset('images/atlas-logo-compact.png') }}" alt="Atlas" height="28">
+        <img src="{{ asset('images/atlas-logo-white.png') }}" alt="Atlas" height="40">
     </a>
 
     <section class="card status-{{ $status }}" @if(in_array($status, ['success','danger','warning'])) role="status" @endif aria-labelledby="page-title">
