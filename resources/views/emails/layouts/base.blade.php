@@ -179,7 +179,7 @@
                             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                                 <tr>
                                     <td align="left"><img src="{{ $atlasLogoSrc }}" alt="Atlas" class="logo-img" height="34" width="93" style="height:34px;width:auto;"></td>
-                                    <td align="right" class="hero-campus">PSHS &middot; Caraga Region Campus</td>
+                                    <td align="right" class="hero-campus">PSHS-CRC</td>
                                 </tr>
                             </table>
                             {{-- Decorative: the heading carries the meaning when images are blocked. --}}
