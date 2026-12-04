@@ -33,14 +33,15 @@ class EmailLogoInlineAttachmentTest extends TestCase
             'firstName' => 'Juan', 'sendType' => null, 'releaseItems' => null, 'hasPdf' => false,
         ])->render();
 
-        $this->assertStringContainsString('/images/atlas-logo-compact.png', $html, 'precondition: rendered outside a Mailable uses the URL fallback');
+        $this->assertStringContainsString('/images/email/logo.png', $html, 'precondition: rendered outside a Mailable uses the URL fallback');
 
         Mail::send([], [], fn ($m) => $m->to('dev@example.test')->subject('Payslip')->html($html));
 
         [$sentHtml, $attachments] = $this->lastSentHtml();
-        $this->assertStringNotContainsString('/images/atlas-logo-compact.png', $sentHtml);
+        $this->assertStringNotContainsString('/images/email/logo.png', $sentHtml);
         $this->assertMatchesRegularExpression('/src="cid:[^"]+"/', $sentHtml);
-        $this->assertCount(1, array_filter($attachments, fn ($a) => $a->getContentType() === 'image/png'));
+        // Logo and hero illustration, each attached once.
+        $this->assertCount(2, array_filter($attachments, fn ($a) => $a->getContentType() === 'image/png'));
     }
 
     public function test_laravel_notification_mail_gets_logo_embedded(): void
@@ -56,7 +57,7 @@ class EmailLogoInlineAttachmentTest extends TestCase
         }, ['mail']);
 
         [$sentHtml] = $this->lastSentHtml();
-        $this->assertStringNotContainsString('/images/atlas-logo-compact.png', $sentHtml);
+        $this->assertStringNotContainsString('/images/email/logo.png', $sentHtml);
         $this->assertMatchesRegularExpression('/src="cid:[^"]+"/', $sentHtml);
     }
 }

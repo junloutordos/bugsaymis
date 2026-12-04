@@ -1,6 +1,7 @@
 <script setup>
 import { Head } from '@inertiajs/vue3'
-import { CheckBadgeIcon, XCircleIcon, ShieldCheckIcon, ExclamationTriangleIcon, UserIcon } from '@heroicons/vue/24/outline'
+import { ShieldCheckIcon, UserIcon } from '@heroicons/vue/24/outline'
+import VerifyShell from '@/Components/Verify/VerifyShell.vue'
 
 const props = defineProps({
     valid:       Boolean,
@@ -21,37 +22,17 @@ function formatDate(iso) {
 <template>
     <Head title="Employee ID Verification — Atlas" />
 
-    <div class="min-h-screen bg-slate-50 flex flex-col items-center justify-center px-4 py-12">
-
-        <!-- Header -->
-        <div class="flex items-center gap-3 mb-8">
-            <ShieldCheckIcon class="w-8 h-8 text-indigo-600" />
-            <div>
-                <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Philippine Science High School — Caraga Region Campus</p>
-                <p class="text-lg font-bold text-slate-800 leading-tight">Employee ID Verification</p>
-            </div>
-        </div>
-
-        <!-- Valid -->
-        <div v-if="valid && employee" class="bg-white rounded-xl ring-1 ring-slate-200/70 shadow-sm w-full max-w-lg overflow-hidden">
-            <!-- Status banner -->
-            <div v-if="employee.is_active" class="bg-success-600 px-6 py-5 flex items-center gap-3">
-                <CheckBadgeIcon class="w-8 h-8 text-white shrink-0" />
-                <div>
-                    <p class="text-white font-bold text-lg leading-tight">Verified — Active Employee</p>
-                    <p class="text-success-100 text-sm">This ID belongs to a current PSHS-CRC employee.</p>
-                </div>
-            </div>
-            <div v-else class="bg-warning-500 px-6 py-5 flex items-center gap-3">
-                <ExclamationTriangleIcon class="w-8 h-8 text-white shrink-0" />
-                <div>
-                    <p class="text-white font-bold text-lg leading-tight">No Longer Active</p>
-                    <p class="text-warning-50 text-sm">This ID is genuine but the holder is no longer an active PSHS-CRC employee.</p>
-                </div>
-            </div>
-
+    <VerifyShell
+        title="Employee ID Verification"
+        :tone="valid && employee ? (employee.is_active ? 'valid' : 'warning') : 'invalid'"
+        :headline="valid && employee ? (employee.is_active ? 'Verified — Active Employee' : 'No Longer Active') : 'Not Verified'"
+        :sub="valid && employee
+            ? (employee.is_active ? 'This ID belongs to a current PSHS-CRC employee.' : 'This ID is genuine but the holder is no longer an active PSHS-CRC employee.')
+            : 'This code does not match any PSHS-CRC employee ID.'"
+    >
+        <section v-if="valid && employee" class="rounded-2xl border border-[#DFE8F4] bg-white p-5 shadow-[0_10px_30px_rgba(10,42,94,.10)] break-words">
             <!-- Details -->
-            <div class="px-6 py-5">
+            <div>
                 <div class="flex items-start gap-4">
                     <div class="w-24 h-24 rounded-xl border border-slate-200 bg-slate-50 overflow-hidden flex items-center justify-center shrink-0">
                         <img v-if="photoUri" :src="photoUri" alt="Photo" class="w-full h-full object-cover" />
@@ -69,34 +50,24 @@ function formatDate(iso) {
                     </div>
                 </div>
 
-                <div class="border-t border-slate-100 mt-5 pt-4 flex items-center justify-between text-xs text-slate-400">
+                <div class="border-t border-slate-100 mt-5 pt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-slate-500">
                     <span>Verified {{ formatDate(verified_at) }}</span>
                     <span class="inline-flex items-center gap-1">
                         <ShieldCheckIcon class="w-3.5 h-3.5" /> Live status from PSHS-CRC MIS
                     </span>
                 </div>
             </div>
-        </div>
+        </section>
 
-        <!-- Invalid -->
-        <div v-else class="bg-white rounded-xl ring-1 ring-slate-200/70 shadow-sm w-full max-w-lg overflow-hidden">
-            <div class="bg-danger-600 px-6 py-5 flex items-center gap-3">
-                <XCircleIcon class="w-8 h-8 text-white shrink-0" />
-                <div>
-                    <p class="text-white font-bold text-lg leading-tight">Not Verified</p>
-                    <p class="text-danger-100 text-sm">This code does not match any PSHS-CRC employee ID.</p>
-                </div>
-            </div>
-            <div class="px-6 py-5 text-sm text-slate-600 leading-relaxed">
-                The QR code you scanned is not recognized. The card may be counterfeit, damaged,
-                or its verification code may have been revoked. If you believe this is an error,
-                contact the PSHS-CRC Records Office.
-            </div>
-        </div>
+        <section v-else class="rounded-2xl border border-[#DFE8F4] bg-white p-5 shadow-[0_10px_30px_rgba(10,42,94,.10)] break-words text-sm leading-relaxed text-slate-600">
+            The QR code you scanned is not recognized. The card may be counterfeit, damaged,
+            or its verification code may have been revoked. If you believe this is an error,
+            contact the PSHS-CRC Records Office.
+        </section>
 
-        <p class="text-xs text-slate-400 mt-6 max-w-lg text-center">
+        <template #footer>
             This page confirms employee identity in real time. It displays only the information
             printed on the ID card and the holder's current employment status.
-        </p>
-    </div>
+        </template>
+    </VerifyShell>
 </template>
