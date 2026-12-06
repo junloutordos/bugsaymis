@@ -121,6 +121,7 @@ const form = useForm({
   participants: '',
   male: null,
   female: null,
+  pin: null,
 });
 
 // Client-side inline validation state

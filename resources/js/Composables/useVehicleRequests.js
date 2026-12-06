@@ -215,6 +215,7 @@ export function useVehicleRequests(initialRequests = [], vehicles = []) {
     division_chief_id:  '',
     passengers:         1,
     status:             '',
+    pin:                null,
   })
 
   const fieldErrors = reactive({

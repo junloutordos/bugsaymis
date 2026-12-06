@@ -125,9 +125,6 @@ function statusColor(status) {
   return 'slate'
 }
 
-// Dynamically add pin field to composable form
-form.pin = null
-
 const showSubmitPin = ref(false)
 const pinLoading = ref(false)
 
