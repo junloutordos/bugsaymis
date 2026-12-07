@@ -163,4 +163,22 @@ class SendDigestEmailTest extends TestCase
 
         Mail::assertNotSent(DigestFailureAlertMail::class);
     }
+
+    public function test_pausing_stops_emails_already_in_the_queue_and_they_can_be_re_sent(): void
+    {
+        $d = $this->delivery();
+        app(\App\Services\SystemSettings::class)->set('digests.paused', true, User::factory()->create());
+
+        $this->run_job($d);
+
+        Mail::assertNothingSent();
+        $d->refresh();
+        $this->assertSame('failed', $d->status);
+        $this->assertStringContainsString('paused', $d->error);
+
+        app(\App\Services\SystemSettings::class)->set('digests.paused', false, User::factory()->create());
+        \Illuminate\Support\Facades\Queue::fake();
+        $this->assertSame(1, app(DigestDispatcher::class)->requeueFailed($this->edition));
+        $this->assertSame('queued', $d->fresh()->status);
+    }
 }

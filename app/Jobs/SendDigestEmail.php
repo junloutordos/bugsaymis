@@ -8,6 +8,7 @@ use App\Services\Digest\DigestAudience;
 use App\Services\Digest\DigestComposer;
 use App\Services\Digest\DigestDispatcher;
 use App\Services\Digest\DigestUnsubscribeLinks;
+use App\Services\SystemSettings;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -43,6 +44,14 @@ class SendDigestEmail implements ShouldQueue
         }
         $edition = $delivery->edition;
         $user = $delivery->user;
+
+        // The Studio pause switch must also stop what is already queued. These stay re-sendable ("Re-send failed") after resuming.
+        if (app(SystemSettings::class)->get('digests.paused')) {
+            $delivery->forceFill(['status' => 'failed', 'error' => 'Digests were paused before this email was sent.'])->save();
+            $dispatcher->refreshCounts($edition);
+
+            return;
+        }
 
         // The person may have unsubscribed, or been suspended, since this job was queued.
         if ($reason = $audience->classify($edition->type, $user)) {

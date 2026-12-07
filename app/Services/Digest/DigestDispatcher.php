@@ -120,7 +120,9 @@ class DigestDispatcher
         }
         $edition->save();
 
-        if ($finishing && $failed > 0 && $failed / ($sent + $failed) > config('digests.fail_alert_ratio')) {
+        // A deliberate pause also fails the unsent rows; that is not an outage worth alerting about.
+        $paused = (bool) app(SystemSettings::class)->get('digests.paused');
+        if ($finishing && ! $paused && $failed > 0 && $failed / ($sent + $failed) > config('digests.fail_alert_ratio')) {
             $this->alertOwner($edition);
         }
     }
