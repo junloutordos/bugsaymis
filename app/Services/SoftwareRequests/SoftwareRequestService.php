@@ -474,10 +474,10 @@ class SoftwareRequestService
         $desc = ($f['dir'] ?? 'asc') === 'desc';
         $rank = fn (array $order, ?string $v) => ($i = array_search($v, $order, true)) === false ? count($order) : $i;
 
-        if ($sort === null) { // default: urgent first, then oldest first
+        if ($sort === null) { // default: latest request first (urgency is a column the manager can sort by)
             return $rows->sortBy([
-                fn ($a, $b) => $rank(['high', 'normal', 'low'], $a['urgency']) <=> $rank(['high', 'normal', 'low'], $b['urgency']),
-                fn ($a, $b) => strcmp((string) $a['created_at'], (string) $b['created_at']),
+                fn ($a, $b) => strcmp((string) $b['created_at'], (string) $a['created_at']),
+                fn ($a, $b) => strcmp((string) $b['request_no'], (string) $a['request_no']),
             ])->values();
         }
 
