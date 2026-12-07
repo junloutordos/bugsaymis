@@ -85,3 +85,4 @@ body {
   margin-top: 2px;
 }
 .ila-signatory-position { font-size: 7pt; color: #475569; margin-top: 3px; }
+.ila-signatory-signed { font-size: 7pt; color: #475569; margin-top: 2px; }

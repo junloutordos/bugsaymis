@@ -40,34 +40,7 @@
     </table>
   @endif
 
-  <table class="ila-signatories">
-    <tr>
-      <td class="ila-signatory">
-        <div class="ila-signatory-caption">Prepared by:</div>
-        <div class="ila-signature-line">@if(!empty($signatures['prepared']['uri']))<img src="{{ $signatures['prepared']['uri'] }}" style="height:10mm;">@else&nbsp;@endif</div>
-        <div class="ila-signatory-name"><b>{{ $preparedName ?? '' }}</b></div>
-        <div class="ila-signatory-position">Subject Teacher</div>
-      </td>
-      <td class="ila-signatory">
-        <div class="ila-signatory-caption">Monitored by:</div>
-        <div class="ila-signature-line">@if(!empty($signatures['coordinator']['uri']))<img src="{{ $signatures['coordinator']['uri'] }}" style="height:10mm;">@else&nbsp;@endif</div>
-        <div class="ila-signatory-name"><b>{{ $coordinatorName ?? '' }}</b></div>
-        <div class="ila-signatory-position">HR Coordinator</div>
-      </td>
-      <td class="ila-signatory">
-        <div class="ila-signatory-caption">Reviewed by:</div>
-        <div class="ila-signature-line">@if(!empty($signatures['acidaa']['uri']))<img src="{{ $signatures['acidaa']['uri'] }}" style="height:10mm;">@else&nbsp;@endif</div>
-        <div class="ila-signatory-name"><b>{{ $acidaaName ?? '' }}</b></div>
-        <div class="ila-signatory-position">Assistant CID Chief for Academic Affairs</div>
-      </td>
-      <td class="ila-signatory">
-        <div class="ila-signatory-caption">Approved by:</div>
-        <div class="ila-signature-line">@if(!empty($signatures['cid']['uri']))<img src="{{ $signatures['cid']['uri'] }}" style="height:10mm;">@else&nbsp;@endif</div>
-        <div class="ila-signatory-name"><b>{{ $cidChiefName ?? '' }}</b></div>
-        <div class="ila-signatory-position">CID Chief</div>
-      </td>
-    </tr>
-  </table>
+  @include('class-record.partials.ila-pdf-signatories')
 
 </div>
 </body>

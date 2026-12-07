@@ -43,7 +43,7 @@ class ChangelogControllerTest extends TestCase
     public function test_the_changelog_page_receives_the_preview_block_of_a_release(): void
     {
         \App\Models\AppVersion::create([
-            'version' => '9.9.999', 'date' => now()->toDateString(), 'remarks' => 'R',
+            'version' => '9.9.999', 'date' => now()->addYear()->toDateString(), 'remarks' => 'R',
             'changes' => ['features' => ['F'], 'fixes' => [], 'improvements' => [],
                 'preview' => ['label' => 'Preview', 'title' => 'Meeting Recorder', 'note' => 'Pilot.', 'details' => []]],
             'is_current' => false, 'is_visible' => true,
@@ -58,7 +58,7 @@ class ChangelogControllerTest extends TestCase
     public function test_changelog_versions_include_filtered_highlights(): void
     {
         \App\Models\AppVersion::create([
-            'version' => '9.9.998', 'date' => now()->toDateString(), 'remarks' => 'R',
+            'version' => '9.9.998', 'date' => now()->addYear()->toDateString(), 'remarks' => 'R',
             'changes' => ['features' => ['F'], 'fixes' => [], 'improvements' => []],
             'highlights' => [
                 ['type' => 'image', 'title' => 'Open slide', 'image' => 'whats-new/9.9.998/a.webp'],
