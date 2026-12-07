@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { Link, useForm } from '@inertiajs/vue3'
 import AppButton from '@/Components/AppButton.vue'
 import AppModal from '@/Components/AppModal.vue'
+import HighlightsEditor from '@/Components/Changelog/HighlightsEditor.vue'
 import { PencilSquareIcon } from '@heroicons/vue/24/outline'
 
 defineProps({
@@ -29,6 +30,7 @@ const editForm = useForm({
   features: '',
   fixes: '',
   improvements: '',
+  highlights: [],
 })
 
 function openEditModal(entry) {
@@ -38,6 +40,7 @@ function openEditModal(entry) {
   editForm.features = (entry.changes?.features ?? []).join('\n')
   editForm.fixes = (entry.changes?.fixes ?? []).join('\n')
   editForm.improvements = (entry.changes?.improvements ?? []).join('\n')
+  editForm.highlights = (entry.highlights ?? []).map((h) => ({ ...h }))
 }
 
 function toLines(text) {
@@ -53,6 +56,8 @@ function submitEdit() {
         fixes: toLines(data.fixes),
         improvements: toLines(data.improvements),
       },
+      // Empty optional fields are sent as null so they pass validation and stay unset.
+      highlights: data.highlights.map((h) => Object.fromEntries(Object.entries(h).map(([k, v]) => [k, v === '' ? null : v]))),
     }))
     .patch(route('app-versions.update', editingEntry.value.id), {
       preserveScroll: true,
@@ -134,7 +139,7 @@ function submitEdit() {
   <AppModal
     :show="!!editingEntry"
     :title="`Edit Changelog — v${editingEntry?.version}`"
-    size="md"
+    size="2xl"
     @close="editingEntry = null"
   >
     <form id="version-edit-form" class="space-y-4" @submit.prevent="submitEdit">
@@ -161,6 +166,7 @@ function submitEdit() {
           class="app-input"
         />
       </div>
+      <HighlightsEditor v-model="editForm.highlights" :errors="editForm.errors" :version="editingEntry?.version ?? ''" />
       <p class="text-xs text-slate-400">
         Entries are generated automatically from each release — edits here only polish the wording shown to users.
       </p>

@@ -126,4 +126,16 @@ class AppVersionsWhatsNewTest extends TestCase
             ->missing('appVersion.history.0.highlights')
         );
     }
+
+    public function test_a_super_admin_receives_raw_highlights_in_history_for_the_editor(): void
+    {
+        $this->makeCurrentVersion(['highlights' => $this->twoSlides()]);
+        $admin = User::factory()->create();
+        $admin->roles()->attach(\App\Models\Role::firstOrCreate(['name' => 'Administrator'])->id);
+
+        $this->actingAs($admin)->get(route('dashboard'))->assertInertia(fn ($page) => $page
+            ->has('appVersion.history.0.highlights', 2)
+            ->where('appVersion.history.0.highlights.1.permission', 'hr.leave.approve')
+        );
+    }
 }

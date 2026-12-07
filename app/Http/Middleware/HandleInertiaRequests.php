@@ -609,8 +609,10 @@ class HandleInertiaRequests extends Middleware
                                 'remarks' => $v->remarks,
                                 'changes' => $v->changes,
                             ])->values()->toArray(),
-                            // Slides are stored unfiltered for the current release only and filtered per user below.
-                            'currentHighlights' => $current?->highlights ?? [],
+                            // Raw slides are cached unfiltered; they are filtered per user below, and only a
+                            // SuperAdmin (who edits them in the version modal) ever receives them in `history`.
+                            'highlightsById' => $versions->filter(fn ($v) => ! empty($v->highlights))
+                                ->mapWithKeys(fn ($v) => [$v->id => $v->highlights])->all(),
                         ];
                     });
 
@@ -626,7 +628,7 @@ class HandleInertiaRequests extends Middleware
                         if (! $seen) {
                             $unseen = collect($data['history'])->firstWhere('id', $data['currentId']);
                             if ($unseen) {
-                                $unseen['highlights'] = \App\Services\AppVersionHighlights::forUser($data['currentHighlights'] ?? [], $user);
+                                $unseen['highlights'] = \App\Services\AppVersionHighlights::forUser($data['highlightsById'][$data['currentId']] ?? [], $user);
                             }
                         }
                     }
@@ -635,7 +637,11 @@ class HandleInertiaRequests extends Middleware
                     // the changelog stays behind authentication.
                     return [
                         'current' => $data['current'],
-                        'history' => $user ? $data['history'] : [],
+                        'history' => $user
+                            ? ($user->isSuperAdmin()
+                                ? array_map(fn ($h) => $h + ['highlights' => $data['highlightsById'][$h['id']] ?? []], $data['history'])
+                                : $data['history'])
+                            : [],
                         'unseen' => $unseen,
                     ];
                 } catch (\Throwable $e) {
