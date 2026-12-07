@@ -611,7 +611,19 @@ class ActivityController extends Controller
         }
         $attendance->update($data);
 
+        $this->syncHomeroom($activity);
+
         return back()->with('success', 'Attendance saved. Certificate generation remains pending until evaluation is complete.');
+    }
+
+    /** SWR-2026-0045: push the saved AMS attendance into the advisers' Homeroom activity attendance. */
+    private function syncHomeroom(Activity $activity): void
+    {
+        try {
+            app(\App\Services\HomeroomAttendance\AmsActivityHomeroomSync::class)->sync($activity, (int) auth()->id());
+        } catch (\Throwable $e) {
+            report($e);   // never fail the organiser's save over the sync
+        }
     }
 
     // ── Student Attendance ────────────────────────────────────────────────────
@@ -720,6 +732,8 @@ class ActivityController extends Controller
             }
             $attendance->update($attendanceData);
         }
+
+        $this->syncHomeroom($activity);
 
         return back()->with('success', 'Attendance saved. Certificates are generated only for students who have completed the evaluation.');
     }
