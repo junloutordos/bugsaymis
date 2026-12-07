@@ -17,7 +17,7 @@ class GuestPageExposureTest extends TestCase
 
         return AppVersion::create([
             'version'    => '2.99.999',
-            'date'       => now()->toDateString(),
+            'date'       => now()->addYear()->toDateString(), // newest, so it sorts above any seeded release
             'remarks'    => 'Test release',
             'changes'    => ['features' => [], 'fixes' => ['Fixed a security IDOR'], 'improvements' => []],
             'is_current' => true,
