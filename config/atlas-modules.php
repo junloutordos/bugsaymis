@@ -157,6 +157,18 @@ return [
     //   dependencies   – other module keys this module depends on
     //   integrations   – integration keys from the integrations section above
     //   notes          – optional admin note shown in detail modal
+    // ── WatchTower usage tracking: polling / heartbeat routes that must not count as usage ──
+    // Patterns use Str::is wildcards against the route name.
+    'usage_excluded_routes' => [
+        'atlas.watchtower.active-users',
+        'atlas.watchtower.atlasgo-users',
+        'atlas.watchtower.users.activity',
+        'atlas-sentinel.remote-help.poll',
+        'api.ping',
+        'broadcasting.*',
+        'debugbar.*',
+    ],
+
     'modules' => [
 
         // ── HR & Personnel ────────────────────────────────────────────────────

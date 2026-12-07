@@ -3727,6 +3727,16 @@ Route::middleware(['auth', 'permission:atlas.watchtower.view'])
     ->group(function () {
         Route::get('/', [\App\Http\Controllers\Atlas\AtlasWatchTowerController::class, 'index'])
             ->name('index');
+        Route::get('/command', [\App\Http\Controllers\Atlas\AtlasWatchTowerController::class, 'command'])
+            ->name('command');
+        Route::get('/cost', [\App\Http\Controllers\Atlas\AtlasWatchTowerController::class, 'cost'])
+            ->name('cost');
+        Route::get('/cost/export', [\App\Http\Controllers\Atlas\AtlasWatchTowerController::class, 'exportCost'])
+            ->name('cost.export');
+        Route::get('/usage', [\App\Http\Controllers\Atlas\AtlasWatchTowerController::class, 'usage'])
+            ->name('usage');
+        Route::get('/usage/export', [\App\Http\Controllers\Atlas\AtlasWatchTowerController::class, 'exportUsage'])
+            ->name('usage.export');
         Route::get('/active-users', [\App\Http\Controllers\Atlas\AtlasWatchTowerController::class, 'activeUsers'])
             ->name('active-users');
         Route::get('/atlasgo-users', [\App\Http\Controllers\Atlas\AtlasWatchTowerController::class, 'atlasGoUsers'])
