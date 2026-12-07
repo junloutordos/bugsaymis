@@ -87,4 +87,16 @@ class PeriodResolverTest extends TestCase
         $this->assertNull($r->closedPeriod('hourly', $this->at('2026-12-07 07:00')));
         $this->assertFalse($r->isDue('hourly', $this->at('2026-12-07 07:00')));
     }
+
+    public function test_next_send_at_for_daily_weekly_and_monthly(): void
+    {
+        $r = new PeriodResolver();
+
+        $this->assertSame('2026-12-07 07:00', $r->nextSendAt('daily', $this->at('2026-12-04 12:00'))->format('Y-m-d H:i')); // Friday noon => Monday
+        $this->assertSame('2026-12-08 07:00', $r->nextSendAt('daily', $this->at('2026-12-07 07:00'))->format('Y-m-d H:i'));
+        $this->assertSame('2026-12-14 07:00', $r->nextSendAt('weekly', $this->at('2026-12-07 07:00'))->format('Y-m-d H:i'));
+        $this->assertSame('2026-12-07 07:00', $r->nextSendAt('weekly', $this->at('2026-12-06 20:00'))->format('Y-m-d H:i'));
+        $this->assertSame('2027-01-01 07:30', $r->nextSendAt('monthly', $this->at('2026-12-07 09:00'))->format('Y-m-d H:i'));
+        $this->assertNull($r->nextSendAt('hourly', $this->at('2026-12-07 09:00')));
+    }
 }

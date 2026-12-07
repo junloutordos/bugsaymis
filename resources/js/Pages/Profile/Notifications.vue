@@ -4,6 +4,7 @@ import { Head } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppCard from '@/Components/AppCard.vue'
 import AppButton from '@/Components/AppButton.vue'
+import DigestPreferences from './Partials/DigestPreferences.vue'
 import { MoonIcon, LockClosedIcon } from '@heroicons/vue/24/outline'
 import axios from 'axios'
 
@@ -12,7 +13,7 @@ const props = defineProps({
   dnd: Object,
 })
 
-const rows  = ref(props.categories.map(c => ({ ...c })))
+const rows  = ref(props.categories.filter(c => c.key !== 'digest').map(c => ({ ...c })))
 const dnd   = ref({ ...props.dnd, quiet_days: [...props.dnd.quiet_days] })
 const saving  = ref(false)
 const message = ref('')
@@ -146,6 +147,8 @@ async function save() {
           </div>
         </div>
       </AppCard>
+
+      <DigestPreferences />
 
       <div class="flex items-center gap-3">
         <AppButton :loading="saving" @click="save">Save changes</AppButton>

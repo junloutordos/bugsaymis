@@ -79,4 +79,15 @@ class PeriodResolverSchoolYearTest extends TestCase
         $this->assertTrue($r->isDue('annual', $this->at('2026-05-30 08:00')));
         $this->assertFalse($r->isDue('annual', $this->at('2026-06-10 08:00'))); // past the catch-up window
     }
+
+    public function test_next_send_at_for_quarterly_and_annual(): void
+    {
+        $this->sy('2025-2026', '2025-08-04', '2026-05-29');
+        $r = new PeriodResolver();
+
+        $this->assertSame('2025-11-04 08:00', $r->nextSendAt('quarterly', $this->at('2025-09-01 10:00'))->format('Y-m-d H:i'));
+        $this->assertSame('2026-02-04 08:00', $r->nextSendAt('quarterly', $this->at('2025-11-04 08:00'))->format('Y-m-d H:i'));
+        $this->assertSame('2026-05-30 08:00', $r->nextSendAt('annual', $this->at('2025-09-01 10:00'))->format('Y-m-d H:i'));
+        $this->assertNull($r->nextSendAt('annual', $this->at('2026-06-01 10:00')), 'no later school year is defined');
+    }
 }

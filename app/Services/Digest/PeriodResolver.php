@@ -31,6 +31,81 @@ class PeriodResolver
             && $now->lessThan($sendAt->addDays(self::CATCH_UP_DAYS));
     }
 
+    /** When this type will next go out after $now, or null when it cannot be known (no school year defined yet). */
+    public function nextSendAt(string $typeKey, CarbonImmutable $now): ?CarbonImmutable
+    {
+        $now = $now->setTimezone(self::TZ);
+
+        return match ($typeKey) {
+            'daily' => $this->nextDaily($now),
+            'weekly' => $this->nextAfter($now->startOfWeek(CarbonImmutable::MONDAY)->setTime(7, 0), $now, fn ($t) => $t->addWeek()),
+            'monthly' => $this->nextAfter($now->startOfMonth()->setTime(7, 30), $now, fn ($t) => $t->addMonthNoOverflow()->startOfMonth()->setTime(7, 30)),
+            'quarterly' => $this->nextSchoolYearSend($now, true),
+            'annual' => $this->nextSchoolYearSend($now, false),
+            default => null,
+        };
+    }
+
+    private function nextAfter(CarbonImmutable $t, CarbonImmutable $now, callable $advance): CarbonImmutable
+    {
+        return $t->greaterThan($now) ? $t : $advance($t);
+    }
+
+    private function nextDaily(CarbonImmutable $now): CarbonImmutable
+    {
+        $t = $now->startOfDay()->setTime(7, 0);
+        if ($t->lessThanOrEqualTo($now)) {
+            $t = $t->addDay();
+        }
+        while ($t->isWeekend()) {
+            $t = $t->addDay();
+        }
+
+        return $t;
+    }
+
+    private function nextSchoolYearSend(CarbonImmutable $now, bool $quarters): ?CarbonImmutable
+    {
+        $best = null;
+        $years = SchoolYear::whereNotNull('start_date')->whereNotNull('end_date')
+            ->whereDate('end_date', '>=', $now->toDateString())->get();
+
+        foreach ($years as $year) {
+            $ends = $quarters
+                ? array_column($this->quartersOf($year), 'end')
+                : [CarbonImmutable::parse($year->end_date->toDateString(), self::TZ)];
+            foreach ($ends as $end) {
+                $sendAt = $end->addDay()->setTime(8, 0);
+                if ($sendAt->greaterThan($now) && ($best === null || $sendAt->lessThan($best))) {
+                    $best = $sendAt;
+                }
+            }
+        }
+
+        return $best;
+    }
+
+    /** @return array<int,array{start:CarbonImmutable,end:CarbonImmutable,number:int}> */
+    private function quartersOf(SchoolYear $year): array
+    {
+        $yearStart = CarbonImmutable::parse($year->start_date->toDateString(), self::TZ);
+        $yearEnd = CarbonImmutable::parse($year->end_date->toDateString(), self::TZ);
+
+        $quarters = [];
+        for ($q = 0; $q < 4; $q++) {
+            $start = $yearStart->addMonthsNoOverflow(3 * $q);
+            $end = $q === 3 ? $yearEnd : $yearStart->addMonthsNoOverflow(3 * ($q + 1))->subDay();
+            if ($end->greaterThan($yearEnd)) {
+                $end = $yearEnd;
+            }
+            if ($start->lessThanOrEqualTo($end)) {
+                $quarters[] = ['start' => $start, 'end' => $end, 'number' => $q + 1];
+            }
+        }
+
+        return $quarters;
+    }
+
     /** @return array{period: DigestPeriod, sendAt: CarbonImmutable}|null */
     private function resolve(string $typeKey, CarbonImmutable $now): ?array
     {
@@ -110,22 +185,14 @@ class PeriodResolver
 
         $best = null;
         foreach ($years as $year) {
-            $yearStart = CarbonImmutable::parse($year->start_date->toDateString(), self::TZ);
-            $yearEnd = CarbonImmutable::parse($year->end_date->toDateString(), self::TZ);
-
-            for ($q = 0; $q < 4; $q++) {
-                $start = $yearStart->addMonthsNoOverflow(3 * $q);
-                $end = $q === 3 ? $yearEnd : $yearStart->addMonthsNoOverflow(3 * ($q + 1))->subDay();
-                if ($end->greaterThan($yearEnd)) {
-                    $end = $yearEnd;
-                }
-                if ($start->greaterThan($end) || $end->greaterThanOrEqualTo($today)) {
+            foreach ($this->quartersOf($year) as $q) {
+                if ($q['end']->greaterThanOrEqualTo($today)) {
                     continue;
                 }
-                if ($best === null || $end->greaterThan($best['period']->end)) {
+                if ($best === null || $q['end']->greaterThan($best['period']->end)) {
                     $best = [
-                        'period' => new DigestPeriod($start, $end, 'SY '.$year->name.' · Quarter '.($q + 1)),
-                        'sendAt' => $end->addDay()->setTime(8, 0),
+                        'period' => new DigestPeriod($q['start'], $q['end'], 'SY '.$year->name.' · Quarter '.$q['number']),
+                        'sendAt' => $q['end']->addDay()->setTime(8, 0),
                     ];
                 }
             }
