@@ -609,6 +609,8 @@ class HandleInertiaRequests extends Middleware
                                 'remarks' => $v->remarks,
                                 'changes' => $v->changes,
                             ])->values()->toArray(),
+                            // Slides are stored unfiltered for the current release only and filtered per user below.
+                            'currentHighlights' => $current?->highlights ?? [],
                         ];
                     });
 
@@ -623,6 +625,9 @@ class HandleInertiaRequests extends Middleware
 
                         if (! $seen) {
                             $unseen = collect($data['history'])->firstWhere('id', $data['currentId']);
+                            if ($unseen) {
+                                $unseen['highlights'] = \App\Services\AppVersionHighlights::forUser($data['currentHighlights'] ?? [], $user);
+                            }
                         }
                     }
 

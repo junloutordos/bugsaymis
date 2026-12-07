@@ -54,4 +54,22 @@ class ChangelogControllerTest extends TestCase
 
         $this->assertSame('Meeting Recorder', $release['changes']['preview']['title']);
     }
+
+    public function test_changelog_versions_include_filtered_highlights(): void
+    {
+        \App\Models\AppVersion::create([
+            'version' => '9.9.998', 'date' => now()->toDateString(), 'remarks' => 'R',
+            'changes' => ['features' => ['F'], 'fixes' => [], 'improvements' => []],
+            'highlights' => [
+                ['type' => 'image', 'title' => 'Open slide', 'image' => 'whats-new/9.9.998/a.webp'],
+                ['type' => 'image', 'title' => 'Approver slide', 'image' => 'whats-new/9.9.998/b.webp', 'permission' => 'hr.leave.approve'],
+            ],
+            'is_current' => false, 'is_visible' => true,
+        ]);
+
+        $this->actingAs(User::factory()->create())->get(route('changelog.index'))->assertInertia(fn ($page) => $page
+            ->has('versions.0.highlights', 1)
+            ->where('versions.0.highlights.0.title', 'Open slide')
+        );
+    }
 }
