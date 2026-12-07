@@ -52,6 +52,11 @@ return [
             'group' => 'security', 'type' => 'int', 'default' => null,
             'rules' => ['nullable', 'integer', 'min:5', 'max:480'], 'label' => 'Idle timeout (minutes)',
         ],
+        // Kill switch for Atlas Digests (Newsletter Studio). Not in SystemSettingsController::GROUPS on purpose: it has its own control.
+        'digests.paused' => [
+            'group' => 'digests', 'type' => 'bool', 'default' => false,
+            'rules' => ['required', 'boolean'], 'label' => 'Digests paused',
+        ],
         'notifications.email_enabled' => [
             'group' => 'notifications', 'type' => 'bool', 'default' => true,
             'rules' => ['required', 'boolean'], 'label' => 'Email notifications enabled',

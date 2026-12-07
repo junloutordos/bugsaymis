@@ -14,6 +14,13 @@ use App\Http\Controllers\DynaDownloadController;
 Route::get('/health', fn () => response()->json(['status' => 'ok']))->name('health');
 
 
+// Digest emails — no-login links, authorised by their signature (expires after 90 days)
+Route::middleware(['signed', 'throttle:30,1'])->group(function () {
+    Route::get('/digest/unsubscribe/{user}/{type}', [\App\Http\Controllers\DigestPublicController::class, 'show'])->name('digest.unsubscribe.show');
+    Route::post('/digest/unsubscribe/{user}/{type}', [\App\Http\Controllers\DigestPublicController::class, 'store'])->name('digest.unsubscribe.store');
+    Route::get('/digest/view/{delivery}', [\App\Http\Controllers\DigestPublicController::class, 'view'])->name('digest.view');
+});
+
 // Developer portfolio — public, no auth
 Route::get('/developer', fn () => inertia('Developer'))->name('developer');
 
@@ -2122,6 +2129,8 @@ Route::middleware('auth')->get('/library/statistics/report', [\App\Http\Controll
     Route::get('/profile/notifications',  [\App\Http\Controllers\NotificationSettingsController::class, 'show'])->name('profile.notifications');
     Route::put('/profile/notifications',  [\App\Http\Controllers\NotificationSettingsController::class, 'update'])->name('profile.notifications.update');
     Route::post('/profile/notifications/pause', [\App\Http\Controllers\NotificationSettingsController::class, 'pause'])->name('profile.notifications.pause');
+    Route::get('/profile/notifications/digests', [\App\Http\Controllers\DigestPreferenceController::class, 'show'])->name('profile.digests');
+    Route::put('/profile/notifications/digests', [\App\Http\Controllers\DigestPreferenceController::class, 'update'])->name('profile.digests.update');
     Route::post('/preferences/student-sort', [\App\Http\Controllers\StudentListSortController::class, 'update'])->name('preferences.student-sort');
 
     // Employee Digital ID — own card, print layout with verify QR
