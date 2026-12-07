@@ -205,6 +205,12 @@ class AlpPdfService
         return $this->renderWithLetterhead(view('alp.notices-register', compact('notices', 'schoolYearName', 'filterLabel'))->render(), true);
     }
 
+    /** A consolidated ALP report (SWR-2026-0075): one row per club, landscape on the official letterhead. */
+    public function consolidatedReport(array $report, string $schoolYearName): string
+    {
+        return $this->renderWithLetterhead(view('alp.consolidated-report', ['report' => $report, 'schoolYearName' => $schoolYearName])->render(), true);
+    }
+
     public function membersList(array $members, string $schoolYearName, ?string $filterLabel = null): string
     {
         return $this->renderWithLetterhead(view('alp.members-list', compact('members', 'schoolYearName', 'filterLabel'))->render());
