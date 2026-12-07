@@ -8,6 +8,7 @@ import { CHANGE_GROUPS } from '@/Constants/changelogGroups'
 import PreviewNotice from '@/Components/Changelog/PreviewNotice.vue'
 import ChangeGroupList from '@/Components/Changelog/ChangeGroupList.vue'
 import HighlightCarousel from '@/Components/Changelog/HighlightCarousel.vue'
+import { buildShowMeUrl, stashSpotlight } from '@/Composables/useWhatsNewSpotlight'
 import { XMarkIcon } from '@heroicons/vue/24/outline'
 
 const emit = defineEmits(['dismissed'])
@@ -57,8 +58,11 @@ watch(hasSlides, (has) => {
 }, { immediate: true })
 
 function onShowMe(slide) {
+  const version = entry.value?.version
+  stashSpotlight(slide, version)
+  const url = buildShowMeUrl(slide, version)
   dismiss()
-  router.visit(route(slide.route))
+  router.visit(url)
 }
 
 const detailsHref = computed(() => entry.value
