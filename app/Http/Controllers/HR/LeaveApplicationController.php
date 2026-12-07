@@ -746,7 +746,39 @@ class LeaveApplicationController extends Controller
                 ->toArray()
             : [];
 
+        // Rest-day / holiday work on the DTR in the last 12 months (≥ 4 h), with whether a
+        // service credit for that date is already filed. Prefills the claim form.
+        $restDayWork = [];
+        if ($isTeaching) {
+            $filedDates = ServiceCreditRecord::where('user_id', $userId)
+                ->whereIn('status', ['pending', 'approved', 'consumed'])
+                ->pluck('service_date')
+                ->map(fn ($d) => \Carbon\Carbon::parse($d)->toDateString())
+                ->flip();
+
+            $restDayWork = \App\Models\HR\DtrRecord::with('holiday:id,name')
+                ->where('user_id', $userId)
+                ->where('is_rest_day_work', true)
+                ->where('hours_worked', '>=', 4)
+                ->whereBetween('work_date', [now()->subYear()->toDateString(), now()->toDateString()])
+                ->orderByDesc('work_date')
+                ->get()
+                ->map(function ($r) use ($filedDates) {
+                    $date = $r->work_date->toDateString();
+
+                    return [
+                        'date'    => $date,
+                        'label'   => $r->holiday?->name ?? ($r->work_date->format('l') . ' (rest day)'),
+                        'hours'   => min(24, floor(((float) $r->hours_worked) * 2) / 2),
+                        'claimed' => $filedDates->has($date),
+                    ];
+                })
+                ->values()
+                ->all();
+        }
+
         return Inertia::render('HR/Leave/MyCredits', [
+            'restDayWork'    => $restDayWork,
             'balances'       => $balances,
             'creditRows'     => $creditRows,
             'transactions'   => $transactions,

@@ -293,6 +293,9 @@
                     <AppBadge :color="statusBadgeColor(r.attendance_status)">
                       {{ recordStatusLabel(r) }}
                     </AppBadge>
+                    <span v-if="r.is_rest_day_work"
+                      class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 whitespace-nowrap"
+                      title="Worked on a rest day or holiday — basis for overtime, service credit or CTO">Rest-day work</span>
                     <span v-if="holidayChip(r)"
                       class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-violet-100 text-violet-700 whitespace-nowrap"
                       :title="holidayChipTitle(r)">{{ holidayChip(r) }}</span>
@@ -329,7 +332,10 @@
                 </div>
                 <div class="flex items-center gap-1 flex-wrap justify-end">
                   <AppBadge :color="statusBadgeColor(r.attendance_status)">{{ recordStatusLabel(r) }}</AppBadge>
-                  <span v-if="r.wfh_attendance_id"
+                  <span v-if="r.is_rest_day_work"
+                      class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 whitespace-nowrap"
+                      title="Worked on a rest day or holiday — basis for overtime, service credit or CTO">Rest-day work</span>
+                    <span v-if="r.wfh_attendance_id"
                     class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-600 whitespace-nowrap">WFH</span>
                   <span v-if="r.is_advance"
                     class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700 whitespace-nowrap">Advance</span>

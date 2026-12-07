@@ -117,6 +117,13 @@ class OnlineTimePunchController extends Controller
             ->where('match_status', 'rejected')
             ->count();
 
+        // Reflect a verified punch on the DTR right away (a rest-day or holiday
+        // punch has no row until generate() runs, so it would otherwise wait for
+        // the nightly job).
+        if ($punch->match_status === 'verified') {
+            $this->dtrService->generate($user->id, $punch->work_date->toDateString(), $punch->work_date->toDateString());
+        }
+
         $dtrSummary = $punch->match_status === 'verified'
             ? $this->dtrService->summaryForPunch($user->id, $punch->work_date->toDateString(), $punch->punch_type)
             : null;
