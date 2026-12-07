@@ -11,6 +11,7 @@ const props = defineProps({
   caption: { type: String, default: '' },
   icon:    { type: [Object, Function], default: null },
   tone:    { type: String, default: 'neutral' }, // neutral | good | warn | bad
+  compact: { type: Boolean, default: false },    // smaller value text for long values (names, ranges)
 })
 
 const chip = computed(() => ({
@@ -33,7 +34,7 @@ const valueColor = computed(() => ({
     </span>
     <div class="min-w-0">
       <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{{ label }}</p>
-      <p class="text-2xl font-semibold tabular-nums leading-tight" :class="valueColor">{{ value }}</p>
+      <p class="font-semibold tabular-nums leading-tight" :class="[valueColor, compact ? 'text-lg' : 'text-2xl']">{{ value }}</p>
       <p v-if="caption" class="truncate text-[11px] text-slate-400">{{ caption }}</p>
     </div>
   </div>
