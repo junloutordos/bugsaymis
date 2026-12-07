@@ -4,6 +4,7 @@ namespace App\Mail;
 
 use App\Models\AppVersion;
 use App\Models\User;
+use App\Services\AppVersionHighlights;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
@@ -33,6 +34,8 @@ class AppVersionReleaseMail extends Mailable implements ShouldQueue
             ->with([
                 'version' => $this->version,
                 'employee' => $this->employee,
+                // Only the slides this recipient may see (same filter as the in-app modal).
+                'highlights' => AppVersionHighlights::forUser($this->version->highlights, $this->employee),
             ]);
     }
 }

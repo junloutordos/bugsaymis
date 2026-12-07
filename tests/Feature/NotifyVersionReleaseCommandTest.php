@@ -65,6 +65,22 @@ class NotifyVersionReleaseCommandTest extends TestCase
         $this->assertNotNull($version->fresh()->announced_at);
     }
 
+    public function test_a_release_with_only_highlights_still_sends(): void
+    {
+        Mail::fake();
+
+        $version = $this->makeCurrentVersion([
+            'changes' => ['features' => [], 'fixes' => [], 'improvements' => []],
+            'highlights' => [['type' => 'image', 'title' => 'Look', 'image' => 'whats-new/9.9.999/a.webp']],
+        ]);
+        User::factory()->create(['status' => 'active']);
+
+        $this->artisan('app:notify-version-release')->assertSuccessful();
+
+        Mail::assertQueued(AppVersionReleaseMail::class, 1);
+        $this->assertNotNull($version->fresh()->announced_at);
+    }
+
     public function test_running_it_twice_never_double_sends(): void
     {
         Mail::fake();

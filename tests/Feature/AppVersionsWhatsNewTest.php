@@ -87,4 +87,55 @@ class AppVersionsWhatsNewTest extends TestCase
             ->where('appVersion.unseen.changes.preview.details.0', 'One')
         );
     }
+
+    private function twoSlides(): array
+    {
+        return [
+            ['type' => 'image', 'title' => 'Open slide', 'image' => 'whats-new/9.9.999/a.webp'],
+            ['type' => 'image', 'title' => 'Approver slide', 'image' => 'whats-new/9.9.999/b.webp', 'permission' => 'hr.leave.approve'],
+        ];
+    }
+
+    public function test_unseen_shares_only_highlights_the_user_may_see(): void
+    {
+        $this->makeCurrentVersion(['highlights' => $this->twoSlides()]);
+
+        $response = $this->actingAs(User::factory()->create())->get(route('dashboard'));
+
+        $response->assertInertia(fn ($page) => $page
+            ->has('appVersion.unseen.highlights', 1)
+            ->where('appVersion.unseen.highlights.0.title', 'Open slide')
+        );
+        $this->assertStringNotContainsString('Approver slide', $response->getContent());
+    }
+
+    public function test_unseen_highlights_is_empty_array_when_release_has_none(): void
+    {
+        $this->makeCurrentVersion();
+
+        $this->actingAs(User::factory()->create())->get(route('dashboard'))->assertInertia(fn ($page) => $page
+            ->has('appVersion.unseen.highlights', 0)
+        );
+    }
+
+    public function test_history_entries_do_not_include_highlights(): void
+    {
+        $this->makeCurrentVersion(['highlights' => $this->twoSlides()]);
+
+        $this->actingAs(User::factory()->create())->get(route('dashboard'))->assertInertia(fn ($page) => $page
+            ->missing('appVersion.history.0.highlights')
+        );
+    }
+
+    public function test_a_super_admin_receives_raw_highlights_in_history_for_the_editor(): void
+    {
+        $this->makeCurrentVersion(['highlights' => $this->twoSlides()]);
+        $admin = User::factory()->create();
+        $admin->roles()->attach(\App\Models\Role::firstOrCreate(['name' => 'Administrator'])->id);
+
+        $this->actingAs($admin)->get(route('dashboard'))->assertInertia(fn ($page) => $page
+            ->has('appVersion.history.0.highlights', 2)
+            ->where('appVersion.history.0.highlights.1.permission', 'hr.leave.approve')
+        );
+    }
 }
