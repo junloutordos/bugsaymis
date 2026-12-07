@@ -7,6 +7,7 @@ use App\Mail\DigestFailureAlertMail;
 use App\Models\Digest\DigestDelivery;
 use App\Models\Digest\DigestEdition;
 use App\Models\Digest\DigestType;
+use App\Services\SystemSettings;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Mail;
 
@@ -18,6 +19,10 @@ class DigestDispatcher
     /** @return array<int,DigestEdition> editions dispatched by this call */
     public function dispatchDue(?CarbonImmutable $now = null): array
     {
+        if (app(SystemSettings::class)->get('digests.paused')) {
+            return [];
+        }
+
         $now ??= CarbonImmutable::now(PeriodResolver::TZ);
         $dispatched = [];
 
@@ -76,6 +81,25 @@ class DigestDispatcher
 
         $edition->forceFill(['status' => 'sending', 'dispatched_at' => $edition->dispatched_at ?? now()])->save();
         $this->refreshCounts($edition);
+    }
+
+    /** "Re-send failed": queues the failed deliveries of an edition again, and only those. */
+    public function requeueFailed(DigestEdition $edition): int
+    {
+        $stagger = max(0, (int) config('digests.stagger_seconds'));
+        $slot = 0;
+
+        foreach ($edition->deliveries()->where('status', 'failed')->get() as $delivery) {
+            $delivery->forceFill(['status' => 'queued', 'error' => null])->save();
+            SendDigestEmail::dispatch($delivery->id)->delay(now()->addSeconds($slot++ * $stagger));
+        }
+
+        if ($slot > 0) {
+            $edition->forceFill(['status' => 'sending'])->save();
+            $this->refreshCounts($edition);
+        }
+
+        return $slot;
     }
 
     /** Recounts the edition's deliveries; closes the edition once nothing is queued, and alerts the owner on a bad failure rate. */

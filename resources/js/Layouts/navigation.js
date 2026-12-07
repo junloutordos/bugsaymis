@@ -72,6 +72,7 @@ import {
   InboxStackIcon,
   PuzzlePieceIcon,
   MegaphoneIcon,
+  NewspaperIcon,
   PresentationChartLineIcon,
   FlagIcon,
   ArrowsRightLeftIcon,
@@ -383,6 +384,13 @@ export const menuItems = [
         routeName: "announcements.index",
         href: route("announcements.index"),
         icon: MegaphoneIcon,
+      },
+      {
+        label: "Newsletter Studio",
+        routeName: "newsletter.index",
+        href: route("newsletter.index"),
+        icon: NewspaperIcon,
+        permissions: ["newsletter.view", "newsletter.manage"],
       },
       {
         label: "Certificate of Appearance",
