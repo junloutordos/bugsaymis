@@ -39,6 +39,17 @@ const REPORT_LINKS = [
   ['anecdotal', 'Anecdotal'],
 ]
 
+const CONSOLIDATED_LINKS = [
+  ['terminal', 'Terminal Report'],
+  ['accreditation', 'Accreditation Documents'],
+  ['attendance', 'Attendance Infractions'],
+  ['certificates', 'Certificates of Completion'],
+  ['financials', 'Financials'],
+  ['quarterly', 'Quarterly Accomplishment Reports'],
+  ['summary', 'Summary Reports'],
+  ['recognized', 'List of Recognized ALP Programs'],
+]
+
 const statusColor = (status) => ({
   accredited: 'green',
   pending_coordinator: 'amber',
@@ -92,7 +103,7 @@ const TD = 'px-4 py-3 text-sm text-slate-600'
             <MegaphoneIcon class="h-4 w-4" />
             Notices
           </AppButton>
-          <Dropdown align="right" width="56">
+          <Dropdown align="right" width="72">
             <template #trigger>
               <AppButton variant="secondary" aria-haspopup="menu">
                 <DocumentChartBarIcon class="h-4 w-4" />
@@ -102,6 +113,8 @@ const TD = 'px-4 py-3 text-sm text-slate-600'
             </template>
             <template #content>
               <Link v-for="[type, name] in REPORT_LINKS" :key="type" :href="route('alp.reports.index', type)" class="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-50">{{ name }}</Link>
+              <p class="border-t border-slate-100 px-4 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Consolidated</p>
+              <Link v-for="[key, name] in CONSOLIDATED_LINKS" :key="key" :href="route('alp.reports.consolidated.show', { report: key, school_year_id: selectedSchoolYearId })" class="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-50">{{ name }}</Link>
             </template>
           </Dropdown>
           <AppButton as="link" variant="secondary" :href="route('alp.downloadables.index')">

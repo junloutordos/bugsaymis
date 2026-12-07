@@ -2693,6 +2693,15 @@ Route::middleware(['auth', 'verified'])->prefix('hr')->name('hr.')->group(functi
         ->name('leave-credits.my.service-credits.store');
     Route::post('/leave', [\App\Http\Controllers\HR\LeaveApplicationController::class, 'store'])
         ->name('leave.store');
+    // Approved leave days that have DTR punches — HR confirms whether the leave stands.
+    Route::middleware('permission:hr.leave.cancel.force')->group(function () {
+        Route::get('/leave/punch-conflicts', [\App\Http\Controllers\HR\LeaveAttendanceConflictController::class, 'index'])
+            ->name('leave.punch-conflicts.index');
+        Route::post('/leave/punch-conflicts/cancel', [\App\Http\Controllers\HR\LeaveAttendanceConflictController::class, 'cancel'])
+            ->name('leave.punch-conflicts.cancel');
+        Route::post('/leave/punch-conflicts/dismiss', [\App\Http\Controllers\HR\LeaveAttendanceConflictController::class, 'dismiss'])
+            ->name('leave.punch-conflicts.dismiss');
+    });
     Route::get('/leave/{leaveApplication}', [\App\Http\Controllers\HR\LeaveApplicationController::class, 'show'])
         ->name('leave.show');
     Route::post('/leave/{leaveApplication}/approve', [\App\Http\Controllers\HR\LeaveApplicationController::class, 'approve'])

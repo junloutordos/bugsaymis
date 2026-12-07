@@ -639,31 +639,8 @@ class LeaveApplicationController extends Controller
             return;
         }
 
-        $wasApproved = $leaveApplication->status === 'approved';
-
-        DB::transaction(function () use ($leaveApplication, $actor, $reason, $decidedRemarks, $wasApproved) {
-            if ($wasApproved) {
-                $this->credits->restoreLeaveCredits($leaveApplication->id, $actor->id);
-            }
-
-            app(\App\Services\HR\SubstitutionService::class)->revokeForCancelledAbsence($leaveApplication);
-
-            $leaveApplication->update([
-                'status'                        => 'cancelled',
-                'cancellation_requested_by'     => $leaveApplication->cancellation_requested_by ?? $actor->id,
-                'cancellation_requested_at'     => $leaveApplication->cancellation_requested_at ?? now(),
-                'cancellation_reason'           => $leaveApplication->cancellation_reason ?? $reason,
-                'cancellation_status'           => 'approved',
-                'cancellation_decided_by'       => $actor->id,
-                'cancellation_decided_at'       => now(),
-                'cancellation_decision_remarks' => $decidedRemarks,
-            ]);
-        });
-
-        // Days that had been marked on leave in the DTR go back to being ordinary days.
-        if ($wasApproved) {
-            app(\App\Services\HR\DTRService::class)->releaseLeaveDates($leaveApplication, $leaveApplication->leaveDates());
-        }
+        app(\App\Services\HR\LeaveCancellationService::class)
+            ->cancelWhole($leaveApplication, $actor, $reason, $decidedRemarks);
 
         $this->notifyRequesterOfCancellationDecision($leaveApplication->fresh(), 'approved');
     }

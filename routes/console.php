@@ -27,6 +27,7 @@ Schedule::command('approvals:email-pending')->everyFiveMinutes()->withoutOverlap
 
 // ── HR: auto-generate DTR records for yesterday at 12:05 AM ──────────────
 Schedule::command('hr:dtr:daily')->dailyAt('00:05')->withoutOverlapping();
+Schedule::command('leave:scan-punch-conflicts')->dailyAt('06:20')->withoutOverlapping(); // approved leave days with DTR punches → HR review list + notices
 // ── HR: lock unsubmitted DTR periods past their lock date, then remind/escalate ──
 Schedule::command('dtr:submissions:auto-lock')->dailyAt('06:55')->withoutOverlapping();
 Schedule::command('dtr:submission-reminders')->dailyAt('07:05')->withoutOverlapping();
