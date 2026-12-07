@@ -5,7 +5,12 @@ namespace App\Http\Controllers\Atlas;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\Atlas\AtlasGoUsageService;
+use App\Services\Atlas\AtlasWatchTowerCostAllocator;
+use App\Services\Atlas\AtlasWatchTowerCostAnalytics;
 use App\Services\Atlas\AtlasWatchTowerInfraService;
+use App\Services\Atlas\AtlasWatchTowerUsageAnalytics;
+use App\Services\Atlas\WatchTowerAccess;
+use App\Services\AuditLogger;
 use App\Services\Mfa\MfaCoverageService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -25,13 +30,23 @@ class AtlasWatchTowerController extends Controller
         private readonly AtlasWatchTowerInfraService $infra,
         private readonly AtlasGoUsageService $atlasGo,
         private readonly MfaCoverageService $mfaCoverage,
+        private readonly AtlasWatchTowerCostAnalytics $costAnalytics,
+        private readonly AtlasWatchTowerCostAllocator $costAllocator,
+        private readonly AtlasWatchTowerUsageAnalytics $usageAnalytics,
     ) {}
 
-    public function index()
+    public function index(Request $request)
     {
         $since = now()->subSeconds(self::WINDOW_SECONDS)->getTimestamp();
+        $user = $request->user();
 
         return Inertia::render('Atlas/WatchTower', [
+            'commandCenter' => WatchTowerAccess::commandCenterEnabled(),
+            'can' => [
+                'cost' => WatchTowerAccess::canViewCost($user),
+                'usage' => WatchTowerAccess::canViewUsage($user),
+            ],
+            'budgetConfigured' => WatchTowerAccess::budgetUsd() !== null,
             'enabled' => config('pulse.enabled'),
             'windowHours' => 24,
             'infra' => $this->infra->getInfraSummary(),
@@ -66,6 +81,135 @@ class AtlasWatchTowerController extends Controller
             // Headline numbers for the Overview card; the full table loads with the MFA tab.
             'mfa' => Cache::remember('atlas.mfa.summary.lite', 30, fn () => $this->mfaCoverage->summary(false)),
         ]);
+    }
+
+    /** Command tab summary: health strip, spend (cost permission only) and the attention feed. */
+    public function command(Request $request)
+    {
+        $since = now()->subSeconds(self::WINDOW_SECONDS)->getTimestamp();
+        $infra = $this->infra->getInfraSummary();
+        $last = fn (?array $points) => $points ? ($points[count($points) - 1]['value'] ?? null) : null;
+
+        $exceptions = count($this->recentEntries('exception', $since, fn (array $key) => $key));
+        $failedJobs = (int) ($this->queueThroughput($since)['failed'] ?? 0);
+        $errors5xx = (int) ($last($infra['alb']['errors5xx'] ?? null) ?? 0);
+        $p99 = $last($infra['alb']['latencyP99'] ?? null);
+
+        $status = ($failedJobs > 0 || $errors5xx > 0) ? 'danger' : (($exceptions > 0 || ($p99 !== null && $p99 >= 2)) ? 'warning' : 'ok');
+
+        $spend = null;
+        if (WatchTowerAccess::canViewCost($request->user())) {
+            $summary = $this->costAnalytics->summary(30);
+            $spend = [
+                'hasData' => $summary['hasData'],
+                'monthToDate' => $summary['monthToDate'],
+                'forecast' => $summary['forecast'],
+                'budget' => $summary['budget'],
+                'asOf' => $summary['asOf'],
+            ];
+        }
+
+        return response()->json([
+            'health' => compact('status', 'failedJobs', 'exceptions', 'errors5xx', 'p99'),
+            'spend' => $spend,
+            'attention' => [],
+        ]);
+    }
+
+    /** Cost tab: AWS cost by service, trend, movers, anomalies, estimated per-module cost. */
+    public function cost(Request $request)
+    {
+        abort_unless(WatchTowerAccess::canViewCost($request->user()), 403);
+        $days = $this->days($request);
+        $this->auditOncePerHour($request->user(), 'cost');
+
+        return response()->json([
+            'summary' => $this->costAnalytics->summary($days),
+            'byService' => $this->costAnalytics->byService($days),
+            'trend' => $this->costAnalytics->dailyTrend($days),
+            'movers' => $this->costAnalytics->topMovers(),
+            'anomalies' => $this->costAnalytics->anomalies(),
+            'modules' => $this->costAllocator->allocate($days),
+        ]);
+    }
+
+    /** Usage tab: top modules/users, role mix, peak-time heatmap. */
+    public function usage(Request $request)
+    {
+        abort_unless(WatchTowerAccess::canViewUsage($request->user()), 403);
+        $days = $this->days($request);
+        $this->auditOncePerHour($request->user(), 'usage');
+
+        return response()->json([
+            'hasData' => $this->usageAnalytics->hasData(),
+            'topModules' => $this->usageAnalytics->topModules($days),
+            'topUsers' => $this->usageAnalytics->topUsers($days),
+            'roleMix' => $this->usageAnalytics->roleMix($days),
+            'heatmap' => $this->usageAnalytics->heatmap($days),
+            'hourly' => $this->usageAnalytics->hourlyCurve($days),
+            'busiest' => $this->usageAnalytics->busiest($days),
+        ]);
+    }
+
+    public function exportCost(Request $request)
+    {
+        abort_unless(WatchTowerAccess::canViewCost($request->user()), 403);
+        $days = $this->days($request);
+        $services = $this->costAnalytics->byService($days);
+        $modules = $this->costAllocator->allocate($days);
+
+        return response()->streamDownload(function () use ($services, $modules) {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, ['Service', 'Amount (USD)', 'Share %']);
+            foreach ($services as $r) {
+                fputcsv($out, [$r['service'], $r['amount'], $r['sharePct']]);
+            }
+            if ($modules['ready']) {
+                fputcsv($out, []);
+                fputcsv($out, ['Module (ESTIMATED)', 'Direct (USD)', 'Shared (USD)', 'Database (USD)', 'Total (USD)', 'Share %']);
+                foreach ($modules['rows'] as $r) {
+                    fputcsv($out, [$r['module_name'], $r['direct'], $r['shared'], $r['database'], $r['total'], $r['sharePct']]);
+                }
+            }
+            fclose($out);
+        }, 'watchtower-cost-'.now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv']);
+    }
+
+    public function exportUsage(Request $request)
+    {
+        abort_unless(WatchTowerAccess::canViewUsage($request->user()), 403);
+        $days = $this->days($request);
+        $modules = $this->usageAnalytics->topModules($days, 100);
+        $users = $this->usageAnalytics->topUsers($days, 100);
+
+        return response()->streamDownload(function () use ($modules, $users) {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, ['Module', 'Requests', 'Users', 'Avg ms', 'Error %']);
+            foreach ($modules as $r) {
+                fputcsv($out, [$r['module_name'], $r['requests'], $r['users'], $r['avgMs'], $r['errorPct']]);
+            }
+            fputcsv($out, []);
+            fputcsv($out, ['User', 'Role', 'Requests', 'Modules', 'Last seen']);
+            foreach ($users as $r) {
+                fputcsv($out, [$r['name'], $r['role'], $r['requests'], $r['modules'], $r['lastSeen']]);
+            }
+            fclose($out);
+        }, 'watchtower-usage-'.now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv']);
+    }
+
+    private function days(Request $request): int
+    {
+        $request->validate(['days' => 'nullable|in:7,30,90']);
+
+        return (int) ($request->query('days') ?: 30);
+    }
+
+    /** Viewing cost/usage data is itself audit-logged, at most once per user per hour per tab. */
+    private function auditOncePerHour(User $user, string $tab): void
+    {
+        if (Cache::add("atlas.watchtower.audit.{$tab}.{$user->id}", 1, 3600)) {
+            AuditLogger::log(['action' => "watchtower.{$tab}.viewed", 'auditable_type' => User::class, 'auditable_id' => $user->id]);
+        }
     }
 
     /** Two-step sign-in coverage: JSON for the MFA tab, or a CSV of everyone who hasn't set it up. */
