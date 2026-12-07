@@ -17,7 +17,7 @@ class FacultyListController extends Controller
     {
         $this->authorize('faculty_loading.manage');
 
-        $query = User::with(['roles', 'division', 'office'])
+        $query = User::with(['roles', 'division', 'office', 'studyLeavePeriods'])
             ->whereHas('roles', fn ($q) => $q->where('name', 'Faculty'))
             ->where('status', '<>', 'inactive')
             ->select('id', 'name', 'email', 'sex', 'badge_id', 'position', 'specialization',
@@ -53,6 +53,7 @@ class FacultyListController extends Controller
             'office'          => $u->office   ? ['id' => $u->office->id,   'name' => $u->office->name]           : null,
             'emp_category'    => $u->emp_category,
             'on_study_leave'  => (bool) $u->on_study_leave,
+            'study_leave'     => $u->studyLeavePeriods->map->toTag()->values(),
         ]);
 
         $divisions = Division::where('status', 'active')
@@ -85,7 +86,6 @@ class FacultyListController extends Controller
             'division_id'     => 'nullable|exists:divisions,id',
             'office_id'       => 'nullable|exists:offices,id',
             'emp_category'    => 'nullable|in:Plantilla Teaching,Plantilla Non-Teaching,COS Teaching,COS Non Teaching',
-            'on_study_leave'  => 'boolean',
         ]);
 
         $user->update($data);

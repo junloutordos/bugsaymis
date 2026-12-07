@@ -258,6 +258,7 @@ function cellText(rec, field, date, holidays) {
 
   if (s === 'absent')               return 'A'
   if (s === 'on_official_business') return 'OB'
+  if (s === 'on_study_leave')       return 'SL'
   if (s === 'on_leave') {
     const lt = rec.leave_application?.leave_type?.name ?? ''
     return lt.toLowerCase().includes('travel') ? 'T' : 'L'

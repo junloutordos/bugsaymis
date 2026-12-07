@@ -1756,6 +1756,14 @@ Route::middleware(['auth','permission:hr.employees.manage'])->post('/hr/employee
 Route::middleware(['auth','permission:hr.employees.manage'])->put('/hr/employees/{id}', [UserController::class, 'employeesUpdate'])->name('hr.employees.update');
 Route::middleware(['auth','permission:hr.employees.manage'])->patch('/hr/employees/{user}/salary-grade', [UserController::class, 'assignSalaryGrade'])->name('hr.employees.salary-grade');
 Route::middleware(['auth','permission:hr.employees.manage'])->get('/hr/employees/{user}/id-card', [UserController::class, 'idCard'])->name('hr.employees.id-card');
+// Study leave tagging (Full-time / Partial) — drives DTR plotting; see StudyLeaveService
+Route::middleware(['auth','permission:hr.employees.manage'])->prefix('hr')->name('hr.employees.study-leave.')->group(function () {
+    Route::get('/employees/{user}/study-leave/applications', [\App\Http\Controllers\HR\StudyLeaveController::class, 'applications'])->name('applications');
+    Route::post('/employees/{user}/study-leave',             [\App\Http\Controllers\HR\StudyLeaveController::class, 'store'])->name('store');
+    Route::put('/study-leave/{period}',                      [\App\Http\Controllers\HR\StudyLeaveController::class, 'update'])->name('update');
+    Route::delete('/study-leave/{period}',                   [\App\Http\Controllers\HR\StudyLeaveController::class, 'destroy'])->name('destroy');
+    Route::get('/study-leave/{period}/document',             [\App\Http\Controllers\HR\StudyLeaveController::class, 'document'])->name('document');
+});
 
     // Human Resource attendance viewer (scoped for Staff/Faculty)
     Route::middleware('auth')->get('/human-resource/attendance', [\App\Http\Controllers\HumanResource\AttendanceController::class, 'index'])->name('hr.attendance.index');

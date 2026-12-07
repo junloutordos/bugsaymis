@@ -30,6 +30,7 @@ const STATUS = {
   holiday:  ['Holiday', 'slate'],
   wfh:      ['WFH', 'purple'],
   on_official_business: ['Official business', 'indigo'],
+  on_study_leave: ['Study leave', 'indigo'],
 }
 const statusOf = (s) => STATUS[s] ?? [String(s ?? '—'), 'slate']
 const isRest = (d) => d.day_type?.startsWith('rest_day')
