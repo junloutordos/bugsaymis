@@ -1,19 +1,34 @@
 <script setup>
 import { ref, computed, onMounted, nextTick } from 'vue'
-import { Head } from '@inertiajs/vue3'
+import { Head, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppCard from '@/Components/AppCard.vue'
 import AppBadge from '@/Components/AppBadge.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import { CHANGE_GROUPS } from '@/Constants/changelogGroups'
 import PreviewNotice from '@/Components/Changelog/PreviewNotice.vue'
+import HighlightCarousel from '@/Components/Changelog/HighlightCarousel.vue'
+import AppModal from '@/Components/AppModal.vue'
+import { buildShowMeUrl, stashSpotlight } from '@/Composables/useWhatsNewSpotlight'
 import {
-  MagnifyingGlassIcon, PrinterIcon, ClockIcon, TagIcon,
+  MagnifyingGlassIcon, PrinterIcon, ClockIcon, TagIcon, PhotoIcon,
 } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
   versions: { type: Array, default: () => [] },
 })
+
+// Reopen a release's screenshot highlights (same carousel as the What's New modal).
+const highlightsEntry = ref(null)
+const highlightsIdx = ref(0)
+const highlightsCurrent = computed(() => highlightsEntry.value?.highlights?.[highlightsIdx.value] ?? null)
+function openHighlights(entry) { highlightsIdx.value = 0; highlightsEntry.value = entry }
+function showMe(slide) {
+  const version = highlightsEntry.value.version
+  stashSpotlight(slide, version)
+  highlightsEntry.value = null
+  router.visit(buildShowMeUrl(slide, version))
+}
 
 const search = ref('')
 const activeGroup = ref('all') // all | features | fixes | improvements
@@ -159,6 +174,14 @@ onMounted(async () => {
             <TagIcon class="h-4 w-4 text-indigo-500" />
             <span class="text-sm font-semibold text-slate-800">v{{ entry.version }}</span>
             <AppBadge v-if="entry.is_current" color="indigo">Current</AppBadge>
+            <button
+              v-if="entry.highlights?.length"
+              type="button"
+              class="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium text-indigo-600 ring-1 ring-indigo-200 hover:bg-indigo-50"
+              @click="openHighlights(entry)"
+            >
+              <PhotoIcon class="h-3.5 w-3.5" /> View highlights
+            </button>
             <span class="ml-auto flex items-center gap-1 text-xs text-slate-400">
               <ClockIcon class="h-3.5 w-3.5" /> {{ fmtDate(entry.date) }}
             </span>
@@ -201,5 +224,28 @@ onMounted(async () => {
         </button>
       </div>
     </div>
+
+    <AppModal
+      :show="!!highlightsEntry"
+      :title="highlightsEntry ? `What's new in v${highlightsEntry.version}` : ''"
+      size="4xl"
+      body-class="pb-1"
+      @close="highlightsEntry = null"
+    >
+      <HighlightCarousel
+        v-if="highlightsEntry"
+        :slides="highlightsEntry.highlights"
+        @change="(i) => (highlightsIdx = i)"
+      />
+      <template #footer>
+        <button type="button" class="rounded-lg px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100" @click="highlightsEntry = null">Close</button>
+        <button
+          v-if="highlightsCurrent?.route"
+          type="button"
+          class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+          @click="showMe(highlightsCurrent)"
+        >{{ highlightsCurrent.cta || 'Show me' }}</button>
+      </template>
+    </AppModal>
   </AdminLayout>
 </template>
