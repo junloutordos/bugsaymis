@@ -49,7 +49,7 @@ class GetMyDtrSummaryTool implements DynaTool
             return ['month' => $label, 'note' => "No DTR records for {$label} yet.", 'submission' => $this->submission($user)];
         }
 
-        $present = $rows->whereIn('attendance_status', ['present', 'wfh', 'half_day', 'on_official_business'])->count();
+        $present = $rows->whereIn('attendance_status', ['present', 'wfh', 'half_day', 'on_official_business', 'on_study_leave'])->count();
         $absent = $rows->where('attendance_status', 'absent')->where('day_type', 'regular')->count();
         $leave = $rows->where('attendance_status', 'on_leave')->count();
         $late = (int) $rows->sum('late_minutes');

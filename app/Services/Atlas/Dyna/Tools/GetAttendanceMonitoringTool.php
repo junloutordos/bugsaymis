@@ -37,7 +37,7 @@ class GetAttendanceMonitoringTool implements DynaTool
                 'date' => ['type' => 'string', 'description' => 'YYYY-MM-DD. Default today (Philippine time).'],
                 'division' => ['type' => 'string', 'description' => 'A division name, for campus-wide viewers.'],
                 'employee' => ['type' => 'string', 'description' => 'One employee: name in any order, nickname, email or number.'],
-                'status' => ['type' => 'string', 'enum' => ['present', 'half_day', 'absent', 'on_leave', 'holiday', 'wfh', 'on_official_business', 'not_yet_recorded']],
+                'status' => ['type' => 'string', 'enum' => ['present', 'half_day', 'absent', 'on_leave', 'holiday', 'wfh', 'on_official_business', 'on_study_leave', 'not_yet_recorded']],
             ],
         ];
     }

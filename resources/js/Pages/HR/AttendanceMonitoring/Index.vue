@@ -25,6 +25,7 @@ const STATUS_COLORS = {
   holiday: 'purple',
   wfh: 'indigo',
   on_official_business: 'orange',
+  on_study_leave: 'indigo',
   not_yet_recorded: 'slate',
 }
 

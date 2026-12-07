@@ -72,6 +72,9 @@ class DTRService
             ->where('date_to', '>=', $dateFrom)
             ->get();
 
+        // Study-leave periods (Full-time plots the day; Partial only excuses days the employee tagged)
+        $studyPeriods = app(StudyLeaveService::class)->periodsOverlapping($userId, $dateFrom, $dateTo);
+
         // COS employees may generate one advance day ahead for cut-off processing
         $isCos     = in_array($user?->emp_category ?? '', ['COS Teaching', 'COS Non Teaching']);
         $tomorrow  = now()->addDay()->startOfDay();
@@ -137,6 +140,12 @@ class DTRService
             // Find approved leave covering this date
             $leave = $leaves->first(fn ($l) => $l->coversDate($dateStr));
 
+            $studyExcused = ! $leave && (
+                $studyPeriods->contains(fn ($p) => $p->type === 'full' && $p->covers($dateStr))
+                || ($existing?->is_study_partial
+                    && $studyPeriods->contains(fn ($p) => $p->type === 'partial' && $p->covers($dateStr)))
+            );
+
             $onlineForDay   = $onlinePunches->get($dateStr, collect());
             $hasOnlinePunch = $onlineForDay->isNotEmpty();
 
@@ -195,6 +204,12 @@ class DTRService
                 $overtimeMinutes  = $this->computeOvertimeMinutes($timeOutPm, $dateStr, $schedule);
             }
 
+            // Study leave excuses the day: no late/undertime is measured against the schedule.
+            if ($studyExcused) {
+                $lateMinutes      = 0.0;
+                $undertimeMinutes = 0.0;
+            }
+
             // Determine attendance status.
             // WFH days (no biometric logs, no online punch, WFH attendance present)
             // get their own status so they are never counted as absent.
@@ -210,6 +225,8 @@ class DTRService
                 $attendanceStatus = 'wfh';
             } elseif ($existing?->is_travel && ! $leave && ! $hasAnyTimeData) {
                 $attendanceStatus = 'on_official_business';
+            } elseif ($studyExcused && ! $hasAnyTimeData && ! in_array($dayType, self::EXCUSED_DAY_TYPES, true)) {
+                $attendanceStatus = 'on_study_leave';
             } else {
                 $presenceLogs     = $logsForDay->isNotEmpty() ? $logsForDay : $onlineForDay;
                 $attendanceStatus = $this->getAttendanceStatus(
@@ -876,6 +893,13 @@ class DTRService
             $overtimeMinutes  = 0.0;
         }
 
+        // Study leave (Full-time in force, or a Partial day the employee tagged) excuses late/undertime.
+        $studyExcused = $this->studyExcused($record->user_id, $date, (bool) $record->is_study_partial);
+        if ($studyExcused) {
+            $lateMinutes      = 0.0;
+            $undertimeMinutes = 0.0;
+        }
+
         // Re-derive attendance status unless it is a protected status that was
         // set during generation from a data source recompute() doesn't reload
         // (leave, holiday, wfh). on_official_business is intentionally NOT
@@ -887,6 +911,8 @@ class DTRService
             $hasAnyPunch = $timeInAm || $timeOutAm || $timeInPm || $timeOutPm;
             if (! $hasAnyPunch && $record->is_travel) {
                 $attendanceStatus = 'on_official_business';
+            } elseif (! $hasAnyPunch && $studyExcused) {
+                $attendanceStatus = 'on_study_leave';
             } elseif (! $hasAnyPunch) {
                 $attendanceStatus = 'absent';
             } elseif ($holidayAdj !== null) {
@@ -2057,6 +2083,15 @@ class DTRService
         }
         [$h, $m] = explode(':', $time);
         return sprintf('%02d:%02d:00', (int) $h, (int) $m);
+    }
+
+    /** Full-time study leave in force on the date, or Partial study leave the employee tagged for that day. */
+    private function studyExcused(int $userId, string $date, bool $partialFlag): bool
+    {
+        $svc = app(StudyLeaveService::class);
+
+        return $svc->periodFor($userId, $date, 'full') !== null
+            || ($partialFlag && $svc->periodFor($userId, $date, 'partial') !== null);
     }
 
     private function getAttendanceStatus(

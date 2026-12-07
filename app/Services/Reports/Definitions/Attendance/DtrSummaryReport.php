@@ -29,7 +29,7 @@ class DtrSummaryReport extends DtrReport
     {
         $agg = $this->dtr($filters, $viewer)
             ->selectRaw("dtr_records.user_id,
-                SUM(CASE WHEN attendance_status IN ('present','wfh','on_official_business') THEN 1 WHEN attendance_status = 'half_day' THEN 0.5 ELSE 0 END) AS days_present,
+                SUM(CASE WHEN attendance_status IN ('present','wfh','on_official_business','on_study_leave') THEN 1 WHEN attendance_status = 'half_day' THEN 0.5 ELSE 0 END) AS days_present,
                 SUM(attendance_status = 'absent') AS days_absent,
                 SUM(attendance_status = 'on_leave') AS days_on_leave,
                 COALESCE(SUM(late_minutes), 0) AS late_minutes,
