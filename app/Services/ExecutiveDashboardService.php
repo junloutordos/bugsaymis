@@ -24,7 +24,7 @@ class ExecutiveDashboardService
      * Request modules aggregated in the Requests section. Statuses are
      * free-text workflow labels — lists verified against prod 2026-07-11.
      */
-    private const REQUEST_MODULES = [
+    public const REQUEST_MODULES = [
         'IT Job'   => ['table' => 'it_job_requests',  'user' => 'user_id',      'completed' => ['Request Completed'],       'declined' => []],
         'Facility' => ['table' => 'facility_requests', 'user' => 'requestor_id', 'completed' => ['OCD Approved', 'Approved'], 'declined' => ['Declined']],
         'Vehicle'  => ['table' => 'vehicle_requests',  'user' => 'requestor_id', 'completed' => ['Completed'],                'declined' => ['Declined']],

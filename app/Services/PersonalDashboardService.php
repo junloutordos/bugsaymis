@@ -246,7 +246,7 @@ class PersonalDashboardService
         }, []);
     }
 
-    private function myRequests(User $user): array
+    public function myRequests(User $user): array
     {
         $requests = collect();
 

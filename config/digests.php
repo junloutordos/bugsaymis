@@ -15,5 +15,13 @@ return [
     'fail_alert_ratio' => 0.05,
 
     // key => class implementing App\Services\Digest\Blocks\DigestBlock.
-    'blocks' => [],
+    'blocks' => [
+        'approvals' => \App\Services\Digest\Blocks\ApprovalsBlock::class,
+        'announcements' => \App\Services\Digest\Blocks\AnnouncementsBlock::class,
+        'calendar' => \App\Services\Digest\Blocks\CalendarBlock::class,
+        'my_work' => \App\Services\Digest\Blocks\MyWorkBlock::class,
+        'hr_snapshot' => \App\Services\Digest\Blocks\HrSnapshotBlock::class,
+        'campus_snapshot' => \App\Services\Digest\Blocks\CampusSnapshotBlock::class,
+        'whats_new' => \App\Services\Digest\Blocks\WhatsNewBlock::class,
+    ],
 ];
