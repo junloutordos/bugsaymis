@@ -68,6 +68,7 @@ class ApprovalInboxController extends Controller
         'alp_reports',
         'alp_certificates',
         'alp_anecdotals',
+        'rh_housekeeping_batches',
     ];
 
     /**
@@ -528,6 +529,7 @@ class ApprovalInboxController extends Controller
             || $this->holdsAcidaaDesignation($user)
             || $this->holdsAcademicUnitHeadship($user)
             || $this->holdsClassRecordApproval($user)
+            || $user->hasPermission('rh.housekeeping.review')   // SSD Chief: Good Housekeeping Checklist batches (SWR-2026-0057)
             || app(\App\Services\SCM\ScmSigningService::class)->isSignatory($user)
             || app(\App\Services\SCM\ScmSigningService::class)->isTeacherSigner($user)
             || \App\Models\WorkSubstitution\WorkSubstitutionPlan::where('status', 'submitted')
@@ -766,6 +768,14 @@ class ApprovalInboxController extends Controller
                 }
 
                 return [\App\Models\ClassRecord\IlaMonitoringReport::class, $record];
+
+            case 'rh_housekeeping_batches':
+                $record = \App\Models\ResidenceHall\RhHousekeepingBatch::find($id);
+                if (! $record) {
+                    abort(404);
+                }
+
+                return [\App\Models\ResidenceHall\RhHousekeepingBatch::class, $record];
 
             case 'submission_rating_reports':
                 $record = \App\Models\SubmissionRating\SubmissionRatingReport::find($id);
@@ -1043,6 +1053,15 @@ class ApprovalInboxController extends Controller
                 }
                 abort(403);
 
+            case 'rh_housekeeping_batches':
+                // A finished item falls through so checkPending() answers 409 "already acted upon".
+                $hk = app(\App\Services\ResidenceHall\HousekeepingChecklistService::class);
+                if ($record->status !== \App\Models\ResidenceHall\RhHousekeepingBatch::SUBMITTED
+                    || ($hk->canReview($user) && $hk->canAccessHall($user, $record->residence_hall))) {
+                    break;
+                }
+                abort(403);
+
             case 'submission_rating_reports':
                 // A finished item falls through so checkPending() answers 409 "already acted upon".
                 if (! $record->isOpen()
@@ -1096,6 +1115,7 @@ class ApprovalInboxController extends Controller
             'wat_reviews' => \App\Models\ClassRecord\WatReview::OPEN_STATUSES,
             'ila_compliance_summaries' => \App\Models\ClassRecord\IlaComplianceSummary::OPEN_STATUSES,
             'ila_monitoring_reports' => \App\Models\ClassRecord\IlaMonitoringReport::OPEN_STATUSES,
+            'rh_housekeeping_batches' => [\App\Models\ResidenceHall\RhHousekeepingBatch::SUBMITTED],
             'submission_rating_reports' => \App\Models\SubmissionRating\SubmissionRatingReport::OPEN_STATUSES,
             'work_substitution_plans' => ['submitted'],
             'hr_document_requests' => ['pending_ocd_approval'],
@@ -1279,6 +1299,12 @@ class ApprovalInboxController extends Controller
                 return back()->with('success', $signed->status === \App\Models\ClassRecord\IlaMonitoringReport::STATUS_APPROVED
                     ? 'ILA Monitoring Report approved and signed.'
                     : 'Signed and forwarded to the next signer.');
+
+            case 'rh_housekeeping_batches':
+                app(\App\Services\ResidenceHall\HousekeepingChecklistService::class)
+                    ->conform($user, $record->id, (string) $request->input('remarks'), $request->input('pin'));
+
+                return back()->with('success', 'Good Housekeeping Checklist conformed and signed.');
 
             case 'submission_rating_reports':
                 $acked = app(\App\Services\SubmissionRating\SubmissionRatingReportService::class)
@@ -1497,6 +1523,13 @@ class ApprovalInboxController extends Controller
                     ->returnReview($record, $user, (string) $request->input('reason'));
 
                 return back()->with('success', 'Returned to the subject teacher.');
+
+            case 'rh_housekeeping_batches':
+                // The inbox returns the whole day; the review page returns individual rooms.
+                app(\App\Services\ResidenceHall\HousekeepingChecklistService::class)
+                    ->returnAll($user, $record->id, (string) $request->input('reason'));
+
+                return back()->with('success', 'Returned to the Dorm Assistant.');
 
             case 'submission_rating_reports':
                 app(\App\Services\SubmissionRating\SubmissionRatingReportService::class)

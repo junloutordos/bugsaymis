@@ -463,6 +463,7 @@ class HandleInertiaRequests extends Middleware
                 }
 
                 return Cache::remember('badge.cr_approver.u'.$user->id, 60, fn () => $user->hasRole('CID Chief')
+                    || $user->hasPermission('rh.housekeeping.review')   // SSD Chief (SWR-2026-0057)
                     || \App\Models\ClassRecord\ClassRecordQuarterApproval::open()
                         ->where(fn ($q) => $q->where('auh_user_id', $user->id)->orWhere('acidaa_user_id', $user->id))->exists()
                     // the Homeroom Coordinator / ACIDAA of an ILA Monitoring Report awaiting signature (SWR-2026-0073)

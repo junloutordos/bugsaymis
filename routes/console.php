@@ -47,6 +47,7 @@ Schedule::command('rh:send-clinic-referral-notices')->dailyAt('08:00')->withoutO
 
 // ── Residence Hall: 8:00 AM notice to the SSD Chief about last night's Headcount, Study Time and Lights Off (SWR-2026-0016) ──
 Schedule::command('rh:send-nightly-summary')->dailyAt('08:00')->withoutOverlapping();
+Schedule::command('rh:send-housekeeping-reminder')->weekdays()->dailyAt('08:00')->withoutOverlapping(); // SWR-2026-0057: halls with no Good Housekeeping Checklist yet
 
 // ── Weekly Assessment Tracker review reminders (bell + email): coordinators (Thursday 5PM review deadline), ACIDAA (Friday 12NN),
 //    teachers with requested revisions, ACIDAA/CID Chief waiting signatures. Weekdays 07:00, plus last calls

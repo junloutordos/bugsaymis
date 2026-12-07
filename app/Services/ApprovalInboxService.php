@@ -534,6 +534,17 @@ class ApprovalInboxService
             ->map(fn ($r) => $this->normaliseIlaMonitoringReport($r))->values()->all();
         $ilaReportItems !== [] && $this->mergeOrAddTab($tabs, 'ila_monitoring_reports', 'ILA Monitoring Reports', $ilaReportItems);
 
+        // ── Good Housekeeping Checklist: the SSD Chief conforms each submitted day (SWR-2026-0057) ──
+        $hkService = app(\App\Services\ResidenceHall\HousekeepingChecklistService::class);
+        if ($hkService->canReview($user)) {
+            $hkItems = \App\Models\ResidenceHall\RhHousekeepingBatch::where('status', \App\Models\ResidenceHall\RhHousekeepingBatch::SUBMITTED)
+                ->whereIn('residence_hall', $hkService->halls($user))
+                ->where('submitted_by', '<>', $user->id)
+                ->with('submitter:id,name')->orderBy('submitted_at')->get()
+                ->map(fn ($b) => $this->normaliseHousekeepingBatch($b, $hkService))->values()->all();
+            $hkItems !== [] && $this->mergeOrAddTab($tabs, 'rh_housekeeping_batches', 'Good Housekeeping Checklists', $hkItems);
+        }
+
         // ── SCM packets: sign-off roles sign a checked packet (always the person's own role — admins sign none) ──
         $scmItems = $this->scmSignatureItems($user);
         $scmItems !== [] && $this->addTab($tabs, 'scm_packet_signatures', 'SCM Packets to Sign', $scmItems);
@@ -1609,6 +1620,42 @@ class ApprovalInboxService
                     isset($totals['students']) ? ['label' => 'Scholars', 'value' => (string) $totals['students']] : null,
                     isset($totals['noncompliant']) ? ['label' => 'Noncompliant', 'value' => (string) $totals['noncompliant']] : null,
                     $r->cycle > 1 ? ['label' => 'Review round', 'value' => (string) $r->cycle] : null,
+                ])),
+            ]],
+        ];
+    }
+
+    private function normaliseHousekeepingBatch(\App\Models\ResidenceHall\RhHousekeepingBatch $b, \App\Services\ResidenceHall\HousekeepingChecklistService $svc): array
+    {
+        $s    = $svc->summary($b);
+        $day  = $b->batch_date->format('D, M j, Y');
+        $hall = $b->residence_hall === 'BRH' ? 'Boys Residence Hall' : ($b->residence_hall === 'GRH' ? 'Girls Residence Hall' : $b->residence_hall);
+
+        return [
+            'id' => $b->id,
+            'type' => 'rh_housekeeping_batches',
+            'details' => InboxDetails::rows(['Hall' => $hall, 'Date' => $day, 'Rooms' => (string) $s['rooms'], 'Average' => (string) $s['average'], 'Needs improvement' => (string) $s['needs']]),
+            'scheduled_at' => null,
+            'reference_no' => "RHU · {$b->residence_hall} · {$day}",
+            'requester_name' => $b->submitter?->name ?? '—',
+            'filed_at' => $b->submitted_at?->toISOString(),
+            'status' => $b->cycle > 1 ? 'Resubmitted — awaiting SSD Chief' : 'Awaiting SSD Chief',
+            'summary' => "{$hall} · {$s['rooms']} rooms · average {$s['average']}" . ($s['needs'] ? " · {$s['needs']} need improvement" : ''),
+            'view_url' => route('rh.housekeeping.review', ['hall' => $b->residence_hall, 'date' => $b->batch_date->toDateString()]),
+            'overdue' => $b->submitted_at !== null && $b->submitted_at->lt(now()->subDay()),
+            'sections' => [[
+                'title' => 'Good Housekeeping Checklist (PSHS-00-F-RHU-05)',
+                'fields' => array_values(array_filter([
+                    ['label' => 'Residence hall', 'value' => $hall],
+                    ['label' => 'Date', 'value' => $day],
+                    ['label' => 'Rooms', 'value' => (string) $s['rooms']],
+                    ['label' => 'Average of all rooms', 'value' => (string) $s['average']],
+                    ['label' => 'Rooms needing improvement', 'value' => (string) $s['needs']],
+                    ['label' => 'Inspected by (Dorm In-Charge)', 'value' => $b->inspected_by_name ?? '—'],
+                    ['label' => 'Submitted by', 'value' => $b->submitter?->name ?? '—'],
+                    ['label' => 'Submitted at', 'value' => $b->submitted_at?->format('M d, Y h:i A') ?? '—'],
+                    $b->is_late ? ['label' => 'Timing', 'value' => 'Submitted outside 6:00–8:00 AM'] : null,
+                    $b->cycle > 1 ? ['label' => 'Review round', 'value' => (string) $b->cycle] : null,
                 ])),
             ]],
         ];

@@ -30,7 +30,7 @@ use Illuminate\Support\Facades\Route;
 |   rh.leave-passes.view       — view leave pass queue
 |   rh.leave-passes.approve    — approve / reject leave passes
 |   rh.leave-passes.guard      — guard departure / return logging
-|   rh.housekeeping.manage     — housekeeping checks and conformes
+|   rh.housekeeping.*          — submit / view / review (SSD Chief) / export / manage (SWR-2026-0057)
 |   rh.incidents.manage        — log and resolve incidents
 |   rh.fees.manage             — fee ledger and payment recording
 |   rh.reports.view            — monthly reports
@@ -124,12 +124,24 @@ Route::middleware(['web', 'auth', 'verified'])
             Route::post('/leave-passes/{rhLeavePass}/return', [RhLeavePassController::class, 'returnIn'])->name('leave-passes.return');
         });
 
-        // ── Housekeeping ──────────────────────────────────────────────────────
-        Route::middleware('permission:rh.housekeeping.manage')->group(function () {
+        // ── Good Housekeeping Checklist (SWR-2026-0057, PSHS-00-F-RHU-05) ─────
+        $hkAny = 'permission:rh.housekeeping.manage|rh.housekeeping.submit|rh.housekeeping.view|rh.housekeeping.review|rh.housekeeping.export';
+        Route::middleware($hkAny)->group(function () {
             Route::get('/housekeeping', [RhHousekeepingController::class, 'index'])->name('housekeeping.index');
-            Route::post('/housekeeping', [RhHousekeepingController::class, 'store'])->name('housekeeping.store');
-            Route::post('/housekeeping/{rhHousekeepingCheck}/conforme', [RhHousekeepingController::class, 'conforme'])->name('housekeeping.conforme');
+            Route::get('/housekeeping/weekly', [RhHousekeepingController::class, 'weekly'])->name('housekeeping.weekly');
+            Route::get('/housekeeping/weekly/pdf', [RhHousekeepingController::class, 'pdf'])->name('housekeeping.pdf');
         });
+        Route::middleware('permission:rh.housekeeping.manage|rh.housekeeping.submit')->group(function () {
+            Route::post('/housekeeping', [RhHousekeepingController::class, 'store'])->middleware('throttle:120,1')->name('housekeeping.store');
+            Route::post('/housekeeping/submit', [RhHousekeepingController::class, 'submit'])->middleware('throttle:20,1')->name('housekeeping.submit');
+        });
+        Route::middleware('permission:rh.housekeeping.review')->group(function () {
+            Route::get('/housekeeping/review', [RhHousekeepingController::class, 'review'])->name('housekeeping.review');
+            Route::post('/housekeeping/batches/{batchId}/conform', [RhHousekeepingController::class, 'conform'])->whereNumber('batchId')->middleware('throttle:20,1')->name('housekeeping.conform');
+            Route::post('/housekeeping/batches/{batchId}/return', [RhHousekeepingController::class, 'returnRooms'])->whereNumber('batchId')->name('housekeeping.return');
+        });
+        Route::middleware('permission:rh.housekeeping.manage')
+            ->post('/housekeeping/{rhHousekeepingCheck}/conforme', [RhHousekeepingController::class, 'conforme'])->name('housekeeping.conforme');
 
         // ── Incidents ─────────────────────────────────────────────────────────
         Route::middleware('permission:rh.incidents.manage')->group(function () {
