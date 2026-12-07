@@ -22,6 +22,18 @@ class RedisUsageBuffer implements UsageBuffer
         });
     }
 
+    public function incrementMany(string $hourKey, array $fields): void
+    {
+        $key = self::PREFIX.$hourKey;
+        Redis::pipeline(function ($pipe) use ($key, $hourKey, $fields) {
+            foreach ($fields as $field => $by) {
+                $pipe->hincrby($key, (string) $field, $by);
+            }
+            $pipe->expire($key, self::TTL);
+            $pipe->sadd(self::HOURS_SET, $hourKey);
+        });
+    }
+
     public function drain(string $hourKey): array
     {
         $key = self::PREFIX.$hourKey;

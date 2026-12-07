@@ -134,4 +134,17 @@ class WatchTowerCommandCenterTest extends TestCase
         $usage = $this->acting($u)->get(route('atlas.watchtower.usage.export'))->assertOk();
         $this->assertStringContainsString('Module,Requests', $usage->streamedContent());
     }
+
+    public function test_csv_exports_neutralise_spreadsheet_formulas_in_names(): void
+    {
+        $evil = User::factory()->create(['name' => '=HYPERLINK("http://x","click")']);
+        AtlasUsageHourly::create(['hour_bucket' => now()->startOfHour(), 'module_key' => 'leave', 'user_id' => $evil->id, 'role_name' => 'Faculty', 'requests' => 4]);
+        $u = $this->viewer(['atlas.watchtower.view', 'atlas.watchtower.usage']);
+
+        $csv = $this->acting($u)->get(route('atlas.watchtower.usage.export'))->assertOk()->streamedContent();
+
+        $this->assertStringContainsString("'=HYPERLINK", $csv);
+        $this->assertStringNotContainsString("\n=HYPERLINK", $csv);
+        $this->assertStringNotContainsString('"=HYPERLINK', $csv);
+    }
 }

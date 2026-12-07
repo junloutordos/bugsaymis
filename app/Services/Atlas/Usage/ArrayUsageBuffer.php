@@ -13,6 +13,13 @@ class ArrayUsageBuffer implements UsageBuffer
         $this->data[$hourKey][$field] = ($this->data[$hourKey][$field] ?? 0) + $by;
     }
 
+    public function incrementMany(string $hourKey, array $fields): void
+    {
+        foreach ($fields as $field => $by) {
+            $this->data[$hourKey][$field] = ($this->data[$hourKey][$field] ?? 0) + $by;
+        }
+    }
+
     public function drain(string $hourKey): array
     {
         $fields = $this->data[$hourKey] ?? [];

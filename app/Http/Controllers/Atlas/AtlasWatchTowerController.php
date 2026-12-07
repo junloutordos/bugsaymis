@@ -168,13 +168,13 @@ class AtlasWatchTowerController extends Controller
             $out = fopen('php://output', 'w');
             fputcsv($out, ['Service', 'Amount (USD)', 'Share %']);
             foreach ($services as $r) {
-                fputcsv($out, [$r['service'], $r['amount'], $r['sharePct']]);
+                fputcsv($out, [$this->csvSafe($r['service']), $r['amount'], $r['sharePct']]);
             }
             if ($modules['ready']) {
                 fputcsv($out, []);
                 fputcsv($out, ['Module (ESTIMATED)', 'Direct (USD)', 'Shared (USD)', 'Database (USD)', 'Total (USD)', 'Share %']);
                 foreach ($modules['rows'] as $r) {
-                    fputcsv($out, [$r['module_name'], $r['direct'], $r['shared'], $r['database'], $r['total'], $r['sharePct']]);
+                    fputcsv($out, [$this->csvSafe($r['module_name']), $r['direct'], $r['shared'], $r['database'], $r['total'], $r['sharePct']]);
                 }
             }
             fclose($out);
@@ -192,12 +192,12 @@ class AtlasWatchTowerController extends Controller
             $out = fopen('php://output', 'w');
             fputcsv($out, ['Module', 'Requests', 'Users', 'Avg ms', 'Error %']);
             foreach ($modules as $r) {
-                fputcsv($out, [$r['module_name'], $r['requests'], $r['users'], $r['avgMs'], $r['errorPct']]);
+                fputcsv($out, [$this->csvSafe($r['module_name']), $r['requests'], $r['users'], $r['avgMs'], $r['errorPct']]);
             }
             fputcsv($out, []);
             fputcsv($out, ['User', 'Role', 'Requests', 'Modules', 'Last seen']);
             foreach ($users as $r) {
-                fputcsv($out, [$r['name'], $r['role'], $r['requests'], $r['modules'], $r['lastSeen']]);
+                fputcsv($out, [$this->csvSafe($r['name']), $this->csvSafe($r['role']), $r['requests'], $r['modules'], $r['lastSeen']]);
             }
             fclose($out);
         }, 'watchtower-usage-'.now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv']);
@@ -488,5 +488,13 @@ class AtlasWatchTowerController extends Controller
             ->pluck('total', 'type')
             ->map(fn ($v) => (int) $v)
             ->all();
+    }
+
+    /** Stop spreadsheet apps treating a cell as a formula (names are user-controlled). */
+    private function csvSafe(?string $v): string
+    {
+        $v = (string) $v;
+
+        return $v !== '' && str_contains("=+-@\t\r", $v[0]) ? "'".$v : $v;
     }
 }

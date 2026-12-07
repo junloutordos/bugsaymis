@@ -41,12 +41,11 @@ class AtlasUsageRecorder
             $prefix = $module['key'].'|'.$uid.'|'.$role;
             $hour = now()->format('Y-m-d-H');
 
-            $this->buffer->increment($hour, $prefix.'|req', 1);
+            $fields = [$prefix.'|req' => 1, $prefix.'|ms' => max(0, $durationMs), $prefix.'|dbms' => max(0, $queryMs)];
             if ($response->getStatusCode() >= 500) {
-                $this->buffer->increment($hour, $prefix.'|err', 1);
+                $fields[$prefix.'|err'] = 1;
             }
-            $this->buffer->increment($hour, $prefix.'|ms', max(0, $durationMs));
-            $this->buffer->increment($hour, $prefix.'|dbms', max(0, $queryMs));
+            $this->buffer->incrementMany($hour, $fields);
         } catch (Throwable) {
             // Never let monitoring break the app
         }

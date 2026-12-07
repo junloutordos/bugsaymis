@@ -113,10 +113,42 @@ class AtlasUsageRecorderTest extends TestCase
         $this->assertCount(1, $errKeys);
     }
 
+    public function test_all_metrics_are_written_in_one_buffer_call(): void
+    {
+        $counting = new class extends ArrayUsageBuffer {
+            public int $manyCalls = 0;
+
+            public int $singleCalls = 0;
+
+            public function increment(string $hourKey, string $field, int $by = 1): void
+            {
+                $this->singleCalls++;
+                parent::increment($hourKey, $field, $by);
+            }
+
+            public function incrementMany(string $hourKey, array $fields): void
+            {
+                $this->manyCalls++;
+                parent::incrementMany($hourKey, $fields);
+            }
+        };
+
+        $this->recorder($counting)->record($this->request('hr.leave.index', $this->user('Faculty')), new Response('', 500), 120, 30);
+
+        $this->assertSame(1, $counting->manyCalls);
+        $this->assertSame(0, $counting->singleCalls);
+        $this->assertCount(4, $counting->peek($counting->hourKeys()[0])); // req, err, ms, dbms
+    }
+
     public function test_swallows_buffer_exception(): void
     {
         $throwing = new class implements UsageBuffer {
             public function increment(string $hourKey, string $field, int $by = 1): void
+            {
+                throw new \RuntimeException('redis down');
+            }
+
+            public function incrementMany(string $hourKey, array $fields): void
             {
                 throw new \RuntimeException('redis down');
             }
