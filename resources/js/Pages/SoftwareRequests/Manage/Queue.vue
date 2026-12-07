@@ -31,6 +31,20 @@ const initial = Object.fromEntries([...FILTER_KEYS, 'sort', 'dir'].map((k) => [k
 const q = useTableQuery('software-requests.manage.queue', initial, () => ({ tab: props.tab }))
 const { filters } = q
 
+// With no sort chosen the queue is newest first, so "Filed" shows as the active descending column.
+// Its first click then flips to oldest first; arriving at it from another column starts newest first.
+const sortField = computed(() => filters.sort || 'created_at')
+const sortDir = computed(() => (filters.sort ? filters.dir : 'desc'))
+const sortBy = (key) => {
+  if (key === 'created_at' && filters.sort !== 'created_at') {
+    filters.dir = filters.sort ? 'desc' : 'asc'
+    filters.sort = 'created_at'
+    q.apply()
+    return
+  }
+  q.setSort(key)
+}
+
 const tabs = computed(() => [
   { key: 'review', label: `Needs review (${props.counts.review})` },
   { key: 'needs_info', label: `Waiting on requester (${props.counts.needs_info})` },
@@ -129,15 +143,15 @@ const SELECT = 'rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm 
 
         <AppTable :is-empty="!requests.data.length" :skeleton-cols="9">
           <template #head>
-            <SortableTh label="No." field="request_no" :sort="filters.sort" :dir="filters.dir" @sort="q.setSort" />
-            <SortableTh label="Title" field="title" :sort="filters.sort" :dir="filters.dir" @sort="q.setSort" />
-            <SortableTh label="Type" field="type" :sort="filters.sort" :dir="filters.dir" @sort="q.setSort" />
-            <SortableTh label="Requester" field="requester" :sort="filters.sort" :dir="filters.dir" @sort="q.setSort" />
-            <SortableTh label="Urgency" field="urgency" :sort="filters.sort" :dir="filters.dir" @sort="q.setSort" />
-            <SortableTh label="Effort" field="effort" :sort="filters.sort" :dir="filters.dir" @sort="q.setSort" />
-            <SortableTh label="Risk" field="risk" :sort="filters.sort" :dir="filters.dir" @sort="q.setSort" />
-            <SortableTh label="Status" field="status" :sort="filters.sort" :dir="filters.dir" @sort="q.setSort" />
-            <SortableTh label="Filed" field="created_at" :sort="filters.sort" :dir="filters.dir" @sort="q.setSort" />
+            <SortableTh label="No." field="request_no" :sort="sortField" :dir="sortDir" @sort="sortBy" />
+            <SortableTh label="Title" field="title" :sort="sortField" :dir="sortDir" @sort="sortBy" />
+            <SortableTh label="Type" field="type" :sort="sortField" :dir="sortDir" @sort="sortBy" />
+            <SortableTh label="Requester" field="requester" :sort="sortField" :dir="sortDir" @sort="sortBy" />
+            <SortableTh label="Urgency" field="urgency" :sort="sortField" :dir="sortDir" @sort="sortBy" />
+            <SortableTh label="Effort" field="effort" :sort="sortField" :dir="sortDir" @sort="sortBy" />
+            <SortableTh label="Risk" field="risk" :sort="sortField" :dir="sortDir" @sort="sortBy" />
+            <SortableTh label="Status" field="status" :sort="sortField" :dir="sortDir" @sort="sortBy" />
+            <SortableTh label="Filed" field="created_at" :sort="sortField" :dir="sortDir" @sort="sortBy" />
           </template>
 
           <tr v-for="r in requests.data" :key="r.id" :class="TR_CLICK" @click="open(r)">
