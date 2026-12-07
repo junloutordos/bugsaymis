@@ -105,6 +105,9 @@ class AppServiceProvider extends ServiceProvider
         // Per-request cache of "who covers whom" — flushed on create/end; a new app instance starts empty.
         $this->app->singleton(\App\Services\Rbac\DelegationService::class);
         $this->app->singleton(\App\Services\SystemSettings::class);
+        $this->app->singleton(\App\Services\Atlas\Usage\UsageBuffer::class, fn () => $this->app->runningUnitTests()
+            ? new \App\Services\Atlas\Usage\ArrayUsageBuffer()
+            : new \App\Services\Atlas\Usage\RedisUsageBuffer());
         // One instance per request: it carries the "this request was a signing Rehearsal" flag.
         $this->app->singleton(\App\Services\Impersonation\ImpersonationService::class);
         $this->app->singleton(\App\Services\ClassRecord\CoordinatorScopeService::class);

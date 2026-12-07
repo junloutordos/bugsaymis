@@ -118,6 +118,12 @@ class AtlasRequestStatsMiddleware
         } catch (\Throwable) {
             // Never let monitoring break the app
         }
+
+        // Per-user/module usage counters (Redis buffer → hourly rollup). Own guard: never breaks the response.
+        try {
+            app(\App\Services\Atlas\Usage\AtlasUsageRecorder::class)->record($request, $response, $durationMs, $queryMs);
+        } catch (\Throwable) {
+        }
     }
 
     private function recordActivityHeartbeat(Request $request): void
