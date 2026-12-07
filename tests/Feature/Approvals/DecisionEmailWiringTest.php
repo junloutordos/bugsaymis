@@ -20,6 +20,8 @@ class DecisionEmailWiringTest extends TestCase
             [$s.'ComputerLabScheduleApprovalService', 'returnForRevision'],
             [$s.'ClassRecord\\IlaComplianceSummaryService', 'approve'],
             [$s.'ClassRecord\\IlaComplianceSummaryService', 'returnReview'],
+            [$s.'ClassRecord\\IlaMonitoringReportService', 'approve'],
+            [$s.'ClassRecord\\IlaMonitoringReportService', 'returnReview'],
             [$s.'SubmissionRating\\SubmissionRatingReportService', 'approve'],
             [$s.'SubmissionRating\\SubmissionRatingReportService', 'returnReview'],
             [$s.'WorkSubstitution\\WorkSubstitutionPlanService', 'approve'],

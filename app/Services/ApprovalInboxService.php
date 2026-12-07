@@ -6,6 +6,7 @@ use App\Support\Approvals\InboxDetails;
 use App\Models\ClassRecord\ClassRecordAssessmentDeletionRequest;
 use App\Models\ClassRecord\ClassRecordQuarterApproval;
 use App\Models\ClassRecord\IlaComplianceSummary;
+use App\Models\ClassRecord\IlaMonitoringReport;
 use App\Models\ClassRecord\WatReview;
 use App\Models\WorkSubstitution\WorkSubstitutionPlan;
 use App\Models\ComputerLabScheduleApproval;
@@ -523,6 +524,15 @@ class ApprovalInboxService
                 ->map(fn ($r) => $this->normaliseIlaComplianceSummary($r))->values()->all();
             $this->mergeOrAddTab($tabs, 'ila_compliance_summaries', 'ILA Compliance Summaries', $ilaItems);
         }
+
+        // ── ILA Monitoring Reports: Homeroom Coordinator → ACIDAA → CID Chief (by identity, so any user may hold the coordinator stage) ──
+        $ilaReportService = app(\App\Services\ClassRecord\IlaMonitoringReportService::class);
+        $ilaReportItems = IlaMonitoringReport::awaitingApproval()
+            ->with(['classRecord.subject:id,name', 'preparedBy:id,name', 'coordinatorBy:id,name', 'acidaaBy:id,name'])
+            ->orderBy('prepared_at')->get()
+            ->filter(fn ($r) => $ilaReportService->actingStage($r, $user) !== null)
+            ->map(fn ($r) => $this->normaliseIlaMonitoringReport($r))->values()->all();
+        $ilaReportItems !== [] && $this->mergeOrAddTab($tabs, 'ila_monitoring_reports', 'ILA Monitoring Reports', $ilaReportItems);
 
         // ── SCM packets: sign-off roles sign a checked packet (always the person's own role — admins sign none) ──
         $scmItems = $this->scmSignatureItems($user);
@@ -1598,6 +1608,45 @@ class ApprovalInboxService
                     $isDirector ? ['label' => 'Noted by (CID Chief)', 'value' => $r->cidBy?->name ?? '—'] : null,
                     isset($totals['students']) ? ['label' => 'Scholars', 'value' => (string) $totals['students']] : null,
                     isset($totals['noncompliant']) ? ['label' => 'Noncompliant', 'value' => (string) $totals['noncompliant']] : null,
+                    $r->cycle > 1 ? ['label' => 'Review round', 'value' => (string) $r->cycle] : null,
+                ])),
+            ]],
+        ];
+    }
+
+    private function normaliseIlaMonitoringReport(IlaMonitoringReport $r): array
+    {
+        $record = $r->classRecord;
+        $label = $record ? "{$record->subject_name} · {$record->year_level_section}" : "Class record #{$r->class_record_id}";
+        [$status, $since] = match ($r->status) {
+            IlaMonitoringReport::STATUS_AWAITING_ACIDAA => ['Awaiting ACIDAA', $r->coordinator_at],
+            IlaMonitoringReport::STATUS_AWAITING_CID => ['Awaiting CID Chief', $r->acidaa_at],
+            default => ['Awaiting Homeroom Coordinator', $r->prepared_at],
+        };
+        $since ??= $r->prepared_at;
+
+        return [
+            'id' => $r->id,
+            'type' => 'ila_monitoring_reports',
+            'details' => InboxDetails::rows(['Subject' => $record?->subject_name, 'Section' => $record?->year_level_section, 'Quarter' => 'Q'.$r->quarter]),
+            'scheduled_at' => null,
+            'reference_no' => "ILA · {$label}",
+            'requester_name' => $r->preparedBy?->name ?? '—',
+            'filed_at' => $since?->toISOString(),
+            'status' => $status,
+            'summary' => "{$label} · Q{$r->quarter} ILA Monitoring Report",
+            'view_url' => route('class-records.ila.pdf', ['classRecord' => $r->class_record_id, 'q' => $r->quarter]),
+            'overdue' => $since !== null && $since->lt(now()->subDays(3)),
+            'sections' => [[
+                'title' => 'ILA Monitoring Report',
+                'fields' => array_values(array_filter([
+                    ['label' => 'Subject', 'value' => $record?->subject_name ?? '—'],
+                    ['label' => 'Section', 'value' => $record?->year_level_section ?? '—'],
+                    ['label' => 'Quarter', 'value' => "Q{$r->quarter}"],
+                    ['label' => 'Prepared by (Subject Teacher)', 'value' => $r->preparedBy?->name ?? '—'],
+                    ['label' => 'Signed at', 'value' => $r->prepared_at?->format('M d, Y h:i A') ?? '—'],
+                    $r->coordinatorBy ? ['label' => 'Monitored by (Homeroom Coordinator)', 'value' => $r->coordinatorBy->name] : null,
+                    $r->acidaaBy ? ['label' => 'Reviewed by (ACIDAA)', 'value' => $r->acidaaBy->name] : null,
                     $r->cycle > 1 ? ['label' => 'Review round', 'value' => (string) $r->cycle] : null,
                 ])),
             ]],

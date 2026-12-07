@@ -465,6 +465,9 @@ class HandleInertiaRequests extends Middleware
                 return Cache::remember('badge.cr_approver.u'.$user->id, 60, fn () => $user->hasRole('CID Chief')
                     || \App\Models\ClassRecord\ClassRecordQuarterApproval::open()
                         ->where(fn ($q) => $q->where('auh_user_id', $user->id)->orWhere('acidaa_user_id', $user->id))->exists()
+                    // the Homeroom Coordinator / ACIDAA of an ILA Monitoring Report awaiting signature (SWR-2026-0073)
+                    || \App\Models\ClassRecord\IlaMonitoringReport::awaitingApproval()
+                        ->where(fn ($q) => $q->whereIn('coordinator_user_id', $user->actingIds('ila'))->orWhere('acidaa_user_id', $user->id))->exists()
                 );
             },
             'hasAdvisoryScheduleScope' => function () use ($request) {
