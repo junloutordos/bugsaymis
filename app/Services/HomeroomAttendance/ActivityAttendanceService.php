@@ -167,6 +167,7 @@ class ActivityAttendanceService
                 'is_off_campus' => $isOffCampus,
                 'session'       => $session,
                 'updated_by'    => $userId,
+                'ams_synced'    => false,   // the adviser now owns this log; AMS no longer overwrites it
             ]);
 
             $log->records()->whereNotIn('student_id', $keep->pluck('student_id'))->delete();
