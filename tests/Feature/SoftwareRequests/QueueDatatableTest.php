@@ -42,7 +42,7 @@ class QueueDatatableTest extends TestCase
 
         $q = fn (array $p) => $this->get(route('software-requests.manage.queue', $p));
 
-        $q([])->assertInertia(fn ($p) => $p->where('requests.total', 2)->where('requests.data.0.request_no', 'SWR-2026-0002')); // urgent first
+        $q([])->assertInertia(fn ($p) => $p->where('requests.total', 2)->where('requests.data.0.request_no', 'SWR-2026-0002')); // same filing time: higher request no. first
         $q(['tab' => 'all'])->assertInertia(fn ($p) => $p->where('requests.total', 3)->where('counts.all', 3));
         $q(['search' => 'logbook'])->assertInertia(fn ($p) => $p->where('requests.total', 1));
         $q(['search' => 'Rhea'])->assertInertia(fn ($p) => $p->where('requests.total', 2));
@@ -53,6 +53,28 @@ class QueueDatatableTest extends TestCase
         $q(['sort' => 'title', 'dir' => 'asc'])->assertInertia(fn ($p) => $p->where('requests.data.0.title', 'Grade export'));
         $q(['sort' => 'effort', 'dir' => 'desc'])->assertInertia(fn ($p) => $p->where('requests.data.0.effort', 'M'));
         $q(['search' => '%'])->assertInertia(fn ($p) => $p->where('requests.total', 0)); // wildcard is escaped
+    }
+
+    public function test_default_order_is_latest_request_first_whatever_the_urgency(): void
+    {
+        $old = $this->make('SWR-2026-0001', ['urgency' => 'high']);
+        $mid = $this->make('SWR-2026-0002', ['urgency' => 'low']);
+        $new = $this->make('SWR-2026-0003', ['urgency' => 'normal']);
+        // Filing time, not request number, decides: the lowest number is the newest here.
+        $old->forceFill(['created_at' => '2026-12-05 09:00:00'])->saveQuietly();
+        $mid->forceFill(['created_at' => '2026-12-03 09:00:00'])->saveQuietly();
+        $new->forceFill(['created_at' => '2026-12-01 09:00:00'])->saveQuietly();
+        $this->actingAs($this->admin());
+
+        $order = fn (array $p) => collect($this->get(route('software-requests.manage.queue', $p))->viewData('page')['props']['requests']['data'])->pluck('request_no')->all();
+
+        $this->assertSame(['SWR-2026-0001', 'SWR-2026-0002', 'SWR-2026-0003'], $order([]));
+        $this->assertSame(['SWR-2026-0003', 'SWR-2026-0002', 'SWR-2026-0001'], $order(['sort' => 'created_at', 'dir' => 'asc']));
+        $this->assertSame(['SWR-2026-0001', 'SWR-2026-0003', 'SWR-2026-0002'], $order(['sort' => 'urgency', 'dir' => 'asc']));   // urgency is still sortable
+
+        // The export and the print log follow the same order.
+        $this->get(route('software-requests.manage.print'))
+            ->assertInertia(fn ($p) => $p->where('requests.0.request_no', 'SWR-2026-0001')->where('requests.2.request_no', 'SWR-2026-0003'));
     }
 
     public function test_export_and_print_follow_filters_and_require_permission(): void
