@@ -14,6 +14,13 @@ use App\Http\Controllers\DynaDownloadController;
 Route::get('/health', fn () => response()->json(['status' => 'ok']))->name('health');
 
 
+// Digest emails — no-login links, authorised by their signature (expires after 90 days)
+Route::middleware(['signed', 'throttle:30,1'])->group(function () {
+    Route::get('/digest/unsubscribe/{user}/{type}', [\App\Http\Controllers\DigestPublicController::class, 'show'])->name('digest.unsubscribe.show');
+    Route::post('/digest/unsubscribe/{user}/{type}', [\App\Http\Controllers\DigestPublicController::class, 'store'])->name('digest.unsubscribe.store');
+    Route::get('/digest/view/{delivery}', [\App\Http\Controllers\DigestPublicController::class, 'view'])->name('digest.view');
+});
+
 // Developer portfolio — public, no auth
 Route::get('/developer', fn () => inertia('Developer'))->name('developer');
 
