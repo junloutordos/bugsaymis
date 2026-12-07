@@ -3,157 +3,217 @@
 namespace App\Http\Controllers\ResidenceHall;
 
 use App\Http\Controllers\Controller;
+use App\Models\ResidenceHall\RhHousekeepingBatch;
 use App\Models\ResidenceHall\RhHousekeepingCheck;
 use App\Models\ResidenceHall\RhHousekeepingConforme;
-use App\Models\ResidenceHall\RhRoom;
-use App\Models\ResidenceHall\RhIntern;
-use App\Services\Discipline\StudentResolver;
+use App\Services\DigitalSignatureService;
+use App\Services\ResidenceHall\HousekeepingChecklistService as Checklist;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
+use Mpdf\Mpdf;
 
+/** Online Good Housekeeping Checklist (SWR-2026-0057, form PSHS-00-F-RHU-05). */
 class RhHousekeepingController extends Controller
 {
-    const ITEMS = [
-        'floor'          => 'Floor',
-        'walls_ceiling'  => 'Walls / Ceiling',
-        'windows_sills'  => 'Windows & Sills',
-        'doors'          => 'Doors',
-        'furniture'      => 'Furniture & Fixtures',
-        'comfort_room'   => 'Comfort Room',
-        'shower'         => 'Shower Area',
-        'sink'           => 'Sink / Lavatory',
-        'trash_bins'     => 'Trash Bins',
-        'personal_items' => 'Personal Items',
-        'electrical'     => 'Electrical Fixtures',
-        'beds'           => 'Beds / Mattresses',
-    ];
+    public function __construct(private readonly Checklist $service, private readonly DigitalSignatureService $signatures) {}
 
-    private function hallScope(): ?string
+    /** Hall and date the page opens on; a hall outside the user's scope is a 404. */
+    private function resolve(Request $request): array
     {
-        $user = Auth::user();
-        if ($user->isSuperAdmin()) return null;
-        return $user->rh_hall ?: null;
+        $halls = $this->service->halls($request->user());
+        abort_if(! $halls, 403);
+
+        $hall = $request->input('hall', $halls[0]);
+        abort_unless(in_array($hall, $halls, true), 404);
+
+        $date = $request->input('date', $this->service->defaultDate());
+        abort_unless(preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $date) && Carbon::hasFormat($date, 'Y-m-d'), 404);
+
+        return [$hall, $date, $halls];
     }
+
+    // ── Entry (Dorm Assistant) ────────────────────────────────────────────────
 
     public function index(Request $request)
     {
-        $this->authorize('rh.housekeeping.manage');
+        [$hall, $date, $halls] = $this->resolve($request);
+        $user = $request->user();
 
-        $hall      = $this->hallScope();
-        $checkDate = $request->input('check_date', now()->toDateString());
+        $batch  = RhHousekeepingBatch::with('reviewer:id,name')->where('residence_hall', $hall)->where('batch_date', $date)->first();
+        $checks = $batch ? RhHousekeepingCheck::where('batch_id', $batch->id)->get()->keyBy('rh_room_id') : collect();
 
-        $rooms = RhRoom::when($hall, fn($q) => $q->where('residence_hall', $hall))
-            ->where('status', 'active')
-            ->orderBy('residence_hall')
-            ->orderBy('room_number')
-            ->get();
+        $rooms = $this->service->rooms($hall)->map(function ($room) use ($checks) {
+            $c = $checks->get($room->id);
 
-        $checks = RhHousekeepingCheck::with(['inspector', 'conformes.intern'])
-            ->whereIn('rh_room_id', $rooms->pluck('id'))
-            ->where('check_date', $checkDate)
-            ->get()
-            ->keyBy('rh_room_id');
-
-        $roomData = $rooms->map(function ($room) use ($checks) {
-            $check     = $checks->get($room->id);
-            $internIds = $room->activeInterns()->pluck('id');
             return [
-                'id'             => $room->id,
-                'residence_hall' => $room->residence_hall,
-                'room_number'    => $room->room_number,
-                'floor'          => $room->floor,
-                'capacity'       => $room->capacity,
-                'check'          => $check ? [
-                    'id'            => $check->id,
-                    'scores'        => $check->scores,
-                    'total_score'   => $check->total_score,
-                    'average_score' => $check->average_score,
-                    'passed'        => $check->passed,
-                    'inspector'     => $check->inspector?->name,
-                    'conforme_ids'  => $check->conformes->pluck('rh_intern_id'),
+                'id' => $room->id, 'room_number' => $room->room_number,
+                'check' => $c ? [
+                    'scores' => $c->scores, 'total' => (float) $c->total_score, 'average' => (float) $c->average_score,
+                    'passed' => (bool) $c->passed, 'returned' => (bool) $c->is_returned, 'return_remarks' => $c->return_remarks,
                 ] : null,
-                'intern_ids'     => $internIds,
             ];
-        });
-
-        // Dormers for conforme signing — resolve student names
-        $internRows = RhIntern::whereIn('rh_room_id', $rooms->pluck('id'))
-            ->where('status', 'active')
-            ->get(['id', 'rh_room_id', 'student_id']);
-
-        $studentIds = $internRows->pluck('student_id')->unique()->values();
-        $nameMap = $studentIds->isNotEmpty()
-            ? DB::table('students')
-                ->whereIn('id', $studentIds)
-                ->get(['id', 'lastname', 'firstname'])
-                ->keyBy('id')
-                ->map(fn($s) => trim($s->lastname . ', ' . $s->firstname))
-                ->toArray()
-            : [];
-
-        $interns = $internRows->map(fn($i) => [
-            'id'      => $i->id,
-            'room_id' => $i->rh_room_id,
-            'name'    => $nameMap[$i->student_id] ?? ('Dormer #' . $i->id),
-        ]);
+        })->values();
 
         return Inertia::render('ResidenceHall/Housekeeping/Index', [
-            'rooms'      => $roomData,
-            'checkDate'  => $checkDate,
-            'items'      => self::ITEMS,
-            'interns'    => $interns,
-            'myHall'     => $hall,
+            'hall'       => $hall,
+            'halls'      => $halls,
+            'date'       => $date,
+            'isWorkday'  => $this->service->isWorkday($date),
+            'items'      => Checklist::ITEMS,
+            'rooms'      => $rooms,
+            'inspectors' => $this->service->inspectors($hall),
+            'batch'      => $batch ? [
+                'status' => $batch->status, 'cycle' => $batch->cycle, 'is_late' => $batch->is_late,
+                'inspected_by' => $batch->inspected_by_name, 'submitted_at' => $batch->submitted_at?->toIso8601String(),
+                'reviewed_by' => $batch->reviewer?->name, 'reviewed_at' => $batch->reviewed_at?->toIso8601String(),
+                'review_remarks' => $batch->review_remarks,
+            ] : ['status' => 'draft', 'cycle' => 1],
+            'can'        => [
+                'submit' => $this->service->canSubmit($user),
+                'review' => $this->service->canReview($user),
+                'export' => $this->service->canExport($user),
+            ],
+            'hasPin'     => ! empty($user->signature_pin),
+            'window'     => [Checklist::WINDOW_START, Checklist::WINDOW_END],
         ]);
     }
 
     public function store(Request $request)
     {
-        $this->authorize('rh.housekeeping.manage');
-
         $data = $request->validate([
-            'rh_room_id' => 'required|exists:rh_rooms,id',
-            'check_date' => 'required|date',
-            'scores'     => 'required|array',
-            'scores.*'   => 'required|integer|min:1|max:4',
+            'hall'    => ['required', Rule::in(Checklist::HALLS)],
+            'date'    => ['required', 'date_format:Y-m-d'],
+            'room_id' => ['required', 'integer'],
+            'scores'  => ['required', 'array'],
         ]);
 
-        $room = RhRoom::findOrFail($data['rh_room_id']);
-        $hall = $this->hallScope();
-        if ($hall && $room->residence_hall !== $hall) abort(403);
+        $this->service->saveRoom($request->user(), $data['hall'], $data['date'], (int) $data['room_id'], $data['scores']);
 
-        $scores = array_intersect_key($data['scores'], self::ITEMS);
-        $total  = array_sum($scores);
-        $avg    = count($scores) > 0 ? round($total / count($scores), 2) : 0;
-
-        RhHousekeepingCheck::updateOrCreate(
-            ['rh_room_id' => $data['rh_room_id'], 'check_date' => $data['check_date']],
-            [
-                'inspected_by'  => Auth::id(),
-                'scores'        => $scores,
-                'total_score'   => $total,
-                'average_score' => $avg,
-                'passed'        => $avg >= 3,
-            ]
-        );
-
-        return back()->with('success', 'Housekeeping check saved.');
+        return back()->with('success', 'Room saved.');
     }
 
-    public function conforme(Request $request, RhHousekeepingCheck $rhHousekeepingCheck)
+    public function submit(Request $request)
     {
-        $this->authorize('rh.housekeeping.manage');
-
         $data = $request->validate([
-            'rh_intern_id' => 'required|exists:rh_interns,id',
+            'hall'         => ['required', Rule::in(Checklist::HALLS)],
+            'date'         => ['required', 'date_format:Y-m-d'],
+            'inspector_id' => ['required', 'integer'],
+            'pin'          => ['nullable', 'string', 'max:10'],
         ]);
 
+        $batch = $this->service->submit($request->user(), $data['hall'], $data['date'], (int) $data['inspector_id'], $data['pin'] ?? null);
+
+        return back()->with('success', 'Submitted to the SSD Chief' . ($batch->is_late ? ' (marked late).' : '.'));
+    }
+
+    // ── Review (SSD Chief) ────────────────────────────────────────────────────
+
+    public function review(Request $request)
+    {
+        abort_unless($this->service->canReview($request->user()) || $request->user()->isSuperAdmin(), 403);
+        [$hall, $date, $halls] = $this->resolve($request);
+
+        $batches = RhHousekeepingBatch::whereIn('residence_hall', $halls)
+            ->where('status', RhHousekeepingBatch::SUBMITTED)->orderBy('batch_date')->get()
+            ->map(fn ($b) => ['id' => $b->id, 'hall' => $b->residence_hall, 'date' => $b->batch_date->toDateString(), 'submitted_at' => $b->submitted_at?->toIso8601String()]);
+
+        $batch = RhHousekeepingBatch::with(['submitter:id,name', 'reviewer:id,name'])->where('residence_hall', $hall)->where('batch_date', $date)->first();
+        $rooms = [];
+        if ($batch && $batch->status !== RhHousekeepingBatch::DRAFT) {
+            $checks = RhHousekeepingCheck::with('room:id,room_number')->where('batch_id', $batch->id)->get()
+                ->sortBy(fn ($c) => (int) $c->room?->room_number)->values();
+            $rooms = $checks->map(fn ($c) => [
+                'id' => $c->rh_room_id, 'room_number' => $c->room?->room_number, 'scores' => $c->scores,
+                'total' => (float) $c->total_score, 'average' => (float) $c->average_score, 'passed' => (bool) $c->passed,
+                'returned' => (bool) $c->is_returned, 'return_remarks' => $c->return_remarks,
+            ])->all();
+        }
+
+        return Inertia::render('ResidenceHall/Housekeeping/Review', [
+            'hall' => $hall, 'halls' => $halls, 'date' => $date, 'items' => Checklist::ITEMS,
+            'pending' => $batches,
+            'batch' => $batch && $batch->status !== RhHousekeepingBatch::DRAFT ? [
+                'id' => $batch->id, 'status' => $batch->status, 'cycle' => $batch->cycle, 'is_late' => $batch->is_late,
+                'inspected_by' => $batch->inspected_by_name, 'submitted_by' => $batch->submitter?->name,
+                'submitted_at' => $batch->submitted_at?->toIso8601String(), 'reviewed_by' => $batch->reviewer?->name,
+                'reviewed_at' => $batch->reviewed_at?->toIso8601String(), 'review_remarks' => $batch->review_remarks,
+                'own' => $batch->submitted_by === $request->user()->id,
+            ] : null,
+            'rooms'  => $rooms,
+            'hasPin' => ! empty($request->user()->signature_pin),
+            'signatureUri' => $this->signatures->getSignatureDataUri($request->user()),
+        ]);
+    }
+
+    public function conform(Request $request, int $batchId)
+    {
+        $data = $request->validate(['remarks' => ['nullable', 'string', 'max:2000'], 'pin' => ['nullable', 'string', 'max:10']]);
+        $this->service->conform($request->user(), $batchId, $data['remarks'] ?? null, $data['pin'] ?? null);
+
+        return back()->with('success', 'Batch conformed.');
+    }
+
+    public function returnRooms(Request $request, int $batchId)
+    {
+        $data = $request->validate([
+            'remarks' => ['nullable', 'string', 'max:2000'],
+            'rooms'   => ['required', 'array', 'min:1'],
+            'rooms.*' => ['nullable', 'string', 'max:1000'],
+        ]);
+        $this->service->returnRooms($request->user(), $batchId, $data['rooms'], $data['remarks'] ?? null);
+
+        return back()->with('success', 'Returned to the Dorm Assistant.');
+    }
+
+    // ── Weekly summary and print ──────────────────────────────────────────────
+
+    public function weekly(Request $request)
+    {
+        [$hall, $date, $halls] = $this->resolve($request);
+        abort_unless($this->service->canSubmit($request->user()) || $this->service->canReview($request->user())
+            || $request->user()->hasPermission('rh.housekeeping.view') || $this->service->canExport($request->user()), 403);
+
+        return Inertia::render('ResidenceHall/Housekeeping/Weekly', [
+            'hall' => $hall, 'halls' => $halls, 'date' => $date, 'items' => Checklist::ITEMS,
+            'week' => $this->service->weekly($hall, $date),
+            'canExport' => $this->service->canExport($request->user()),
+        ]);
+    }
+
+    public function pdf(Request $request)
+    {
+        abort_unless($this->service->canExport($request->user()), 403);
+        [$hall, $date] = $this->resolve($request);
+
+        $week = $this->service->weekly($hall, $date, true);
+        $html = view('residence-hall.housekeeping-weekly', ['week' => $week, 'items' => Checklist::ITEMS, 'hall' => $hall])->render();
+
+        $mpdf = new Mpdf([
+            'mode' => 'utf-8', 'format' => 'A4', 'orientation' => 'L',
+            'margin_left' => 10, 'margin_right' => 10, 'margin_top' => 10, 'margin_bottom' => 12,
+            'default_font' => 'dejavusans', 'default_font_size' => 8,
+            'tempDir' => sys_get_temp_dir(),
+        ]);
+        $name = "Good-Housekeeping-{$hall}-{$week['week_start']}.pdf";
+        $mpdf->SetTitle($name);
+        $mpdf->SetFooter('PSHS-00-F-RHU-05-Ver02-Rev0|Page {PAGENO} of {nbpg}|Printed {DATE j M Y}');
+        $mpdf->WriteHTML($html);
+
+        return response($mpdf->Output($name, 'S'), 200, [
+            'Content-Type' => 'application/pdf', 'Content-Disposition' => 'inline; filename="' . $name . '"', 'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
+    /** Legacy dormer conforme (superseded by the SSD Chief's conforme). Kept so old links do not break. */
+    public function conforme(Request $request, RhHousekeepingCheck $rhHousekeepingCheck)
+    {
+        abort_unless($request->user()->hasPermission('rh.housekeeping.manage'), 403);
+        $data = $request->validate(['rh_intern_id' => 'required|exists:rh_interns,id']);
+
         RhHousekeepingConforme::updateOrCreate(
-            [
-                'rh_housekeeping_check_id' => $rhHousekeepingCheck->id,
-                'rh_intern_id'             => $data['rh_intern_id'],
-            ],
+            ['rh_housekeeping_check_id' => $rhHousekeepingCheck->id, 'rh_intern_id' => $data['rh_intern_id']],
             ['conforme_at' => now()]
         );
 
