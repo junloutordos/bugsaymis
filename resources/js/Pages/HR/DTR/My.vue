@@ -375,6 +375,9 @@
                           :color="statusBadgeColor(r.attendance_status)">
                       {{ recordStatusLabel(r) }}
                     </AppBadge>
+                    <span v-if="r.is_rest_day_work"
+                      class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 whitespace-nowrap"
+                      title="Worked on a rest day or holiday — basis for overtime, service credit or CTO">Rest-day work</span>
                     <!-- Gate pass badge (replaces main status badge) -->
                     <span v-if="gatepassByDate[toDateStr(r.work_date)]"
                           class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-bold bg-red-100 text-red-600 whitespace-nowrap"
@@ -455,7 +458,10 @@
                         :color="statusBadgeColor(r.attendance_status)">
                     {{ recordStatusLabel(r) }}
                   </AppBadge>
-                  <span v-if="gatepassByDate[toDateStr(r.work_date)]"
+                  <span v-if="r.is_rest_day_work"
+                      class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 whitespace-nowrap"
+                      title="Worked on a rest day or holiday — basis for overtime, service credit or CTO">Rest-day work</span>
+                    <span v-if="gatepassByDate[toDateStr(r.work_date)]"
                         class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-bold bg-red-100 text-red-600 whitespace-nowrap">
                     {{ gatepassByDate[toDateStr(r.work_date)].label }}
                   </span>

@@ -23,6 +23,7 @@ class DtrRecord extends Model
         'late_minutes',
         'undertime_minutes',
         'overtime_minutes',
+        'is_rest_day_work',
         'gatepass_deduction_minutes',
         'gatepass_undertime_minutes',
         'day_type',

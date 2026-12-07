@@ -131,11 +131,13 @@ class DTRService
             // still generate the record so the punches show up on the DTR,
             // but there is no scheduled time to compare against, so late /
             // undertime / overtime are not computed (see below).
-            $logsForDay = $this->getLogsForShift($allLogs, $dateStr, $schedule);
-            if ($dayType === 'rest_day' && $logsForDay->isEmpty()) {
+            $logsForDay   = $this->getLogsForShift($allLogs, $dateStr, $schedule);
+            $onlineForDay = $onlinePunches->get($dateStr, collect());
+            $hasPunches   = $logsForDay->isNotEmpty() || $onlineForDay->isNotEmpty();
+            if ($dayType === 'rest_day' && ! $hasPunches) {
                 continue;
             }
-            $isWorkedRestDay = $dayType === 'rest_day' && $logsForDay->isNotEmpty();
+            $isWorkedRestDay = $dayType === 'rest_day' && $hasPunches;
 
             // Find approved leave covering this date
             $leave = $leaves->first(fn ($l) => $l->coversDate($dateStr));
@@ -146,7 +148,6 @@ class DTRService
                     && $studyPeriods->contains(fn ($p) => $p->type === 'partial' && $p->covers($dateStr)))
             );
 
-            $onlineForDay   = $onlinePunches->get($dateStr, collect());
             $hasOnlinePunch = $onlineForDay->isNotEmpty();
 
             // Merge physical and verified online punches. Online punches are
@@ -187,10 +188,13 @@ class DTRService
             $isOvernight      = $schedule && $schedule->isOvernightShift($dateStr);
             $lunchDuration    = $this->getLunchDurationMinutes($dateStr, $schedule);
             $hoursWorked      = $this->computeHoursWorked($timeInAm, $timeOutAm, $timeInPm, $timeOutPm, $isOvernight, $lunchDuration, $holidayAdj);
+            $hasAnyPunchTime = $timeInAm || $timeOutAm || $timeInPm || $timeOutPm;
+            $isRestDayWork   = $isWorkedRestDay
+                || (in_array($dayType, self::EXCUSED_DAY_TYPES, true) && $hasAnyPunchTime);
             if ($isWorkedRestDay) {
                 // No scheduled time-in/out exists for a rest day — punches are
-                // reflected as-is and counted as regular hours, with no
-                // late/undertime/overtime comparison against a weekday schedule.
+                // reflected as-is, with no late/undertime comparison against a
+                // weekday schedule. Overtime follows the category rule below.
                 $lateMinutes      = 0.0;
                 $undertimeMinutes = 0.0;
                 $overtimeMinutes  = 0.0;
@@ -202,6 +206,10 @@ class DTRService
                 $lateMinutes      = $excusedDay ? 0.0 : $this->computeLateMinutes($timeInAm, $timeInPm, $dateStr, $schedule, $holidayAdj);
                 $undertimeMinutes = $excusedDay ? 0.0 : $this->computeUndertimeMinutes($timeOutAm, $timeOutPm, $dateStr, $schedule, $holidayAdj);
                 $overtimeMinutes  = $this->computeOvertimeMinutes($timeOutPm, $dateStr, $schedule);
+            }
+
+            if ($isRestDayWork) {
+                $overtimeMinutes = $this->restDayWorkOvertime($user?->emp_category, $hoursWorked);
             }
 
             // Study leave excuses the day: no late/undertime is measured against the schedule.
@@ -270,6 +278,7 @@ class DTRService
                     // a regular day so it prints/displays actual time punches
                     // instead of the "SATURDAY"/"SUNDAY" rest-day placeholder.
                     'day_type'             => $isWorkedRestDay ? 'regular' : $dayType,
+                    'is_rest_day_work'     => $isRestDayWork,
                     'holiday_id'           => $holiday?->excusesWork() ? $holiday->id : null,
                     'attendance_status'    => $attendanceStatus,
                     'leave_application_id' => $leave?->id,
@@ -881,6 +890,9 @@ class DTRService
         // overtime) have no scheduled time to compare against, so late /
         // undertime / overtime stay at zero — same rule generate() applies.
         $isScheduledDay = $schedule ? $schedule->isWorkDay($date) : ! Carbon::parse($date)->isWeekend();
+        $hasPunchTime   = $timeInAm || $timeOutAm || $timeInPm || $timeOutPm;
+        $isRestDayWork  = $hasPunchTime
+            && (! $isScheduledDay || in_array($record->day_type, self::EXCUSED_DAY_TYPES, true));
         if ($isScheduledDay) {
             // Same rule as generate(): a whole-day holiday/work suspension is not measured for late/undertime.
             $excusedDay       = in_array($record->day_type, self::EXCUSED_DAY_TYPES, true);
@@ -891,6 +903,13 @@ class DTRService
             $lateMinutes      = 0.0;
             $undertimeMinutes = 0.0;
             $overtimeMinutes  = 0.0;
+        }
+
+        if ($isRestDayWork) {
+            $overtimeMinutes = $this->restDayWorkOvertime(
+                ($record->user ?? User::find($record->user_id))?->emp_category,
+                $hoursWorked
+            );
         }
 
         // Study leave (Full-time in force, or a Partial day the employee tagged) excuses late/undertime.
@@ -950,6 +969,7 @@ class DTRService
             'late_minutes'      => round($lateMinutes, 2),
             'undertime_minutes' => round($undertimeMinutes, 2),
             'overtime_minutes'  => round($overtimeMinutes, 2),
+            'is_rest_day_work'  => $isRestDayWork,
             'gatepass_deduction_minutes' => round($gpDeduction['total'], 2),
             'gatepass_undertime_minutes' => round($gpDeduction['undertime'], 2),
             'holiday_id'        => $holiday?->excusesWork() ? $holiday->id : null,
@@ -1888,6 +1908,18 @@ class DTRService
         }
 
         return $undertime;
+    }
+
+    /**
+     * Overtime for a day worked on a rest day or whole-day holiday. COS: every worked
+     * hour is overtime. Plantilla: none — the hours are the basis for a service credit
+     * (Teaching) or Compensatory Time Off (Non-Teaching) claim instead.
+     */
+    private function restDayWorkOvertime(?string $empCategory, float $hoursWorked): float
+    {
+        return in_array($empCategory, ['COS Teaching', 'COS Non Teaching'], true)
+            ? round(max(0, $hoursWorked) * 60, 2)
+            : 0.0;
     }
 
     private function computeOvertimeMinutes(?string $timeOutPm, string $dateStr, ?EmployeeSchedule $schedule): float
