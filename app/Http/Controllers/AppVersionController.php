@@ -35,7 +35,14 @@ class AppVersionController extends Controller
             'highlights.*.image'     => ['required', 'string', 'max:200', 'regex:#^(/?whats-new/)[A-Za-z0-9._/-]+\.(webp|png|jpe?g)$#i', 'not_regex:#\.\.#'],
             'highlights.*.alt'       => 'nullable|string|max:160',
             'highlights.*.permission' => 'nullable|string|max:100',
-            'highlights.*.route'     => ['nullable', 'string', 'max:100', fn ($attr, $value, $fail) => Route::has($value) ? null : $fail('Unknown route name.')],
+            'highlights.*.route'     => ['nullable', 'string', 'max:100', function ($attr, $value, $fail) {
+                $route = Route::getRoutes()->getByName($value);
+                if (! $route) {
+                    $fail('Unknown route name.');
+                } elseif (array_diff($route->parameterNames(), array_keys($route->getOptionalParameterNames()))) {
+                    $fail('That route needs parameters, so "Show me" cannot link to it.');
+                }
+            }],
             'highlights.*.anchor'    => ['nullable', 'string', 'max:60', 'regex:/^[a-z0-9-]+$/'],
             'highlights.*.cta'       => 'nullable|string|max:30',
         ]);

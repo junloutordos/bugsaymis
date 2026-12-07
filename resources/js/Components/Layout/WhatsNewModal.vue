@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { router, usePage } from '@inertiajs/vue3'
 import axios from 'axios'
 import AppButton from '@/Components/AppButton.vue'
@@ -49,6 +49,7 @@ const compact = ref(false)
 const skipIntro = typeof window !== 'undefined'
   && window.matchMedia?.('(prefers-reduced-motion: reduce), (max-width: 639px)').matches
 let compactTimer = null
+onBeforeUnmount(() => clearTimeout(compactTimer))
 watch(hasSlides, (has) => {
   clearTimeout(compactTimer)
   compact.value = false
@@ -57,12 +58,13 @@ watch(hasSlides, (has) => {
   else compactTimer = setTimeout(() => { compact.value = true }, 2600)
 }, { immediate: true })
 
-function onShowMe(slide) {
+async function onShowMe(slide) {
   const version = entry.value?.version
-  stashSpotlight(slide, version)
   const url = buildShowMeUrl(slide, version)
-  dismiss()
-  router.visit(url)
+  if (url) stashSpotlight(slide, version)
+  // Wait for the acknowledgement so the next page doesn't open this modal again.
+  await dismiss()
+  if (url) router.visit(url)
 }
 
 const detailsHref = computed(() => entry.value
@@ -87,15 +89,15 @@ function onHeroMove(e) {
   heroEl.value.style.setProperty('--py', ((e.clientY - r.top) / r.height - 0.5).toFixed(3))
 }
 
+// Returns the acknowledgement request so "Show me" can wait for it before navigating.
 function dismiss() {
   show.value = false
   emit('dismissed')
   const id = entry.value?.id
-  if (id) {
-    axios.post(route('notices.acknowledge', { type: 'app-version', id })).catch(() => {
-      // Not worth surfacing — worst case it shows again next login.
-    })
-  }
+  if (!id) return Promise.resolve()
+  return axios.post(route('notices.acknowledge', { type: 'app-version', id }), null, { timeout: 2500 }).catch(() => {
+    // Not worth surfacing — worst case it shows again next login.
+  })
 }
 </script>
 

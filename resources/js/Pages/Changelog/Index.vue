@@ -25,9 +25,11 @@ const highlightsCurrent = computed(() => highlightsEntry.value?.highlights?.[hig
 function openHighlights(entry) { highlightsIdx.value = 0; highlightsEntry.value = entry }
 function showMe(slide) {
   const version = highlightsEntry.value.version
-  stashSpotlight(slide, version)
+  const url = buildShowMeUrl(slide, version)
   highlightsEntry.value = null
-  router.visit(buildShowMeUrl(slide, version))
+  if (!url) return
+  stashSpotlight(slide, version)
+  router.visit(url)
 }
 
 const search = ref('')

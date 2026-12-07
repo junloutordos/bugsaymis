@@ -7,11 +7,20 @@ const STORE_KEY = 'whatsnew.tour'
 const WAIT_MS = 3000       // how long to wait for the anchor once the screen is free
 const MAX_WAIT_MS = 15000  // hard cap while another modal keeps the screen busy
 
-/** The page URL for a slide's "Show me": its route, plus ?tour= when the slide names an anchor. */
+/**
+ * The page URL for a slide's "Show me": its route, plus ?tour= when the slide names an anchor.
+ * Returns null when the route can't be built (renamed since the slide was written, needs parameters).
+ */
 export function buildShowMeUrl(slide, version) {
-  const base = route(slide.route)
+  let base
+  try { base = route(slide.route) } catch { return null }
   if (!slide.anchor) return base
   return `${base}${base.includes('?') ? '&' : '?'}tour=${encodeURIComponent(`${version}:${slide.anchor}`)}`
+}
+
+// driver.js writes popover title/description as HTML, and slide text is admin-authored: escape it.
+function escapeHtml(text) {
+  return String(text ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 }
 
 /** Remember the slide's copy for the spotlight popover on the next page. */
@@ -27,7 +36,7 @@ function waitForAnchor(anchor) {
     const started = Date.now()
     let deadline = started + WAIT_MS
     const tick = () => {
-      const found = document.querySelector(`[data-help="${anchor}"]`)
+      const found = document.querySelector(`[data-help="${CSS.escape(anchor)}"]`)
       const busy = document.querySelector('.app-modal-overlay')
       if (found && !busy) return resolve(true)
       const now = Date.now()
@@ -57,5 +66,5 @@ export async function runPendingSpotlight() {
   if (!saved || saved.version !== version || saved.anchor !== anchor) return
 
   if (!(await waitForAnchor(anchor))) return
-  await startTour({ steps: [{ target: anchor, title: saved.title, body: saved.body, side: 'bottom' }] })
+  await startTour({ steps: [{ target: anchor, title: escapeHtml(saved.title), body: escapeHtml(saved.body), side: 'bottom' }] })
 }

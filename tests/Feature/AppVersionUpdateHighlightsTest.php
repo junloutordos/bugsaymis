@@ -90,6 +90,15 @@ class AppVersionUpdateHighlightsTest extends TestCase
             ->assertSessionHasErrors('highlights.0.route');
     }
 
+    public function test_route_that_needs_parameters_is_rejected(): void
+    {
+        $v = $this->release();
+
+        // app-versions.update requires {appVersion}: "Show me" could never build a URL for it.
+        $this->actingAs($this->admin())->patch(route('app-versions.update', $v->id), $this->payload([$this->slide(['route' => 'app-versions.update'])]))
+            ->assertSessionHasErrors('highlights.0.route');
+    }
+
     public function test_non_admin_gets_403(): void
     {
         $v = $this->release();
