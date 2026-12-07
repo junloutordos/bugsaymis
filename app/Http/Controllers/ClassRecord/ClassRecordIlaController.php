@@ -38,6 +38,7 @@ class ClassRecordIlaController extends Controller
         private readonly AdvisoryScheduleScopeService $advisoryScope,
         private readonly \App\Services\ClassRecord\ClassRecordSignoffService $signoff,
         private readonly \App\Services\ClassRecord\WatLockService $watLock,
+        private readonly \App\Services\ClassRecord\IlaMonitoringReportService $reports,
     ) {}
 
     /** A reviewed (signed) WAT week can't gain, lose or change an ILA date — it would alter what was signed. */
@@ -46,6 +47,16 @@ class ClassRecordIlaController extends Controller
         if ($message = $this->watLock->lockedMessageForRecord($classRecord, [$date])) {
             abort(422, $message);
         }
+    }
+
+    /** A submitted or approved ILA Monitoring Report freezes the quarter's ILA until a signer returns it (SWR-2026-0073). */
+    private function assertReportNotSubmitted(ClassRecord $classRecord, ClassRecordQuarter $quarter): void
+    {
+        abort_if(
+            $this->reports->isLocked($classRecord->id, (int) $quarter->quarter),
+            403,
+            'The ILA Monitoring Report for this quarter was submitted for signing, so the ILA is locked until a signer returns it.'
+        );
     }
 
     private function isAdmin(): bool
@@ -89,7 +100,7 @@ class ClassRecordIlaController extends Controller
      */
     private function fillDefaultCompliance(ClassRecord $classRecord, ClassRecordQuarter $quarter): void
     {
-        if ($quarter->is_locked || ! $classRecord->isCurrentSchoolYear()) {
+        if ($quarter->is_locked || ! $classRecord->isCurrentSchoolYear() || $this->reports->isLocked($classRecord->id, (int) $quarter->quarter)) {
             return;
         }
 
@@ -117,7 +128,11 @@ class ClassRecordIlaController extends Controller
             "{$r->class_record_student_id}_{$r->class_record_ila_date_id}" => $r->status,
         ]);
 
-        return response()->json(['dates' => $dates, 'records' => $records]);
+        return response()->json([
+            'dates' => $dates,
+            'records' => $records,
+            'workflow' => $this->reports->workflowFor($classRecord, $q, Auth::user()),
+        ]);
     }
 
     // ── GET /class-records/{cr}/quarters/{q}/ila/pdf ──────────────────────────
@@ -138,14 +153,17 @@ class ClassRecordIlaController extends Controller
      */
     public function printPdf(ClassRecord $classRecord, int $q): StreamedResponse
     {
-        abort_unless($this->canView($classRecord), 403);
+        abort_unless($this->canView($classRecord) || $this->reports->canViewReport(Auth::user(), $classRecord, $q), 403);
         $this->assertIlpSubject($classRecord);
 
         $quarter = $this->resolveQuarter($classRecord, $q);
         $this->fillDefaultCompliance($classRecord, $quarter);
         $classRecord->loadMissing('teacher:id,name');
 
-        $data = $this->pdfService->buildPrintData($quarter);
+        // A submitted report prints exactly what was signed (its frozen snapshot), with the signatures on it.
+        $report = $this->reports->find($classRecord->id, (int) $quarter->quarter);
+        $frozen = $report?->isLocked() && $report->snapshot;
+        $data = $frozen ? $this->reports->printDataFromSnapshot($report->snapshot) : $this->pdfService->buildPrintData($quarter);
 
         $acidaaUserId = $this->acidaaAssignmentQuery($classRecord->school_year_id)
             ->latest('id')->value('user_id');
@@ -163,11 +181,15 @@ class ClassRecordIlaController extends Controller
             ? $this->advisoryScope->adviserUserIdsBySection($term->id, [$classRecord->section_id])->get($classRecord->section_id)
             : null;
 
+        $signatures = $frozen ? $this->reports->signaturesFor($report) : [];
+        $designated = $frozen ? ($report->snapshot['signatories'] ?? []) : [];
+
         return $this->renderPdf($classRecord, $quarter, $data, [
-            'preparedName' => $classRecord->teacher ? $this->nameFormatter->formal($classRecord->teacher) : null,
-            'coordinatorName' => $coordinatorUserId ? $this->nameFormatter->formal(User::findOrFail($coordinatorUserId)) : null,
-            'acidaaName' => $acidaaUserId ? $this->nameFormatter->formal(User::findOrFail($acidaaUserId)) : null,
-            'cidChiefName' => $cidChief ? $this->nameFormatter->formal($cidChief) : null,
+            'preparedName' => $signatures['prepared']['name'] ?? $designated['prepared'] ?? ($classRecord->teacher ? $this->nameFormatter->formal($classRecord->teacher) : null),
+            'coordinatorName' => $signatures['coordinator']['name'] ?? $designated['coordinator'] ?? ($coordinatorUserId ? $this->nameFormatter->formal(User::findOrFail($coordinatorUserId)) : null),
+            'acidaaName' => $signatures['acidaa']['name'] ?? $designated['acidaa'] ?? ($acidaaUserId ? $this->nameFormatter->formal(User::findOrFail($acidaaUserId)) : null),
+            'cidChiefName' => $signatures['cid']['name'] ?? $designated['cid'] ?? ($cidChief ? $this->nameFormatter->formal($cidChief) : null),
+            'signatures' => $signatures,
         ]);
     }
 
@@ -264,6 +286,7 @@ class ClassRecordIlaController extends Controller
 
         $quarter = $this->resolveQuarter($classRecord, $q);
         abort_if($quarter->is_locked, 403, 'Quarter is locked.');
+        $this->assertReportNotSubmitted($classRecord, $quarter);
 
         $validated = $request->validate([
             'date' => 'required|date',
@@ -301,6 +324,7 @@ class ClassRecordIlaController extends Controller
         $quarter = $this->resolveQuarter($classRecord, $q);
         abort_unless($ilaDate->class_record_quarter_id === $quarter->id, 404);
         abort_if($quarter->is_locked, 403, 'Quarter is locked.');
+        $this->assertReportNotSubmitted($classRecord, $quarter);
         abort_if($ilaDate->is_graded, 422, 'This ILA date is graded — revert it to non-graded before removing it.');
         $this->assertWatWeekEditable($classRecord, $ilaDate->date->toDateString());
 
@@ -337,6 +361,7 @@ class ClassRecordIlaController extends Controller
         $quarter = $this->resolveQuarter($classRecord, $q);
         abort_unless($ilaDate->class_record_quarter_id === $quarter->id, 404);
         abort_if($quarter->is_locked, 403, 'Quarter is locked.');
+        $this->assertReportNotSubmitted($classRecord, $quarter);
         abort_if($ilaDate->is_graded, 422, 'This ILA date is already graded — its title is set from the graded assessment instead.');
         $this->assertWatWeekEditable($classRecord, $ilaDate->date->toDateString());
 
@@ -359,6 +384,7 @@ class ClassRecordIlaController extends Controller
 
         $quarter = $this->resolveQuarter($classRecord, $q);
         abort_if($quarter->is_locked, 403, 'Quarter is locked.');
+        $this->assertReportNotSubmitted($classRecord, $quarter);
 
         $validated = $request->validate([
             'records' => 'required|array|min:1',
@@ -436,6 +462,7 @@ class ClassRecordIlaController extends Controller
         $quarter = $this->resolveQuarter($classRecord, $q);
         abort_unless($ilaDate->class_record_quarter_id === $quarter->id, 404);
         abort_if($quarter->is_locked, 403, 'Quarter is locked.');
+        $this->assertReportNotSubmitted($classRecord, $quarter);
         abort_if($ilaDate->is_graded, 422, 'This ILA date is already graded.');
 
         $isAdmin = $this->isAdmin();
@@ -594,6 +621,7 @@ class ClassRecordIlaController extends Controller
         $quarter = $this->resolveQuarter($classRecord, $q);
         abort_unless($ilaDate->class_record_quarter_id === $quarter->id, 404);
         abort_if($quarter->is_locked, 403, 'Quarter is locked.');
+        $this->assertReportNotSubmitted($classRecord, $quarter);
         abort_unless($ilaDate->is_graded, 422, 'This ILA date is not graded.');
 
         $this->assertWatWeekEditable($classRecord, $ilaDate->date->toDateString());

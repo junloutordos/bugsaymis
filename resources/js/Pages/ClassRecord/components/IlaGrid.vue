@@ -5,7 +5,8 @@ import Swal from 'sweetalert2'
 import AppButton from '@/Components/AppButton.vue'
 import AppIconButton from '@/Components/AppIconButton.vue'
 import { confirmDelete } from '@/Composables/useConfirm.js'
-import { PlusIcon, XMarkIcon, BoltIcon, AcademicCapIcon, ArrowUturnLeftIcon, PencilIcon, PrinterIcon } from '@heroicons/vue/24/outline'
+import WatSignModal from '@/Pages/ClassRecord/Wat/components/WatSignModal.vue'
+import { PlusIcon, XMarkIcon, BoltIcon, AcademicCapIcon, ArrowUturnLeftIcon, PencilIcon, PrinterIcon, PaperAirplaneIcon, CheckIcon, LockClosedIcon } from '@heroicons/vue/24/outline'
 import { useErrorHandler } from '@/Composables/useErrorHandler'
 
 const { showError } = useErrorHandler()
@@ -47,6 +48,48 @@ const showAddDate    = ref(false)
 const newDateInput   = ref('')
 const addingDate     = ref(false)
 
+// ── ILA Monitoring Report (SWR-2026-0073): the teacher signs and submits it; the signers act from the Approvals Inbox ──
+const workflow    = ref(null)
+const showSign    = ref(false)
+const signing     = ref(false)
+const signError   = ref('')
+
+// Read-only when the quarter is locked, or while the submitted report is with the signers.
+const readOnly = computed(() => props.isLocked || !!workflow.value?.locked)
+
+const STATUS_TONE = {
+  draft: 'bg-slate-100 text-slate-600',
+  awaiting_coordinator: 'bg-amber-100 text-amber-700',
+  awaiting_acidaa: 'bg-amber-100 text-amber-700',
+  awaiting_cid: 'bg-amber-100 text-amber-700',
+  approved: 'bg-emerald-100 text-emerald-700',
+}
+
+const showWorkflow = computed(() => !!workflow.value && (workflow.value.can_submit || workflow.value.locked || !!workflow.value.returned))
+
+const formatSigned = (iso) => iso
+  ? new Date(iso).toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' })
+  : ''
+
+async function submitReport({ pin }) {
+  signing.value = true
+  signError.value = ''
+  try {
+    const { data } = await axios.post(
+      route('class-records.ila.report.submit', { classRecord: props.classRecordId, q: props.quarterNumber }),
+      { pin }
+    )
+    workflow.value = data.workflow
+    showSign.value = false
+    emit('reload')
+    Swal.fire({ icon: 'success', title: 'Report submitted', text: data.message, timer: 2600, showConfirmButton: false })
+  } catch (err) {
+    signError.value = err.response?.data?.errors?.pin?.[0] ?? err.response?.data?.message ?? 'Could not submit the report.'
+  } finally {
+    signing.value = false
+  }
+}
+
 const students = computed(() =>
   (props.quarterData?.students ?? []).filter(s => s.is_active !== false)
 )
@@ -71,6 +114,7 @@ async function load() {
       route('class-records.ila.index', { classRecord: props.classRecordId, q: props.quarterNumber })
     )
     dates.value   = data.dates ?? []
+    workflow.value = data.workflow ?? null
     records.value = data.records ?? {}
     pendingChanges.clear()
   } catch {
@@ -86,7 +130,7 @@ watch(() => props.quarterNumber, load)
 // ── Status toggle ────────────────────────────────────────────────────────────
 
 function cycleStatus(studentId, dateId) {
-  if (props.isLocked) return
+  if (readOnly.value) return
   const key     = `${studentId}_${dateId}`
   const current = cellStatus(studentId, dateId)
   const idx     = STATUS_CYCLE.indexOf(current)
@@ -304,6 +348,57 @@ function studentTotals(studentId) {
   </div>
 
   <template v-else>
+    <!-- ILA Monitoring Report: status, signing chain, and the teacher's submit -->
+    <div v-if="showWorkflow" class="mb-4 rounded-xl border border-slate-100 bg-white p-4">
+      <div class="flex flex-wrap items-center gap-3">
+        <span :class="['rounded-full px-3 py-1 text-xs font-semibold', STATUS_TONE[workflow.status] ?? STATUS_TONE.draft]">{{ workflow.status_label }}</span>
+        <p v-if="workflow.locked" class="inline-flex items-center gap-1.5 text-xs text-slate-500">
+          <LockClosedIcon class="h-3.5 w-3.5" />
+          {{ workflow.status === 'approved' ? 'The signed report is final.' : 'The ILA is locked while the signers review it. A signer can return it to you.' }}
+        </p>
+        <div v-if="workflow.can_submit" class="flex flex-wrap items-center gap-2 sm:ml-auto">
+          <span v-if="hasPendingChanges" class="text-xs text-amber-700">Save your ILA changes before submitting.</span>
+          <AppButton size="sm" :disabled="hasPendingChanges || !dates.length" @click="showSign = true">
+            <PaperAirplaneIcon class="h-3.5 w-3.5" /> Sign &amp; submit report
+          </AppButton>
+        </div>
+      </div>
+
+      <div v-if="workflow.returned" class="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+        <span class="font-semibold">Returned<span v-if="workflow.returned.by"> by {{ workflow.returned.by }}</span>:</span>
+        {{ workflow.returned.reason }}
+      </div>
+
+      <ol v-if="workflow.steps.length" class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <li v-for="step in workflow.steps" :key="step.key"
+          class="rounded-lg border px-3 py-2 text-xs"
+          :class="step.state === 'done' ? 'border-emerald-200 bg-emerald-50/50' : step.state === 'current' ? 'border-amber-200 bg-amber-50/50' : 'border-slate-100 bg-slate-50/50'">
+          <p class="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            <CheckIcon v-if="step.state === 'done'" class="h-3 w-3 text-emerald-600" />
+            {{ step.caption }}
+          </p>
+          <p class="mt-0.5 truncate font-medium text-slate-700">{{ step.name || '—' }}</p>
+          <p class="text-slate-500">{{ step.role }}<span v-if="step.signed_at"> · {{ formatSigned(step.signed_at) }}</span></p>
+        </li>
+      </ol>
+    </div>
+
+    <WatSignModal
+      v-if="workflow"
+      :show="showSign"
+      title="Sign the ILA Monitoring Report"
+      subtitle="Your e-signature will be affixed"
+      :summary="[{ label: 'Quarter', value: `Q${quarterNumber}` }, { label: 'ILA dates', value: String(dates.length) }, { label: 'Students', value: String(students.length) }]"
+      consequence="The report is frozen as shown and sent to the Homeroom Coordinator, then the ACIDAA, then the CID Chief. The ILA is locked until a signer returns it."
+      :has-pin="workflow.has_pin"
+      :signature-uri="workflow.signature_uri"
+      :loading="signing"
+      :server-error="signError"
+      confirm-label="Sign & submit"
+      @confirm="submitReport"
+      @cancel="showSign = false"
+    />
+
     <!-- Toolbar -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
       <p class="text-xs text-slate-500">
@@ -316,7 +411,7 @@ function studentTotals(studentId) {
           <PrinterIcon class="h-3.5 w-3.5" /> Print PDF
         </AppButton>
 
-        <template v-if="!isLocked">
+        <template v-if="!readOnly">
           <div v-if="showAddDate" class="flex items-center gap-2">
             <input v-model="newDateInput" type="date"
               class="rounded-lg border border-slate-200 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
@@ -358,23 +453,23 @@ function studentTotals(studentId) {
                 <BoltIcon v-if="d.is_auto_generated" class="h-3 w-3 text-indigo-400 shrink-0" />
                 <span :title="d.title || ''">{{ formatDate(d.date) }}</span>
                 <span v-if="d.is_graded" class="text-[11px] font-bold text-indigo-600 bg-indigo-50 rounded px-1 shrink-0" title="Scored in the Weekly Assessment Tracker">Graded</span>
-                <button v-if="!isLocked && !d.is_graded" @click="editTitle(d)"
+                <button v-if="!readOnly && !d.is_graded" @click="editTitle(d)"
                   class="p-0.5 rounded hover:bg-indigo-50 shrink-0 transition-all"
                   :class="d.title ? 'text-indigo-500' : 'text-slate-300 hover:text-indigo-500'"
                   :title="d.title ? `Activity: ${d.title} (click to edit)` : 'Set an activity name (shows on the WAT print)'">
                   <PencilIcon class="h-3 w-3" />
                 </button>
-                <button v-if="!isLocked && !d.is_graded" @click="gradeDate(d)"
+                <button v-if="!readOnly && !d.is_graded" @click="gradeDate(d)"
                   class="p-0.5 rounded hover:bg-indigo-50 text-slate-300 hover:text-indigo-500 transition-all"
                   title="Grade this ILA (locks in like any WAT assessment — no later than 12:00 NN the Wednesday before its week)">
                   <AcademicCapIcon class="h-3 w-3" />
                 </button>
-                <button v-if="!isLocked && d.is_graded" @click="ungradeDate(d)"
+                <button v-if="!readOnly && d.is_graded" @click="ungradeDate(d)"
                   class="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-amber-50 text-slate-300 hover:text-amber-500 transition-all"
                   title="Revert to non-graded (only before the plotting deadline)">
                   <ArrowUturnLeftIcon class="h-3 w-3" />
                 </button>
-                <button v-if="!isLocked && !d.is_graded" @click="removeDate(d)"
+                <button v-if="!readOnly && !d.is_graded" @click="removeDate(d)"
                   class="p-0.5 rounded hover:bg-red-50 text-slate-300 hover:text-red-400 transition-all"
                   title="Remove this date">
                   <XMarkIcon class="h-3 w-3" />
@@ -404,10 +499,10 @@ function studentTotals(studentId) {
                   'min-w-[30px] h-6 px-1 rounded-md text-[11px] font-bold transition-colors',
                   cellStatus(student.id, d.id) ? STATUSES[cellStatus(student.id, d.id)].cls : 'bg-slate-100 text-slate-300',
                   pendingChanges.has(`${student.id}_${d.id}`) ? 'ring-1 ring-offset-1 ring-indigo-400' : '',
-                  isLocked ? 'cursor-default' : 'cursor-pointer',
+                  readOnly ? 'cursor-default' : 'cursor-pointer',
                 ]"
-                :disabled="isLocked"
-                :title="isLocked ? '' : (cellStatus(student.id, d.id) ? STATUSES[cellStatus(student.id, d.id)].label : 'Not yet marked — click to mark')">
+                :disabled="readOnly"
+                :title="readOnly ? '' : (cellStatus(student.id, d.id) ? STATUSES[cellStatus(student.id, d.id)].label : 'Not yet marked — click to mark')">
                 {{ cellStatus(student.id, d.id) ? STATUSES[cellStatus(student.id, d.id)].code : '—' }}
               </button>
             </td>
