@@ -352,4 +352,74 @@ class IlaMonitoringReportTest extends TestCase
 
         $this->actingAs($this->coordinator)->get(route('approvals.inbox'))->assertOk();
     }
+    // ── Signing dates (SWR-2026-0076) ───────────────────────────────────────
+
+    public function test_each_signed_stage_carries_its_signing_date_and_unsigned_stages_do_not(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-08 09:00', 'Asia/Manila'));
+        $this->submit($this->teacher)->assertOk();
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-10 23:30', 'Asia/Manila'));
+        $this->inbox($this->coordinator, 'approve')->assertRedirect();
+
+        $sigs = $this->svc()->signaturesFor($this->report());
+
+        $this->assertSame('Dec 8, 2026', $sigs['prepared']['signed_on']);
+        $this->assertSame('Dec 10, 2026', $sigs['coordinator']['signed_on']);
+        $this->assertArrayNotHasKey('acidaa', $sigs);
+        $this->assertArrayNotHasKey('cid', $sigs);
+    }
+
+    public function test_the_printed_report_shows_the_date_signed_under_each_signature(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-08 09:00', 'Asia/Manila'));
+        $this->submit($this->teacher)->assertOk();
+        $this->inbox($this->coordinator, 'approve')->assertRedirect();
+        $sigs = $this->svc()->signaturesFor($this->report());
+
+        $html = view('class-record.partials.ila-pdf-signatories', [
+            'signatures' => $sigs, 'preparedName' => 'T', 'coordinatorName' => 'C', 'acidaaName' => 'A', 'cidChiefName' => 'H',
+        ])->render();
+
+        $this->assertSame(2, substr_count($html, 'Signed: Dec 8, 2026'));
+    }
+
+    // ── Approval emails (SWR-2026-0076) ─────────────────────────────────────
+
+    private function administrator(): User
+    {
+        $u = User::factory()->create(['email' => 'admin@example.test']);
+        $u->roles()->attach(\App\Models\Role::firstOrCreate(['name' => 'Administrator']));
+
+        return $u;
+    }
+
+    public function test_an_administrator_is_not_emailed_about_a_submitted_ila_report_but_its_signer_is(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+        $this->coordinator->update(['email' => 'coord@example.test']);
+        $admin = $this->administrator();
+        $emails = app(\App\Services\Approvals\ApproverEmailService::class);
+        $emails->run(); // baseline
+
+        $this->submit($this->teacher)->assertOk();
+        $emails->run();
+
+        \Illuminate\Support\Facades\Mail::assertQueued(\App\Mail\ApprovalActionNeededMail::class, fn ($m) => $m->hasTo('coord@example.test'));
+        \Illuminate\Support\Facades\Mail::assertNotQueued(\App\Mail\ApprovalActionNeededMail::class, fn ($m) => $m->hasTo($admin->email));
+    }
+
+    public function test_an_administrator_who_is_the_designated_signer_is_still_emailed(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+        $admin = $this->administrator();
+        $this->coordinator->update(['email' => 'coord@example.test']);
+        $emails = app(\App\Services\Approvals\ApproverEmailService::class);
+        $emails->run();
+
+        $this->submit($this->teacher)->assertOk();
+        $this->report()->update(['coordinator_user_id' => $admin->id]); // the Administrator holds this stage by designation
+        $emails->run();
+
+        \Illuminate\Support\Facades\Mail::assertQueued(\App\Mail\ApprovalActionNeededMail::class, fn ($m) => $m->hasTo($admin->email));
+    }
 }

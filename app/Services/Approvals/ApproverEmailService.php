@@ -103,6 +103,13 @@ class ApproverEmailService
 
     private function holdsStage(string $type, array $item, User $user): bool
     {
+        // An Administrator may act on any ILA Monitoring Report but is emailed only for the stage they are designated for.
+        if ($type === 'ila_monitoring_reports' && $user->isSuperAdmin()) {
+            $report = \App\Models\ClassRecord\IlaMonitoringReport::find($item['id']);
+
+            return $report !== null && app(\App\Services\ClassRecord\IlaMonitoringReportService::class)->isDesignatedForCurrentStage($report, $user);
+        }
+
         $permission = match (true) {
             $type === 'leave_applications' && ($item['status'] ?? null) === 'pending' => 'hr.leave.approve',
             $type === 'alp_activities' => 'alp.approve',

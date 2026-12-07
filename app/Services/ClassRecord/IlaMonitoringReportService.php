@@ -126,6 +126,19 @@ class IlaMonitoringReportService
         return $this->designated($r, $user, $stage) ? $stage : null;
     }
 
+    /** Is $user the person this report is waiting on by designation (not merely an Administrator who may act)? */
+    public function isDesignatedForCurrentStage(IlaMonitoringReport $r, User $user): bool
+    {
+        $stage = match ($r->status) {
+            IlaMonitoringReport::STATUS_AWAITING_COORDINATOR => self::COORDINATOR,
+            IlaMonitoringReport::STATUS_AWAITING_ACIDAA => self::ACIDAA,
+            IlaMonitoringReport::STATUS_AWAITING_CID => self::CID,
+            default => null,
+        };
+
+        return $stage !== null && $this->designated($r, $user, $stage);
+    }
+
     /**
      * Is $user the person this stage belongs to? The Homeroom Coordinator stage also accepts someone who currently
      * covers the coordinator (module "ila") — they stay themselves and sign with their own PIN. The ACIDAA and
@@ -395,6 +408,7 @@ class IlaMonitoringReportService
                 'uri' => $sig->signer ? $this->signatures->getSignatureDataUri($sig->signer) : null,
                 'name' => $sig->signer ? $this->names->formal($sig->signer) : null,
                 'signed_at' => $sig->signed_at?->toIso8601String(),
+                'signed_on' => $sig->signed_at?->timezone('Asia/Manila')->format('M j, Y'),
             ];
         }
 
