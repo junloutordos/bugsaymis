@@ -11,12 +11,15 @@ class RhHousekeepingCheck extends Model
 
     protected $fillable = [
         'rh_room_id',
+        'batch_id',
         'check_date',
         'inspected_by',
         'scores',
         'total_score',
         'average_score',
         'passed',
+        'is_returned',
+        'return_remarks',
     ];
 
     protected function casts(): array
@@ -27,6 +30,7 @@ class RhHousekeepingCheck extends Model
             'total_score'   => 'decimal:2',
             'average_score' => 'decimal:2',
             'passed'        => 'boolean',
+            'is_returned'   => 'boolean',
         ];
     }
 
@@ -38,6 +42,11 @@ class RhHousekeepingCheck extends Model
     public function inspector()
     {
         return $this->belongsTo(User::class, 'inspected_by');
+    }
+
+    public function batch()
+    {
+        return $this->belongsTo(RhHousekeepingBatch::class, 'batch_id');
     }
 
     public function conformes()
