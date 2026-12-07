@@ -19,7 +19,7 @@ class AtlasUsageRollupTest extends TestCase
         $this->buffer = app(UsageBuffer::class);
     }
 
-    private function put(string $hour, string $prefix, int $req, int $err = 0, int $ms = 0, int $dbms = 0): void
+    private function bufferUsage(string $hour, string $prefix, int $req, int $err = 0, int $ms = 0, int $dbms = 0): void
     {
         $this->buffer->increment($hour, $prefix.'|req', $req);
         if ($err) {
@@ -36,8 +36,8 @@ class AtlasUsageRollupTest extends TestCase
 
     public function test_rollup_writes_completed_hour_only(): void
     {
-        $this->put($this->hour(2), 'leave|5|Faculty', 3, 1, 300, 90);
-        $this->put($this->hour(0), 'leave|5|Faculty', 9);
+        $this->bufferUsage($this->hour(2), 'leave|5|Faculty', 3, 1, 300, 90);
+        $this->bufferUsage($this->hour(0), 'leave|5|Faculty', 9);
 
         $this->artisan('atlas:usage-rollup')->assertExitCode(0);
 
@@ -52,7 +52,7 @@ class AtlasUsageRollupTest extends TestCase
 
     public function test_second_run_does_not_double_count(): void
     {
-        $this->put($this->hour(2), 'leave|5|Faculty', 3);
+        $this->bufferUsage($this->hour(2), 'leave|5|Faculty', 3);
 
         $this->artisan('atlas:usage-rollup')->assertExitCode(0);
         $this->artisan('atlas:usage-rollup')->assertExitCode(0);
@@ -62,9 +62,9 @@ class AtlasUsageRollupTest extends TestCase
 
     public function test_late_writes_to_same_hour_accumulate_into_the_same_row(): void
     {
-        $this->put($this->hour(2), 'leave|5|Faculty', 3);
+        $this->bufferUsage($this->hour(2), 'leave|5|Faculty', 3);
         $this->artisan('atlas:usage-rollup');
-        $this->put($this->hour(2), 'leave|5|Faculty', 2);
+        $this->bufferUsage($this->hour(2), 'leave|5|Faculty', 2);
         $this->artisan('atlas:usage-rollup');
 
         $this->assertSame(1, AtlasUsageHourly::count());
@@ -73,9 +73,9 @@ class AtlasUsageRollupTest extends TestCase
 
     public function test_null_user_row_accumulates_not_duplicates(): void
     {
-        $this->put($this->hour(3), 'leave|0|Student', 4);
+        $this->bufferUsage($this->hour(3), 'leave|0|Student', 4);
         $this->artisan('atlas:usage-rollup');
-        $this->put($this->hour(3), 'leave|0|Student', 6);
+        $this->bufferUsage($this->hour(3), 'leave|0|Student', 6);
         $this->artisan('atlas:usage-rollup');
 
         $this->assertSame(1, AtlasUsageHourly::whereNull('user_id')->count());
