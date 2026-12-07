@@ -12,6 +12,7 @@ import {
   IdentificationIcon,
   Cog6ToothIcon,
   UserCircleIcon,
+  AcademicCapIcon,
 } from "@heroicons/vue/24/outline"
 import { viewAs } from "@/Composables/useImpersonation.js"
 import { useUsers } from "@/Composables/useUsers.js"
@@ -25,6 +26,7 @@ import AppIconButton from "@/Components/AppIconButton.vue"
 import AppInput from "@/Components/AppInput.vue"
 import AppModal from "@/Components/AppModal.vue"
 import RoleAccessPicker from "@/Components/Access/RoleAccessPicker.vue"
+import StudyLeaveModal from "@/Components/HR/StudyLeaveModal.vue"
 import AppPageHeader from "@/Components/AppPageHeader.vue"
 import AppSelect from "@/Components/AppSelect.vue"
 import PaginationControl from "@/Components/PaginationControl.vue"
@@ -343,6 +345,17 @@ watch(() => sgForm.value.salary_grade, () => {
   sgForm.value.salary_step = steps.length ? steps[0] : 1
 })
 
+// ── Study leave (employees page) ─────────────────────────────────────────────
+const studyId = ref(null)
+const studyEmployee = computed(() => props.users.find(u => u.id === studyId.value) ?? null)
+function studyBadges(u) {
+  return (u.study_leave ?? []).filter(p => p.needs_details || p.type === 'partial' || u.on_study_leave).map(p => ({
+    key: p.id,
+    color: p.needs_details ? 'bg-red-50 text-red-700' : (p.type === 'full' ? 'bg-amber-50 text-amber-700' : 'bg-indigo-50 text-indigo-700'),
+    label: p.needs_details ? 'Study leave: needs details' : (p.type === 'full' ? 'Full-time Study Leave' : 'Partial Study Leave'),
+  }))
+}
+
 function openSgModal(user) {
   sgTarget.value = user
   sgForm.value = {
@@ -447,6 +460,9 @@ function formatSg(user) {
               <div class="min-w-0">
                 <p class="font-semibold text-slate-800 truncate">{{ user.name }}</p>
                 <p class="text-xs text-slate-500 truncate">{{ user.position ?? user.email }}</p>
+                <div v-if="isEmployeesPage" class="flex flex-wrap gap-1 mt-1">
+                  <span v-for="b in studyBadges(user)" :key="b.key" class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium" :class="b.color">{{ b.label }}</span>
+                </div>
               </div>
               <div class="flex gap-1 shrink-0">
                 <AppIconButton intent="view" @click="viewUser(user)" />
@@ -456,6 +472,9 @@ function formatSg(user) {
                 </AppIconButton>
                 <AppIconButton v-if="isEmployeesPage && !isInactivePage" label="Assign Salary Grade" variant="success" @click="openSgModal(user)">
                   <BanknotesIcon class="w-4 h-4" />
+                </AppIconButton>
+                <AppIconButton v-if="isEmployeesPage && !isInactivePage" label="Study Leave" @click="studyId = user.id">
+                  <AcademicCapIcon class="w-4 h-4" />
                 </AppIconButton>
                 <AppIconButton v-if="!isInactivePage" label="Employee Functions" @click="router.get(route('employee-functions.index', user.id))">
                   <Cog6ToothIcon class="w-4 h-4" />
@@ -500,7 +519,12 @@ function formatSg(user) {
             <tbody class="divide-y divide-slate-100">
               <tr v-for="user in displayedUsers" :key="user.id" :class="TR">
                 <td :class="TD">{{ user.id }}</td>
-                <td class="px-4 py-3 font-medium text-slate-800">{{ user.name }}</td>
+                <td class="px-4 py-3 font-medium text-slate-800">
+                  {{ user.name }}
+                  <div v-if="isEmployeesPage && studyBadges(user).length" class="flex flex-wrap gap-1 mt-0.5">
+                    <span v-for="b in studyBadges(user)" :key="b.key" class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium" :class="b.color">{{ b.label }}</span>
+                  </div>
+                </td>
                 <td :class="TD">
                   <div class="flex items-center gap-1.5">
                     <svg v-if="user.sex === 'Male'" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" class="w-4 h-4 text-blue-500" fill="none" stroke="currentColor" stroke-width="5">
@@ -544,6 +568,10 @@ function formatSg(user) {
                       <!-- Salary grade (employees page only) -->
                       <AppIconButton v-if="isEmployeesPage" label="Assign / Update Salary Grade" variant="success" @click="openSgModal(user)">
                         <BanknotesIcon class="w-4 h-4" />
+                      </AppIconButton>
+                      <!-- Study leave: Full-time / Partial (employees page only) -->
+                      <AppIconButton v-if="isEmployeesPage" label="Study Leave" @click="studyId = user.id">
+                        <AcademicCapIcon class="w-4 h-4" />
                       </AppIconButton>
                       <!-- Print CR-80 ID card (employees page only) -->
                       <a v-if="isEmployeesPage" :href="route('hr.employees.id-card', user.id)" target="_blank" rel="noopener">
@@ -933,6 +961,8 @@ function formatSg(user) {
       </AppModal>
 
       <!-- ── Salary Grade Modal ────────────────────────────────────────────── -->
+      <StudyLeaveModal v-if="isEmployeesPage" :show="studyId !== null" :employee="studyEmployee" @close="studyId = null" />
+
       <AppModal
         :show="showSgModal"
         title="Assign Salary Grade"

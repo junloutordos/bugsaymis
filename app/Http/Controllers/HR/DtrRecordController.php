@@ -243,6 +243,11 @@ class DtrRecordController extends Controller
             'advanceRecord'  => $advanceRecord,
             'submission'     => $this->mySubmission($user),
             'canMonitor'     => app(\App\Services\HR\DtrSubmissionMonitor::class)->canView($user),
+            // Study-leave periods around this month: Partial ones unlock the penned-entry checkbox.
+            'studyLeave'     => app(\App\Services\HR\StudyLeaveService::class)
+                ->periodsOverlapping($user->id, "{$month}-01", \Carbon\Carbon::parse("{$month}-01")->endOfMonth()->toDateString())
+                ->map(fn ($p) => ['type' => $p->type, 'from' => $p->date_from->toDateString(), 'to' => $p->date_to->toDateString()])
+                ->values(),
             'lockedRanges'   => \App\Models\HR\DtrSubmission::where('user_id', $user->id)->whereNotNull('locked_at')
                 ->get(['date_from', 'date_to'])
                 ->map(fn ($r) => ['from' => $r->date_from->toDateString(), 'to' => $r->date_to->toDateString()])->values(),
@@ -421,12 +426,30 @@ class DtrRecordController extends Controller
             'penned_remarks'     => 'nullable|string|max:255',
             'is_travel'          => 'boolean',
             'travel_remarks'     => 'nullable|string|max:500',
+            'is_study_partial'   => 'boolean',
         ]);
 
+        $isStudyPartial = (bool) ($validated['is_study_partial'] ?? false);
+        if ($isStudyPartial) {
+            // Only employees HR has tagged for Partial Study Leave on this date may claim it, and it
+            // needs a reason and cannot be combined with official travel.
+            $workDate = Carbon::parse($record->work_date)->toDateString();
+            if (! app(\App\Services\HR\StudyLeaveService::class)->periodFor($record->user_id, $workDate, 'partial')) {
+                return back()->with('error', 'You are not tagged for Partial Study Leave on this date. Ask HR.');
+            }
+            if (! empty($validated['is_travel'])) {
+                return back()->with('error', 'Choose either Official Travel or Partial Study Leave, not both.');
+            }
+            if (blank($validated['penned_remarks'] ?? null)) {
+                return back()->with('error', 'Enter the remarks for your Partial Study Leave.');
+            }
+        }
+
         $updates = [
-            'penned_remarks' => $validated['penned_remarks'] ?? null,
-            'is_travel'      => (bool) ($validated['is_travel'] ?? false),
-            'travel_remarks' => $validated['travel_remarks'] ?? null,
+            'penned_remarks'   => $validated['penned_remarks'] ?? null,
+            'is_travel'        => (bool) ($validated['is_travel'] ?? false),
+            'travel_remarks'   => $validated['travel_remarks'] ?? null,
+            'is_study_partial' => $isStudyPartial,
         ];
 
         foreach (['time_in_am', 'time_out_am', 'time_in_pm', 'time_out_pm'] as $field) {

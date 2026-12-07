@@ -52,7 +52,9 @@
           <td class="px-4 py-3 text-slate-400 tabular-nums">{{ (currentPage - 1) * perPage + i + 1 }}</td>
           <td class="px-4 py-3">
             <div class="font-medium text-slate-800">{{ f.name }}</div>
-            <AppBadge v-if="f.on_study_leave" color="amber">Study Leave</AppBadge>
+            <div class="flex flex-wrap gap-1 mt-0.5">
+              <AppBadge v-for="b in studyBadges(f)" :key="b.key" :color="b.color">{{ b.label }}</AppBadge>
+            </div>
           </td>
           <td class="px-4 py-3 text-slate-600">{{ f.badge_id || '—' }}</td>
           <td class="px-4 py-3 text-slate-600">{{ f.position || '—' }}</td>
@@ -86,7 +88,9 @@
                 <p class="font-medium text-slate-800">{{ f.name }}</p>
                 <p class="text-xs text-slate-400">{{ f.badge_id || '—' }} &middot; {{ f.position || '—' }}</p>
               </div>
-              <AppBadge v-if="f.on_study_leave" color="amber">Study Leave</AppBadge>
+              <div class="flex flex-wrap gap-1 justify-end">
+                <AppBadge v-for="b in studyBadges(f)" :key="b.key" :color="b.color">{{ b.label }}</AppBadge>
+              </div>
             </div>
             <p v-if="f.specialization" class="inline-flex items-center gap-1 text-xs text-slate-600">
               <AcademicCapIcon class="h-3.5 w-3.5 text-indigo-400 shrink-0" />
@@ -168,26 +172,9 @@
           <option value="COS Non Teaching">COS Non Teaching</option>
         </AppSelect>
 
-        <!-- Study Leave -->
-        <div class="rounded-xl border p-4 flex items-start gap-3"
-          :class="form.on_study_leave ? 'border-warning-100 bg-warning-50' : 'border-slate-200 bg-slate-50'">
-          <div class="flex-1">
-            <p class="text-sm font-medium" :class="form.on_study_leave ? 'text-warning-700' : 'text-slate-700'">
-              On Study Leave
-            </p>
-            <p class="text-xs mt-0.5" :class="form.on_study_leave ? 'text-warning-600' : 'text-slate-400'">
-              {{ form.on_study_leave
-                ? 'This faculty is on study leave and will be excluded from load assignments and scheduling.'
-                : 'Mark this faculty as on study leave to exclude them from load assignments and scheduling.' }}
-            </p>
-          </div>
-          <button type="button" @click="form.on_study_leave = !form.on_study_leave"
-            class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus:outline-none focus:ring-2 focus:ring-warning-500 focus:ring-offset-2"
-            :class="form.on_study_leave ? 'bg-warning-500' : 'bg-slate-300'">
-            <span class="pointer-events-none inline-block h-5 w-5 rounded-full bg-white shadow transform transition-transform"
-              :class="form.on_study_leave ? 'translate-x-5' : 'translate-x-0'" />
-          </button>
-        </div>
+        <p class="text-xs text-slate-400">
+          Study leave is recorded by HR under List of Employees.
+        </p>
       </form>
 
       <template #footer>
@@ -195,6 +182,7 @@
         <AppButton :loading="saving" @click="submitEdit">Save Changes</AppButton>
       </template>
     </AppModal>
+
 
   </AdminLayout>
 </template>
@@ -279,7 +267,6 @@ const form = reactive({
   division_id:    '',
   office_id:      '',
   emp_category:   '',
-  on_study_leave: false,
 })
 
 const filteredOffices = computed(() =>
@@ -297,7 +284,6 @@ function openEdit(f) {
     division_id:    f.division?.id   ?? '',
     office_id:      f.office?.id     ?? '',
     emp_category:   f.emp_category   ?? '',
-    on_study_leave: f.on_study_leave ?? false,
   })
   editModal.id   = f.id
   editModal.name = f.name
@@ -324,6 +310,14 @@ async function submitEdit() {
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
+function studyBadges(f) {
+  return (f.study_leave ?? []).filter(p => p.needs_details || p.type === 'partial' || f.on_study_leave).map(p => ({
+    key: p.id,
+    color: p.needs_details ? 'red' : (p.type === 'full' ? 'amber' : 'indigo'),
+    label: p.needs_details ? 'Study leave: needs details' : (p.type === 'full' ? 'Full-time Study Leave' : 'Partial Study Leave'),
+  }))
+}
+
 function categoryBadge(cat) {
   const map = {
     'Plantilla Teaching':     'blue',

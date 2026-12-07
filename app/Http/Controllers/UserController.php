@@ -51,12 +51,16 @@ class UserController extends Controller
     public function employeesIndex()
     {
         // Exclude users explicitly marked as 'inactive' for the employees list as well
-        $users = User::with(['roles:id,name', 'division.divisionchief', 'office', 'employeeProfile'])
+        $users = User::with(['roles:id,name', 'division.divisionchief', 'office', 'employeeProfile', 'studyLeavePeriods'])
             ->select('id', 'name', 'prenominal_title', 'postnominal_title', 'sex', 'email', 'badge_id', 'employee_no', 'employee_idno_new', 'role_id', 'position', 'specialization',
                      'division_id', 'office_id', 'profile_picture', 'electronic_signature',
-                     'status', 'emp_category', 'salary_grade', 'salary_step', 'created_at')
+                     'status', 'emp_category', 'salary_grade', 'salary_step', 'on_study_leave', 'created_at')
             ->where('status', '<>', 'inactive')
-            ->get();
+            ->get()
+            ->each(function ($u) {
+                $u->setAttribute('study_leave', $u->studyLeavePeriods->map->toTag()->values());
+                $u->unsetRelation('studyLeavePeriods');
+            });
 
         $roles = Role::select('id', 'name', 'description')->orderBy('name')->get();
         $divisions = Division::where('status', 'active')

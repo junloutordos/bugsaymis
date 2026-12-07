@@ -546,13 +546,23 @@
             <p class="text-[11px] text-slate-400 mt-1 ml-6">Check if you were on official travel this day. Time slots become optional.</p>
           </div>
 
+          <!-- Partial study leave: only for employees HR tagged, on days inside their period -->
+          <div v-if="editCanPartialStudy" class="mb-4 p-3 rounded-lg border border-indigo-100 bg-indigo-50/50">
+            <label class="flex items-center gap-2 cursor-pointer select-none">
+              <input type="checkbox" v-model="editForm.is_study_partial"
+                class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-400" />
+              <span class="text-sm font-medium text-slate-700">Partial Study Leave</span>
+            </label>
+            <p class="text-[11px] text-slate-500 mt-1 ml-6">Check if a missing log, late arrival or undertime today was because of your study. Enter your reason in Remarks. HR will review it.</p>
+          </div>
+
           <div class="grid grid-cols-2 gap-3">
             <div v-for="field in ['time_in_am','time_out_am','time_in_pm','time_out_pm']" :key="field">
               <label class="block text-xs font-medium mb-1"
-                :class="editModal.record?.[field] ? 'text-slate-500' : (editForm.is_travel ? 'text-slate-400' : 'text-red-500')">
+                :class="editModal.record?.[field] ? 'text-slate-500' : (editExcused ? 'text-slate-400' : 'text-red-500')">
                 {{ fieldLabel(field) }}
                 <span v-if="editModal.record?.[field]" class="font-normal text-slate-400">(biometric)</span>
-                <span v-else-if="editForm.is_travel" class="font-normal text-slate-400">(optional)</span>
+                <span v-else-if="editExcused" class="font-normal text-slate-400">(optional)</span>
                 <span v-else class="font-normal text-red-400">(enter penned)</span>
               </label>
               <div v-if="editModal.record?.[field]"
@@ -562,20 +572,20 @@
               <input v-else
                 v-model="editForm['penned_' + field]"
                 type="time"
-                :class="editForm.is_travel
+                :class="editExcused
                   ? 'w-full border border-slate-200 rounded-lg px-3 py-2 text-sm font-mono text-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-400'
                   : 'w-full border border-red-200 rounded-lg px-3 py-2 text-sm font-mono text-red-600 focus:outline-none focus:ring-2 focus:ring-red-400'" />
             </div>
             <div class="col-span-2">
               <label class="app-label">Remarks</label>
-              <input v-model="editForm.penned_remarks" type="text" placeholder="Reason for penned entry (e.g. biometric malfunction)…"
+              <input v-model="editForm.penned_remarks" type="text" :placeholder="editForm.is_study_partial ? 'Reason for your partial study leave (required)…' : 'Reason for penned entry (e.g. biometric malfunction)…'"
                 class="app-input focus:ring-red-400" />
             </div>
           </div>
 
       <template #footer>
         <AppButton variant="secondary" @click="editModal.open = false">Cancel</AppButton>
-        <AppButton @click="submitEdit" :loading="editForm.processing" :disabled="editIsComplete && !editForm.is_travel">
+        <AppButton @click="submitEdit" :loading="editForm.processing" :disabled="(editIsComplete && !editExcused) || (editForm.is_study_partial && !editForm.penned_remarks)">
           {{ editForm.processing ? 'Submitting…' : 'Submit Penned Entry' }}
         </AppButton>
       </template>
@@ -620,6 +630,7 @@ const props = defineProps({
   submission:     { type: Object, default: null },
   canMonitor:     { type: Boolean, default: false },
   lockedRanges:   { type: Array, default: () => [] },
+  studyLeave:     { type: Array, default: () => [] }, // [{type, from, to}] periods around this month
 })
 
 const currentMonth = ref(props.month)
@@ -768,6 +779,7 @@ function tableCellClass(r, field) {
   if (r.attendance_status !== 'on_leave' && wsCellLabel(r.holiday, field)) return 'text-violet-700 font-bold'
   if (r.attendance_status === 'on_leave') return 'text-red-600 font-bold'
   if (r.attendance_status === 'on_official_business') return 'text-red-600 font-bold'
+  if (r.attendance_status === 'on_study_leave') return 'text-indigo-600 font-bold'
   if (props.gatepassByDate[dateStr]) return 'text-red-500 font-bold'
   return 'text-slate-200'
 }
@@ -788,6 +800,7 @@ function tableCellText(r, field) {
   if (ws) return ws
   if (s === 'on_leave')             return 'L'
   if (s === 'on_official_business') return 'OB'
+  if (s === 'on_study_leave')       return 'SL'
   return '–'
 }
 
@@ -811,6 +824,7 @@ function cellSpecialLabel(cell) {
   if (cell.record?.is_travel) return 'T'
   if (s === 'on_leave') return 'L'
   if (s === 'on_official_business') return 'OB'
+  if (s === 'on_study_leave') return 'SL'
   return null
 }
 
@@ -919,6 +933,7 @@ function statusBadge(status) {
     on_leave:             'bg-blue-100 text-blue-700',
     holiday:              'bg-violet-100 text-violet-700',
     on_official_business: 'bg-cyan-100 text-cyan-700',
+    on_study_leave:       'bg-indigo-100 text-indigo-700',
     wfh:                  'bg-rose-100 text-rose-700',
   }[status] ?? 'bg-slate-100 text-slate-600'
 }
@@ -936,6 +951,7 @@ function statusLabel(status) {
     on_leave:             'On Leave',
     holiday:              'Holiday',
     on_official_business: 'OB',
+    on_study_leave:       'Study Leave',
     wfh:                  'WFH',
   }[status] ?? (status ?? '').replace(/_/g, ' ')
 }
@@ -949,6 +965,7 @@ function statusBadgeColor(status) {
     on_leave:             'blue',
     holiday:              'purple',
     on_official_business: 'orange',
+    on_study_leave:       'indigo',
     wfh:                  'slate',
   }[status] ?? 'slate'
 }
@@ -1146,7 +1163,18 @@ const editForm  = useForm({
   penned_time_in_pm: '', penned_time_out_pm: '',
   penned_remarks: '',
   is_travel: false,
+  is_study_partial: false,
 })
+
+// Partial Study Leave is offered only on days inside a Partial period HR tagged for this employee
+const editCanPartialStudy = computed(() => {
+  const d = toDateStr(editModal.record?.work_date)
+  return !!d && props.studyLeave.some(p => p.type === 'partial' && d >= p.from && d <= p.to)
+})
+const editExcused = computed(() => editForm.is_travel || editForm.is_study_partial)
+// Travel and partial study leave exclude each other
+watch(() => editForm.is_travel, v => { if (v) editForm.is_study_partial = false })
+watch(() => editForm.is_study_partial, v => { if (v) editForm.is_travel = false })
 
 function openEdit(record) {
   editModal.record = record
@@ -1158,6 +1186,7 @@ function openEdit(record) {
   editForm.penned_time_out_pm = p(record.penned_time_out_pm)
   editForm.penned_remarks     = record.penned_remarks ?? ''
   editForm.is_travel = record.is_travel ?? false
+  editForm.is_study_partial = record.is_study_partial ?? false
 }
 
 function submitEdit() {

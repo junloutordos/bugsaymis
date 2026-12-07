@@ -515,6 +515,11 @@ class User extends Authenticatable
         return $this->hasOne(\App\Models\Calendar\GoogleCalendarConnection::class);
     }
 
+    public function studyLeavePeriods()
+    {
+        return $this->hasMany(\App\Models\HR\StudyLeavePeriod::class)->orderByDesc('date_from');
+    }
+
     public function employeeProfile()
     {
         return $this->hasOne(\App\Models\HR\EmployeeProfile::class);

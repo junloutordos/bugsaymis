@@ -16,6 +16,7 @@ class AttendanceMonitoringService
         'holiday'               => 'Holiday',
         'wfh'                   => 'WFH',
         'on_official_business'  => 'Official Business',
+        'on_study_leave'        => 'Study Leave',
         'not_yet_recorded'      => 'Not Yet Recorded',
     ];
 
