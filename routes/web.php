@@ -2148,9 +2148,13 @@ Route::middleware('auth')->get('/library/statistics/report', [\App\Http\Controll
     // Digital Signature — profile setup
     Route::get('/profile/signature/activity', [\App\Http\Controllers\SignatureActivityController::class, 'index'])->name('signature.activity');
     Route::get('/profile/signature/activity/export', [\App\Http\Controllers\SignatureActivityController::class, 'export'])->name('signature.activity.export');
+    Route::get('/profile/signature/activity/pdf', [\App\Http\Controllers\SignatureActivityController::class, 'pdf'])->middleware('throttle:20,1')->name('signature.activity.pdf');
+    Route::get('/profile/signature/activity/xlsx', [\App\Http\Controllers\SignatureActivityController::class, 'xlsx'])->middleware('throttle:20,1')->name('signature.activity.xlsx');
     Route::post('/profile/signature/activity/lock', [\App\Http\Controllers\SignatureActivityController::class, 'lock'])->middleware('throttle:6,1')->name('signature.activity.lock');
     Route::get('/signature-activity/{user}', [\App\Http\Controllers\SignatureActivityController::class, 'user'])->name('signature.activity.user');
     Route::get('/signature-activity/{user}/export', [\App\Http\Controllers\SignatureActivityController::class, 'exportUser'])->name('signature.activity.user.export');
+    Route::get('/signature-activity/{user}/pdf', [\App\Http\Controllers\SignatureActivityController::class, 'pdfUser'])->middleware('throttle:20,1')->name('signature.activity.user.pdf');
+    Route::get('/signature-activity/{user}/xlsx', [\App\Http\Controllers\SignatureActivityController::class, 'xlsxUser'])->middleware('throttle:20,1')->name('signature.activity.user.xlsx');
     Route::get('/profile/signature', [\App\Http\Controllers\UserSignatureController::class, 'show'])->name('profile.signature');
     Route::post('/profile/signature', [\App\Http\Controllers\UserSignatureController::class, 'saveSignature'])->middleware('throttle:6,1')->name('profile.signature.save');
     Route::delete('/profile/signature', [\App\Http\Controllers\UserSignatureController::class, 'removeSignature'])->middleware('throttle:6,1')->name('profile.signature.remove');

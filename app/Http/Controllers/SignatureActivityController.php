@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\SignatureActivityExport;
 use App\Models\User;
 use App\Services\Signature\SignatureActivityService;
 use App\Services\SignatureCredentialService;
@@ -9,6 +10,8 @@ use App\Services\AuditLogger;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
+use Maatwebsite\Excel\Facades\Excel;
+use Mpdf\Mpdf;
 
 class SignatureActivityController extends Controller
 {
@@ -36,6 +39,30 @@ class SignatureActivityController extends Controller
         $this->authoriseViewing($request, $user);
 
         return $this->csv($request, $user);
+    }
+
+    public function pdf(Request $request)
+    {
+        return $this->pdfReport($request, $request->user());
+    }
+
+    public function pdfUser(Request $request, User $user)
+    {
+        $this->authoriseViewing($request, $user);
+
+        return $this->pdfReport($request, $user);
+    }
+
+    public function xlsx(Request $request)
+    {
+        return $this->workbook($request, $request->user());
+    }
+
+    public function xlsxUser(Request $request, User $user)
+    {
+        $this->authoriseViewing($request, $user);
+
+        return $this->workbook($request, $user);
     }
 
     /** "This wasn't me": locks the signed-in person's own signing, never anyone else's. */
@@ -84,23 +111,107 @@ class SignatureActivityController extends Controller
         ]);
     }
 
+    private function fileStem(User $subject, array $filters): string
+    {
+        $range = ($filters['from'] ?? null) || ($filters['to'] ?? null) ? '-'.($filters['from'] ?? 'start').'-to-'.($filters['to'] ?? now()->format('Y-m-d')) : '';
+
+        return 'signature-activity-'.\Illuminate\Support\Str::slug($subject->name).$range.'-'.now()->format('Ymd');
+    }
+
+    /** A cell beginning = + - @ would run as a formula when the file is opened in a spreadsheet. */
+    private function safe(mixed $v): string
+    {
+        return preg_match('/^[=+\-@\t\r]/', (string) $v) ? "'".$v : (string) $v;
+    }
+
     private function csv(Request $request, User $subject)
     {
-        $query = $this->activity->query($subject, $this->filters($request));
-        // A cell beginning = + - @ would run as a formula when the file is opened in a spreadsheet.
-        $safe = fn ($v) => preg_match('/^[=+\-@\t\r]/', (string) $v) ? "'".$v : (string) $v;
+        $filters = $this->filters($request);
+        $query = $this->activity->query($subject, $filters);
 
-        return response()->streamDownload(function () use ($query, $safe) {
+        return response()->streamDownload(function () use ($query) {
             $out = fopen('php://output', 'w');
-            fputcsv($out, ['Date and time (Manila)', 'Document', 'Module', 'Method', 'Device', 'IP address', 'Verification link']);
-            $query->lazy(500)->each(function ($e) use ($out, $safe) {
-                $r = $this->activity->row($e);
-                fputcsv($out, array_map($safe, [
-                    Carbon::parse($r['occurred_at'])->timezone('Asia/Manila')->format('Y-m-d H:i'),
-                    $r['document_title'] ?? '', $r['module'], str_replace('_', ' ', $r['method']), $r['device'], $r['ip_address'] ?? '', $r['verify_url'] ?? '',
-                ]));
-            });
+            fwrite($out, "\xEF\xBB\xBF"); // so Excel reads names with accents correctly
+            fputcsv($out, SignatureActivityService::EXPORT_HEADINGS);
+            $query->lazy(500)->each(fn ($e) => fputcsv($out, array_map($this->safe(...), $this->activity->exportRow($e))));
             fclose($out);
-        }, 'signature-activity-'.$subject->id.'-'.now()->format('Ymd').'.csv', ['Content-Type' => 'text/csv']);
+        }, $this->fileStem($subject, $filters).'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    private function workbook(Request $request, User $subject)
+    {
+        $filters = $this->filters($request);
+        $query = $this->activity->query($subject, $filters);
+        $rows = (function () use ($query) {
+            foreach ($query->lazy(500) as $e) {
+                yield $this->activity->exportRow($e);
+            }
+        })();
+
+        return Excel::download(
+            new SignatureActivityExport($rows, $subject->name, $this->summary($subject, $query), $this->activity->describeFilters($filters), $this->generatedBy($request)),
+            $this->fileStem($subject, $filters).'.xlsx',
+        );
+    }
+
+    /** The headline numbers for what the report covers, in the words of the page. */
+    private function summary(User $subject, $query): array
+    {
+        $stats = $this->activity->stats($subject);
+
+        return [
+            'Uses in this report' => (clone $query)->count(),
+            'Documents signed (all time)' => $stats['documents'],
+            'Last used' => $stats['last_used_at'] ? Carbon::parse($stats['last_used_at'])->timezone('Asia/Manila')->format('M j, Y g:i A') : 'Never',
+            'Signing status' => $stats['locked'] ? 'Locked' : 'Active',
+        ];
+    }
+
+    private function generatedBy(Request $request): string
+    {
+        return $request->user()->name.', '.now('Asia/Manila')->format('F j, Y g:i A');
+    }
+
+    private function pdfReport(Request $request, User $subject)
+    {
+        $filters = $this->filters($request);
+        $query = $this->activity->query($subject, $filters);
+        $total = (clone $query)->count();
+        $cap = SignatureActivityService::PDF_ROW_CAP;
+        $rows = (clone $query)->limit($cap)->get()->map(fn ($e) => $this->activity->row($e) + ['when' => Carbon::parse($e->occurred_at)->timezone('Asia/Manila')->format('M j, Y g:i A')])->all();
+
+        $headerPath = public_path('images/report_header_landscape.jpg');
+        $footerPath = public_path('images/report_footer_landscape.jpg');
+        $hInfo = @getimagesize($headerPath);
+        $fInfo = @getimagesize($footerPath);
+        $headerMm = $hInfo ? round(($hInfo[1] / $hInfo[0]) * 297) + 3 : 28;
+        $footerMm = ($fInfo ? round(($fInfo[1] / $fInfo[0]) * 297) + 3 : 28) + 4;
+
+        $html = view('signature.activity-report', [
+            'subject' => $subject, 'rows' => $rows, 'total' => $total, 'cap' => $cap,
+            'summary' => $this->summary($subject, $query), 'filters' => $this->activity->describeFilters($filters),
+            'generatedBy' => $this->generatedBy($request), 'methods' => SignatureActivityService::METHOD_LABELS,
+        ])->render();
+
+        \App\Support\MemoryLimit::atLeast('256M');
+        $mpdf = new Mpdf([
+            'mode' => 'utf-8', 'format' => 'A4', 'orientation' => 'L',
+            'margin_left' => 0, 'margin_right' => 0, 'margin_top' => $headerMm, 'margin_bottom' => $footerMm,
+            'margin_header' => 0, 'margin_footer' => 0, 'tempDir' => sys_get_temp_dir(),
+        ]);
+        $mpdf->SetTitle('Signature activity — '.$subject->name);
+        $mpdf->SetHTMLHeader('<img src="'.$headerPath.'" style="width:100%; display:block;">');
+        $mpdf->SetHTMLFooter(
+            '<div style="width:100%;"><img src="'.$footerPath.'" style="width:100%; display:block;">'
+            .'<div style="text-align:right; font-size:6.5pt; color:#94a3b8; padding:1mm 10mm 0;">Page {PAGENO} of {nbpg}</div></div>'
+        );
+        $mpdf->WriteHTML($html);
+        $bytes = $mpdf->Output('', 'S');
+
+        return response($bytes, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="'.$this->fileStem($subject, $filters).'.pdf"',
+            'Content-Length' => strlen($bytes),
+        ]);
     }
 }
