@@ -3,6 +3,7 @@
 use App\Http\Controllers\Administration\AnnouncementController;
 use App\Http\Controllers\Administration\CoaController;
 use App\Http\Controllers\Administration\CoaRequestController;
+use App\Http\Controllers\Administration\NewsletterController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -44,5 +45,27 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/certificates/{certificate}/resend', [CoaController::class, 'resend'])->name('resend');
         Route::get('/certificates/{certificate}/pdf',    [CoaController::class, 'pdf'])->name('pdf');
         Route::delete('/{visit}',                        [CoaController::class, 'destroy'])->name('destroy');
+    });
+});
+
+/*
+|--------------------------------------------------------------------------
+| Newsletter Studio (Atlas Digests): read with newsletter.view, change with newsletter.manage.
+|--------------------------------------------------------------------------
+*/
+Route::middleware(['auth'])->prefix('newsletter')->name('newsletter.')->group(function () {
+    Route::middleware('permission:newsletter.view|newsletter.manage')->group(function () {
+        Route::get('/', [NewsletterController::class, 'index'])->name('index');
+        Route::get('/editions/{edition}', [NewsletterController::class, 'showEdition'])->whereNumber('edition')->name('editions.show');
+    });
+
+    Route::middleware('permission:newsletter.manage')->group(function () {
+        Route::put('/types/{type}', [NewsletterController::class, 'updateType'])->whereNumber('type')->name('types.update');
+        Route::post('/types/{type}/preview', [NewsletterController::class, 'preview'])->whereNumber('type')->name('preview');
+        Route::post('/types/{type}/test', [NewsletterController::class, 'test'])->whereNumber('type')->name('test');
+        Route::post('/types/{type}/upcoming', [NewsletterController::class, 'upcoming'])->whereNumber('type')->name('upcoming');
+        Route::put('/editions/{edition}', [NewsletterController::class, 'updateEdition'])->whereNumber('edition')->name('editions.update');
+        Route::post('/editions/{edition}/resend-failed', [NewsletterController::class, 'resendFailed'])->whereNumber('edition')->name('editions.resend-failed');
+        Route::post('/pause', [NewsletterController::class, 'pause'])->name('pause');
     });
 });

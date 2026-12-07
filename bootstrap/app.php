@@ -31,6 +31,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // boundary is the SN-allowlist check inside AdmsPushController.
         $middleware->validateCsrfTokens(except: [
             'iclock/*',
+            // Mail clients POST the one-click List-Unsubscribe link with no session; the signed URL is the credential.
+            'digest/unsubscribe/*',
         ]);
 
         // Admin "Session lifetime" override: must run before StartSession, which builds the session handler and

@@ -30,6 +30,11 @@ return [
             'description' => 'Scheduled reminders and summary emails.',
             'mandatory' => false,
         ],
+        'digest' => [
+            'label' => 'Digests',
+            'description' => 'Daily to annual summary emails. Choose which ones under Email digests.',
+            'mandatory' => false,
+        ],
         'calendar' => [
             'label' => 'Calendar',
             'description' => 'Reminders for the events you add to My Calendar.',
