@@ -34,16 +34,16 @@ const updated = computed(() => (props.updatedAt ? timeAgo(props.updatedAt.toISOS
 </script>
 
 <template>
-  <section class="rounded-2xl bg-indigo-900 px-5 py-5 text-white shadow-sm sm:px-6">
+  <section class="rounded-2xl bg-indigo-600 px-5 py-5 text-white shadow-sm sm:px-6" style="background-image: radial-gradient(rgba(255,255,255,0.16) 1.2px, transparent 1.2px); background-size: 18px 18px;">
     <div class="flex flex-wrap items-center justify-between gap-4">
       <div class="flex items-center gap-3">
         <span class="relative flex h-3 w-3">
           <span class="absolute inline-flex h-full w-full rounded-full opacity-60" :class="[status.dot, health?.status && health.status !== 'ok' ? 'animate-ping' : '']" />
-          <span class="relative inline-flex h-3 w-3 rounded-full" :class="status.dot" />
+          <span class="relative inline-flex h-3 w-3 rounded-full ring-2 ring-white/60" :class="status.dot" />
         </span>
         <div>
           <p class="font-heading text-lg font-semibold leading-tight">{{ status.label }}</p>
-          <p class="text-xs text-indigo-200">
+          <p class="text-xs text-indigo-100">
             {{ recording ? 'Recording telemetry' : 'Telemetry recording is off' }} · updated {{ updated }}
           </p>
         </div>
@@ -58,20 +58,20 @@ const updated = computed(() => (props.updatedAt ? timeAgo(props.updatedAt.toISOS
     </div>
 
     <dl class="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <div class="rounded-xl bg-white/5 px-4 py-3 ring-1 ring-inset ring-white/10">
-        <dt class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-indigo-200"><SignalIcon class="h-3.5 w-3.5" /> Health</dt>
+      <div class="rounded-xl bg-white/10 px-4 py-3 ring-1 ring-inset ring-white/20">
+        <dt class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-indigo-100"><SignalIcon class="h-3.5 w-3.5" /> Health</dt>
         <dd class="mt-1 text-lg font-semibold">{{ health ? (health.status === 'ok' ? 'Healthy' : health.status === 'warning' ? 'Warning' : 'Degraded') : '—' }}</dd>
       </div>
-      <div class="rounded-xl bg-white/5 px-4 py-3 ring-1 ring-inset ring-white/10">
-        <dt class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-indigo-200"><UsersIcon class="h-3.5 w-3.5" /> Online now</dt>
+      <div class="rounded-xl bg-white/10 px-4 py-3 ring-1 ring-inset ring-white/20">
+        <dt class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-indigo-100"><UsersIcon class="h-3.5 w-3.5" /> Online now</dt>
         <dd class="mt-1 text-lg font-semibold tabular-nums">{{ liveUsers ?? '—' }}</dd>
       </div>
-      <div class="rounded-xl bg-white/5 px-4 py-3 ring-1 ring-inset ring-white/10">
-        <dt class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-indigo-200"><CurrencyDollarIcon class="h-3.5 w-3.5" /> AWS this month</dt>
+      <div class="rounded-xl bg-white/10 px-4 py-3 ring-1 ring-inset ring-white/20">
+        <dt class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-indigo-100"><CurrencyDollarIcon class="h-3.5 w-3.5" /> AWS this month</dt>
         <dd class="mt-1 text-lg font-semibold tabular-nums">{{ spend ? (spend.hasData ? usd(spend.monthToDate) : 'Collecting…') : 'Restricted' }}</dd>
       </div>
-      <div class="rounded-xl bg-white/5 px-4 py-3 ring-1 ring-inset ring-white/10">
-        <dt class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-indigo-200"><BellAlertIcon class="h-3.5 w-3.5" /> Open alerts</dt>
+      <div class="rounded-xl bg-white/10 px-4 py-3 ring-1 ring-inset ring-white/20">
+        <dt class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-indigo-100"><BellAlertIcon class="h-3.5 w-3.5" /> Open alerts</dt>
         <dd class="mt-1 text-lg font-semibold tabular-nums">{{ alertCount }}</dd>
       </div>
     </dl>

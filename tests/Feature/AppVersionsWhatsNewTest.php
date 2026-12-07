@@ -17,7 +17,7 @@ class AppVersionsWhatsNewTest extends TestCase
 
         return AppVersion::create(array_merge([
             'version'    => '2.99.999',
-            'date'       => now()->toDateString(),
+            'date'       => now()->addYear()->toDateString(), // newest, so it sorts above any seeded release
             'remarks'    => 'Test release',
             'changes'    => ['features' => ['A new thing'], 'fixes' => [], 'improvements' => []],
             'is_current' => true,

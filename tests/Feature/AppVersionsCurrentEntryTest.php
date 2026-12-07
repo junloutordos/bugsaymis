@@ -10,17 +10,17 @@ class AppVersionsCurrentEntryTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_the_current_production_version_is_2_227_394(): void
+    public function test_the_current_production_version_is_2_227_396(): void
     {
         $row = DB::table('app_versions')->where('is_current', true)->first();
 
         $this->assertNotNull($row);
-        $this->assertSame('2.227.394', $row->version);
+        $this->assertSame('2.227.396', $row->version);
 
         $changes = json_decode($row->changes, true);
-        $this->assertCount(3, $changes['features']);
-        $this->assertCount(0, $changes['fixes']);
-        $this->assertCount(0, $changes['improvements']);
+        $this->assertCount(0, $changes['features']);
+        $this->assertCount(1, $changes['fixes']);
+        $this->assertCount(1, $changes['improvements']);
     }
 
     public function test_the_meetings_release_keeps_its_preview_notice(): void
@@ -45,7 +45,7 @@ class AppVersionsCurrentEntryTest extends TestCase
     public function test_composer_json_matches_the_current_version(): void
     {
         $composer = json_decode(file_get_contents(base_path('composer.json')), true);
-        $this->assertSame('2.227.394', $composer['version']);
+        $this->assertSame('2.227.396', $composer['version']);
     }
 
     public function test_release_slides_point_at_real_screenshots_and_routes(): void
@@ -56,6 +56,7 @@ class AppVersionsCurrentEntryTest extends TestCase
         $this->assertCount(5, $slides);
         foreach ($slides as $slide) {
             $this->assertFileExists(public_path($slide['image']));
+            $this->assertFileExists(public_path(preg_replace('/\\.webp$/', '.jpg', $slide['image'])), 'Email needs a JPEG twin');
             $this->assertTrue(\Illuminate\Support\Facades\Route::has($slide['route']), 'Unknown route '.$slide['route']);
             $this->assertNotEmpty($slide['title']);
         }

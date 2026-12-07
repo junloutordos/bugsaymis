@@ -29,7 +29,7 @@
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:{{ $i === 0 ? '4px' : '22px' }} 0 0 0;">
     <tr>
         <td>
-            <img src="{{ $slide['image'] }}" alt="{{ $slide['alt'] }}" width="520" style="display:block;width:100%;max-width:520px;height:auto;border:1px solid #E2E8F0;border-radius:10px;background-color:#EFF8FF;">
+            <img src="{{ $slide['email_image'] ?? $slide['image'] }}" alt="{{ $slide['alt'] }}" width="520" style="display:block;width:100%;max-width:520px;height:auto;border:1px solid #E2E8F0;border-radius:10px;background-color:#EFF8FF;">
         </td>
     </tr>
     <tr>
