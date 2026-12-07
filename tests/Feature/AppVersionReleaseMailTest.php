@@ -109,4 +109,92 @@ class AppVersionReleaseMailTest extends TestCase
         $this->assertStringNotContainsString('pilot testing', strtolower($html));
         $this->assertStringNotContainsString('class="preview-callout"', $html); // the CSS rule name is in every email; the element is not
     }
+
+    private function slides(int $n = 2): array
+    {
+        $out = [];
+        for ($i = 1; $i <= $n; $i++) {
+            $out[] = ['type' => 'image', 'title' => "Slide title $i", 'body' => "Slide body $i",
+                'image' => "whats-new/9.9.999/s$i.webp", 'alt' => "Alt text $i"];
+        }
+
+        return $out;
+    }
+
+    public function test_email_renders_hero_and_cards_with_alt_text_and_absolute_image_urls(): void
+    {
+        $version = $this->makeVersion();
+        $version->update(['highlights' => $this->slides(3)]);
+
+        $html = (new AppVersionReleaseMail($version->fresh(), User::factory()->create()))->render();
+
+        foreach ([1, 2, 3] as $i) {
+            $this->assertStringContainsString("Slide title $i", $html);
+            $this->assertStringContainsString("Slide body $i", $html);
+            $this->assertStringContainsString('alt="Alt text '.$i.'"', $html);
+            $this->assertStringContainsString(asset("whats-new/9.9.999/s$i.webp"), $html);
+        }
+        $this->assertStringContainsString('Open in Atlas', $html);
+        $this->assertStringContainsString('Also in this release', $html);
+        $this->assertStringContainsString('Registrar map overlay.', $html);   // bullets kept
+    }
+
+    public function test_email_shows_the_hero_plus_at_most_three_cards(): void
+    {
+        $version = $this->makeVersion();
+        $version->update(['highlights' => $this->slides(5)]);
+
+        $html = (new AppVersionReleaseMail($version->fresh(), User::factory()->create()))->render();
+
+        $this->assertStringContainsString('Slide title 4', $html);
+        $this->assertStringNotContainsString('Slide title 5', $html);
+    }
+
+    public function test_email_omits_slides_the_recipient_cannot_see(): void
+    {
+        $slides = $this->slides(2);
+        $slides[1]['permission'] = 'hr.leave.approve';
+        $version = $this->makeVersion();
+        $version->update(['highlights' => $slides]);
+
+        $html = (new AppVersionReleaseMail($version->fresh(), User::factory()->create()))->render();
+
+        $this->assertStringContainsString('Slide title 1', $html);
+        $this->assertStringNotContainsString('Slide title 2', $html);
+    }
+
+    public function test_email_escapes_slide_text(): void
+    {
+        $slides = $this->slides(1);
+        $slides[0]['title'] = '<script>x</script>';
+        $version = $this->makeVersion();
+        $version->update(['highlights' => $slides]);
+
+        $html = (new AppVersionReleaseMail($version->fresh(), User::factory()->create()))->render();
+
+        $this->assertStringNotContainsString('<script>x</script>', $html);
+    }
+
+    public function test_email_without_highlights_is_unchanged(): void
+    {
+        $html = (new AppVersionReleaseMail($this->makeVersion(), User::factory()->create()))->render();
+
+        $this->assertStringContainsString('See Full Changelog', $html);
+        $this->assertStringNotContainsString('Open in Atlas', $html);
+        $this->assertStringNotContainsString('Also in this release', $html);
+        $this->assertStringContainsString('Registrar map overlay.', $html);
+    }
+
+    public function test_email_falls_back_when_every_slide_is_filtered_out(): void
+    {
+        $slides = $this->slides(1);
+        $slides[0]['permission'] = 'hr.leave.approve';
+        $version = $this->makeVersion();
+        $version->update(['highlights' => $slides]);
+
+        $html = (new AppVersionReleaseMail($version->fresh(), User::factory()->create()))->render();
+
+        $this->assertStringContainsString('See Full Changelog', $html);
+        $this->assertStringNotContainsString('Slide title 1', $html);
+    }
 }
