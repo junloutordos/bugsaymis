@@ -20,6 +20,7 @@ import ReportDateRangeModal from '@/Components/Layout/ReportDateRangeModal.vue';
 import SessionExpiredOverlay from '@/Components/Layout/SessionExpiredOverlay.vue';
 import VersionHistoryModal from '@/Components/Layout/VersionHistoryModal.vue';
 import WhatsNewModal from '@/Components/Layout/WhatsNewModal.vue';
+import { runPendingSpotlight } from '@/Composables/useWhatsNewSpotlight';
 import ApprovalReminderModal from '@/Components/Layout/ApprovalReminderModal.vue';
 import InstallAppCard from '@/Components/Layout/InstallAppCard.vue';
 import InstallAppHelp from '@/Components/Layout/InstallAppHelp.vue';
@@ -191,6 +192,7 @@ function checkEmployeeIdSetup() {
 }
 
 onMounted(() => {
+  runPendingSpotlight(); // "Show me" from a What's New slide (no-op without ?tour=)
   // Only show skeleton for GET navigations (page changes), not POST/PUT/PATCH/DELETE (saves)
   removeStartListener = router.on('start', (event) => {
     if (event.detail.visit.method === 'get') {

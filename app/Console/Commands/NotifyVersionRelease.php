@@ -52,7 +52,8 @@ class NotifyVersionRelease extends Command
             return self::SUCCESS;
         }
 
-        $hasContent = collect($version->changes ?? [])->contains(fn ($items) => ! empty($items));
+        $hasContent = collect($version->changes ?? [])->contains(fn ($items) => ! empty($items))
+            || ! empty($version->highlights);
 
         if (! $hasContent) {
             $this->info("v{$version->version} has no listed changes — skipping email.");
