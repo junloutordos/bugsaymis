@@ -22,6 +22,7 @@ Artisan::command('inspire', function () {
 //Schedule::command('db:backup')->everyMinute();
 Schedule::command('mfa:cutover')->everyFiveMinutes()->withoutOverlapping(); // signs out old Dyna tokens once two-step sign-in becomes required
 Schedule::command('approvals:email-pending')->everyFiveMinutes()->withoutOverlapping(10); // one email per new item to each approver
+Schedule::command('digests:dispatch')->everyFifteenMinutes()->withoutOverlapping(10); // Atlas Digests: creates each due edition once, queues one email per person
 // DB backups (06:00, 08:00, 12:00, 17:00 PHT) are NOT scheduled here: a mysqldump launched from PHP fails silently
 // in prod, so cron runs scripts/db-backup-dump.sh directly (/etc/cron.d/db-backup, see Dockerfile).
 
