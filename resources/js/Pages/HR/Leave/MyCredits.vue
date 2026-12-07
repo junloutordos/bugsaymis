@@ -23,6 +23,7 @@ const props = defineProps({
   transactions:   Object,
   applications:   Array,
   serviceRecords: { type: Array, default: () => [] },
+  restDayWork:    { type: Array, default: () => [] },
   year:           Number,
   years:          Array,
   isTeaching:     Boolean,
@@ -66,6 +67,17 @@ const openScModal = () => {
   scForm.reset()
   showScModal.value = true
 }
+
+// Claim a worked rest day / holiday straight from the DTR
+const claimRestDay = (d) => {
+  scForm.reset()
+  scForm.service_date   = d.date
+  scForm.service_type   = 'special_assignment'
+  scForm.hours_rendered = d.hours
+  scForm.remarks        = `Rendered service on ${d.label} per DTR.`
+  showScModal.value = true
+}
+const unclaimedRestDays = computed(() => props.restDayWork.filter(d => !d.claimed))
 const closeScModal = () => {
   showScModal.value = false
   scForm.reset()
@@ -350,6 +362,28 @@ const goToPage = (p) => {
             <td class="px-4 py-3 text-right font-semibold text-slate-800">{{ Number(t.salary_deduction_amount) > 0 ? tardyPeso(t.salary_deduction_amount) : '—' }}</td>
           </tr>
         </AppTable>
+      </AppCard>
+
+      <!-- ── Worked rest days / holidays eligible for a service credit (Teaching only) ── -->
+      <AppCard v-if="isTeaching && restDayWork.length" :padded="false">
+        <template #header>
+          <div>
+            <h3 class="font-heading text-sm font-semibold text-slate-900">Rest-day and holiday work on your DTR</h3>
+            <p class="text-xs text-slate-400 mt-0.5">
+              Days you worked on a weekend or holiday (4 hours or more, last 12 months). Claim a service credit for each.
+            </p>
+          </div>
+        </template>
+        <div class="divide-y divide-slate-100">
+          <div v-for="d in restDayWork" :key="d.date" class="flex items-center justify-between gap-3 px-4 py-3">
+            <div class="min-w-0">
+              <p class="text-sm font-medium text-slate-800">{{ fmtDate(d.date) }}</p>
+              <p class="text-xs text-slate-500 truncate">{{ d.label }} · {{ d.hours }}h worked</p>
+            </div>
+            <AppBadge v-if="d.claimed" color="green">Claimed</AppBadge>
+            <AppButton v-else size="sm" @click="claimRestDay(d)">Claim service credit</AppButton>
+          </div>
+        </div>
       </AppCard>
 
       <!-- ── Service Credit Records (Teaching only) ───────────────────────────── -->

@@ -58,7 +58,7 @@ class DtrWeekendBiometricTest extends TestCase
         $this->assertSame('16:30:00', $record->time_out_pm);
         $this->assertEquals(0, (float) $record->late_minutes);
         $this->assertEquals(0, (float) $record->undertime_minutes);
-        $this->assertEquals(0, (float) $record->overtime_minutes);
+        $this->assertEqualsWithDelta((float) $record->hours_worked * 60, (float) $record->overtime_minutes, 0.6, 'COS weekend hours are all overtime.');
         $this->assertGreaterThan(0, (float) $record->hours_worked);
     }
 
