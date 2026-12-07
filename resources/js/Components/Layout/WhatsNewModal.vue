@@ -1,11 +1,13 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { usePage } from '@inertiajs/vue3'
+import { router, usePage } from '@inertiajs/vue3'
 import axios from 'axios'
 import AppButton from '@/Components/AppButton.vue'
 import AppModal from '@/Components/AppModal.vue'
 import { CHANGE_GROUPS } from '@/Constants/changelogGroups'
 import PreviewNotice from '@/Components/Changelog/PreviewNotice.vue'
+import ChangeGroupList from '@/Components/Changelog/ChangeGroupList.vue'
+import HighlightCarousel from '@/Components/Changelog/HighlightCarousel.vue'
 import { XMarkIcon } from '@heroicons/vue/24/outline'
 
 const emit = defineEmits(['dismissed'])
@@ -31,6 +33,33 @@ watch(unseen, (value) => {
 const groups = computed(() => CHANGE_GROUPS
   .map((g) => ({ ...g, items: entry.value?.changes?.[g.key] ?? [] }))
   .filter((g) => g.items.length > 0))
+
+// Screenshot slides (already filtered for this user on the server). A release without any keeps the
+// plain bullet layout.
+const slides = computed(() => entry.value?.highlights ?? [])
+const hasSlides = computed(() => slides.value.length > 0)
+const carousel = ref(null)
+const activeIdx = ref(0)
+const currentSlide = computed(() => slides.value[activeIdx.value] ?? null)
+const onLastPanel = computed(() => activeIdx.value >= slides.value.length)
+
+// The gift-box intro plays once, then the hero folds into a compact header so the screenshots get the room.
+const compact = ref(false)
+const skipIntro = typeof window !== 'undefined'
+  && window.matchMedia?.('(prefers-reduced-motion: reduce), (max-width: 639px)').matches
+let compactTimer = null
+watch(hasSlides, (has) => {
+  clearTimeout(compactTimer)
+  compact.value = false
+  if (!has) return
+  if (skipIntro) compact.value = true
+  else compactTimer = setTimeout(() => { compact.value = true }, 2600)
+}, { immediate: true })
+
+function onShowMe(slide) {
+  dismiss()
+  router.visit(route(slide.route))
+}
 
 const detailsHref = computed(() => entry.value
   ? `${route('changelog.index')}#version-${entry.value.version}`
@@ -69,7 +98,7 @@ function dismiss() {
 <template>
   <AppModal
     :show="show"
-    size="xl"
+    :size="hasSlides ? '4xl' : '2xl'"
     :show-close-button="false"
     body-class=""
     panel-class="overflow-hidden max-sm:bg-[linear-gradient(#0088F0_0_3rem,#fff_3rem)]"
@@ -79,7 +108,7 @@ function dismiss() {
          that opens for the new release: it drops in, the bow unties, the lid
          lifts off, rays burst out and the release card rises. One-shot ~1.7s,
          then a gentle idle (card bob, ray pulse, sparkles). -->
-    <div ref="heroEl" class="wn-hero" @pointermove="onHeroMove">
+    <div ref="heroEl" class="wn-hero" :class="{ 'wn-hero--compact': compact }" @pointermove="onHeroMove">
       <div class="wn-hero-dotgrid" aria-hidden="true" />
 
       <svg class="wn-scene" viewBox="0 0 560 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -133,9 +162,11 @@ function dismiss() {
       </button>
 
       <div class="wn-hero-text">
-        <p class="wn-kicker wn-in" style="--d: 1.35s"><span class="wn-kicker-dot" />New release</p>
-        <p class="wn-version font-heading wn-in" style="--d: 1.2s">v{{ entry?.version }}</p>
-        <p class="wn-date wn-in" style="--d: 1.5s">{{ fmtDate(entry?.date) }}</p>
+        <div class="wn-title">
+          <p class="wn-kicker wn-in" style="--d: 1.35s"><span class="wn-kicker-dot" />New release</p>
+          <p class="wn-version font-heading wn-in" style="--d: 1.2s">v{{ entry?.version }}</p>
+          <p class="wn-date wn-in" style="--d: 1.5s">{{ fmtDate(entry?.date) }}</p>
+        </div>
 
         <div v-if="groups.length" class="wn-chips">
           <span
@@ -151,27 +182,38 @@ function dismiss() {
       </div>
     </div>
 
-    <div class="min-w-0 bg-white px-4 py-5 sm:px-6">
+    <div v-if="hasSlides" class="min-w-0 bg-white pb-1 pt-4">
+      <p class="break-words px-4 text-[15px] font-medium leading-relaxed text-slate-800 sm:px-6 sm:text-base">{{ entry?.remarks }}</p>
+      <HighlightCarousel ref="carousel" class="mt-4" :slides="slides" @change="(i) => (activeIdx = i)">
+        <template #last>
+          <p class="mb-1 font-heading text-lg font-semibold tracking-tight text-slate-900">Everything in this release</p>
+          <PreviewNotice class="mt-3" :preview="entry?.changes?.preview" />
+          <ChangeGroupList v-for="g in groups" :key="g.key" :group="g" class="mt-4" />
+        </template>
+      </HighlightCarousel>
+    </div>
+
+    <div v-else class="min-w-0 bg-white px-4 py-5 sm:px-6">
       <p class="break-words text-[15px] font-medium leading-relaxed text-slate-800 sm:text-base">{{ entry?.remarks }}</p>
 
       <PreviewNotice class="mt-4" :preview="entry?.changes?.preview" />
 
-      <div v-for="(g, gi) in groups" :key="g.key" class="wn-rise mt-5" :style="{ '--d': `${1.85 + gi * 0.12}s` }">
-        <p class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
-          <component :is="g.icon" class="h-3.5 w-3.5" /> {{ g.label }}
-        </p>
-        <ul class="mt-2 space-y-1.5">
-          <li v-for="(item, i) in g.items" :key="i" class="flex min-w-0 items-start gap-2 text-sm leading-relaxed text-slate-600">
-            <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full" :class="g.dot" />
-            <span class="min-w-0 break-words">{{ item }}</span>
-          </li>
-        </ul>
-      </div>
+      <ChangeGroupList
+        v-for="(g, gi) in groups"
+        :key="g.key"
+        :group="g"
+        class="wn-rise mt-5"
+        :style="{ '--d': `${1.85 + gi * 0.12}s` }"
+      />
     </div>
 
     <template #footer>
-      <AppButton variant="ghost" @click="dismiss">Maybe later</AppButton>
-      <AppButton as="link" :href="detailsHref" @click="dismiss">See full changelog</AppButton>
+      <AppButton variant="ghost" @click="dismiss">{{ hasSlides ? 'Skip' : 'Maybe later' }}</AppButton>
+      <template v-if="hasSlides && !onLastPanel">
+        <AppButton v-if="currentSlide?.route" @click="onShowMe(currentSlide)">{{ currentSlide.cta || 'Show me' }}</AppButton>
+        <AppButton v-else @click="carousel?.next()">Next</AppButton>
+      </template>
+      <AppButton v-else as="link" :href="detailsHref" @click="dismiss">See full changelog</AppButton>
     </template>
   </AppModal>
 </template>
@@ -198,6 +240,19 @@ function dismiss() {
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .4), transparent);
 }
 @keyframes wn-hero-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* After the intro the hero folds into a compact header (one-shot, only when the release has slides). */
+.wn-hero { transition: padding 520ms cubic-bezier(.3, .9, .35, 1), min-height 520ms cubic-bezier(.3, .9, .35, 1); }
+.wn-hero--compact { min-height: 0; padding-top: 26px; padding-bottom: 18px; }
+.wn-hero--compact .wn-scene { opacity: 0; transition: opacity 260ms ease; pointer-events: none; }
+.wn-hero--compact .wn-version { font-size: 26px; }
+@media (max-width: 639px) { .wn-hero--compact .wn-chips { display: none; } }
+@media (min-width: 640px) {
+  .wn-hero--compact { padding: 18px 64px 16px 28px; text-align: left; }
+  .wn-hero--compact .wn-hero-text { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .wn-hero--compact .wn-chips { margin-top: 0; justify-content: flex-end; }
+}
+@media (prefers-reduced-motion: reduce) { .wn-hero { transition: none; } }
 
 .wn-hero-dotgrid {
   position: absolute;
