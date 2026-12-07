@@ -129,7 +129,7 @@ class WatchTowerCommandCenterTest extends TestCase
         $u = $this->viewer(['atlas.watchtower.view', 'atlas.watchtower.cost', 'atlas.watchtower.usage']);
 
         $cost = $this->acting($u)->get(route('atlas.watchtower.cost.export'))->assertOk();
-        $this->assertStringContainsString('Service,Amount (USD)', $cost->streamedContent());
+        $this->assertStringContainsString('Service,"Amount (USD)"', $cost->streamedContent());
 
         $usage = $this->acting($u)->get(route('atlas.watchtower.usage.export'))->assertOk();
         $this->assertStringContainsString('Module,Requests', $usage->streamedContent());

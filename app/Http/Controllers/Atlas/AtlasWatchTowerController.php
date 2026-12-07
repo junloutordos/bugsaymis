@@ -8,6 +8,7 @@ use App\Services\Atlas\AtlasGoUsageService;
 use App\Services\Atlas\AtlasWatchTowerCostAllocator;
 use App\Services\Atlas\AtlasWatchTowerCostAnalytics;
 use App\Services\Atlas\AtlasWatchTowerInfraService;
+use App\Services\Atlas\AtlasWatchTowerInsights;
 use App\Services\Atlas\AtlasWatchTowerUsageAnalytics;
 use App\Services\Atlas\WatchTowerAccess;
 use App\Services\AuditLogger;
@@ -33,6 +34,7 @@ class AtlasWatchTowerController extends Controller
         private readonly AtlasWatchTowerCostAnalytics $costAnalytics,
         private readonly AtlasWatchTowerCostAllocator $costAllocator,
         private readonly AtlasWatchTowerUsageAnalytics $usageAnalytics,
+        private readonly AtlasWatchTowerInsights $insights,
     ) {}
 
     public function index(Request $request)
@@ -112,7 +114,11 @@ class AtlasWatchTowerController extends Controller
         return response()->json([
             'health' => compact('status', 'failedJobs', 'exceptions', 'errors5xx', 'p99'),
             'spend' => $spend,
-            'attention' => [],
+            'attention' => $this->insights->attention(
+                compact('failedJobs', 'exceptions', 'errors5xx'),
+                WatchTowerAccess::canViewCost($request->user()),
+                WatchTowerAccess::canViewUsage($request->user()),
+            ),
         ]);
     }
 
