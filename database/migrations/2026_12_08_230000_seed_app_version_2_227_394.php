@@ -20,10 +20,12 @@ return new class extends Migration
 {
     public function up(): void
     {
-        (new NewsletterPermissionSeeder)->run();
-        (new DigestSeeder)->run();
-
-        SystemSetting::updateOrCreate(['key' => 'watchtower.command_center'], ['value' => true, 'group' => 'atlas']);
+        // Production data seeding only: the test suite builds its own digest types and flag state.
+        if (! app()->runningUnitTests()) {
+            (new NewsletterPermissionSeeder)->run();
+            (new DigestSeeder)->run();
+            SystemSetting::updateOrCreate(['key' => 'watchtower.command_center'], ['value' => true, 'group' => 'atlas']);
+        }
 
         if (DB::table('app_versions')->where('version', '2.227.394')->exists()) {
             return;
