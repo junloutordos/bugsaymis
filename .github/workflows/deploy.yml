@@ -96,6 +96,12 @@ jobs:
               if (.image | contains("crcmis/app")) then .image = $app
               else . end
             )
+            # Atlas Digests owner trial: the one account that receives owner_only digests and failure alerts. Idempotent.
+            | .containerDefinitions |= map(
+              if (.image | contains("crcmis/app")) then
+                .environment = ((.environment // []) | map(select(.name != "DIGEST_OWNER_EMAIL")) + [{name:"DIGEST_OWNER_EMAIL", value:"jtordos@crc.pshs.edu.ph"}])
+              else . end
+            )
             # Status page: the independent status site is published from the MIS. Idempotent, and skipped until the
             # repository variables exist. The probe secret is injected from SSM like every other secret.
             | if $statusBucket != "" and $statusDist != "" then
@@ -198,7 +204,10 @@ jobs:
             --query 'taskDefinition' --output json | \
             jq --arg app "$ECR/crcmis/app:${{ github.sha }}" \
             '.containerDefinitions |= map(
-              if (.image | contains("crcmis/app")) then .image = $app else . end
+              if (.image | contains("crcmis/app")) then
+                .image = $app
+                | .environment = ((.environment // []) | map(select(.name != "DIGEST_OWNER_EMAIL")) + [{name:"DIGEST_OWNER_EMAIL", value:"jtordos@crc.pshs.edu.ph"}])
+              else . end
             ) | del(
               .taskDefinitionArn, .revision, .status,
               .requiresAttributes, .compatibilities,
