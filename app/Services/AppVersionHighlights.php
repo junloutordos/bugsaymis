@@ -38,12 +38,28 @@ class AppVersionHighlights
             }
             $row['type'] = 'image';
             $row['alt'] = filled($row['alt']) ? $row['alt'] : $row['title'];
+            $row['email_image'] = self::emailImageUrl($row['image']);
             $row['image'] = self::publicImageUrl($row['image']);
 
             $out[] = $row;
         }
 
         return $out;
+    }
+
+    /**
+     * Mail apps such as Outlook do not render WebP, so the email uses a JPEG twin (same name) when one exists.
+     */
+    public static function emailImageUrl(string $path): string
+    {
+        if (! str_starts_with($path, 'http://') && ! str_starts_with($path, 'https://') && str_ends_with($path, '.webp')) {
+            $twin = substr($path, 0, -5).'.jpg';
+            if (is_file(public_path(ltrim($twin, '/')))) {
+                return self::publicImageUrl($twin);
+            }
+        }
+
+        return self::publicImageUrl($path);
     }
 
     public static function publicImageUrl(string $path): string

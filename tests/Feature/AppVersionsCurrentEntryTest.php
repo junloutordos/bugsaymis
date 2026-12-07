@@ -56,6 +56,7 @@ class AppVersionsCurrentEntryTest extends TestCase
         $this->assertCount(5, $slides);
         foreach ($slides as $slide) {
             $this->assertFileExists(public_path($slide['image']));
+            $this->assertFileExists(public_path(preg_replace('/\\.webp$/', '.jpg', $slide['image'])), 'Email needs a JPEG twin');
             $this->assertTrue(\Illuminate\Support\Facades\Route::has($slide['route']), 'Unknown route '.$slide['route']);
             $this->assertNotEmpty($slide['title']);
         }

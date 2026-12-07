@@ -69,6 +69,29 @@ class AppVersionHighlightsTest extends TestCase
         $this->assertNull($out[0]['route']);
     }
 
+    public function test_email_image_is_a_jpeg_twin_when_the_file_exists_otherwise_the_original(): void
+    {
+        $dir = public_path('whats-new/0.0.0-test');
+        @mkdir($dir, 0777, true);
+        file_put_contents($dir.'/a.jpg', 'x');
+
+        try {
+            $out = AppVersionHighlights::forUser([
+                ['type' => 'image', 'title' => 'Has twin', 'image' => 'whats-new/0.0.0-test/a.webp'],
+                ['type' => 'image', 'title' => 'No twin', 'image' => 'whats-new/0.0.0-test/b.webp'],
+                ['type' => 'image', 'title' => 'Remote', 'image' => 'https://cdn.example/a.webp'],
+            ], User::factory()->create());
+        } finally {
+            @unlink($dir.'/a.jpg');
+            @rmdir($dir);
+        }
+
+        $this->assertSame(asset('whats-new/0.0.0-test/a.jpg'), $out[0]['email_image']);
+        $this->assertSame(asset('whats-new/0.0.0-test/b.webp'), $out[1]['email_image']);
+        $this->assertSame('https://cdn.example/a.webp', $out[2]['email_image']);
+        $this->assertSame(asset('whats-new/0.0.0-test/a.webp'), $out[0]['image']); // the modal keeps the original
+    }
+
     public function test_model_casts_highlights_to_array(): void
     {
         $v = AppVersion::create([
