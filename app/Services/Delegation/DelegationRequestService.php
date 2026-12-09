@@ -21,6 +21,7 @@ class DelegationRequestService
     public function __construct(
         private ApproverEligibility $eligibility,
         private SpecialOrderEvidence $evidence,
+        private DelegationNotifier $notifier,
     ) {}
 
     /**
@@ -32,7 +33,7 @@ class DelegationRequestService
     {
         $this->validateFiling($filer, $delegator, $delegate, $startsOn, $endsOn);
 
-        return DB::transaction(function () use ($filer, $delegator, $delegate, $startsOn, $endsOn, $reason, $pauseDelegator, $so) {
+        $request = DB::transaction(function () use ($filer, $delegator, $delegate, $startsOn, $endsOn, $reason, $pauseDelegator, $so) {
             $request = DelegationRequest::create([
                 'request_no'      => DelegationRequest::nextRequestNo(),
                 'delegator_id'    => $delegator->id,
@@ -53,6 +54,10 @@ class DelegationRequestService
 
             return $request->fresh();
         });
+
+        $this->notifier->filed($request);
+
+        return $request;
     }
 
     // ─── Transitions ────────────────────────────────────────────────────────
@@ -60,7 +65,7 @@ class DelegationRequestService
     /** The named delegate accepts (→ pending_review) or declines with a reason (→ rejected). */
     public function respond(User $delegate, DelegationRequest $r, bool $accept, ?string $note): DelegationRequest
     {
-        return DB::transaction(function () use ($delegate, $r, $accept, $note) {
+        $r = DB::transaction(function () use ($delegate, $r, $accept, $note) {
             $r = $this->lock($r, [DelegationRequest::STATUS_PENDING_ACCEPTANCE]);
             if ($r->delegate_id !== $delegate->id) {
                 throw $this->refuse('Only the named delegate can respond to this request.');
@@ -80,12 +85,16 @@ class DelegationRequestService
 
             return $r->fresh();
         });
+
+        $accept ? $this->notifier->accepted($r) : $this->notifier->declined($r);
+
+        return $r;
     }
 
     /** The filer or the approver withdraws a request that has not been approved. */
     public function cancel(User $actor, DelegationRequest $r): DelegationRequest
     {
-        return DB::transaction(function () use ($actor, $r) {
+        $r = DB::transaction(function () use ($actor, $r) {
             $r = $this->lock($r, [DelegationRequest::STATUS_PENDING_ACCEPTANCE, DelegationRequest::STATUS_PENDING_REVIEW, DelegationRequest::STATUS_RETURNED]);
             if (! in_array($actor->id, [$r->filed_by, $r->delegator_id], true) && ! $actor->isSuperAdmin()) {
                 throw $this->refuse('Only the person who filed this request, or the approver, can cancel it.');
@@ -97,6 +106,10 @@ class DelegationRequestService
 
             return $r->fresh();
         });
+
+        $this->notifier->cancelled($r);
+
+        return $r;
     }
 
     /** Administrator approves: puts an approvals delegation in force. */
@@ -133,6 +146,7 @@ class DelegationRequestService
         });
 
         app(DelegationService::class)->flush();
+        $this->notifier->approved($r->fresh());
 
         return $delegation;
     }
@@ -164,6 +178,7 @@ class DelegationRequestService
         });
 
         app(DelegationService::class)->flush();
+        $this->notifier->revoked($r);
 
         return $r;
     }
@@ -172,6 +187,7 @@ class DelegationRequestService
     public function expireDue(): int
     {
         $count = 0;
+        $expired = [];
         DelegationRequest::where('status', DelegationRequest::STATUS_APPROVED)
             ->where('ends_on', '<', now()->toDateString())->pluck('id')
             ->each(function ($id) use (&$count) {
@@ -185,10 +201,30 @@ class DelegationRequestService
                     $this->record($r, null, 'expired');
                     $this->audit('delegation.request_expired', null, $r);
                     $count++;
+                    $expired[] = $r->id;
                 });
             });
 
         app(DelegationService::class)->flush();
+        DelegationRequest::whereIn('id', $expired)->get()->each(fn ($r) => $this->notifier->expired($r));
+
+        return $count;
+    }
+
+    /** Warns the approver and delegate once, three days before an approved delegation ends. @return int how many */
+    public function expiryWarnings(): int
+    {
+        $count = 0;
+        DelegationRequest::where('status', DelegationRequest::STATUS_APPROVED)
+            ->where('ends_on', now()->addDays(3)->toDateString())->get()
+            ->each(function (DelegationRequest $r) use (&$count) {
+                if ($r->events()->where('event', 'expiring_warned')->exists()) {
+                    return;
+                }
+                $this->record($r, null, 'expiring_warned');
+                $this->notifier->expiringSoon($r);
+                $count++;
+            });
 
         return $count;
     }
@@ -339,7 +375,7 @@ class DelegationRequestService
         $this->assertAdministrator($admin);
         $this->requireReason($reason);
 
-        return DB::transaction(function () use ($admin, $r, $reason, $status, $event) {
+        $r = DB::transaction(function () use ($admin, $r, $reason, $status, $event) {
             $r = $this->lock($r, [DelegationRequest::STATUS_PENDING_REVIEW]);
             $r->update(['status' => $status, 'decided_by' => $admin->id, 'decided_at' => now(), 'decision_note' => $reason]);
             $this->record($r, $admin, $event, $reason);
@@ -347,6 +383,10 @@ class DelegationRequestService
 
             return $r->fresh();
         });
+
+        $event === 'returned' ? $this->notifier->returned($r) : $this->notifier->rejected($r);
+
+        return $r;
     }
 
     private function endDelegation(DelegationRequest $r, ?User $by, string $reason): void
