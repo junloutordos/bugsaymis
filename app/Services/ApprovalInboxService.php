@@ -39,7 +39,7 @@ class ApprovalInboxService
      *                          Skips the Administrator "every role at once" union. (A Division Chief's seeded
      *                          `hr.leave.approve` never turns them into an HR Officer, in either mode.)
      */
-    public function __construct(private User $user, private bool $personal = false) {}
+    public function __construct(private User $user, private bool $personal = false, private bool $withDelegated = true) {}
 
     /** Permission check that, in personal mode, ignores the Administrator bypass (role grants only). */
     private function holds(string $permission): bool
@@ -581,6 +581,10 @@ class ApprovalInboxService
         // ── Cancellation requests (leave / gate pass) ─────────────────────────
         $this->addCancellationTabs($tabs, $user);
 
+        if ($this->withDelegated) {
+            $this->addDelegatedItems($tabs, $user);
+        }
+
         // Return only tabs with items, re-indexed
         return array_values(array_filter($tabs, fn ($t) => $t['count'] > 0));
     }
@@ -621,6 +625,42 @@ class ApprovalInboxService
     }
 
     // ── Tab helpers ───────────────────────────────────────────────────────────
+
+    /**
+     * Items waiting on approvers whose authority this person holds under an in-force Special Order delegation,
+     * for the flow types that honour delegation. Each delegator is run through the same stage rules (never
+     * transitive: that pass lists no delegated items), items are tagged, and the delegate's own requests and
+     * items they already see by own authority are left out.
+     */
+    private function addDelegatedItems(array &$tabs, User $user): void
+    {
+        $authority = app(\App\Services\Delegation\ApprovalAuthority::class);
+        $honoured = (array) config('delegation.honoured_types', []);
+        if ($honoured === []) {
+            return;
+        }
+
+        foreach ($authority->actingForIds($user) as $delegatorId) {
+            $delegator = User::find($delegatorId);
+            $delegation = \App\Models\AccessDelegation::inForce()->approvals()
+                ->where('delegate_id', $user->id)->where('delegator_id', $delegatorId)->first();
+            if (! $delegator || ! $delegation) {
+                continue;
+            }
+
+            foreach ((new self($delegator, false, false))->getPendingItems() as $tab) {
+                if (! in_array($tab['type'], $honoured, true)) {
+                    continue;
+                }
+                $have = collect($tabs[$tab['type']]['items'] ?? [])->pluck('id')->all();
+                $items = collect($tab['items'])
+                    ->reject(fn ($i) => in_array($i['id'], $have, true) || ($i['requester_name'] ?? null) === $user->name)
+                    ->map(fn ($i) => $i + ['delegated_for' => ['id' => $delegator->id, 'name' => $delegator->name, 'so_number' => $delegation->so_number, 'delegation_id' => $delegation->id]])
+                    ->values()->all();
+                $items !== [] && $this->addTab($tabs, $tab['type'], $tab['label'], $items);
+            }
+        }
+    }
 
     private function addTab(array &$tabs, string $type, string $label, array $items): void
     {

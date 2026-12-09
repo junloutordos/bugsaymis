@@ -86,7 +86,7 @@
                 :aria-label="`Select ${item.reference_no}`" @change="toggle(item)" />
             </td>
             <td class="px-4 py-3 text-slate-700">{{ item.requester_name }}</td>
-            <td class="px-4 py-3 text-slate-700 font-mono text-xs">{{ item.reference_no }}</td>
+            <td class="px-4 py-3 text-slate-700 font-mono text-xs">{{ item.reference_no }}<br v-if="item.delegated_for" /><span v-if="item.delegated_for" class="mt-1 inline-flex max-w-full items-center rounded-md bg-indigo-50 px-1.5 py-0.5 font-sans text-[11px] font-medium text-indigo-700" :title="`Acting for ${item.delegated_for.name} under ${item.delegated_for.so_number}`"><span class="truncate">for {{ item.delegated_for.name }} · {{ item.delegated_for.so_number }}</span></span></td>
             <td class="px-4 py-3 text-slate-700 max-w-xs">
               <p class="truncate">{{ item.summary }}</p>
             </td>
@@ -118,6 +118,7 @@
                   <span>
                     <span class="block text-xs text-slate-500">{{ item.requester_name }}</span>
                     <span class="block font-mono text-xs text-slate-700">{{ item.reference_no }}</span>
+                    <span v-if="item.delegated_for" class="mt-1 inline-flex max-w-full items-center rounded-md bg-indigo-50 px-1.5 py-0.5 font-sans text-[11px] font-medium text-indigo-700" :title="`Acting for ${item.delegated_for.name} under ${item.delegated_for.so_number}`"><span class="truncate">for {{ item.delegated_for.name }} · {{ item.delegated_for.so_number }}</span></span>
                   </span>
                 </label>
                 <div class="flex flex-col items-end gap-1">

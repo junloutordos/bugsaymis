@@ -72,6 +72,7 @@ const needsDetail = computed(() => props.detailLoading && !props.item?.timeline 
                 <AppBadge :color="statusColor(item.status)">{{ item.status }}</AppBadge>
                 <AppBadge v-if="item.overdue" color="red">Overdue</AppBadge>
               </div>
+              <p v-if="item.delegated_for" class="mt-2 rounded-lg bg-indigo-50 px-3 py-2 text-xs text-indigo-900">You are acting for <strong>{{ item.delegated_for.name }}</strong> under {{ item.delegated_for.so_number }}. You approve as yourself, with your own PIN; the decision is recorded as made for them.</p>
             </div>
             <div class="flex items-center gap-0.5">
               <span class="mr-1.5 text-xs tabular-nums text-slate-400">{{ position }} of {{ total }}</span>
