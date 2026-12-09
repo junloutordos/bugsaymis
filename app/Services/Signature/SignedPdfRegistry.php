@@ -51,6 +51,24 @@ class SignedPdfRegistry
         }
     }
 
+    /**
+     * For PDFs built outside an HTTP response (queued jobs that email or store them): runs the builder, then
+     * fingerprints the file for every signed document the builder tagged. Tags are cleared first so one job's
+     * documents never leak into the next file built by the same worker.
+     */
+    public static function capture(callable $build): string
+    {
+        request()->attributes->set('signed_pdf.tags', []);
+        $bytes = $build();
+        $registry = app(self::class);
+        foreach (self::tags() as [$type, $id]) {
+            $registry->issued($bytes, $type, $id);
+        }
+        request()->attributes->set('signed_pdf.tags', []);
+
+        return $bytes;
+    }
+
     /** @return array<int, array{0: string, 1: int}> */
     public static function tags(): array
     {
@@ -82,7 +100,7 @@ class SignedPdfRegistry
         return DigitalSignature::where('signable_type', $signableType)->where('signable_id', $signableId)->exists();
     }
 
-    public function register(string $bytes, string $signableType, int $signableId, ?int $issuedBy = null): ?IssuedPdf
+    public function register(string $bytes, string $signableType, int $signableId, ?int $issuedBy = null, ?\Illuminate\Support\Carbon $issuedAt = null): ?IssuedPdf
     {
         try {
             $sha = hash('sha256', $bytes);
@@ -91,7 +109,7 @@ class SignedPdfRegistry
                 return $existing;
             }
 
-            $issuedAt = now();
+            $issuedAt ??= now();
             [$seal, $sealType] = $this->svc->seal($this->message($sha, $signableType, $signableId, $issuedAt->format('Y-m-d H:i:s')));
 
             return IssuedPdf::create([
@@ -108,7 +126,7 @@ class SignedPdfRegistry
     }
 
     /**
-     * @return array{state: string, issued_at: ?\Illuminate\Support\Carbon, older_than_latest_signature: bool}
+     * @return array{state: string, issued_at: ?\Illuminate\Support\Carbon, older_than_latest_signature: bool, document_has_records?: bool}
      *   state: official | official_other_document | not_official | unreadable
      */
     public function check(string $bytes, string $signableType, int $signableId): array
@@ -136,7 +154,11 @@ class SignedPdfRegistry
             return ['state' => 'official_other_document', 'issued_at' => $other->issued_at, 'older_than_latest_signature' => false];
         }
 
-        return ['state' => 'not_official', 'issued_at' => null, 'older_than_latest_signature' => false];
+        return [
+            'state' => 'not_official', 'issued_at' => null, 'older_than_latest_signature' => false,
+            // false = Atlas has never recorded a copy of this document, so the file may simply predate the registry.
+            'document_has_records' => IssuedPdf::where('signable_type', $signableType)->where('signable_id', $signableId)->exists(),
+        ];
     }
 
     private function message(string $sha, string $type, int $id, string $issuedAt): string

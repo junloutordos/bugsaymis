@@ -73,7 +73,7 @@ class FilingService
 
         $existing = Filing::where('period_id', $period->id)->first();
         $version = $existing ? $existing->version + 1 : 1;
-        $pdf = $this->reports->filingPacketPdf($period);
+        $pdf = \App\Services\Signature\SignedPdfRegistry::capture(fn () => $this->reports->filingPacketPdf($period));
         $key = "teacher-evaluations/{$period->id}/filing/".self::FILE_CODE."-v{$version}.pdf";
         Storage::disk('s3')->put($key, $pdf);
 
