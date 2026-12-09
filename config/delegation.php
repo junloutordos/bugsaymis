@@ -1,0 +1,19 @@
+<?php
+
+/*
+| Delegation of approval authority (Special Order backed). Lists here are the PROPOSED ones from
+| docs/superpowers/specs/2026-12-09-approval-flow-audit.md; the owner confirms them before release.
+*/
+return [
+    // Roles (names as in `roles`) whose holders can delegate their approvals. Structural approvers
+    // (division chiefs, unit heads, academic unit heads, ACIDAA) are detected from their own tables.
+    'approver_roles' => ['DivisionChief', 'FAD Chief', 'GSU Head', 'OCD', 'CID Chief'],
+
+    // Approval flows a delegate may never decide for someone else (personal certifications etc.).
+    'non_delegable' => ['scm_packet_signatures', 'delegation_requests', 'saln', 'pds', 'payroll_certification'],
+
+    // Issuance type whose released issuances may be tagged as the Special Order.
+    'so_issuance_type' => 'SO',
+
+    'max_scan_mb' => 10,
+];
