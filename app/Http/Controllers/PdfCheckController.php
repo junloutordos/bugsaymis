@@ -46,6 +46,7 @@ class PdfCheckController extends Controller
             'state' => $result['state'],
             'issued_at' => $result['issued_at']?->timezone('Asia/Manila')->format('F j, Y g:i A'),
             'older_than_latest_signature' => $result['older_than_latest_signature'],
+            'document_has_records' => $result['document_has_records'] ?? true,
         ]);
     }
 }

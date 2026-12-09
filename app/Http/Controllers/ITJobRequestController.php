@@ -659,6 +659,11 @@ public function showOCDDeclineForm(ITJobRequest $jobRequest, $ocd)
             'remarks' => 'nullable|string|max:500',
         ]);
 
+        // Signing here is optional, but a PIN that was typed must be right: refuse before anything is saved.
+        if (filled($request->input('pin'))) {
+            $this->sigService->assertSigningPin($request->user(), $request->input('pin'));
+        }
+
         DB::transaction(function () use ($jobRequest, $validated, $request) {
             $jobRequest->update([
                 'status' => 'Request Completed',
@@ -1093,11 +1098,12 @@ public function showOCDDeclineForm(ITJobRequest $jobRequest, $ocd)
     ): void {
         $signer = $request->user();
 
-        try {
-            $this->sigService->assertSigningPin($signer, $request->input('pin'));
-        } catch (\Illuminate\Validation\ValidationException) {
+        // Signing is optional on the steps that call this without a PIN check of their own: no PIN typed means "skip".
+        // A PIN that was typed is checked for real, so a wrong PIN or a missing signature image is never swallowed.
+        if (blank($request->input('pin'))) {
             return;
         }
+        $this->sigService->assertSigningPin($signer, $request->input('pin'));
 
         try {
             $this->sigService->sign(

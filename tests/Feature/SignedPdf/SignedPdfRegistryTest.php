@@ -74,6 +74,22 @@ class SignedPdfRegistryTest extends TestCase
         $this->assertSame('not_official', app(SignedPdfRegistry::class)->check($this->pdf(), self::TYPE, 7)['state']);
     }
 
+    public function test_a_document_with_no_recorded_copy_is_told_apart_from_one_whose_copies_do_not_match(): void
+    {
+        $reg = app(SignedPdfRegistry::class);
+
+        // Nothing was ever recorded for document 7 (it was issued before the registry existed).
+        $first = $reg->check($this->pdf('anything'), self::TYPE, 7);
+        $this->assertSame('not_official', $first['state']);
+        $this->assertFalse($first['document_has_records']);
+
+        // Once a copy is on record, a different file for the same document is a plain mismatch.
+        $reg->register($this->pdf(), self::TYPE, 7);
+        $second = $reg->check($this->pdf('edited'), self::TYPE, 7);
+        $this->assertSame('not_official', $second['state']);
+        $this->assertTrue($second['document_has_records']);
+    }
+
     public function test_a_file_issued_before_the_latest_signature_is_flagged_as_older(): void
     {
         $reg = app(SignedPdfRegistry::class);
