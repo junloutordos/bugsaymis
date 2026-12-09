@@ -632,6 +632,10 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
 
     // ── Unified Approvals Inbox ───────────────────────────────────────────────
     Route::get('/inbox', [ApprovalInboxController::class, 'index'])->name('approvals.inbox');
+
+    // ── Delegation of Authority (Special Order backed) ────────────────────────
+    Route::get('/delegation/requests/{delegationRequest}/so', [\App\Http\Controllers\Delegation\SpecialOrderFileController::class, 'show'])->whereNumber('delegationRequest')->name('delegation.so.file');
+    Route::get('/delegation/so/issuances', [\App\Http\Controllers\Delegation\SpecialOrderFileController::class, 'issuances'])->name('delegation.so.issuances');
     Route::get('/inbox/print', [ApprovalInboxController::class, 'print'])->name('approvals.print');
     Route::post('/inbox/reminder/seen', [ApprovalInboxController::class, 'reminderSeen'])->name('approvals.reminder.seen');
     Route::post('/inbox/bulk-approve', [ApprovalInboxController::class, 'bulkApprove'])->name('approvals.bulk-approve');
