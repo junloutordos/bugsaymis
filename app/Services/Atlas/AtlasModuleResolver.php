@@ -19,7 +19,9 @@ class AtlasModuleResolver
      */
     public function resolve(?string $routeName): ?array
     {
-        if (! $routeName) {
+        // Laravel names unnamed routes "generated::<random>" once routes are cached (Livewire assets,
+        // /up, /broadcasting/auth). They belong to no module and each is unique, so never count them.
+        if (! $routeName || str_starts_with($routeName, 'generated::')) {
             return null;
         }
 

@@ -65,6 +65,14 @@ class AtlasWatchTowerUsageAnalyticsTest extends TestCase
         $this->assertSame(20.0, $modules[0]['errorPct']);
     }
 
+    public function test_top_modules_hides_rows_recorded_under_generated_route_names(): void
+    {
+        $this->row('2026-12-10 09:00:00', 'leave', null, 'Faculty', 3);
+        $this->row('2026-12-10 09:00:00', 'generated::h8UoURHnD6U9Au6V', null, 'Faculty', 99);
+
+        $this->assertSame(['leave'], array_column($this->svc()->topModules(30), 'module_key'));
+    }
+
     public function test_null_and_deleted_user_labels(): void
     {
         $this->row('2026-12-10 09:00:00', 'leave', null, 'Student', 9);

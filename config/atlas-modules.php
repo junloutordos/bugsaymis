@@ -165,6 +165,8 @@ return [
         'atlas.watchtower.users.activity',
         'atlas-sentinel.remote-help.poll',
         'api.ping',
+        'api.health',
+        'api.swr-agent.*',
         'broadcasting.*',
         'debugbar.*',
     ],
