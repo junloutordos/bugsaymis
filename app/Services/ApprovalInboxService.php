@@ -562,6 +562,14 @@ class ApprovalInboxService
             ->map(fn ($r) => $this->normaliseWorkSubstitutionPlan($r))->values()->all();
         $this->addTab($tabs, 'work_substitution_plans', 'Work Substitution Plans', $wspItems);
 
+        // ── Delegation of Authority: accepted requests wait for an Administrator's review (decided on the review page) ──
+        if ($isAdmin) {
+            $doaItems = \App\Models\DelegationRequest::where('status', \App\Models\DelegationRequest::STATUS_PENDING_REVIEW)
+                ->with(['delegator:id,name', 'delegate:id,name'])->oldest('created_at')->get()
+                ->map(fn ($r) => $this->normaliseDelegationRequest($r))->values()->all();
+            $this->addTab($tabs, 'delegation_requests', 'Delegation Requests', $doaItems);
+        }
+
         // ── HR Officer ────────────────────────────────────────────────────────
         if ($isHROfficer) {
             $laHR = LeaveApplication::with(['user:id,name', 'leaveType:id,name,code', 'academicUnitHead:id,name'])
@@ -1735,6 +1743,35 @@ class ApprovalInboxService
                     $r->missing_acknowledged ? ['label' => 'No submission from', 'value' => $r->missing_acknowledged] : null,
                     $r->cycle > 1 ? ['label' => 'Review round', 'value' => (string) $r->cycle] : null,
                 ])),
+            ]],
+        ];
+    }
+
+    private function normaliseDelegationRequest(\App\Models\DelegationRequest $r): array
+    {
+        $period = $r->starts_on->format('M j, Y').' – '.$r->ends_on->format('M j, Y');
+
+        return [
+            'id' => $r->id,
+            'type' => 'delegation_requests',
+            'review_only' => true,
+            'details' => InboxDetails::rows(['Acts for' => $r->delegator?->name, 'Delegate' => $r->delegate?->name, 'Period' => $period, 'Special Order' => $r->so_number]),
+            'scheduled_at' => $r->starts_on->toDateString(),
+            'reference_no' => $r->request_no,
+            'requester_name' => $r->delegator?->name ?? '—',
+            'filed_at' => $r->created_at?->toISOString(),
+            'status' => 'Awaiting Administrator review',
+            'summary' => "{$r->delegate?->name} acts for {$r->delegator?->name} · {$period} · SO {$r->so_number}",
+            'view_url' => route('delegation.requests.show', $r),
+            'sections' => [[
+                'title' => 'Delegation of authority',
+                'fields' => [
+                    ['label' => 'Approver', 'value' => $r->delegator?->name ?? '—'],
+                    ['label' => 'Delegate', 'value' => $r->delegate?->name ?? '—'],
+                    ['label' => 'Period', 'value' => $period],
+                    ['label' => 'Special Order', 'value' => (string) $r->so_number],
+                    ['label' => 'Reason', 'value' => $r->reason ?: '—', 'full' => true],
+                ],
             ]],
         ];
     }

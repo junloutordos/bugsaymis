@@ -180,12 +180,14 @@ const needsDetail = computed(() => props.detailLoading && !props.item?.timeline 
                 class="app-input focus:ring-rose-400/50" />
             </div>
             <div class="flex items-center gap-2">
-              <a v-if="item.view_url && !showDecline" :href="item.view_url" target="_blank" rel="noopener"
+              <a v-if="item.view_url && !showDecline && !item.review_only" :href="item.view_url" target="_blank" rel="noopener"
                 class="mr-auto inline-flex items-center gap-1 text-sm font-medium text-indigo-600 hover:text-indigo-700">
                 <ArrowTopRightOnSquareIcon class="h-4 w-4" /> {{ item.stats ? 'Open record (read-only)' : 'Open full record' }}
               </a>
               <span v-else class="mr-auto" />
-              <template v-if="!showDecline">
+              <a v-if="item.review_only" :href="item.view_url"
+                 class="inline-flex items-center justify-center rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">Review request</a>
+              <template v-else-if="!showDecline">
                 <AppButton v-if="item.can_decline !== false" variant="secondary" class="!text-rose-700 hover:!bg-rose-50" :disabled="busy" @click="showDecline = true"><XCircleIcon class="h-4 w-4" /> {{ isReturn ? 'Return' : 'Decline' }}</AppButton>
                 <AppButton :disabled="busy" @click="emit('approve', item)"><CheckCircleIcon class="h-4 w-4" /> {{ approveLabel }}</AppButton>
               </template>

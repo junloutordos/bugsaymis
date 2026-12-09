@@ -252,7 +252,7 @@ const visibleTabs = computed(() => localTabs.value.filter(t => t.count > 0))
 const activeTabData = computed(() => localTabs.value.find(t => t.type === activeTab.value))
 
 // Cancellation requests are decided one at a time — never bulk-approved.
-const CANCELLATION_TYPES = ['leave_cancellations', 'gate_pass_cancellations']
+const CANCELLATION_TYPES = ['leave_cancellations', 'gate_pass_cancellations', 'delegation_requests']
 const MIN_CANCELLATION_TEXT = 10
 const pendingRemarks = ref('')
 const bulkAllowed = computed(() => !CANCELLATION_TYPES.includes(activeTab.value))
