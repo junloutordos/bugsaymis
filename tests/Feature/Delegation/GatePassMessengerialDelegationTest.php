@@ -95,4 +95,29 @@ class GatePassMessengerialDelegationTest extends TestCase
         $this->assertNotSame('Pending', $b->fresh()->status);
         $this->assertSame(2, DelegationAction::where('delegate_id', $this->delegate->id)->count());
     }
+
+    public function test_a_delegate_cannot_approve_the_delegators_own_gate_pass(): void
+    {
+        $this->chief->update(['badge_id' => '52001', 'division_id' => Division::where('division_chief_id', $this->chief->id)->value('id')]);
+        $gp = $this->pass($this->chief);
+
+        $this->actingAs($this->delegate)->postJson("/inbox/gate_passes/{$gp->id}/approve")->assertForbidden();
+        $this->assertSame('Pending', $gp->fresh()->status);
+    }
+
+    public function test_delegated_ocd_authority_cannot_edit_other_gate_pass_fields_through_the_inbox(): void
+    {
+        $ocd = $this->emp();
+        $ocd->roles()->attach(\App\Models\Role::firstOrCreate(['name' => 'OCD']));
+        $second = $this->emp(['badge_id' => '52004']);
+        $r = $this->acceptedRequest($ocd->fresh(), $second, ['starts' => now()->toDateString()]);
+        app(DelegationRequestService::class)->approve($this->admin(), $r, null);
+        $gp = $this->pass($this->employee);
+
+        $this->actingAs($second)->postJson("/inbox/gate_passes/{$gp->id}/approve", ['destination' => 'Elsewhere', 'actual_timeout' => '09:00']);
+
+        $fresh = $gp->fresh();
+        $this->assertSame('DepEd', $fresh->destination);
+        $this->assertSame('', (string) $fresh->actual_timeout);
+    }
 }

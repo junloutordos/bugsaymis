@@ -848,6 +848,9 @@ class ApprovalInboxController extends Controller
             } catch (HttpException) {
                 continue;
             }
+            if ($requesterId !== null && $requesterId === (int) $delegatorId) {
+                continue;   // never approve the delegator's own request by proxy
+            }
             $cap = $authority->capacityFor($user, $delegatorId, $requesterId);
             if ($cap['capacity'] === 'delegated') {
                 ActingFor::set($request, $cap['delegation']);

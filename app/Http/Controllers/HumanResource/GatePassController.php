@@ -417,7 +417,8 @@ class GatePassController extends Controller
         abort_unless($user, 401);
         $authority = \App\Services\Delegation\ActingFor::approver($request);
         
-        $isFullAccess = $authority->isSuperAdmin() || $authority->hasRole('OCD');
+        // Full access is never delegated: a delegate approves through the Division Chief branch below, nothing wider.
+        $isFullAccess = $user->isSuperAdmin() || $user->hasRole('OCD');
         $isOwner      = $user->badge_id !== null && $user->badge_id !== ''
             && (string) $user->badge_id === (string) $existing->badgeNumber;
 
