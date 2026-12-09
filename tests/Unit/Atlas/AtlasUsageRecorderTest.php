@@ -95,6 +95,15 @@ class AtlasUsageRecorderTest extends TestCase
         $this->assertSame([], $this->fields());
     }
 
+    public function test_skips_generated_route_names_and_health_endpoints(): void
+    {
+        $user = $this->user('Administrator');
+        foreach (['generated::h8UoURHnD6U9Au6V', 'api.health', 'api.swr-agent.queue'] as $name) {
+            $this->recorder()->record($this->request($name, $user), new Response('', 200), 10, 1);
+        }
+        $this->assertSame([], $this->fields());
+    }
+
     public function test_skips_guest_and_unnamed_route(): void
     {
         $this->recorder()->record($this->request('hr.leave.index', null), new Response('', 200), 10, 1);
