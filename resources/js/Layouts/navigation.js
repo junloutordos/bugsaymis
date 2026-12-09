@@ -123,6 +123,12 @@ export const menuItems = [
     roles: ["Administrator", "DivisionChief", "OCD", "GSU Head", "FAD Chief", "HR", "AUH", "ClassRecordApprover", "ScmTeacherSigner"],
   },
   {
+    label: "Delegation of Authority",
+    routeName: "delegation.index",
+    href: route("delegation.index"),
+    icon: ShieldCheckIcon,
+  },
+  {
     label: "My Signature Activity",
     routeName: "signature.activity",
     href: route("signature.activity"),
