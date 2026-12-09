@@ -7,6 +7,7 @@ use App\Models\DelegationRequest;
 use App\Models\DelegationRequestEvent;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Services\Rbac\DelegationService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -52,6 +53,144 @@ class DelegationRequestService
 
             return $request->fresh();
         });
+    }
+
+    // ─── Transitions ────────────────────────────────────────────────────────
+
+    /** The named delegate accepts (→ pending_review) or declines with a reason (→ rejected). */
+    public function respond(User $delegate, DelegationRequest $r, bool $accept, ?string $note): DelegationRequest
+    {
+        return DB::transaction(function () use ($delegate, $r, $accept, $note) {
+            $r = $this->lock($r, [DelegationRequest::STATUS_PENDING_ACCEPTANCE]);
+            if ($r->delegate_id !== $delegate->id) {
+                throw $this->refuse('Only the named delegate can respond to this request.');
+            }
+            if (! $accept && trim((string) $note) === '') {
+                throw ValidationException::withMessages(['note' => 'Say why you are declining.']);
+            }
+
+            $r->update([
+                'status'                 => $accept ? DelegationRequest::STATUS_PENDING_REVIEW : DelegationRequest::STATUS_REJECTED,
+                'delegate_responded_at'  => now(),
+                'delegate_response_note' => $note ? trim($note) : null,
+            ]);
+            $event = $accept ? 'accepted' : 'declined';
+            $this->record($r, $delegate, $event, $note);
+            $this->audit('delegation.request_'.$event, $delegate, $r);
+
+            return $r->fresh();
+        });
+    }
+
+    /** The filer or the approver withdraws a request that has not been approved. */
+    public function cancel(User $actor, DelegationRequest $r): DelegationRequest
+    {
+        return DB::transaction(function () use ($actor, $r) {
+            $r = $this->lock($r, [DelegationRequest::STATUS_PENDING_ACCEPTANCE, DelegationRequest::STATUS_PENDING_REVIEW, DelegationRequest::STATUS_RETURNED]);
+            if (! in_array($actor->id, [$r->filed_by, $r->delegator_id], true) && ! $actor->isSuperAdmin()) {
+                throw $this->refuse('Only the person who filed this request, or the approver, can cancel it.');
+            }
+
+            $r->update(['status' => DelegationRequest::STATUS_CANCELLED]);
+            $this->record($r, $actor, 'cancelled');
+            $this->audit('delegation.request_cancelled', $actor, $r);
+
+            return $r->fresh();
+        });
+    }
+
+    /** Administrator approves: puts an approvals delegation in force. */
+    public function approve(User $admin, DelegationRequest $r, ?string $note): AccessDelegation
+    {
+        $this->assertAdministrator($admin);
+
+        $delegation = DB::transaction(function () use ($admin, $r, $note) {
+            $r = $this->lock($r, [DelegationRequest::STATUS_PENDING_REVIEW]);
+            if ($r->ends_on->lt(now()->startOfDay())) {
+                throw $this->refuse('This request\'s end date has already passed. Ask for a new request.');
+            }
+
+            $d = AccessDelegation::create([
+                'delegator_id'    => $r->delegator_id,
+                'delegate_id'     => $r->delegate_id,
+                'modules'         => [AccessDelegation::MODULE_APPROVALS],
+                'kind'            => AccessDelegation::KIND_APPROVALS,
+                'request_id'      => $r->id,
+                'so_number'       => $r->so_number,
+                'pause_delegator' => $r->pause_delegator,
+                'starts_on'       => $r->starts_on,
+                'ends_on'         => $r->ends_on,
+                'status'          => AccessDelegation::STATUS_ACTIVE,
+                'reason'          => $r->reason,
+                'created_by'      => $admin->id,
+            ]);
+
+            $r->update(['status' => DelegationRequest::STATUS_APPROVED, 'decided_by' => $admin->id, 'decided_at' => now(), 'decision_note' => $note, 'delegation_id' => $d->id]);
+            $this->record($r, $admin, 'approved', $note, ['delegation_id' => $d->id]);
+            $this->audit('delegation.request_approved', $admin, $r, ['delegation_id' => $d->id]);
+
+            return $d;
+        });
+
+        app(DelegationService::class)->flush();
+
+        return $delegation;
+    }
+
+    public function returnForRevision(User $admin, DelegationRequest $r, string $reason): DelegationRequest
+    {
+        return $this->decideWithReason($admin, $r, $reason, DelegationRequest::STATUS_RETURNED, 'returned');
+    }
+
+    public function reject(User $admin, DelegationRequest $r, string $reason): DelegationRequest
+    {
+        return $this->decideWithReason($admin, $r, $reason, DelegationRequest::STATUS_REJECTED, 'rejected');
+    }
+
+    /** Administrator ends an approved delegation before its end date. */
+    public function revoke(User $admin, DelegationRequest $r, string $reason): DelegationRequest
+    {
+        $this->assertAdministrator($admin);
+        $this->requireReason($reason);
+
+        $r = DB::transaction(function () use ($admin, $r, $reason) {
+            $r = $this->lock($r, [DelegationRequest::STATUS_APPROVED]);
+            $this->endDelegation($r, $admin, $reason);
+            $r->update(['status' => DelegationRequest::STATUS_REVOKED, 'decision_note' => $reason]);
+            $this->record($r, $admin, 'revoked', $reason);
+            $this->audit('delegation.request_revoked', $admin, $r, ['end_reason' => $reason]);
+
+            return $r->fresh();
+        });
+
+        app(DelegationService::class)->flush();
+
+        return $r;
+    }
+
+    /** Marks approved requests whose end date has passed as expired. @return int how many */
+    public function expireDue(): int
+    {
+        $count = 0;
+        DelegationRequest::where('status', DelegationRequest::STATUS_APPROVED)
+            ->where('ends_on', '<', now()->toDateString())->pluck('id')
+            ->each(function ($id) use (&$count) {
+                DB::transaction(function () use ($id, &$count) {
+                    $r = DelegationRequest::lockForUpdate()->find($id);
+                    if (! $r || $r->status !== DelegationRequest::STATUS_APPROVED) {
+                        return;
+                    }
+                    $this->endDelegation($r, null, 'Period ended');
+                    $r->update(['status' => DelegationRequest::STATUS_EXPIRED]);
+                    $this->record($r, null, 'expired');
+                    $this->audit('delegation.request_expired', null, $r);
+                    $count++;
+                });
+            });
+
+        app(DelegationService::class)->flush();
+
+        return $count;
     }
 
     // ─── Shared helpers (used by every transition) ──────────────────────────
@@ -161,5 +300,59 @@ class DelegationRequestService
             ->exists();
 
         return $request || $delegation;
+    }
+
+    // ─── Transition helpers ─────────────────────────────────────────────────
+
+    /** Re-reads the row under lock and refuses unless it is in one of $statuses. */
+    private function lock(DelegationRequest $r, array $statuses): DelegationRequest
+    {
+        $fresh = DelegationRequest::lockForUpdate()->findOrFail($r->id);
+        if (! in_array($fresh->status, $statuses, true)) {
+            throw $this->refuse('This request is '.str_replace('_', ' ', $fresh->status).' and cannot be changed that way.');
+        }
+
+        return $fresh;
+    }
+
+    private function refuse(string $message): ValidationException
+    {
+        return ValidationException::withMessages(['request' => $message]);
+    }
+
+    private function assertAdministrator(User $actor): void
+    {
+        if (! $actor->isSuperAdmin()) {
+            throw $this->refuse('Only an Administrator can do this.');
+        }
+    }
+
+    private function requireReason(string $reason): void
+    {
+        if (trim($reason) === '') {
+            throw ValidationException::withMessages(['reason' => 'A reason is required.']);
+        }
+    }
+
+    private function decideWithReason(User $admin, DelegationRequest $r, string $reason, string $status, string $event): DelegationRequest
+    {
+        $this->assertAdministrator($admin);
+        $this->requireReason($reason);
+
+        return DB::transaction(function () use ($admin, $r, $reason, $status, $event) {
+            $r = $this->lock($r, [DelegationRequest::STATUS_PENDING_REVIEW]);
+            $r->update(['status' => $status, 'decided_by' => $admin->id, 'decided_at' => now(), 'decision_note' => $reason]);
+            $this->record($r, $admin, $event, $reason);
+            $this->audit('delegation.request_'.$event, $admin, $r);
+
+            return $r->fresh();
+        });
+    }
+
+    private function endDelegation(DelegationRequest $r, ?User $by, string $reason): void
+    {
+        AccessDelegation::where('id', $r->delegation_id)->where('status', AccessDelegation::STATUS_ACTIVE)->update([
+            'status' => AccessDelegation::STATUS_ENDED, 'ended_by' => $by?->id, 'ended_at' => now(), 'end_reason' => $reason,
+        ]);
     }
 }
