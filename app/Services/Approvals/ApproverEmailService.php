@@ -86,8 +86,11 @@ class ApproverEmailService
                 $stage = sha1(($item['status'] ?? '').'|'.($item['filed_at'] ?? '').'|'.($item['stage_key'] ?? ''));
 
                 // Recorded before queueing, so a retry or an overlapping run can never send it twice.
+                // A delegated item is the delegate's to act on (their own module email went to the approver), so the
+                // own-stage and module-covered checks do not apply to it.
+                $delegated = isset($item['delegated_for']);
                 if (! $this->record($user->id, $tab['type'], $item['id'], $stage) || ! $send || ! $user->email
-                    || ! $this->holdsStage($tab['type'], $item, $user) || $this->covered($tab['type'], $item, $user)) {
+                    || (! $delegated && (! $this->holdsStage($tab['type'], $item, $user) || $this->covered($tab['type'], $item, $user)))) {
                     continue;
                 }
 
