@@ -33,6 +33,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'iclock/*',
             // Mail clients POST the one-click List-Unsubscribe link with no session; the signed URL is the credential.
             'digest/unsubscribe/*',
+            // Public, stateless "is this file an official copy" check on the QR verification pages; throttled, writes nothing.
+            'verify/pdf-check',
         ]);
 
         // Admin "Session lifetime" override: must run before StartSession, which builds the session handler and
@@ -46,6 +48,7 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\HandleInertiaRequests::class,
             \Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets::class,
             \App\Http\Middleware\AtlasRequestStatsMiddleware::class,
+            \App\Http\Middleware\CaptureSignedPdfs::class,
             // Admin "Idle timeout": needs the started session; signs an idle session out before the view-as,
             // suspension and MFA guards can redirect it anywhere else.
             \App\Http\Middleware\EnforceIdleTimeout::class,

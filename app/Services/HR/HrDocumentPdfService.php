@@ -75,6 +75,8 @@ class HrDocumentPdfService
 
         $content = $mpdf->Output('', 'S');
         $path = "hr/document-requests/{$request->id}/issued/v{$issued->version}.pdf";
+        // Every issued HR document carries a verification QR, so its exact file is fingerprinted for the "Check a PDF file" box.
+        app(\App\Services\Signature\SignedPdfRegistry::class)->register($content, HrIssuedDocument::class, $issued->id);
         Storage::disk('s3')->put($path, $content, ['ContentType' => 'application/pdf']);
 
         return $path;

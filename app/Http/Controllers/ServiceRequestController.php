@@ -734,6 +734,7 @@ class ServiceRequestController extends Controller
         $no        = $serviceRequest->reference_no ?? $serviceRequest->id;
 
         $verifyUrl = route('document.verify.doc', ['type' => 'service', 'id' => $serviceRequest->id]);
+        \App\Services\Signature\SignedPdfRegistry::tagDocument('service', $serviceRequest->id);
 
         return $pdf->stream('gsu-forms.service-request', [
             'request'    => $serviceRequest,

@@ -269,7 +269,8 @@ class ITJobRequestPdfService
         $pdfBytes = $mpdf->Output('', 'S');
         ini_set('memory_limit', $prevMemory);
 
-        return $pdfBytes;
+        // Fingerprint the exact file handed out so the QR verification page can check a copy byte for byte.
+        return app(\App\Services\Signature\SignedPdfRegistry::class)->issued($pdfBytes, ITJobRequest::class, $jobRequest->id);
     }
 
     /**

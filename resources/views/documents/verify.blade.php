@@ -6,9 +6,9 @@
 @endphp
 @section('page-title', 'Document Verification')
 @section('tone', $state === 'all' ? 'valid' : ($state === 'partial' ? 'warning' : 'invalid'))
-@section('headline', $state === 'all' ? 'Document Verified' : ($state === 'partial' ? 'Partially Verified' : 'No Signatures Found'))
+@section('headline', $state === 'all' ? 'Signatures Verified' : ($state === 'partial' ? 'Partially Verified' : 'No Signatures Found'))
 @section('sub')
-@if($state === 'all')All {{ $totalCount }} digital signature(s) are authentic and the document has not been altered.
+@if($state === 'all')All {{ $totalCount }} digital signature(s) are authentic. To check that a PDF has not been changed, use “Check a PDF file” below.
 @elseif($state === 'partial'){{ $validCount }} of {{ $totalCount }} signatures verified. Some signatures may be invalid.
 @else This document has no recorded digital signatures.
 @endif
@@ -22,6 +22,10 @@
   </div>
 
   @include('partials.signature.verify-trail', ['entries' => $entries])
+
+  @isset($pdfRef)
+    @include('partials.signature.pdf-check', ['ref' => $pdfRef])
+  @endisset
 @endsection
 
-@section('footer-note', 'Tampering with the document will invalidate all digital signatures.')
+@section('footer-note', 'These signatures are checked against the system record. A PDF file can be checked for changes with “Check a PDF file”.')

@@ -139,6 +139,7 @@ class AlpPdfService
             return null;
         }
         $url = \Illuminate\Support\Facades\URL::signedRoute('document.verify.doc', ['type' => 'alp-class-list', 'id' => $cycle->id]);
+        \App\Services\Signature\SignedPdfRegistry::tagDocument('alp-class-list', $cycle->id);
 
         return [
             'qr' => base64_encode(\SimpleSoftwareIO\QrCode\Facades\QrCode::format('svg')->size(120)->margin(1)->generate($url)),

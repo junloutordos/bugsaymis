@@ -20,4 +20,7 @@
   </div>
   <div class="card notice muted">For employee privacy, the document contents and compensation details are not publicly displayed. Compare the control number, employee name, document type, and issue date with the presented copy.</div>
 @endif
+  @isset($pdfRef)
+    @include('partials.signature.pdf-check', ['ref' => $pdfRef])
+  @endisset
 @endsection

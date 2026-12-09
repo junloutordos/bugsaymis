@@ -67,4 +67,7 @@
   </div>
   @endif
 @endif
+  @isset($pdfRef)
+    @include('partials.signature.pdf-check', ['ref' => $pdfRef])
+  @endisset
 @endsection

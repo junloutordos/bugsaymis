@@ -20,7 +20,7 @@ return [
             'student-attendance.directory.*',
             'clinic.kiosk*', 'guidance.kiosk*', 'kiosk.gantimpala.*',
             'library.kiosk*', 'library.collections.kiosk*',
-            'coa.verify*', 'document.verify*', 'employee.verify',
+            'coa.verify*', 'document.verify*', 'employee.verify', 'verify.pdf-check',
             'hr.document-requests.verify', 'issuances.verify*', 'itjr.verify',
             'it-job-requests.dc.*', 'it-job-requests.ocd.*',
         ],

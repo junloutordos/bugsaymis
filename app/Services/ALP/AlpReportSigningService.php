@@ -180,6 +180,7 @@ class AlpReportSigningService
             return null;
         }
         $params = ['type' => 'alp-report', 'id' => $report->id];
+        \App\Services\Signature\SignedPdfRegistry::tagDocument('alp-report', $report->id);
         // Officers are students: their names are listed only to someone holding the signed link printed on the form.
         $url = $officers > 0 ? \Illuminate\Support\Facades\URL::signedRoute('document.verify.doc', $params) : route('document.verify.doc', $params);
 

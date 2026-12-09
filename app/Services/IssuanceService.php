@@ -452,6 +452,8 @@ class IssuanceService
             : $this->generateContentPdf($issuance);
 
         $path = 'issuances/' . $issuance->control_number . '.pdf';
+        // The file is emailed and downloaded as stored: fingerprint it so a copy can be checked on the QR page.
+        app(\App\Services\Signature\SignedPdfRegistry::class)->issued($pdfContent, Issuance::class, $issuance->id);
         Storage::disk('s3')->put($path, $pdfContent);
 
         logger()->info('Issuance generatePdf done', [

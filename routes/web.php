@@ -3491,6 +3491,10 @@ Route::get('/verify/employee/{token}', [\App\Http\Controllers\DocumentVerificati
 // "This wasn't me" link from the signature-change alert email: signed + expiring, works signed out.
 Route::get('/signature/lock/{user}', [\App\Http\Controllers\UserSignatureController::class, 'lockViaLink'])->middleware('throttle:10,1')->whereNumber('user')->name('signature.lock');
 
+Route::post('/verify/pdf-check', [\App\Http\Controllers\PdfCheckController::class, 'check'])
+    ->middleware('throttle:10,1')
+    ->name('verify.pdf-check');
+
 Route::get('/verify/{token}', [\App\Http\Controllers\DocumentVerificationController::class, 'show'])
     ->name('document.verify')
     ->where('token', '[0-9a-f\-]{36}');

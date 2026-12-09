@@ -58,7 +58,7 @@ class ClassListVerifyTest extends TestCase
             ->assertSee('Official Class List')
             ->assertSee('VERIFY ALPHA')
             ->assertSee('VERIFY BRAVO')
-            ->assertSee('Document Verified')
+            ->assertSee('Signatures Verified')
             ->assertSee('All 2 digital signature(s) are authentic')
             ->assertDontSee('Signature Invalid')
             ->assertDontSee('data:image/png'); // no signature image on the public page
