@@ -125,7 +125,7 @@ class ClassRecordFooterBuilder
         return [
             $signatories,
             $teacherSig !== null || $auhSig !== null || $acidaaSig !== null || $cidSig !== null,
-            route('document.verify.doc', ['type' => 'class-record-quarter', 'id' => $a->id]),
+            tap(route('document.verify.doc', ['type' => 'class-record-quarter', 'id' => $a->id]), fn () => \App\Services\Signature\SignedPdfRegistry::tagDocument('class-record-quarter', $a->id)),
         ];
     }
 
@@ -226,6 +226,7 @@ class ClassRecordFooterBuilder
         ]);
 
         $url = route('document.verify.doc', ['type' => 'class-record', 'id' => $record->id]);
+        \App\Services\Signature\SignedPdfRegistry::tagDocument('class-record', $record->id);
 
 
         return [

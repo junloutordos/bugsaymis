@@ -49,6 +49,7 @@ class CharacterRatingPdfService
         $signed = null;
         if ($sig && $sig->signer) {
             $url = route('document.verify', $sig->verification_token);
+            \App\Services\Signature\SignedPdfRegistry::tagToken($sig->verification_token);
             $signed = [
                 'image' => $this->signatures->getSignatureDataUri($sig->signer),
                 'signed_at' => $sig->signed_at,

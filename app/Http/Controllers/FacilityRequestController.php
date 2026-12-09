@@ -994,6 +994,7 @@ class FacilityRequestController extends Controller
         }
 
         $verifyUrl = route('document.verify.doc', ['type' => 'facility', 'id' => $facilityRequest->id]);
+        \App\Services\Signature\SignedPdfRegistry::tagDocument('facility', $facilityRequest->id);
 
         return $pdf->stream('gsu-forms.facility-request', array_merge([
             'request' => $facilityRequest,

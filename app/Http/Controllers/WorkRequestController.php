@@ -1020,6 +1020,7 @@ class WorkRequestController extends Controller
         $where = collect([$workRequest->division?->name, $workRequest->office?->name])->filter()->implode(' / ');
 
         $verifyUrl = route('document.verify.doc', ['type' => 'work-request', 'id' => $workRequest->id]);
+        \App\Services\Signature\SignedPdfRegistry::tagDocument('work-request', $workRequest->id);
 
         return $pdf->stream('gsu-forms.work-request', [
             'request'      => $workRequest,

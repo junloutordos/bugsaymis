@@ -80,6 +80,7 @@ class DocumentVerificationController extends Controller
         return view('it-job-requests.verify', [
             'jobRequest' => $jobRequest,
             'entries'    => $entries,
+            'pdfRef'     => PdfCheckController::refFor(ITJobRequest::class, $jobRequest->id),
         ]);
     }
 
@@ -217,6 +218,7 @@ class DocumentVerificationController extends Controller
                 ],
             ],
             'signerSignatureUri' => $signerSignatureUri,
+            'pdfRef' => $record->signable_id ? PdfCheckController::refFor($record->signable_type, (int) $record->signable_id) : null,
         ]);
     }
 
@@ -256,6 +258,7 @@ class DocumentVerificationController extends Controller
                 'signer' => ['name' => $record->signer?->name, 'position' => $record->signer?->position, 'badge_id' => null],
             ],
             'signerSignatureUri' => null,
+            'pdfRef' => PdfCheckController::refFor(\App\Models\Pds::class, (int) $record->signable_id),
         ]);
     }
 
@@ -321,6 +324,7 @@ class DocumentVerificationController extends Controller
             'sig'         => $sig,
             'sigUri'      => $sigUri,
             'documentUrl' => route('issuances.verify.document', $token),
+            'pdfRef'      => PdfCheckController::refFor(Issuance::class, $issuance->id),
             'supplements' => $issuance->isSupplement() ? collect() : $issuance->supplements,
             'parentIssuance' => $issuance->parentIssuance,
         ]);
@@ -400,6 +404,7 @@ class DocumentVerificationController extends Controller
             'certificate' => $certificate,
             'sig'         => $sig,
             'documentUrl' => route('coa.verify.document', $token),
+            'pdfRef'      => PdfCheckController::refFor(\App\Models\Administration\CoaCertificate::class, $certificate->id),
         ]);
     }
 
@@ -499,6 +504,7 @@ class DocumentVerificationController extends Controller
             'documentTitle' => $documentTitle,
             'documentMeta'  => $documentMeta,
             'entries'       => $entries,
+            'pdfRef'        => PdfCheckController::refFor($config['signable_type'], $id),
         ]);
     }
 
@@ -600,10 +606,11 @@ class DocumentVerificationController extends Controller
             'documentTitle' => 'Official Class List — '.($cycle->program?->name ?? 'ALP').' · S.Y. '.($cycle->schoolYear?->name ?? ''),
             'documentMeta'  => null,
             'entries'       => $entries,
+            'pdfRef'        => PdfCheckController::refFor('alp-class-list', $cycleId),
         ]);
     }
 
-    private const DOC_CONFIGS = [
+    public const DOC_CONFIGS = [
         'facility'     => ['class' => FacilityRequest::class,    'signable_type' => FacilityRequest::class,    'label' => 'Facility Request',     'title_field' => 'purpose'],
         'vehicle'      => ['class' => VehicleRequest::class,     'signable_type' => VehicleRequest::class,     'label' => 'Vehicle Request',      'title_field' => 'purpose'],
         'work-request' => ['class' => WorkRequest::class,        'signable_type' => WorkRequest::class,        'label' => 'Work Request',         'title_field' => 'description'],

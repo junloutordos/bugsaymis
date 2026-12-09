@@ -68,7 +68,7 @@ final class PdsSigningService
             'signed_at' => DigitalSignatureService::formatSignedAt($sig->signed_at),
             'signed_date' => $sig->signed_at->timezone('Asia/Manila')->format('d/m/Y'),
             'image_data_uri' => $owner ? $this->signatures->getSignatureDataUri($owner) : null,
-            'url' => route('document.verify', $sig->verification_token),
+            'url' => tap(route('document.verify', $sig->verification_token), fn () => \App\Services\Signature\SignedPdfRegistry::tagToken($sig->verification_token)),
             'qr_svg_base64' => '',
         ];
     }
