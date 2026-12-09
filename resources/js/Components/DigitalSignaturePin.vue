@@ -26,11 +26,17 @@ const rehearsal = computed(() => !!usePage().props.impersonating?.rehearsal_enab
 const pinSet = computed(() => props.hasPin || !!usePage().props.hasSigningPin)
 const needsPin = computed(() => !pinSet.value && !rehearsal.value)
 
+// Filing and approving are stamped with the saved signature picture, so without one there is nothing to sign with.
+// Some pages do not pass signature-uri, so the signed-in user's own image counts too.
+const hasImage   = computed(() => !!props.signatureUri || !!usePage().props.auth?.user?.electronic_signature)
+const needsImage = computed(() => !hasImage.value && !rehearsal.value)
+const blocked    = computed(() => needsPin.value || needsImage.value)
+
 const pin   = ref('')
 const error = ref('')
 
 // Passkey signing: opted in on the Digital Signature page. The PIN stays one click away.
-const passkeyMode = computed(() => !!usePage().props.signingPasskey && pinSet.value && !rehearsal.value && props.uses <= 20 && passkeysSupported())
+const passkeyMode = computed(() => !!usePage().props.signingPasskey && pinSet.value && !blocked.value && !rehearsal.value && props.uses <= 20 && passkeysSupported())
 const showPinPad  = ref(false)
 const passkeyBusy = ref(false)
 const passkeyNote = ref('')
@@ -86,7 +92,7 @@ function cancel() {
                     <div>
                         <p class="font-semibold text-slate-800 text-sm">Digital Signature</p>
                         <p class="text-xs text-slate-500">
-                            {{ pinSet ? (passkeyMode && !showPinPad ? 'Use your passkey to sign this document.' : 'Enter your PIN to sign this document.') : (needsPin ? 'A signature PIN is required to sign.' : 'Rehearsal: nothing will be signed.') }}
+                            {{ needsImage ? 'A saved signature image is required to sign.' : pinSet ? (passkeyMode && !showPinPad ? 'Use your passkey to sign this document.' : 'Enter your PIN to sign this document.') : (needsPin ? 'A signature PIN is required to sign.' : 'Rehearsal: nothing will be signed.') }}
                         </p>
                     </div>
                 </div>
@@ -97,8 +103,10 @@ function cancel() {
                     <img :src="props.signatureUri" alt="Your signature"
                          class="max-h-14 max-w-[200px] object-contain" />
                 </div>
-                <div v-else class="bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 text-xs text-amber-800">
-                    No signature image set. Go to <strong>Digital Signature</strong> in your profile to set one up.
+                <div v-else-if="needsImage" class="flex items-start gap-2 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                    <ShieldCheckIcon class="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>You have not saved a signature image, so you cannot file or approve yet.
+                        <Link :href="route('profile.signature')" class="font-semibold underline">Upload your signature</Link>, then come back.</span>
                 </div>
 
                 <!-- Passkey (opted in on the Digital Signature page) -->
@@ -113,7 +121,7 @@ function cancel() {
                 </div>
 
                 <!-- PIN input (only if user has PIN) -->
-                <div v-else-if="!needsPin">
+                <div v-else-if="!blocked">
                     <label class="app-label">Signature PIN</label>
                     <input v-model="pin"
                            type="password"
@@ -129,7 +137,7 @@ function cancel() {
                 </div>
 
                 <!-- No PIN yet -->
-                <div v-else class="flex items-start gap-2 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                <div v-else-if="needsPin" class="flex items-start gap-2 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
                     <ShieldCheckIcon class="w-4 h-4 shrink-0 mt-0.5" />
                     <span>You have not set a signature PIN, so you cannot sign yet.
                         <Link :href="route('profile.signature')" class="font-semibold underline">Set your PIN</Link>, then come back.</span>
@@ -141,7 +149,7 @@ function cancel() {
                             class="px-4 py-2 text-sm text-slate-600 hover:text-slate-800 disabled:opacity-50">
                         Cancel
                     </button>
-                    <button v-if="!needsPin && (!passkeyMode || showPinPad)" @click="confirm" :disabled="props.loading"
+                    <button v-if="!blocked && (!passkeyMode || showPinPad)" @click="confirm" :disabled="props.loading"
                             class="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
                         {{ props.loading ? 'Processing…' : props.confirmLabel }}
                     </button>
