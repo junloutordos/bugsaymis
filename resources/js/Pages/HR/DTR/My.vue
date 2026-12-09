@@ -330,6 +330,7 @@
                   <td v-for="pf in ['penned_time_in_am','penned_time_out_am','penned_time_in_pm','penned_time_out_pm']" :key="pf" class="px-2 py-1.5">
                     <input v-model="advancePennedForm[pf]" type="time"
                       class="w-[90px] border border-amber-200 rounded px-1.5 py-0.5 text-xs font-mono text-amber-700 focus:outline-none focus:ring-1 focus:ring-amber-400 bg-white" />
+                    <p v-if="advancePennedForm.errors[pf]" class="mt-0.5 w-[90px] text-[10px] leading-tight text-red-600">{{ advancePennedForm.errors[pf] }}</p>
                   </td>
                 </template>
                 <template v-else>
@@ -475,7 +476,15 @@
                         class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-700 whitespace-nowrap">Advance</span>
                 </div>
               </div>
-              <div class="grid grid-cols-2 gap-x-3 gap-y-1 text-xs font-mono">
+              <div v-if="r.is_advance" class="grid grid-cols-2 gap-x-3 gap-y-2">
+                <label v-for="pf in advanceFields" :key="pf.key" class="block">
+                  <span class="block text-[11px] font-medium text-amber-700 mb-0.5">{{ pf.label }}</span>
+                  <input v-model="advancePennedForm[pf.key]" type="time"
+                    class="w-full border border-amber-200 rounded-lg px-2 py-1.5 text-sm font-mono text-amber-700 focus:outline-none focus:ring-2 focus:ring-amber-400 bg-white" />
+                  <span v-if="advancePennedForm.errors[pf.key]" class="mt-0.5 block text-[11px] leading-tight text-red-600">{{ advancePennedForm.errors[pf.key] }}</span>
+                </label>
+              </div>
+              <div v-else class="grid grid-cols-2 gap-x-3 gap-y-1 text-xs font-mono">
                 <span>AM {{ tableCellText(r, 'time_in_am') }} – {{ tableCellText(r, 'time_out_am') }}</span>
                 <span>PM {{ tableCellText(r, 'time_in_pm') }} – {{ tableCellText(r, 'time_out_pm') }}</span>
               </div>
@@ -1211,13 +1220,20 @@ const advancePennedForm = useForm({
   penned_remarks:     props.advanceRecord?.penned_remarks || '',
 })
 
+const advanceFields = [
+  { key: 'penned_time_in_am',  label: 'AM In' },
+  { key: 'penned_time_out_am', label: 'AM Out' },
+  { key: 'penned_time_in_pm',  label: 'PM In' },
+  { key: 'penned_time_out_pm', label: 'PM Out' },
+]
+
 function saveAdvancePenned(record) {
   advancePennedForm
     .transform(data => ({
-      penned_time_in_am:  data.penned_time_in_am  ? data.penned_time_in_am  + ':00' : null,
-      penned_time_out_am: data.penned_time_out_am ? data.penned_time_out_am + ':00' : null,
-      penned_time_in_pm:  data.penned_time_in_pm  ? data.penned_time_in_pm  + ':00' : null,
-      penned_time_out_pm: data.penned_time_out_pm ? data.penned_time_out_pm + ':00' : null,
+      penned_time_in_am:  data.penned_time_in_am || null,
+      penned_time_out_am: data.penned_time_out_am || null,
+      penned_time_in_pm:  data.penned_time_in_pm || null,
+      penned_time_out_pm: data.penned_time_out_pm || null,
       penned_remarks:     data.penned_remarks || null,
     }))
     .patch(route('hr.my-dtr.penned', record.id), { preserveScroll: true })
