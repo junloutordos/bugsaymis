@@ -29,6 +29,7 @@ class DelegationAccessTest extends TestCase
 {
     use BuildsClassRecordWorld;
     use RefreshDatabase;
+    use \Tests\Support\AssumesSignatureImage;
 
     private User $admin;
     private User $teacher;

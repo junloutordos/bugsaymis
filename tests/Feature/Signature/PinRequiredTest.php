@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\DigitalSignatureService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
@@ -16,8 +17,10 @@ class PinRequiredTest extends TestCase
 
     private function signer(?string $pin = '123456'): User
     {
+        Storage::fake('s3');
+        Storage::disk('s3')->put('signatures/test.png', 'png');
         $u = User::factory()->create();
-        $u->forceFill(['signature_pin' => $pin ? Hash::make($pin) : null])->save();
+        $u->forceFill(['signature_pin' => $pin ? Hash::make($pin) : null, 'electronic_signature' => 'signatures/test.png'])->save();
 
         return $u;
     }

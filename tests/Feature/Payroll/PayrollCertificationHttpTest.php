@@ -19,6 +19,7 @@ use Tests\TestCase;
 class PayrollCertificationHttpTest extends TestCase
 {
     use RefreshDatabase;
+    use \Tests\Support\AssumesSignatureImage;
 
     private const POSITIONS = ['A1' => 'AO-V/HRMO Designate', 'A2' => 'SAO', 'B' => 'Accountant II', 'C' => 'Director III', 'D' => 'Admin. Officer III/Cashier II'];
 

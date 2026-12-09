@@ -15,6 +15,7 @@ use Tests\TestCase;
 class AlpReportApprovalTest extends TestCase
 {
     use RefreshDatabase;
+    use \Tests\Support\AssumesSignatureImage;
 
     /** A user whose role grants only the given ALP permissions (the route group needs at least alp.view). */
     private function userWith(array $permissions): User

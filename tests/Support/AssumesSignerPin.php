@@ -22,6 +22,11 @@ trait AssumesSignerPin
                 return empty($user->signature_pin) ? $this->markVerified($user) : parent::verifyPin($user, $pin);
             }
 
+            public function hasSignatureImage(User $user): bool
+            {
+                return true;
+            }
+
             public function assertSigningPin(User $user, ?string $pin): void
             {
                 empty($user->signature_pin) ? $this->markVerified($user) : parent::assertSigningPin($user, $pin);

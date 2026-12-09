@@ -9,6 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\Feature\ClassRecord\Concerns\BuildsClassRecordWorld;
 use Tests\Support\VirtualAuthenticator;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /** One passkey tap covers a whole bulk approve (the Inbox re-checks the signer once per item inside one request). */
@@ -23,7 +24,9 @@ class SigningPasskeyBulkTest extends TestCase
         $this->setUpWorld();
         $acidaa = $this->makeAcidaa();
         $cid = $this->cidChief();
-        $cid->forceFill(['signature_pin' => '123456'])->save();
+        Storage::fake('s3');
+        Storage::disk('s3')->put('signatures/test.png', 'png');
+        $cid->forceFill(['signature_pin' => '123456', 'electronic_signature' => 'signatures/test.png'])->save();
         $mfa = app(MfaService::class);
         $setup = $mfa->beginEnrollment($cid);
         $mfa->confirmEnrollment($cid, (new Google2FA())->getCurrentOtp($setup['secret']));

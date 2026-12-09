@@ -20,6 +20,7 @@ use Tests\TestCase;
 class RehearsalTest extends TestCase
 {
     use RefreshDatabase;
+    use \Tests\Support\AssumesSignatureImage;
 
     private User $admin;
     private User $target;

@@ -18,6 +18,7 @@ use Tests\TestCase;
 class AlpDsaRevisionsNov2026Test extends TestCase
 {
     use RefreshDatabase;
+    use \Tests\Support\AssumesSignatureImage;
 
     private function userWith(array $perms): User
     {

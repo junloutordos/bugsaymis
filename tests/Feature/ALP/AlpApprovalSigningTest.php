@@ -23,6 +23,7 @@ use Tests\TestCase;
 class AlpApprovalSigningTest extends TestCase
 {
     use RefreshDatabase;
+    use \Tests\Support\AssumesSignatureImage;
 
     private SchoolYear $sy;
 
