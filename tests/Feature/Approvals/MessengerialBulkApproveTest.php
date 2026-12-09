@@ -12,6 +12,7 @@ use Tests\TestCase;
 class MessengerialBulkApproveTest extends TestCase
 {
     use RefreshDatabase;
+    use \Tests\Support\AssumesSignatureImage;
 
     private function makeOcd(): User
     {

@@ -22,6 +22,7 @@ use Tests\TestCase;
 class HousekeepingChecklistTest extends TestCase
 {
     use RefreshDatabase;
+    use \Tests\Support\AssumesSignatureImage;
 
     private string $date;
     private User $assistant;

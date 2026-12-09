@@ -99,6 +99,14 @@ class DigitalSignatureService
             ]);
         }
 
+        // Everything that files or approves is signed with the saved signature picture, so a signer without one
+        // cannot start. This sits before the passkey branch so a passkey tap cannot skip it.
+        if (! $this->hasSignatureImage($user)) {
+            throw ValidationException::withMessages([
+                'pin' => 'Upload your signature image first (Profile → Digital Signature). Filing and approving need your saved signature.',
+            ]);
+        }
+
         if ($pin === self::PASSKEY_SENTINEL) {
             if (! $this->verifyPin($user, $pin)) {
                 throw ValidationException::withMessages([
@@ -119,6 +127,23 @@ class DigitalSignatureService
             throw ValidationException::withMessages([
                 'pin' => 'The digital signature PIN is incorrect.',
             ]);
+        }
+    }
+
+    /** True when the user has a saved signature image that can actually be read. */
+    public function hasSignatureImage(User $user): bool
+    {
+        $path = $user->electronic_signature;
+        if (empty($path) || $path === '0') {
+            return false;
+        }
+
+        try {
+            return Storage::disk('s3')->exists($path) || Storage::disk('public')->exists($path);
+        } catch (\Throwable $e) {
+            Log::warning('Signature image check failed', ['user_id' => $user->id, 'error' => $e->getMessage()]);
+
+            return false;
         }
     }
 

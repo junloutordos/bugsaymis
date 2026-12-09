@@ -13,6 +13,7 @@ use Tests\TestCase;
 class PdsSigningTest extends TestCase
 {
     use RefreshDatabase;
+    use \Tests\Support\AssumesSignatureImage;
 
     private function owner(bool $withPin = true): User
     {

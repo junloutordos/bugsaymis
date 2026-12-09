@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\ValidationException;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\Support\VirtualAuthenticator;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class SigningPasskeyGrantTest extends TestCase
@@ -42,8 +43,10 @@ class SigningPasskeyGrantTest extends TestCase
         $auth = new VirtualAuthenticator('mis.crc.pshs.edu.ph', 'https://mis.crc.pshs.edu.ph');
         $passkeys = app(PasskeyService::class);
         $passkeys->register($user, $auth->createCredential($passkeys->registrationOptions($user)), 'Laptop');
+        Storage::fake('s3');
+        Storage::disk('s3')->put('signatures/test.png', 'png');
         $this->sig->setPin($user, '123456');
-        $user->forceFill(['signature_passkey_enabled' => $toggle])->save();
+        $user->forceFill(['signature_passkey_enabled' => $toggle, 'electronic_signature' => 'signatures/test.png'])->save();
 
         return [$user->fresh(), $auth];
     }
