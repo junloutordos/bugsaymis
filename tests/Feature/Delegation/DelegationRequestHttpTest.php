@@ -51,7 +51,9 @@ class DelegationRequestHttpTest extends TestCase
         $this->assertSame([$out->id], array_column($page['props']['outgoing'], 'id'));
         $this->assertSame([$in->id], array_column($page['props']['incoming'], 'id'));
         $this->assertSame([$boss->id], array_column($page['props']['eligibleDelegators'], 'id'));
-        $this->assertSame([], $page['props']['modulesHonoured']);
+        $this->assertContains('Vehicle requests', $page['props']['modulesHonoured']);
+        $this->assertContains('Leave applications', $page['props']['modulesHonoured']);
+        $this->assertNotContains('SCM packet signatures', $page['props']['modulesHonoured']);
         $this->assertSame([], $this->props($other, route('delegation.index'))['props']['outgoing']);
     }
 

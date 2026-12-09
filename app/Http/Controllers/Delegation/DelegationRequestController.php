@@ -39,8 +39,9 @@ class DelegationRequestController extends Controller
             'eligibleDelegators' => User::whereIn('id', $delegatorIds)->orderBy('name')->get(['id', 'name', 'position'])
                 ->map(fn ($u) => ['id' => $u->id, 'name' => $u->name, 'position' => $u->position])->all(),
             'canFileForOthers'   => $canOthers,
-            // Modules whose approvals already honour a delegation; filled in as Phase 2/3 wire each one.
-            'modulesHonoured'    => [],
+            // Flows whose approvals honour a delegation (config/delegation.php), in plain words.
+            'modulesHonoured'    => collect(config('delegation.honoured_types', []))
+                ->map(fn ($t) => config('delegation.type_labels.'.$t, $t))->values()->all(),
             'isAdministrator'    => $user->isSuperAdmin(),
         ]);
     }
