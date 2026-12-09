@@ -419,10 +419,10 @@ class DtrRecordController extends Controller
         }
 
         $validated = $request->validate([
-            'penned_time_in_am'  => 'nullable|date_format:H:i',
-            'penned_time_out_am' => 'nullable|date_format:H:i',
-            'penned_time_in_pm'  => 'nullable|date_format:H:i',
-            'penned_time_out_pm' => 'nullable|date_format:H:i',
+            'penned_time_in_am'  => 'nullable|date_format:H:i,H:i:s',
+            'penned_time_out_am' => 'nullable|date_format:H:i,H:i:s',
+            'penned_time_in_pm'  => 'nullable|date_format:H:i,H:i:s',
+            'penned_time_out_pm' => 'nullable|date_format:H:i,H:i:s',
             'penned_remarks'     => 'nullable|string|max:255',
             'is_travel'          => 'boolean',
             'travel_remarks'     => 'nullable|string|max:500',
@@ -457,7 +457,7 @@ class DtrRecordController extends Controller
             // Only allow penned entry where the biometric slot is empty
             if (! $record->$field) {
                 $updates[$key] = isset($validated[$key]) && $validated[$key]
-                    ? $validated[$key] . ':00'
+                    ? Carbon::parse($validated[$key])->format('H:i:s')
                     : null;
             }
         }
