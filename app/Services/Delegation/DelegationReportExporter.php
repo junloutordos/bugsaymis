@@ -4,6 +4,7 @@ namespace App\Services\Delegation;
 
 use App\Models\DelegationRequest;
 use Mpdf\Mpdf;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
@@ -81,7 +82,8 @@ class DelegationReportExporter
         $sheet->setCellValue('A1', 'Delegation of Authority '.$d['request']['request_no'])->getStyle('A1')->getFont()->setBold(true)->setSize(14);
         $line = 3;
         foreach ($this->summary($d['request']) as [$k, $v]) {
-            $sheet->setCellValue("A{$line}", $k)->setCellValue("B{$line}", $v);
+            $sheet->setCellValueExplicit("A{$line}", (string) $k, DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit("B{$line}", (string) $v, DataType::TYPE_STRING);
             $sheet->getStyle("A{$line}")->getFont()->setBold(true);
             $line++;
         }
@@ -95,7 +97,7 @@ class DelegationReportExporter
             $line++;
             foreach ($rows as $row) {
                 foreach ($row as $i => $v) {
-                    $sheet->setCellValue([$i + 1, $line], (string) $v);
+                    $sheet->setCellValueExplicit([$i + 1, $line], (string) $v, DataType::TYPE_STRING);
                 }
                 $line++;
             }

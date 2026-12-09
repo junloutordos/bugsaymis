@@ -67,4 +67,19 @@ class DelegationExportTest extends TestCase
 
         $this->actingAs($r->delegator)->get(route('delegation.requests.export', [$r, 'format' => 'doc']))->assertNotFound();
     }
+
+    public function test_typed_text_that_looks_like_a_formula_is_written_as_text(): void
+    {
+        $r = $this->approved();
+        $r->update(['reason' => '=HYPERLINK("http://evil.example","x")']);
+
+        $body = $this->actingAs($r->delegator)->get(route('delegation.requests.export', [$r, 'xlsx']))->getContent();
+        $tmp = tempnam(sys_get_temp_dir(), 'doa').'.xlsx';
+        file_put_contents($tmp, $body);
+        $sheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($tmp)->getActiveSheet();
+        unlink($tmp);
+
+        $hits = collect($sheet->getCellCollection()->getCoordinates())->filter(fn ($c) => $sheet->getCell($c)->getDataType() === 'f');
+        $this->assertCount(0, $hits, 'no cell may hold a formula');
+    }
 }
