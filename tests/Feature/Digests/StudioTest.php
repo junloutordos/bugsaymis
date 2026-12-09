@@ -119,6 +119,26 @@ class StudioTest extends TestCase
         $this->assertTrue(AuditLog::where('action', 'digest.type_updated')->exists());
     }
 
+    public function test_the_studio_can_subscribe_everyone_by_default_and_an_old_client_leaves_it_alone(): void
+    {
+        $admin = $this->admin();
+        $this->weekly->update(['default_on' => false, 'rollout_mode' => 'everyone']);
+
+        $this->actingAs($admin)->get(route('newsletter.index'))
+            ->assertInertia(fn (Assert $p) => $p->where('types.0.default_on', false));
+
+        // A client that predates the toggle does not send it: the stored value must not change.
+        $this->actingAs($admin)->putJson(route('newsletter.types.update', $this->weekly), ['enabled' => true, 'rollout_mode' => 'everyone', 'blocks' => ['approvals'], 'audience_roles' => []])->assertOk();
+        $this->assertFalse($this->weekly->fresh()->default_on);
+
+        $this->actingAs($admin)->putJson(route('newsletter.types.update', $this->weekly), ['enabled' => true, 'rollout_mode' => 'everyone', 'blocks' => ['approvals'], 'audience_roles' => [], 'default_on' => true])->assertOk();
+        $this->assertTrue($this->weekly->fresh()->default_on);
+
+        $log = AuditLog::where('action', 'digest.type_updated')->latest('id')->first();
+        $this->assertFalse($log->old_values['default_on']);
+        $this->assertTrue($log->new_values['default_on']);
+    }
+
     public function test_preview_as_is_audited_and_matches_recipient_content(): void
     {
         $recipient = $this->staff();

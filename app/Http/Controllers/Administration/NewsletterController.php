@@ -44,7 +44,7 @@ class NewsletterController extends Controller
             ->map(fn (DigestType $t) => [
                 'id' => $t->id, 'key' => $t->key, 'name' => $t->name, 'cadence' => $t->cadence,
                 'blocks' => $t->blocks, 'audience_roles' => $t->audience_roles ?? [],
-                'rollout_mode' => $t->rollout_mode, 'enabled' => $t->enabled,
+                'rollout_mode' => $t->rollout_mode, 'enabled' => $t->enabled, 'default_on' => $t->default_on,
                 'next_send_at' => $this->periods->nextSendAt($t->key, $now)?->toIso8601String(),
                 'upcoming' => $this->upcomingFor($t),
             ])->values();
@@ -67,16 +67,19 @@ class NewsletterController extends Controller
         $data = $request->validate([
             'enabled' => 'required|boolean',
             'rollout_mode' => ['required', Rule::in(['owner_only', 'everyone'])],
+            'default_on' => 'sometimes|boolean',
             'blocks' => 'required|array|min:1',
             'blocks.*' => ['required', 'string', Rule::in(array_keys(config('digests.blocks')))],
             'audience_roles' => 'nullable|array',
             'audience_roles.*' => ['string', Rule::exists('roles', 'name')],
         ]);
 
-        $old = $type->only(['enabled', 'rollout_mode', 'blocks', 'audience_roles']);
+        $old = $type->only(['enabled', 'rollout_mode', 'default_on', 'blocks', 'audience_roles']);
         $type->update([
             'enabled' => $data['enabled'],
             'rollout_mode' => $data['rollout_mode'],
+            // Absent from a client that predates the toggle: leave the stored value alone.
+            'default_on' => $data['default_on'] ?? $type->default_on,
             'blocks' => array_values(array_unique($data['blocks'])),
             'audience_roles' => $data['audience_roles'] ?: null,
         ]);
@@ -84,7 +87,7 @@ class NewsletterController extends Controller
         AuditLogger::log([
             'user_id' => $request->user()->id, 'action' => 'digest.type_updated',
             'auditable_type' => DigestType::class, 'auditable_id' => $type->id,
-            'old_values' => $old, 'new_values' => $type->only(['enabled', 'rollout_mode', 'blocks', 'audience_roles']),
+            'old_values' => $old, 'new_values' => $type->only(['enabled', 'rollout_mode', 'default_on', 'blocks', 'audience_roles']),
         ]);
 
         return response()->json(['ok' => true]);
