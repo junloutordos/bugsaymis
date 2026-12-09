@@ -9,7 +9,6 @@ use App\Models\Role;
 use App\Models\User;
 use App\Services\Mfa\MfaService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Inertia\Inertia;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\Feature\Delegation\Concerns\DelegationFixtures;
 use Tests\TestCase;
@@ -26,7 +25,7 @@ class DelegationRequestHttpTest extends TestCase
 
     private function props(User $as, string $url): array
     {
-        return $this->actingAs($as)->get($url, ['X-Inertia' => 'true', 'X-Inertia-Version' => Inertia::getVersion()])
+        return $this->actingAs($as)->get($url, ['X-Inertia' => 'true', 'X-Inertia-Version' => (string) app(\App\Http\Middleware\HandleInertiaRequests::class)->version(request())])
             ->assertOk()->json();
     }
 
