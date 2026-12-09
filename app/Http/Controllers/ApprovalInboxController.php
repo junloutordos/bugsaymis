@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Delegation\ActingFor;
+use App\Services\Delegation\ApprovalAuthority;
 use App\Http\Controllers\ClassRecord\ClassRecordAssessmentController;
 use App\Http\Controllers\ComputerLabScheduleApprovalController;
 use App\Http\Controllers\FacultyLoading\ClassScheduleApprovalController;
@@ -182,10 +184,10 @@ class ApprovalInboxController extends Controller
         try {
             [$model, $record] = $this->resolveRecord($type, $id);
 
-            $this->authoriseApprove($user, $type, $record);
+            $this->authoriseApproveOrDelegated($request, $type, $record);
             $this->checkPending($type, $record);
 
-            return $this->delegateApprove($request, $type, $record);
+            return $this->recordIfDelegated($request, 'approved', $type, $record, $this->delegateApprove($request, $type, $record));
         } catch (HttpResponseException $e) {
             throw $e;
         } catch (HttpException $e) {
@@ -254,10 +256,10 @@ class ApprovalInboxController extends Controller
         try {
             [$model, $record] = $this->resolveRecord($type, $id);
 
-            $this->authoriseApprove($user, $type, $record);
+            $this->authoriseApproveOrDelegated($request, $type, $record);
             $this->checkPending($type, $record);
 
-            return $this->delegateDecline($request, $type, $record);
+            return $this->recordIfDelegated($request, 'declined', $type, $record, $this->delegateDecline($request, $type, $record));
         } catch (HttpResponseException $e) {
             throw $e;
         } catch (HttpException $e) {
@@ -816,6 +818,67 @@ class ApprovalInboxController extends Controller
     /**
      * Verify the authenticated user is authorised to act on this record.
      */
+    /**
+     * Own authority first. Otherwise, for a type that honours delegation, the first delegator whose authority
+     * this person holds (an in-force approvals delegation) and who could act on this item; never the delegate's
+     * own request. Marks the request via ActingFor so the module checks the delegator's authority.
+     */
+    private function authoriseApproveOrDelegated(Request $request, string $type, $record): void
+    {
+        $user = $request->user();
+        try {
+            $this->authoriseApprove($user, $type, $record);
+
+            return;
+        } catch (HttpException $e) {
+            if ($e->getStatusCode() !== 403 || ! in_array($type, (array) config('delegation.honoured_types', []), true)) {
+                throw $e;
+            }
+        }
+
+        $authority = app(ApprovalAuthority::class);
+        $requesterId = $this->requesterIdOf($type, $record);
+        foreach ($authority->actingForIds($user) as $delegatorId) {
+            $delegator = User::find($delegatorId);
+            if (! $delegator) {
+                continue;
+            }
+            try {
+                $this->authoriseApprove($delegator, $type, $record);
+            } catch (HttpException) {
+                continue;
+            }
+            $cap = $authority->capacityFor($user, $delegatorId, $requesterId);
+            if ($cap['capacity'] === 'delegated') {
+                ActingFor::set($request, $cap['delegation']);
+
+                return;
+            }
+        }
+
+        abort(403);
+    }
+
+    private function requesterIdOf(string $type, $record): ?int
+    {
+        $id = $record->requestor_id ?? $record->requester_id ?? $record->user_id ?? null;
+
+        return $id ? (int) $id : null;
+    }
+
+    /** After a delegated action that did not fail, put it in the delegation ledger. */
+    private function recordIfDelegated(Request $request, string $action, string $type, $record, $response)
+    {
+        $delegation = ActingFor::delegation($request);
+        $failed = $response instanceof \Illuminate\Http\JsonResponse ? $response->getStatusCode() >= 400
+            : (session()->has('error') || ($response instanceof \Illuminate\Http\RedirectResponse && session()->has('errors')));
+        if ($delegation && ! $failed) {
+            app(ApprovalAuthority::class)->record($request->user(), $delegation, $action, $record, ucwords(str_replace('_', ' ', rtrim($type, 's'))).' #'.$record->getKey());
+        }
+
+        return $response;
+    }
+
     private function authoriseApprove($user, string $type, $record): void
     {
         $isDC = $user->hasRole('DivisionChief') || $user->hasRole('Administrator');

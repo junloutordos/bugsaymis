@@ -15,5 +15,9 @@ return [
     // Issuance type whose released issuances may be tagged as the Special Order.
     'so_issuance_type' => 'SO',
 
+    // Inbox types where an approved delegation takes effect. Each flow is added only once its module
+    // honours ActingFor (see docs/superpowers/plans/2026-12-09-approver-delegation-phase2.md).
+    'honoured_types' => ['vehicle_requests'],
+
     'max_scan_mb' => 10,
 ];

@@ -233,22 +233,23 @@ class VehicleRequestController extends Controller
     public function approveInApp(Request $request, VehicleRequest $vehicleRequest)
     {
         $user = $request->user();
-        logger()->info('approveInApp called', ['user_id' => $user->id ?? null, 'role' => $user->getRoleName(), 'vehicle_request_id' => $vehicleRequest->id]);
+        $authority = \App\Services\Delegation\ActingFor::approver($request);
+                logger()->info('approveInApp called', ['user_id' => $user->id ?? null, 'role' => $user->getRoleName(), 'vehicle_request_id' => $vehicleRequest->id]);
 
-        if (! $user || ! $user->hasPermission('vehicles.dc-approve')) {
+        if (! $user || ! $authority->hasPermission('vehicles.dc-approve')) {
             logger()->warning('approveInApp forbidden - not division chief', ['user_id' => $user->id ?? null]);
             return back()->with('error', 'You are not authorized to approve this request.');
         }
 
         // Allow if assigned chief OR if the acting user is the chief of the requester's division
         $canAct = false;
-        if ($vehicleRequest->division_chief_id && (int) $vehicleRequest->division_chief_id === (int) $user->id) {
+        if ($vehicleRequest->division_chief_id && (int) $vehicleRequest->division_chief_id === (int) $authority->id) {
             $canAct = true;
         } else {
             $requester = $vehicleRequest->requester;
             if ($requester && $requester->division_id) {
                 $isChiefOfRequesterDivision = \App\Models\Division::where('id', $requester->division_id)
-                    ->where('division_chief_id', $user->id)
+                    ->where('division_chief_id', $authority->id)
                     ->exists();
                 if ($isChiefOfRequesterDivision) $canAct = true;
             }
@@ -309,21 +310,22 @@ class VehicleRequestController extends Controller
     public function declineInApp(Request $request, VehicleRequest $vehicleRequest)
     {
         $user = $request->user();
-        logger()->info('declineInApp called', ['user_id' => $user->id ?? null, 'role' => $user->getRoleName(), 'vehicle_request_id' => $vehicleRequest->id]);
+        $authority = \App\Services\Delegation\ActingFor::approver($request);
+                logger()->info('declineInApp called', ['user_id' => $user->id ?? null, 'role' => $user->getRoleName(), 'vehicle_request_id' => $vehicleRequest->id]);
 
-        if (! $user || ! $user->hasPermission('vehicles.dc-approve')) {
+        if (! $user || ! $authority->hasPermission('vehicles.dc-approve')) {
             logger()->warning('declineInApp forbidden - not division chief', ['user_id' => $user->id ?? null]);
             return back()->with('error', 'You are not authorized to decline this request.');
         }
 
         $canAct = false;
-        if ($vehicleRequest->division_chief_id && (int) $vehicleRequest->division_chief_id === (int) $user->id) {
+        if ($vehicleRequest->division_chief_id && (int) $vehicleRequest->division_chief_id === (int) $authority->id) {
             $canAct = true;
         } else {
             $requester = $vehicleRequest->requester;
             if ($requester && $requester->division_id) {
                 $isChiefOfRequesterDivision = \App\Models\Division::where('id', $requester->division_id)
-                    ->where('division_chief_id', $user->id)
+                    ->where('division_chief_id', $authority->id)
                     ->exists();
                 if ($isChiefOfRequesterDivision) $canAct = true;
             }
@@ -795,7 +797,8 @@ class VehicleRequestController extends Controller
     public function fadApproveInApp(Request $request, VehicleRequest $vehicleRequest)
     {
         $user = $request->user();
-        if (! $user->isSuperAdmin() && ! str_contains($user->position ?? '', 'FAD')) {
+        $authority = \App\Services\Delegation\ActingFor::approver($request);
+                if (! $authority->isSuperAdmin() && ! str_contains($authority->position ?? '', 'FAD')) {
             return back()->with('error', 'You are not authorized to act on this request.');
         }
 
