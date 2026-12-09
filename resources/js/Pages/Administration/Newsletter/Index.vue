@@ -53,7 +53,7 @@ async function save(t) {
   busy.value = `save-${t.id}`
   try {
     await axios.put(route('newsletter.types.update', t.id), {
-      enabled: t.enabled, rollout_mode: t.rollout_mode, blocks: t.blocks, audience_roles: t.audience_roles,
+      enabled: t.enabled, rollout_mode: t.rollout_mode, default_on: t.default_on, blocks: t.blocks, audience_roles: t.audience_roles,
     })
     note(true, `${t.name} saved.`)
   } catch (e) { fail(e, 'Could not save. Check that at least one block is selected.') } finally { busy.value = '' }
@@ -173,7 +173,11 @@ const frameClass = computed(() => previewWidth.value === 'phone' ? 'w-[390px]' :
                   <option value="everyone">Everyone eligible</option>
                 </select>
               </label>
+              <label class="inline-flex items-center gap-2"><input v-model="t.default_on" type="checkbox" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" /> Subscribe staff by default</label>
             </div>
+            <p v-if="canManage && t.rollout_mode === 'everyone' && !t.default_on" class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+              Staff are not subscribed by default, so only people who subscribe themselves receive this digest. Tick "Subscribe staff by default" to send it to everyone eligible. They can still unsubscribe.
+            </p>
             <div v-if="canManage">
               <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Limit to roles <span class="normal-case font-normal">(none selected = all staff)</span></p>
               <div class="flex flex-wrap gap-2 max-h-28 overflow-y-auto">
