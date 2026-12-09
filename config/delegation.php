@@ -17,7 +17,7 @@ return [
 
     // Inbox types where an approved delegation takes effect. Each flow is added only once its module
     // honours ActingFor (see docs/superpowers/plans/2026-12-09-approver-delegation-phase2.md).
-    'honoured_types' => ['vehicle_requests', 'it_job_requests', 'facility_requests', 'work_requests', 'service_requests'],
+    'honoured_types' => ['vehicle_requests', 'it_job_requests', 'facility_requests', 'work_requests', 'service_requests', 'gate_passes', 'messengerial_requests'],
 
     'max_scan_mb' => 10,
 ];

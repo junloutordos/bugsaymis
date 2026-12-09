@@ -50,15 +50,19 @@ class ApprovalAuthority
     }
 
     /** Ledger + audit row for one action a delegate took under a delegation. */
-    public function record(User $actor, AccessDelegation $delegation, string $action, Model $subject, string $subjectLabel, ?string $stage = null): DelegationAction
+    public function record(User $actor, AccessDelegation $delegation, string $action, object $subject, string $subjectLabel, ?string $stage = null): DelegationAction
     {
+        // Some inbox records are plain query rows (gate passes), not Eloquent models.
+        $subjectType = $subject instanceof Model ? $subject::class : 'row:'.($subject->table ?? 'gatepass');
+        $subjectId = $subject instanceof Model ? $subject->getKey() : $subject->id;
+
         $row = DelegationAction::create([
             'delegation_id' => $delegation->id,
             'delegate_id'   => $actor->id,
             'delegator_id'  => $delegation->delegator_id,
             'action'        => $action,
-            'subject_type'  => $subject::class,
-            'subject_id'    => $subject->getKey(),
+            'subject_type'  => $subjectType,
+            'subject_id'    => $subjectId,
             'subject_label' => mb_substr($subjectLabel, 0, 255),
             'stage'         => $stage,
             'occurred_at'   => now(),
@@ -67,8 +71,8 @@ class ApprovalAuthority
         AuditLogger::log([
             'user_id'        => $actor->id,
             'action'         => 'delegation.acted',
-            'auditable_type' => $subject::class,
-            'auditable_id'   => $subject->getKey(),
+            'auditable_type' => $subjectType,
+            'auditable_id'   => $subjectId,
             'old_values'     => null,
             'new_values'     => [
                 'action' => $action, 'stage' => $stage, 'for' => $delegation->delegator()->value('name'),

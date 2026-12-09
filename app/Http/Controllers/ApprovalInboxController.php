@@ -862,6 +862,9 @@ class ApprovalInboxController extends Controller
     private function requesterIdOf(string $type, $record): ?int
     {
         $id = $record->requestor_id ?? $record->requester_id ?? $record->user_id ?? null;
+        if (! $id && ! empty($record->badgeNumber)) {
+            $id = User::whereRaw('CAST(badge_id AS CHAR) = ?', [(string) $record->badgeNumber])->value('id');   // gate passes name the requester by badge
+        }
 
         return $id ? (int) $id : null;
     }
@@ -873,7 +876,12 @@ class ApprovalInboxController extends Controller
         $failed = $response instanceof \Illuminate\Http\JsonResponse ? $response->getStatusCode() >= 400
             : (session()->has('error') || ($response instanceof \Illuminate\Http\RedirectResponse && session()->has('errors')));
         if ($delegation && ! $failed) {
-            app(ApprovalAuthority::class)->record($request->user(), $delegation, $action, $record, ucwords(str_replace('_', ' ', rtrim($type, 's'))).' #'.$record->getKey());
+            try {
+                app(ApprovalAuthority::class)->record($request->user(), $delegation, $action, $record, ucwords(str_replace('_', ' ', rtrim($type, 's'))).' #'.($record->id ?? ''));
+            } catch (\Throwable $e) {
+                // The decision already happened; never turn it into an error for the user, but make the gap loud.
+                logger()->error('Delegated action NOT ledgered', ['type' => $type, 'id' => $record->id ?? null, 'delegation' => $delegation->id, 'error' => $e->getMessage()]);
+            }
         }
 
         return $response;
