@@ -1313,7 +1313,7 @@ class ApprovalInboxController extends Controller
                 return $this->gatePassDivisionChiefDecision($request, $record->id, 'Approved', 'Gate pass approved.');
 
             case 'leave_applications':
-                $stage = $this->resolveLeaveStage($user, $record);
+                $stage = $this->resolveLeaveStage(ActingFor::approver($request), $record);
                 $action = match ($stage) {
                     'hr_officer' => 'certified',
                     'academic_unit_head' => 'recommended',
@@ -1547,7 +1547,7 @@ class ApprovalInboxController extends Controller
                 return $this->gatePassDivisionChiefDecision($request, $record->id, 'Division Declined', 'Gate pass declined.');
 
             case 'leave_applications':
-                $stage = $this->resolveLeaveStage($user, $record);
+                $stage = $this->resolveLeaveStage(ActingFor::approver($request), $record);
                 $request->merge(['stage' => $stage, 'action' => 'rejected']);
 
                 return app(LeaveApplicationController::class)
