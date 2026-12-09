@@ -636,6 +636,21 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
     // ── Delegation of Authority (Special Order backed) ────────────────────────
     Route::get('/delegation/requests/{delegationRequest}/so', [\App\Http\Controllers\Delegation\SpecialOrderFileController::class, 'show'])->whereNumber('delegationRequest')->name('delegation.so.file');
     Route::get('/delegation/so/issuances', [\App\Http\Controllers\Delegation\SpecialOrderFileController::class, 'issuances'])->name('delegation.so.issuances');
+    Route::prefix('delegation')->name('delegation.')->group(function () {
+        $c = \App\Http\Controllers\Delegation\DelegationRequestController::class;
+        Route::get('/', [$c, 'index'])->name('index');
+        Route::get('/employees', [$c, 'employees'])->name('employees');
+        Route::post('/requests', [$c, 'store'])->name('requests.store');
+        Route::get('/requests/{delegationRequest}', [$c, 'show'])->whereNumber('delegationRequest')->name('requests.show');
+        Route::post('/requests/{delegationRequest}/respond', [$c, 'respond'])->whereNumber('delegationRequest')->name('requests.respond');
+        Route::post('/requests/{delegationRequest}/cancel', [$c, 'cancel'])->whereNumber('delegationRequest')->name('requests.cancel');
+        Route::middleware('mfa.fresh')->group(function () use ($c) {
+            Route::post('/requests/{delegationRequest}/approve', [$c, 'approve'])->whereNumber('delegationRequest')->name('requests.approve');
+            Route::post('/requests/{delegationRequest}/return', [$c, 'returnForRevision'])->whereNumber('delegationRequest')->name('requests.return');
+            Route::post('/requests/{delegationRequest}/reject', [$c, 'reject'])->whereNumber('delegationRequest')->name('requests.reject');
+            Route::post('/requests/{delegationRequest}/revoke', [$c, 'revoke'])->whereNumber('delegationRequest')->name('requests.revoke');
+        });
+    });
     Route::get('/inbox/print', [ApprovalInboxController::class, 'print'])->name('approvals.print');
     Route::post('/inbox/reminder/seen', [ApprovalInboxController::class, 'reminderSeen'])->name('approvals.reminder.seen');
     Route::post('/inbox/bulk-approve', [ApprovalInboxController::class, 'bulkApprove'])->name('approvals.bulk-approve');
