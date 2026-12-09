@@ -67,6 +67,22 @@ class DelegationRequestController extends Controller
         ]);
     }
 
+    /** GET /delegation/requests/{id}/export/{format} — the record with its audit trail, as PDF or Excel. */
+    public function export(Request $request, DelegationRequest $delegationRequest, string $format, \App\Services\Delegation\DelegationReportExporter $exporter)
+    {
+        abort_unless(in_array($format, ['pdf', 'xlsx'], true), 404);
+        abort_unless($this->isParty($this->employee($request), $delegationRequest), 403);
+
+        $name = $delegationRequest->request_no.'.'.$format;
+        $isPdf = $format === 'pdf';
+
+        return response($isPdf ? $exporter->pdf($delegationRequest) : $exporter->xlsx($delegationRequest), 200, [
+            'Content-Type' => $isPdf ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="'.$name.'"',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
     public function store(Request $request): JsonResponse
     {
         $user = $this->employee($request);

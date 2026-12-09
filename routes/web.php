@@ -642,6 +642,7 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
         Route::get('/employees', [$c, 'employees'])->name('employees');
         Route::post('/requests', [$c, 'store'])->name('requests.store');
         Route::get('/requests/{delegationRequest}', [$c, 'show'])->whereNumber('delegationRequest')->name('requests.show');
+        Route::get('/requests/{delegationRequest}/export/{format}', [$c, 'export'])->whereNumber('delegationRequest')->name('requests.export');
         Route::post('/requests/{delegationRequest}/respond', [$c, 'respond'])->whereNumber('delegationRequest')->name('requests.respond');
         Route::post('/requests/{delegationRequest}/cancel', [$c, 'cancel'])->whereNumber('delegationRequest')->name('requests.cancel');
         Route::middleware('mfa.fresh')->group(function () use ($c) {
