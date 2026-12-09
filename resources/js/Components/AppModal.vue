@@ -10,6 +10,7 @@ defineProps({
   showCloseButton:    { type: Boolean, default: true },
   bodyClass:          { type: String,  default: 'px-4 py-4 sm:px-6 sm:py-5' },
   panelClass:         { type: String,  default: '' },
+  zClass:             { type: String,  default: 'z-50' }, // raise for modals that must sit above another open modal
 })
 defineEmits(['close'])
 
@@ -35,7 +36,7 @@ const sizeMap = {
       leave-from-class="opacity-100"
       leave-to-class="opacity-0"
     >
-      <div v-if="show" class="app-modal-overlay fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
+      <div v-if="show" :class="['app-modal-overlay fixed inset-0 flex items-end justify-center sm:items-center sm:p-4', zClass]">
         <!-- Backdrop -->
         <div
           class="absolute inset-0 bg-slate-900/50 backdrop-blur-sm"
