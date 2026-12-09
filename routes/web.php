@@ -213,7 +213,7 @@ Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])->
 */
 Route::get('/', function () {
     return redirect()->route('login');
-});
+})->name('home');
 
 Route::get('/hello', function () {
     return Inertia::render('Hello', [
@@ -781,7 +781,7 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
     Route::patch('/app-versions/{appVersion}', [\App\Http\Controllers\AppVersionController::class, 'update'])->name('app-versions.update');
     Route::get('/changelog', [\App\Http\Controllers\ChangelogController::class, 'index'])->name('changelog.index');
     Route::get('/changelog/print', [\App\Http\Controllers\ChangelogController::class, 'print'])->name('changelog.print');
-    Route::post('/it-job-requests/{jobRequest}/confirm',[ITJobRequestController::class, 'confirmCompletion']);
+    Route::post('/it-job-requests/{jobRequest}/confirm',[ITJobRequestController::class, 'confirmCompletion'])->name('jobrequests.confirm');
     Route::post('/it-job-requests/{jobRequest}/sign-completion', [ITJobRequestController::class, 'signCompletion'])->name('jobrequests.sign-completion');
 
     Route::get('/itjr/{jobRequest}/division-chief/{action}',[ITJobRequestController::class, 'approveByDivisionChief'])->name('itjr.dc.action');

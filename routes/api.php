@@ -230,7 +230,7 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
 // ALB health check — always returns 200
 Route::get('/_ping', function () {
     return response()->json(['status' => 'ok'], 200);
-});
+})->name('api.health');
 
 /*
 |--------------------------------------------------------------------------
@@ -316,9 +316,9 @@ Route::prefix('dyna')->name('dyna.')->group(function () {
 | Static bearer token (SHA-256 stored in config). Prefix: /api/software-requests-agent
 */
 
-Route::middleware(['swr.agent', 'throttle:60,1'])->prefix('software-requests-agent')->group(function () {
-    Route::get('/queue', [\App\Http\Controllers\Api\SoftwareRequestAgentController::class, 'queue']);
-    Route::get('/{requestNo}', [\App\Http\Controllers\Api\SoftwareRequestAgentController::class, 'show']);
-    Route::get('/{requestNo}/attachments/{attachment}', [\App\Http\Controllers\Api\SoftwareRequestAgentController::class, 'attachment'])->whereNumber('attachment');
-    Route::post('/{requestNo}/status', [\App\Http\Controllers\Api\SoftwareRequestAgentController::class, 'status']);
+Route::middleware(['swr.agent', 'throttle:60,1'])->prefix('software-requests-agent')->name('api.swr-agent.')->group(function () {
+    Route::get('/queue', [\App\Http\Controllers\Api\SoftwareRequestAgentController::class, 'queue'])->name('queue');
+    Route::get('/{requestNo}', [\App\Http\Controllers\Api\SoftwareRequestAgentController::class, 'show'])->name('show');
+    Route::get('/{requestNo}/attachments/{attachment}', [\App\Http\Controllers\Api\SoftwareRequestAgentController::class, 'attachment'])->whereNumber('attachment')->name('attachment');
+    Route::post('/{requestNo}/status', [\App\Http\Controllers\Api\SoftwareRequestAgentController::class, 'status'])->name('status');
 });

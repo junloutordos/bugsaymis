@@ -28,6 +28,7 @@ class AtlasWatchTowerUsageAnalytics
     {
         return Cache::remember("atlas.usage.modules.{$days}.{$limit}", self::TTL, function () use ($days, $limit) {
             return AtlasUsageHourly::where('hour_bucket', '>=', $this->since($days))
+                ->where('module_key', 'not like', 'generated::%') // rows recorded before unnamed routes were skipped
                 ->selectRaw('module_key, SUM(requests) as req, SUM(error_count) as err, SUM(total_ms) as ms, COUNT(DISTINCT user_id) as users')
                 ->groupBy('module_key')->orderByDesc('req')->limit($limit)->get()
                 ->map(fn ($r) => [

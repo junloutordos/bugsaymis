@@ -30,6 +30,19 @@ class AtlasModuleResolverTest extends TestCase
         );
     }
 
+    public function test_generated_route_names_belong_to_no_module(): void
+    {
+        $this->assertNull((new AtlasModuleResolver)->resolve('generated::h8UoURHnD6U9Au6V'));
+    }
+
+    public function test_it_job_request_confirmation_counts_under_it_job_requests(): void
+    {
+        $this->assertSame(
+            (new AtlasModuleResolver)->resolve('jobrequests.index'),
+            (new AtlasModuleResolver)->resolve('jobrequests.confirm')
+        );
+    }
+
     public function test_missing_route_name_returns_null(): void
     {
         $this->assertNull((new AtlasModuleResolver)->resolve(null));
