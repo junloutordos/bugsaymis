@@ -46,7 +46,9 @@
             show('warn', 'Please choose a PDF file.');
           } else {
             show('bad', '✕ Not an official copy. This file does not match any PDF Atlas has issued for this document.' +
-              '<div style="font-weight:400;margin-top:6px">It may have been edited, or re-saved or printed to PDF by another program. Download a fresh copy from Atlas and compare.</div>');
+              '<div style="font-weight:400;margin-top:6px">' + (d.document_has_records === false
+                ? 'Atlas has no recorded copy of this document yet, so this may be an older copy issued before copies were recorded (9 Dec 2026), or it may have been changed. Download a fresh copy from Atlas and compare.'
+                : 'It may have been edited, or re-saved or printed to PDF by another program. Download a fresh copy from Atlas and compare.') + '</div>');
           }
         })
         .catch(function () { show('warn', 'The file could not be checked. Check your connection and try again.'); });

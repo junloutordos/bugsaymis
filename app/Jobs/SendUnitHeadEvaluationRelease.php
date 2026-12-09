@@ -49,7 +49,7 @@ class SendUnitHeadEvaluationRelease implements ShouldQueue
         }
 
         $stats = $reports->unitReleaseStats($period, $teacherIds);
-        $pdf = $reports->consolidatedPdf($period, null, true, false, $teacherIds);
+        $pdf = \App\Services\Signature\SignedPdfRegistry::capture(fn () => $reports->consolidatedPdf($period, null, true, false, $teacherIds));
         Storage::disk('s3')->put("teacher-evaluations/{$period->id}/unit/{$head->id}/unit-summary-v{$version}.pdf", $pdf);
 
         // A CID Chief receiving teachers with no unit head is not a unit head: the unit page would be empty for them.

@@ -42,7 +42,7 @@ class SendTeacherEvaluationRelease implements ShouldQueue
             return; // a retried job must never notify twice
         }
 
-        $pdf = $reports->teacherPacketPdf($period, $teacher, true);
+        $pdf = \App\Services\Signature\SignedPdfRegistry::capture(fn () => $reports->teacherPacketPdf($period, $teacher, true));
         Storage::disk('s3')->put("teacher-evaluations/{$period->id}/{$teacher->id}/results-v{$version}.pdf", $pdf);
 
         NotificationService::notifyUser(
