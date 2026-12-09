@@ -3,12 +3,14 @@ import { computed } from 'vue'
 import { Head } from '@inertiajs/vue3'
 import VerifyShell from '@/Components/Verify/VerifyShell.vue'
 import DigitalSignatureBlock from '@/Components/DigitalSignatureBlock.vue'
+import PdfCheck from '@/Components/Verify/PdfCheck.vue'
 
 const props = defineProps({
     valid:               Boolean,
     record:              { type: Object, default: null },
     signerSignatureUri:  { type: String, default: null },
     signatures:          { type: Array, default: () => [] },
+    pdfRef:              { type: String, default: null },
 })
 
 const verified = computed(() => props.valid && !!props.record)
@@ -22,9 +24,9 @@ const label = 'mb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-
 
     <VerifyShell
         :tone="verified ? (someInvalid ? 'warning' : 'valid') : 'invalid'"
-        :headline="verified ? (someInvalid ? 'Partially Verified' : 'Document Verified') : 'Invalid or Unknown Document'"
+        :headline="verified ? (someInvalid ? 'Partially Verified' : 'Signatures Verified') : 'Invalid or Unknown Document'"
         :sub="verified
-            ? (someInvalid ? 'Some signatures on this document may be invalid.' : 'This document is authentic and has not been altered.')
+            ? (someInvalid ? 'Some signatures on this document may be invalid.' : 'These digital signatures are authentic. To check that a PDF has not been changed, use “Check a PDF file” below.')
             : 'This document could not be verified. It may have been altered or the link is invalid.'"
     >
         <template v-if="verified">
@@ -65,6 +67,8 @@ const label = 'mb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-
                     </div>
                 </dl>
             </section>
+
+            <PdfCheck v-if="props.pdfRef" :pdf-ref="props.pdfRef" />
 
             <details :class="card">
                 <summary class="cursor-pointer text-sm font-bold text-indigo-900">Technical details</summary>

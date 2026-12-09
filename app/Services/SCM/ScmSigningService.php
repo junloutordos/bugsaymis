@@ -324,6 +324,7 @@ class ScmSigningService
             return null;
         }
         $url = route('document.verify', $latest->verification_token);
+        \App\Services\Signature\SignedPdfRegistry::tagToken($latest->verification_token);
 
         return [
             'qr' => base64_encode(\SimpleSoftwareIO\QrCode\Facades\QrCode::format('svg')->size(120)->margin(1)->generate($url)),

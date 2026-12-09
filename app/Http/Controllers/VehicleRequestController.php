@@ -712,6 +712,7 @@ class VehicleRequestController extends Controller
             ->implode(', ');
 
         $verifyUrl = route('document.verify.doc', ['type' => 'vehicle', 'id' => $vehicleRequest->id]);
+        \App\Services\Signature\SignedPdfRegistry::tagDocument('vehicle', $vehicleRequest->id);
 
         return $pdf->stream('gsu-forms.vehicle-request', [
             'request' => $vehicleRequest,

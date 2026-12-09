@@ -521,6 +521,32 @@ class DigitalSignatureService
         return [$minX, $minY, $maxX, $maxY];
     }
 
+    /**
+     * Seals an arbitrary message with the same key as document signatures: KMS when configured, HMAC otherwise.
+     * Used for records that must show they were written by the system (issued-PDF fingerprints).
+     *
+     * @return array{0: string, 1: string} [signature, 'kms'|'hmac']
+     */
+    public function seal(string $message): array
+    {
+        if ($this->kmsAvailable()) {
+            try {
+                return $this->kmsSign($message);
+            } catch (\Throwable $e) {
+                Log::error('KMS seal failed, sealing with HMAC instead', ['error' => $e->getMessage()]);
+            }
+        }
+
+        return [$this->hmacSign($message), 'hmac'];
+    }
+
+    public function sealIsValid(string $message, string $signature, string $type): bool
+    {
+        return $type === 'kms'
+            ? $this->kmsVerify($message, $signature)
+            : hash_equals($this->hmacSign($message), $signature);
+    }
+
     // ── Internal signing helpers ──────────────────────────────────────────────
 
     private function kmsAvailable(): bool
@@ -605,6 +631,7 @@ class DigitalSignatureService
         }
 
         $url = $verifyUrl ?? route('document.verify', $signatures->first()->verification_token);
+        \App\Services\Signature\SignedPdfRegistry::tag($signableType, $signableId); // the PDF this footer goes on is a signed document
 
         return [
             'qr' => base64_encode(QrCode::format('svg')->size(120)->margin(1)->generate($url)),
@@ -619,6 +646,7 @@ class DigitalSignatureService
     public function generateQrSvg(string $token, int $size = 150): string
     {
         $url = route('document.verify', $token);
+        \App\Services\Signature\SignedPdfRegistry::tagToken($token);
 
         return QrCode::format('svg')
             ->size($size)

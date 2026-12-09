@@ -141,6 +141,7 @@ class CertificateOfAppearanceService
         $pdfContent = $mpdf->Output('', 'S');
 
         $path = $this->pdfPath($cert);
+        app(\App\Services\Signature\SignedPdfRegistry::class)->issued($pdfContent, CoaCertificate::class, $cert->id);
         Storage::disk('s3')->put($path, $pdfContent);
 
         return $path;

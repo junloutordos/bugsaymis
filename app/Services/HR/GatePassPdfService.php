@@ -71,6 +71,7 @@ class GatePassPdfService
 
         $type = trim((string) $row->gatepass_type);
         $verifyUrl = route('document.verify.doc', ['type' => 'gatepass', 'id' => $id]);
+        \App\Services\Signature\SignedPdfRegistry::tagDocument('gatepass', (int) $id);
 
         return [
             'row'       => $row,

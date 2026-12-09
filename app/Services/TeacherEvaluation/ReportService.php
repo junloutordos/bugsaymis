@@ -45,6 +45,7 @@ class ReportService
         }
         $sig->loadMissing('signer');
         $url = route('document.verify', $sig->verification_token);
+        \App\Services\Signature\SignedPdfRegistry::tagToken($sig->verification_token);
 
         return [
             'name' => $sig->metadata['signer_name'] ?? ($sig->signer ? app(PersonNameFormatter::class)->formal($sig->signer) : ''),
