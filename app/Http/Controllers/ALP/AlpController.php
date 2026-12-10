@@ -216,6 +216,7 @@ class AlpController extends Controller
                 ? app(\App\Services\ALP\AlpAnecdotalService::class)->listFor($cycle) : [],
             'isAdviser' => (int) $cycle->adviser_id === (int) $request->user()->id,
             'certificates' => app(\App\Services\ALP\AlpCertificateService::class)->overview($cycle, $request->user()),
+            'reportRemarks' => AlpReport::ACTIVITY_REMARKS,
             'reportPeriods' => collect(['accomplishment', 'attendance_summary', 'attendance_infractions', 'financial', 'coordinator', 'adviser_evaluation'])
                 ->mapWithKeys(fn ($type) => [$type => $periods->options($cycle->schoolYear, $type)]),
             'riskChecklistItems' => AlpComplianceService::RISK_CHECKLIST_ITEMS,
@@ -820,6 +821,47 @@ class AlpController extends Controller
         return back()->with('success', 'Financial entry removed.');
     }
 
+    private const REPORT_FORM_CODES = [
+        'financial' => 'PSHS-00-F-DSA-34', 'accomplishment' => 'PSHS-00-F-DSA-35',
+        'attendance_summary' => 'PSHS-00-F-DSA-36', 'coordinator' => 'PSHS-00-F-DSA-37',
+    ];
+
+    /** The form as it would be saved, plus what is already saved for this type and period (SWR-2026-0081/0082). */
+    public function previewReport(Request $request, AlpProgramCycle $cycle)
+    {
+        $this->access->authorizeManage($request->user(), $cycle);
+        $data = $request->validate([
+            'report_type' => 'required|in:accomplishment,attendance_summary,attendance_infractions,financial,coordinator,adviser_evaluation',
+            'period' => 'required|string|max:40',
+        ]);
+        [$from, $to] = app(\App\Services\ALP\AlpReportPeriod::class)->range($cycle->schoolYear, $data['report_type'], $data['period']);
+        $signing = app(\App\Services\ALP\AlpReportSigningService::class);
+        $existing = AlpReport::where(['alp_program_cycle_id' => $cycle->id] + $data)->first();
+        $locked = $existing && $signing->isLocked($existing);
+
+        // A locked report shows what was signed, not what the records say today.
+        $figures = $locked ? (array) $existing->data : $this->reportData($cycle, $data['report_type'], $from, $to);
+        $code = self::REPORT_FORM_CODES[$data['report_type']] ?? null;
+
+        return response()->json([
+            'form_code' => $code ? "{$code}-Ver02-Rev0 05/08/2026" : null,
+            'from' => $from, 'to' => $to,
+            'activities' => collect($figures['activities'] ?? [])->map(fn ($row) => array_merge($row, [
+                'learning_outcomes' => \App\Services\ALP\AlpRichText::plain($row['learning_outcomes'] ?? ''),
+                'participants' => \App\Services\ALP\AlpRichText::plain($row['participants'] ?? ''),
+            ]))->values(),
+            'rows' => array_values($figures['rows'] ?? []),
+            'existing' => $existing ? [
+                'status' => $existing->status,
+                'locked' => $locked,
+                'remarks' => (object) collect(data_get($existing->data, 'activities', []))->filter(fn ($r) => isset($r['activity_id']))->pluck('remarks', 'activity_id')->all(),
+                'assessment' => data_get($existing->data, 'assessment', []),
+                'narrative' => data_get($existing->data, 'narrative', ''),
+                'not_applicable' => (bool) data_get($existing->data, 'not_applicable', false),
+            ] : null,
+        ]);
+    }
+
     public function storeReport(Request $request, AlpProgramCycle $cycle)
     {
         $this->access->authorizeManage($request->user(), $cycle);
@@ -847,7 +889,16 @@ class AlpController extends Controller
             'data.assessment.*.gap' => ['nullable', 'string', $assessmentCap],
             'data.assessment.*.recommendation' => ['nullable', 'string', $assessmentCap],
             'data.narrative' => 'nullable|string|max:5000',
+            'data.remarks' => 'nullable|array',
+            'data.remarks.*' => ['nullable', \Illuminate\Validation\Rule::in(AlpReport::ACTIVITY_REMARKS)],
+            'pin' => 'nullable|string',
         ]);
+
+        $signing = app(\App\Services\ALP\AlpReportSigningService::class);
+        $existing = AlpReport::where(['alp_program_cycle_id' => $cycle->id, 'report_type' => $data['report_type'], 'period' => $data['period']])->first();
+        if ($existing && $signing->isLocked($existing)) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['period' => 'This report is already '.($existing->status === 'approved' ? 'approved' : 'signed by the Coordinator').', so it can no longer be changed.']);
+        }
 
         $periods = app(\App\Services\ALP\AlpReportPeriod::class);
         [$from, $to] = $periods->range($cycle->schoolYear, $data['report_type'], $data['period']);
@@ -862,38 +913,45 @@ class AlpController extends Controller
         // the client — so a submitted/approved report is an immutable,
         // trustworthy snapshot of what actually happened, matching how the
         // rest of the system treats approval snapshots.
-        $reportData = match ($data['report_type']) {
-            'financial' => $this->financialReportData($cycle) + ($notApplicable ? ['not_applicable' => true] : []),
-            'attendance_summary' => ['rows' => $this->attendanceSummary($cycle, $from, $to)],
-            'attendance_infractions' => ['rows' => $this->attendanceInfractions($cycle, $from, $to)],
-            'accomplishment', 'coordinator' => $this->activitiesReportData($cycle, $from, $to) + ['assessment' => $data['data']['assessment'] ?? []],
-            default => $data['data'] ?? [],
-        };
-
-        $report = AlpReport::updateOrCreate(
-            ['alp_program_cycle_id' => $cycle->id, 'report_type' => $data['report_type'], 'period' => $data['period']],
-            [
-                'form_code' => match ($data['report_type']) {
-                    'financial' => 'PSHS-00-F-DSA-34',
-                    'accomplishment' => 'PSHS-00-F-DSA-35',
-                    'attendance_summary' => 'PSHS-00-F-DSA-36',
-                    'coordinator' => 'PSHS-00-F-DSA-37',
-                    default => null,
-                },
-                'version_no' => 2, 'revision_no' => 0,
-                'data' => $reportData, 'status' => $data['status'], 'prepared_by' => $request->user()->id,
-                'submitted_at' => $data['status'] === 'submitted' ? now() : null,
-                'reviewed_by' => null, 'approved_at' => null,
-            ]
-        );
-        $this->workflow->log($cycle, $request->user(), 'report_'.$data['status'], $report);
-        $signing = app(\App\Services\ALP\AlpReportSigningService::class);
-        $signing->settle($report);
-        if (($signing->nextStage($report->fresh())['stage'] ?? null) === 'treasurer') {
-            app(\App\Services\StudentSignature\OfficerFormSigningService::class)->notifyTurn($report, 'treasurer');
+        $reportData = $this->reportData($cycle, $data['report_type'], $from, $to, $data['data'] ?? [])
+            + ($notApplicable ? ['not_applicable' => true] : []);
+        if ($data['report_type'] === 'accomplishment' && $data['status'] === 'submitted' && collect($reportData['activities'])->contains('remarks', '')) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['data.remarks' => 'Choose a remark for every activity before submitting.']);
         }
 
-        return back()->with('success', 'ALP report saved.');
+        // Saved and signed together: a refused PIN or a missing signature image leaves nothing behind.
+        [$report, $signed] = \Illuminate\Support\Facades\DB::transaction(function () use ($request, $cycle, $data, $reportData, $signing) {
+            $report = AlpReport::updateOrCreate(
+                ['alp_program_cycle_id' => $cycle->id, 'report_type' => $data['report_type'], 'period' => $data['period']],
+                [
+                    'form_code' => self::REPORT_FORM_CODES[$data['report_type']] ?? null,
+                    'version_no' => 2, 'revision_no' => 0,
+                    'data' => $reportData, 'status' => $data['status'], 'prepared_by' => $request->user()->id,
+                    'submitted_at' => $data['status'] === 'submitted' ? now() : null,
+                    'reviewed_by' => null, 'approved_at' => null,
+                ]
+            );
+            $this->workflow->log($cycle, $request->user(), 'report_'.$data['status'], $report);
+            $signing->settle($report);
+
+            // SWR-2026-0081/0082: Submit is the adviser's signature when they give their PIN or passkey.
+            $signed = filled($data['pin'] ?? null)
+                && ($signing->nextStage($report->fresh())['stage'] ?? null) === 'adviser'
+                && $signing->canSign($report, $request->user());
+            if ($signed) {
+                $signing->sign($report, $request->user(), $data['pin']);
+            }
+
+            return [$report, $signed];
+        });
+
+        if (($signing->nextStage($report->fresh())['stage'] ?? null) === 'treasurer') {
+            app(\App\Services\StudentSignature\OfficerFormSigningService::class)->notifyTurn($report, 'treasurer');
+        } elseif (! $signed) {
+            $signing->notifyNext($report, $request->user());
+        }
+
+        return back()->with('success', $signed ? 'ALP report signed and submitted.' : 'ALP report saved.');
     }
 
     public function approveReport(Request $request, AlpProgramCycle $cycle, AlpReport $report)
@@ -1044,25 +1102,58 @@ class AlpController extends Controller
         ];
     }
 
+    private function reportData(AlpProgramCycle $cycle, string $type, ?string $from, ?string $to, array $input = []): array
+    {
+        return match ($type) {
+            'financial' => $this->financialReportData($cycle),
+            'attendance_summary' => ['rows' => $this->attendanceSummary($cycle, $from, $to)],
+            'attendance_infractions' => ['rows' => $this->attendanceInfractions($cycle, $from, $to)],
+            'accomplishment' => ['activities' => $this->plannedActivities($cycle, $from, $to, $input['remarks'] ?? []), 'assessment' => $input['assessment'] ?? []],
+            'coordinator' => $this->activitiesReportData($cycle, $from, $to) + ['assessment' => $input['assessment'] ?? []],
+            default => array_intersect_key($input, ['narrative' => true]),
+        };
+    }
+
     /**
-     * The "Implemented activities" table shared by the Accomplishment (35)
-     * and Coordinator Accomplishment (37) reports — Remark/s prefers the
-     * activity's own accomplishments note, falling back to its completion
-     * highlights.
+     * SWR-2026-0082: the Accomplishment Report accounts for everything planned in the period, done or not, so the
+     * adviser's remark says what happened to each. Only activities sent back for revision are left out.
      */
-    private function activitiesReportData(AlpProgramCycle $cycle, ?string $from = null, ?string $to = null): array
+    private function plannedActivities(AlpProgramCycle $cycle, ?string $from, ?string $to, array $remarks): array
+    {
+        return $this->activitiesWithin($cycle, $from, $to)->where('status', '<>', 'returned')
+            ->map(fn ($activity) => $this->activityRow($activity) + ['activity_id' => $activity->id, 'remarks' => (string) ($remarks[$activity->id] ?? '')])
+            ->values()->all();
+    }
+
+    private function activitiesWithin(AlpProgramCycle $cycle, ?string $from, ?string $to)
     {
         $cycle->loadMissing('activities');
 
-        return ['activities' => $cycle->activities->where('status', 'completed')
+        return $cycle->activities
             ->filter(fn ($a) => (! $from || $a->start_date?->toDateString() >= $from) && (! $to || ($a->start_date && $a->start_date->toDateString() <= $to)))
-            ->sortBy('start_date')->map(fn ($activity) => [
+            ->sortBy('start_date');
+    }
+
+    private function activityRow($activity): array
+    {
+        return [
             'date' => $activity->start_date?->format('M j, Y'),
             'title' => $activity->title,
             'learning_outcomes' => $activity->learning_outcomes,
             'participants' => $activity->target_participants,
             'venue' => $activity->venue,
-            'remarks' => $activity->accomplishments ?: $activity->completion_highlights,
-        ])->values()->all()];
+        ];
+    }
+
+    /**
+     * The "Implemented activities" table of the Coordinator Accomplishment (37)
+     * report: completed activities only, Remark/s preferring the activity's own
+     * accomplishments note over its completion highlights.
+     */
+    private function activitiesReportData(AlpProgramCycle $cycle, ?string $from = null, ?string $to = null): array
+    {
+        return ['activities' => $this->activitiesWithin($cycle, $from, $to)->where('status', 'completed')
+            ->map(fn ($activity) => $this->activityRow($activity) + ['remarks' => $activity->accomplishments ?: $activity->completion_highlights])
+            ->values()->all()];
     }
 }
