@@ -6,6 +6,7 @@ import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
 import AppCard from '@/Components/AppCard.vue'
 import AppButton from '@/Components/AppButton.vue'
+import AppBadge from '@/Components/AppBadge.vue'
 import AppInput from '@/Components/AppInput.vue'
 import AppSelect from '@/Components/AppSelect.vue'
 import AppTextarea from '@/Components/AppTextarea.vue'
@@ -42,10 +43,12 @@ async function loadClasses () {
     })
     let added = 0
     for (const p of data.periods) {
-      const exists = form.periods.some(x => x.class_schedule_id === p.class_schedule_id && x.date === p.date)
+      const exists = form.periods.some(x => x.date === p.date && (p.alp_program_cycle_id
+        ? x.alp_program_cycle_id === p.alp_program_cycle_id
+        : x.class_schedule_id === p.class_schedule_id))
       if (exists) continue
       form.periods.push({
-        date: p.date, class_schedule_id: p.class_schedule_id,
+        date: p.date, class_schedule_id: p.class_schedule_id, alp_program_cycle_id: p.alp_program_cycle_id,
         section_label: p.section_label, room_label: p.room_label ?? '',
         start_time: p.start_time, end_time: p.end_time,
         substitute_user_id: bulkSubstitute.value, activities: '', expected_output: '',
@@ -53,7 +56,7 @@ async function loadClasses () {
       added++
     }
     loadMessage.value = data.periods.length === 0
-      ? 'You have no classes in that window.'
+      ? 'You have no classes or ALP sessions in that window.'
       : (added ? `Added ${added} class${added === 1 ? '' : 'es'}.` : 'Those classes are already in the plan.')
   } catch (e) {
     loadMessage.value = e.response?.data?.message ?? 'Could not load your classes.'
@@ -115,7 +118,7 @@ function save () {
             </AppButton>
           </div>
           <p class="text-xs text-slate-500">
-            Pulls your scheduled classes that fall in that window (Adjusted Day times included). Load another date to add more days.
+            Pulls your scheduled classes that fall in that window (Adjusted Day times included), and your ALP on Wednesdays. Load another date to add more days.
             <span v-if="loadMessage" class="ml-1 font-medium text-indigo-600">{{ loadMessage }}</span>
           </p>
         </div>
@@ -136,14 +139,16 @@ function save () {
         <p v-if="form.errors.periods" class="mb-3 text-sm text-red-500">{{ form.errors.periods }}</p>
 
         <div class="space-y-4">
-          <div v-for="(p, i) in form.periods" :key="`${p.date}-${p.class_schedule_id ?? 'm'}-${i}`" class="relative rounded-lg border border-slate-200 p-4">
+          <div v-for="(p, i) in form.periods" :key="`${p.date}-${p.class_schedule_id ?? p.alp_program_cycle_id ?? 'm'}-${i}`" class="relative rounded-lg border border-slate-200 p-4">
             <button type="button" class="absolute right-3 top-3 text-slate-400 hover:text-red-500" aria-label="Remove class" @click="removePeriod(i)">
               <TrashIcon class="h-4 w-4" />
             </button>
 
+            <AppBadge v-if="p.alp_program_cycle_id" color="indigo" class="mb-2">ALP session</AppBadge>
+
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-4">
               <AppInput v-model="p.date" type="date" label="Date" :min="earliestDate" :error="err(i, 'date')" />
-              <AppInput v-model="p.section_label" label="Grade and Section" :disabled="!!p.class_schedule_id" :error="err(i, 'section_label')" />
+              <AppInput v-model="p.section_label" label="Grade and Section" :disabled="!!(p.class_schedule_id || p.alp_program_cycle_id)" :error="err(i, 'section_label')" />
               <AppInput v-model="p.room_label" label="Room / Venue" :disabled="!!p.class_schedule_id" />
               <div class="grid grid-cols-2 gap-2">
                 <AppInput v-model="p.start_time" type="time" label="From" :disabled="!!p.class_schedule_id" />
@@ -151,7 +156,7 @@ function save () {
               </div>
             </div>
 
-            <p v-if="err(i, 'class_schedule_id')" class="mt-2 text-xs text-red-500">{{ err(i, 'class_schedule_id') }}</p>
+            <p v-if="err(i, 'class_schedule_id') || err(i, 'alp_program_cycle_id')" class="mt-2 text-xs text-red-500">{{ err(i, 'class_schedule_id') || err(i, 'alp_program_cycle_id') }}</p>
 
             <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
               <AppSelect v-model="p.substitute_user_id" label="Substitute Teacher" required :error="err(i, 'substitute_user_id')">
@@ -162,6 +167,9 @@ function save () {
             </div>
             <p v-if="p.class_schedule_id" class="mt-2 text-[11px] text-slate-400">
               From your loading — {{ fmtDate(p.date) }}. The substitute taps for this class, and you are excused once the plan is approved.
+            </p>
+            <p v-else-if="p.alp_program_cycle_id" class="mt-2 text-[11px] text-slate-400">
+              Your ALP — {{ fmtDate(p.date) }}. Check the time and add the venue.
             </p>
           </div>
         </div>

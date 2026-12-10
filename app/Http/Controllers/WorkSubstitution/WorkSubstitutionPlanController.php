@@ -190,6 +190,7 @@ class WorkSubstitutionPlanController extends Controller
             'periods' => 'required|array|min:1|max:40',
             'periods.*.date' => 'required|date',
             'periods.*.class_schedule_id' => 'nullable|integer',
+            'periods.*.alp_program_cycle_id' => 'nullable|integer',
             'periods.*.section_label' => 'nullable|string|max:120',
             'periods.*.room_label' => 'nullable|string|max:120',
             'periods.*.start_time' => 'required|date_format:H:i',
@@ -211,6 +212,7 @@ class WorkSubstitutionPlanController extends Controller
                 'periods' => $plan->periods->map(fn ($p) => [
                     'date' => $p->date->toDateString(),
                     'class_schedule_id' => $p->class_schedule_id,
+                    'alp_program_cycle_id' => $p->alp_program_cycle_id,
                     'section_label' => $p->section_label,
                     'room_label' => $p->room_label,
                     'start_time' => substr((string) $p->start_time, 0, 5),
@@ -272,6 +274,7 @@ class WorkSubstitutionPlanController extends Controller
                 'remarks' => $x->remarks,
                 'can_mark' => $this->service->canMarkAccomplished($x->setRelation('plan', $p), $user),
                 'tappable' => $x->class_schedule_id !== null,
+                'is_alp' => $x->alp_program_cycle_id !== null,
             ])->values(),
         ];
     }
