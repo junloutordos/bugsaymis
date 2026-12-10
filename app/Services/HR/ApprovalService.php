@@ -219,6 +219,7 @@ class ApprovalService
                 'Dates' => \App\Support\Approvals\InboxDetails::dates($application->dates ?? [])
                     ?? \App\Support\Approvals\InboxDetails::range($application->date_from, $application->date_to),
                 'Days' => (float) $application->days_applied,
+                'Filing' => $application->filing_label,
             ]),
             $remarks ?: null,
             route('hr.leave.show', $application->id),

@@ -12,6 +12,8 @@ use App\Models\FacultyLoading\SalarySchedule;
 use App\Models\Division;
 use App\Services\HR\ApprovalService;
 use App\Services\HR\LeaveCreditService;
+use App\Services\HR\LeaveDayCounter;
+use App\Services\HR\LeaveFilingRules;
 use App\Services\HR\LeaveDocumentStore;
 use App\Services\NotificationService;
 use App\Services\SnapshotService;
@@ -21,6 +23,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -88,7 +91,8 @@ class LeaveApplicationController extends Controller
         $isCos    = $this->credits->isCos($authUser);
 
         return Inertia::render('HR/Leave/Create', [
-            'leaveTypes'     => LeaveType::where('is_active', true)->orderBy('sort_order')->get(),
+            'leaveTypes'     => LeaveType::where('is_active', true)->orderBy('sort_order')->get()
+                ->map(fn (LeaveType $t) => array_merge($t->toArray(), ['filing_rule' => app(LeaveFilingRules::class)->describe($t)]))->values(),
             'credits'        => $isCos ? [] : LeaveCredit::where('user_id', Auth::id())
                 ->where('year', now()->year)
                 ->with('leaveType')
@@ -107,6 +111,30 @@ class LeaveApplicationController extends Controller
         ]);
     }
 
+    /**
+     * GET /hr/leave/filing-check?leave_type_id=&dates[]=  — what the filing rules say about these dates.
+     * The form calls this as the filer picks dates, so it never carries a second copy of the rules.
+     */
+    public function filingCheck(Request $request)
+    {
+        $this->authorize('hr.leave.file');
+
+        $data = $request->validate([
+            'leave_type_id' => 'required|exists:leave_types,id',
+            'dates'         => 'nullable|array|max:400',
+            'dates.*'       => 'date',
+            'ack'           => 'nullable|boolean',
+        ]);
+
+        $type  = LeaveType::findOrFail($data['leave_type_id']);
+        $dates = collect($data['dates'] ?? [])->map(fn ($d) => \Carbon\Carbon::parse($d)->toDateString())->unique()->sort()->values()->all();
+
+        return response()->json(array_merge(
+            app(LeaveFilingRules::class)->evaluate($type, $dates, null, (bool) ($data['ack'] ?? false)),
+            ['days_counted' => app(LeaveDayCounter::class)->count($dates, $type), 'rule' => app(LeaveFilingRules::class)->describe($type)],
+        ));
+    }
+
     public function store(Request $request)
     {
         $this->authorize('hr.leave.file');
@@ -117,7 +145,9 @@ class LeaveApplicationController extends Controller
             'dates.*'               => 'required|date',
             'leave_details'         => 'nullable|string',
             'leave_details_specify' => 'nullable|string|max:255',
-            'reason'                => 'nullable|string|max:1000',
+            'reason'                => 'required|string|min:10|max:1000',
+            // Ticked by the filer for a short-notice or late filing of a leave that has a notice period.
+            'late_filing_ack'       => 'nullable|boolean',
             // Base64 data URI in the JSON body — multipart uploads are refused by nginx and Cloudflare.
             // 5 MB of file is about 7 MB of base64.
             'supporting_document_base64' => 'nullable|string|max:7500000',
@@ -130,8 +160,19 @@ class LeaveApplicationController extends Controller
         $data['dates']     = $sortedDates->all();
 
         $leaveType  = LeaveType::findOrFail($data['leave_type_id']);
-        $days       = $this->computeWorkingDaysFromDates($data['dates']);
+        $days       = app(LeaveDayCounter::class)->count($data['dates'], $leaveType);
         $user       = Auth::user();
+
+        // ── Date-of-filing rules (notice period, how far back, emergency tick) ─────────────────
+        $filing = app(LeaveFilingRules::class)->evaluate($leaveType, $data['dates'], null, (bool) ($data['late_filing_ack'] ?? false));
+        if ($filing['blocked']) {
+            throw ValidationException::withMessages(['dates' => $filing['message']]);
+        }
+        if ($filing['needs_ack']) {
+            throw ValidationException::withMessages(['late_filing_ack' => $filing['message']]);
+        }
+        $data['filing_flag'] = $filing['flag'];
+        unset($data['late_filing_ack']);
 
         // ── Balance validation before filing ──────────────────────────────────
         // Only validate for deductible leave types with a tracked credit balance

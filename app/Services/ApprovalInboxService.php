@@ -1840,7 +1840,7 @@ class ApprovalInboxService
         return [
             'id' => $r->id,
             'type' => 'leave_applications',
-            'details' => InboxDetails::rows(['Leave dates' => (is_array($r->dates) ? InboxDetails::dates($r->dates) : null) ?? InboxDetails::range($r->date_from, $r->date_to), 'Days' => $r->days_applied === null ? null : (float) $r->days_applied, 'Pay' => $r->is_without_pay ? 'Without pay' : null]),
+            'details' => InboxDetails::rows(['Leave dates' => (is_array($r->dates) ? InboxDetails::dates($r->dates) : null) ?? InboxDetails::range($r->date_from, $r->date_to), 'Days' => $r->days_applied === null ? null : (float) $r->days_applied, 'Pay' => $r->is_without_pay ? 'Without pay' : null, 'Filing' => $r->filing_label]),
             'scheduled_at' => InboxDetails::ymd(is_array($r->dates) && $r->dates ? collect($r->dates)->min() : $r->date_from),
             'reference_no' => $r->control_no ?? "#{$r->id}",
             'requester_name' => $r->user?->name ?? '—',
@@ -1857,6 +1857,7 @@ class ApprovalInboxService
                         ['label' => 'Date From',     'value' => $r->date_from?->format('M d, Y') ?? '—'],
                         ['label' => 'Date To',       'value' => $r->date_to?->format('M d, Y') ?? '—'],
                         ['label' => 'Days Applied',  'value' => $r->days_applied ?? '—'],
+                        ['label' => 'Filing',        'value' => $r->filing_label ?? 'On time'],
                         ['label' => 'Specific Dates', 'value' => $dates ?? '—', 'full' => true],
                         ['label' => 'Status',        'value' => $r->status],
                         ['label' => 'Filed At',      'value' => $r->created_at?->format('M d, Y h:i A')],
