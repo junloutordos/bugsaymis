@@ -38,6 +38,8 @@ class AuditLogPresenter
         'signature.activity.viewed' => "Viewed someone's signature activity",
         'user.suspended' => 'Suspended a user account',
         'policy.published' => 'Published a policy version',
+        'policy.rescheduled' => 'Changed the date a policy must be accepted by',
+        'policy.withdrawn' => 'Withdrew a published policy',
         'pds.signed' => 'Digitally signed their Personal Data Sheet',
         'system_setting.updated' => 'Changed a system setting',
         'digest.type_updated' => 'Changed a digest setting in Newsletter Studio',
