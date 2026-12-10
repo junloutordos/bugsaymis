@@ -26,7 +26,7 @@ class AuditStudentActivity
     ];
 
     /** Writes that are autosave or heartbeat noise. */
-    private const SKIP = ['fcm-token', 'learn.quiz-attempts.answer', 'teacher-evaluations.draft', 'notices.acknowledge'];
+    private const SKIP = ['fcm-token', 'learn.quiz-attempts.answer', 'teacher-evaluations.draft', 'alp-evaluation.draft', 'notices.acknowledge'];
 
     /** Writes that change who can sign in or who is linked to whom. */
     private const AUTH = ['logout', 'students.link', 'students.unlink', 'link-requests.store', 'link-requests.destroy'];

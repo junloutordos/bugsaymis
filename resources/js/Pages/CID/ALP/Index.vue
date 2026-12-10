@@ -20,6 +20,7 @@ import {
   MegaphoneIcon,
   CheckBadgeIcon,
   ChevronRightIcon,
+  ClipboardDocumentCheckIcon,
   UserGroupIcon,
   UserMinusIcon,
 } from '@heroicons/vue/24/outline'
@@ -30,6 +31,7 @@ const props = defineProps({
   selectedSchoolYearId: [Number, String],
   stats: { type: Object, default: () => ({}) },
   canSync: Boolean,
+  canSeaap: Boolean,
 })
 
 const REPORT_LINKS = [
@@ -102,6 +104,10 @@ const TD = 'px-4 py-3 text-sm text-slate-600'
           <AppButton as="link" variant="secondary" :href="route('alp.notices.index')">
             <MegaphoneIcon class="h-4 w-4" />
             Notices
+          </AppButton>
+          <AppButton v-if="canSeaap" as="link" variant="secondary" :href="route('alp.seaap.index')">
+            <ClipboardDocumentCheckIcon class="h-4 w-4" />
+            Adviser evaluation
           </AppButton>
           <Dropdown align="right" width="72">
             <template #trigger>

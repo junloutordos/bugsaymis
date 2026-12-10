@@ -13,6 +13,7 @@ use App\Models\Registrar\StudentEnrollment;
 use App\Models\ResidenceHall\RhFeeLedger;
 use App\Models\ResidenceHall\RhIncident;
 use App\Models\ResidenceHall\RhIntern;
+use App\Models\Seaap\Task as SeaapTask;
 use App\Models\Student;
 use App\Models\StudentClearance\StudentClearance;
 use App\Models\StudentClearance\StudentClearanceActivityLog;
@@ -234,46 +235,91 @@ class StudentClearanceService
     {
         $blockers = $this->advisoryBlockers($enrollment, $student);
 
-        $clearance->items()->get()->each(function (StudentClearanceItem $item) use ($blockers) {
-            $itemBlockers = $blockers[$item->requirement_code] ?? [];
+        $clearance->items()->get()->each(
+            fn (StudentClearanceItem $item) => $this->applyItemBlockers($item, $blockers[$item->requirement_code] ?? [])
+        );
+    }
 
-            if ($itemBlockers === []) {
-                if ($item->blocker_metadata && $item->status === 'hold' && ! $item->signed_by) {
-                    $item->update([
-                        'status'             => 'pending',
-                        'accountability'     => null,
-                        'remarks'            => null,
-                        'blocker_summary'    => null,
-                        'blocker_metadata'   => null,
-                        'blocker_checked_at' => now(),
-                    ]);
-                } elseif ($item->blocker_metadata) {
-                    $item->update([
-                        'blocker_summary'    => null,
-                        'blocker_metadata'   => null,
-                        'blocker_checked_at' => now(),
-                    ]);
+    private function applyItemBlockers(StudentClearanceItem $item, array $itemBlockers): void
+    {
+        if ($itemBlockers === []) {
+            if ($item->blocker_metadata && $item->status === 'hold' && ! $item->signed_by) {
+                $item->update([
+                    'status'             => 'pending',
+                    'accountability'     => null,
+                    'remarks'            => null,
+                    'blocker_summary'    => null,
+                    'blocker_metadata'   => null,
+                    'blocker_checked_at' => now(),
+                ]);
+            } elseif ($item->blocker_metadata) {
+                $item->update([
+                    'blocker_summary'    => null,
+                    'blocker_metadata'   => null,
+                    'blocker_checked_at' => now(),
+                ]);
+            }
+
+            return;
+        }
+
+        $summary = collect($itemBlockers)->pluck('summary')->implode("\n");
+
+        $updates = [
+            'blocker_summary'    => $summary,
+            'blocker_metadata'   => $itemBlockers,
+            'blocker_checked_at' => now(),
+        ];
+
+        if (in_array($item->status, ['pending', 'hold'], true) && ! $item->signed_by) {
+            $updates['status'] = 'hold';
+            $updates['accountability'] = $summary;
+            $updates['remarks'] = 'Advisory blocker detected by system sync. The assigned signatory may clear, waive, or keep this on hold after review.';
+        }
+
+        $item->update($updates);
+    }
+
+    /**
+     * SEAAP (SWR-2026-0078): put or lift the hold on the club adviser item as soon as the evaluation opens or the
+     * student submits. Only that item is touched, and the whole school year costs one query plus the rows that change.
+     */
+    public function refreshClubEvaluationHold(int $schoolYearId, ?int $studentId = null): void
+    {
+        $unanswered = $this->unansweredAdviserEvaluations($schoolYearId, $studentId);
+
+        StudentClearanceItem::where('requirement_code', 'office:ala_club')
+            ->whereHas('clearance', fn ($q) => $q->where('school_year_id', $schoolYearId)
+                ->when($studentId, fn ($w) => $w->where('student_id', $studentId))
+                ->whereNotIn('status', ['cleared', 'archived']))
+            ->with('clearance')
+            ->get()
+            ->each(function (StudentClearanceItem $item) use ($unanswered) {
+                $blockers = $unanswered[$item->clearance->student_id] ?? [];
+                if ($blockers === [] && ! $item->blocker_metadata) {
+                    return;
                 }
+                $this->applyItemBlockers($item, $blockers);
+                $this->refreshClearanceStatus($item->clearance);
+            });
+    }
 
-                return;
-            }
-
-            $summary = collect($itemBlockers)->pluck('summary')->implode("\n");
-
-            $updates = [
-                'blocker_summary'    => $summary,
-                'blocker_metadata'   => $itemBlockers,
-                'blocker_checked_at' => now(),
-            ];
-
-            if (in_array($item->status, ['pending', 'hold'], true) && ! $item->signed_by) {
-                $updates['status'] = 'hold';
-                $updates['accountability'] = $summary;
-                $updates['remarks'] = 'Advisory blocker detected by system sync. The assigned signatory may clear, waive, or keep this on hold after review.';
-            }
-
-            $item->update($updates);
-        });
+    /** @return array<int, array<int, array<string,mixed>>> student id => blockers */
+    private function unansweredAdviserEvaluations(int $schoolYearId, ?int $studentId): array
+    {
+        return SeaapTask::query()
+            ->when($studentId, fn ($q) => $q->where('student_id', $studentId))
+            ->where('status', '!=', 'submitted')
+            ->whereHas('period', fn ($q) => $q->where('school_year_id', $schoolYearId)->whereIn('status', ['open', 'closed']))
+            ->with('period:id,name')
+            ->get()
+            ->groupBy('student_id')
+            ->map(fn (Collection $tasks) => [[
+                'source'  => 'seaap',
+                'count'   => $tasks->count(),
+                'summary' => 'Student evaluation of ALP adviser not yet submitted: '.$tasks->pluck('period.name')->implode(', ').'.',
+            ]])
+            ->all();
     }
 
     public function canActOnItem(User $user, StudentClearanceItem $item): bool
@@ -537,6 +583,11 @@ class StudentClearanceService
                 'sections' => $missingProfile,
                 'summary'  => 'Missing student portal profile section(s): '.implode(', ', $missingProfile).'.',
             ];
+        }
+
+        $unanswered = $this->unansweredAdviserEvaluations((int) $enrollment->school_year_id, (int) $student->id);
+        if ($unanswered !== []) {
+            $blockers['office:ala_club'] = $unanswered[$student->id];
         }
 
         $standing = StudentAcademicStanding::where('student_id', $student->id)
