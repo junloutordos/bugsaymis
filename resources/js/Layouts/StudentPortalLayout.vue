@@ -21,6 +21,8 @@ const firstName = computed(() => String(portal.value.first_name || '').toLowerCa
 const initial = computed(() => (firstName.value || '?').charAt(0).toUpperCase())
 const pendingEvaluations = computed(() => portal.value.evaluation?.pending ?? 0)
 const evaluationOpen = computed(() => !!portal.value.evaluation)
+const alpEvaluation = computed(() => portal.value.alpEvaluation)
+const pendingTotal = computed(() => pendingEvaluations.value + (alpEvaluation.value?.pending ?? 0))
 
 // path-only so it works whatever the host is
 const here = computed(() => (page.url || '').split('?')[0])
@@ -44,6 +46,9 @@ const secondary = computed(() => [
     { name: 'student-portal.medical', label: 'Medical Records', icon: HeartIcon },
     ...(evaluationOpen.value
         ? [{ name: 'student-portal.teacher-evaluations.index', label: 'Teacher Evaluation', icon: ClipboardDocumentCheckIcon, badge: pendingEvaluations.value }]
+        : []),
+    ...(alpEvaluation.value
+        ? [{ name: 'student-portal.alp-evaluation.index', label: 'ALP Adviser Evaluation', icon: ClipboardDocumentCheckIcon, badge: alpEvaluation.value.pending }]
         : []),
     { name: 'student-portal.praise-surveys.index', label: 'PRAISE Surveys', icon: ChatBubbleBottomCenterTextIcon },
     { name: 'student-portal.rh-application.show', label: 'Residence Hall', icon: HomeModernIcon },
@@ -177,7 +182,7 @@ function logout() {
                 >
                     <EllipsisHorizontalIcon class="w-6 h-6" />
                     More
-                    <span v-if="pendingEvaluations > 0" class="absolute top-1.5 left-1/2 ml-2 h-2.5 w-2.5 rounded-full bg-indigo-600 ring-2 ring-white"></span>
+                    <span v-if="pendingTotal > 0" class="absolute top-1.5 left-1/2 ml-2 h-2.5 w-2.5 rounded-full bg-indigo-600 ring-2 ring-white"></span>
                 </button>
             </div>
         </nav>
