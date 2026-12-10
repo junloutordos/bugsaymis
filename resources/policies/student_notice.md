@@ -9,7 +9,7 @@ To run your schooling, keep you safe, and give you and your parents access to yo
 ## Who can see it
 Only school staff who need it for their job. You see your own records. Your linked parent or guardian sees information about you. Some government offices receive it when the law requires.
 
-Some school staff use an AI assistant that can look up records they are already allowed to see. Computers that run the system are in other countries.
+Some school staff use an AI assistant that can look up records they are already allowed to see. It is not given your clinic, guidance or discipline records. Computers that run the system are in other countries.
 
 ## Evaluations
 When you evaluate a teacher or club adviser, they are not shown who gave which answer.

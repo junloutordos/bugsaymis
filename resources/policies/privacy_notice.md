@@ -41,7 +41,7 @@ Most processing in Atlas does not depend on your consent. As a government school
 
 ## 5. Automated tools and artificial intelligence
 - **Face comparison.** Atlas can compare a punch photo with your enrolled photo. It does not by itself impose any sanction; Human Resources reviews exceptions.
-- **Dyna assistant.** Authorised users can ask it for information in text or voice. It can retrieve records the user is already permitted to see, which for some staff includes student profiles with health, guidance and discipline information. The question and the retrieved information are processed by an AI model. [[Decide whether the assistant may retrieve health, guidance and discipline records, then adjust this paragraph]]
+- **Dyna assistant.** Authorised users can ask it for information in text or voice. It can retrieve records the user is already permitted to see, and the question and the retrieved information are processed by an AI model. Records of the clinic, guidance and discipline modules are not given to the model; at most it receives totals, and staff read the records in those modules.
 - **Meetings.** Recorded meetings are transcribed and a draft of the minutes is prepared by AI. People must be told before recording starts.
 - **Sorting and summaries.** AI helps sort error reports and software requests and summarises anonymous evaluation comments.
 
