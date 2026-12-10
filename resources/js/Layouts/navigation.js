@@ -1738,7 +1738,7 @@ export const menuItems = [
     label: "Homeroom Advisory",
     icon: UserGroupIcon,
     roles: ["Administrator", "Faculty", "CID Chief", "Registrar"],
-    orRoles: ["SlipSigner"],
+    orRoles: ["SlipSigner", "LeapAdviser"],
     children: [
       {
         label: "For Signatures",
@@ -1788,6 +1788,14 @@ export const menuItems = [
         icon: CalendarDaysIcon,
         roles: [],
         permissions: ["homeroom-attendance.log"],
+      },
+      {
+        label: "LeAP Attendance",
+        routeName: "homeroom-attendance.leap.index",
+        href: route("homeroom-attendance.leap.index"),
+        icon: AcademicCapIcon,
+        roles: [],
+        orRoles: ["LeapAdviser"],
       },
       {
         label: "Flag Ceremony / Retreat",

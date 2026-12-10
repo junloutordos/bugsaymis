@@ -17,6 +17,7 @@ class ActivityLog extends Model
         'title',
         'activity_date',
         'is_off_campus',
+        'is_leap',
         'ams_activity_id',
         'ams_synced',
         'session',
@@ -28,6 +29,7 @@ class ActivityLog extends Model
         'section_id'    => 'integer',
         'activity_date' => 'date:Y-m-d',
         'is_off_campus' => 'boolean',
+        'is_leap'       => 'boolean',
         'ams_synced'    => 'boolean',
     ];
 

@@ -305,6 +305,7 @@ class ActivityAttendanceController extends Controller
         $term = $this->roster->currentAcademicTerm($sy);
 
         abort_unless($this->roster->canAccessSection($user, $log->section_id, $term->id), 403, 'You do not have access to that section.');
+        abort_if($log->is_leap, 403, 'LeAP Advising attendance is changed by the LeAP adviser on the LeAP Attendance page.');
         abort_unless($this->inSchoolYear($log->activity_date->toDateString(), $sy), 403, 'Activities from a past school year can no longer be changed.');
 
         return [$user, $sy];

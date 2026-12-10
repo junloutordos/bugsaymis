@@ -55,7 +55,7 @@ class StudentWhereaboutsService
 
             // Present at homeroom but absent/cut in a period is the signal an adviser most needs.
             // A student present at an activity that day is expected to miss the classes that clashed with it.
-            $atActivity = collect($events[$id] ?? [])->contains(fn ($e) => $e['kind'] === 'activity' && $e['attended']);
+            $atActivity = collect($events[$id] ?? [])->contains(fn ($e) => $e['kind'] === 'activity' && $e['attended'] && ! ($e['is_leap'] ?? false));
             foreach ($rows as $r) {
                 if (! $atActivity && in_array($r['status'], ['absent', 'cut_class'], true) && $hr && in_array($hr['status'], ['present', 'tardy'], true)) {
                     $alerts[] = "{$r['subject']}: {$r['status_label']} though present at homeroom";
@@ -146,6 +146,7 @@ class StudentWhereaboutsService
             $missed = $held->filter(fn ($l, $half) => $r->{$half.'_status'} === 'absent');
             $out[(int) $r->student_id][] = [
                 'kind' => 'activity',
+                'is_leap' => $r->activityLog->is_leap,
                 'label' => $r->activityLog->title,
                 'status' => $missed->isNotEmpty() ? 'absent' : 'present',
                 'detail' => $missed->isNotEmpty() ? 'absent '.$missed->implode(' + ') : ($r->activityLog->is_off_campus ? 'off campus' : null),
