@@ -120,7 +120,8 @@ const SESSION = {
                   <div class="text-[11px] font-normal text-slate-400">
                     {{ shortDate(a.date) }}<template v-if="a.session !== 'whole'"> · {{ a.session.toUpperCase() }} only</template><template v-if="a.is_off_campus"> · off-campus</template>
                   </div>
-                  <Link :href="route('homeroom-attendance.activities.edit', a.id)" class="inline-flex items-center gap-0.5 mt-0.5 text-[11px] font-medium text-indigo-600 hover:text-indigo-800">
+                  <div v-if="a.is_leap" class="mt-0.5 text-[11px] font-medium text-slate-400" title="Recorded by the LeAP adviser">LeAP · view only</div>
+                  <Link v-else :href="route('homeroom-attendance.activities.edit', a.id)" class="inline-flex items-center gap-0.5 mt-0.5 text-[11px] font-medium text-indigo-600 hover:text-indigo-800">
                     <PencilSquareIcon class="h-3 w-3" /> Edit
                   </Link>
                 </th>

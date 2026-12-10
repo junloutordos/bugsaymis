@@ -7,6 +7,7 @@ use App\Http\Controllers\HomeroomAttendance\AdmissionSlipSignatureController;
 use App\Http\Controllers\HomeroomAttendance\ComplianceController;
 use App\Http\Controllers\HomeroomAttendance\DailyAttendanceController;
 use App\Http\Controllers\HomeroomAttendance\FlagAttendanceController;
+use App\Http\Controllers\HomeroomAttendance\LeapAttendanceController;
 use App\Http\Controllers\HomeroomAttendance\MonthlyReportController;
 use App\Http\Controllers\HomeroomAttendance\MyAdvisoryAdmissionSlipController;
 use App\Http\Controllers\HomeroomAttendance\MyAdvisoryController;
@@ -74,6 +75,17 @@ Route::middleware(['auth', 'permission:homeroom-attendance.log'])
         Route::post('/monthly-report/{report}/submit', [MonthlyReportController::class, 'submit'])->name('monthly-report.submit');
         Route::post('/monthly-report/{report}/cancel', [MonthlyReportController::class, 'cancel'])->name('monthly-report.cancel');
         Route::get('/monthly-report/{report}/print', [MonthlyReportController::class, 'print'])->name('monthly-report.print');
+    });
+
+// LeAP Advising attendance — for the section's LeAP adviser (usually not its homeroom adviser), so no
+// homeroom permission; the controller checks the Faculty Loading block.
+Route::middleware('auth')
+    ->prefix('homeroom-attendance')
+    ->name('homeroom-attendance.')
+    ->group(function () {
+        Route::get('/leap', [LeapAttendanceController::class, 'index'])->name('leap.index');
+        Route::post('/leap', [LeapAttendanceController::class, 'store'])->name('leap.store');
+        Route::delete('/leap/{log}', [LeapAttendanceController::class, 'destroy'])->whereNumber('log')->name('leap.destroy');
     });
 
 Route::middleware(['auth', 'permission:homeroom-attendance.coordinator-review'])

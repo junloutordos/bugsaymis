@@ -432,6 +432,18 @@ class HandleInertiaRequests extends Middleware
                     return false;
                 }
             },
+            'isLeapAdviser' => function () use ($request) {
+                $user = $request->user();
+                if (! $user) {
+                    return false;
+                }
+
+                try {
+                    return app(\App\Services\HomeroomAttendance\LeapAttendanceService::class)->isLeapAdviser($user);
+                } catch (\Throwable) {
+                    return false;
+                }
+            },
             'isAdmissionSlipSigner' => function () use ($request) {
                 $user = $request->user();
                 if (! $user) {
