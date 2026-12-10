@@ -84,6 +84,16 @@ class ClassRecordQuarterDelegationTest extends TestCase
         $this->assertSame(Approval::STATUS_AWAITING_AUH, $this->approval->fresh()->status);
     }
 
+    public function test_the_delegate_sees_the_unit_heads_items_tagged_and_the_teacher_does_not(): void
+    {
+        $this->cover($this->auh);
+
+        $tab = collect((new \App\Services\ApprovalInboxService($this->delegate))->getPendingItems())->firstWhere('type', 'class_record_quarters');
+
+        $this->assertSame([$this->approval->id], array_column($tab['items'], 'id'));
+        $this->assertSame($this->auh->id, $tab['items'][0]['delegated_for']['id']);
+    }
+
     public function test_uncovered_person_is_refused(): void
     {
         $this->actingAs($this->delegate)->postJson("/inbox/class_record_quarters/{$this->approval->id}/approve")->assertForbidden();

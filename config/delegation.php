@@ -14,7 +14,11 @@ return [
     'approver_permissions' => ['rh.housekeeping.review', 'coa.approve'],
 
     // Approval flows a delegate may never decide for someone else (personal certifications etc.).
-    'non_delegable' => ['scm_packet_signatures', 'delegation_requests', 'saln', 'pds', 'payroll_certification'],
+    'non_delegable' => [
+        'scm_packet_signatures', 'delegation_requests', 'saln', 'pds', 'payroll_certification',
+        // ALP signatures are the officers' own (the module allows no administrator override either); the owner may open them later.
+        'alp_cycles', 'alp_reports', 'alp_certificates', 'alp_anecdotals', 'alp_activities',
+    ],
 
     // Issuance type whose released issuances may be tagged as the Special Order.
     'so_issuance_type' => 'SO',
