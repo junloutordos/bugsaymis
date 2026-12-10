@@ -856,6 +856,9 @@ class ApprovalInboxController extends Controller
             if ($requesterId !== null && $requesterId === (int) $delegatorId) {
                 continue;   // never approve the delegator's own request by proxy
             }
+            if ($this->alreadyActedOn($record, $user)) {
+                continue;   // one person never signs two stages of the same item, even by covering two approvers
+            }
             $cap = $authority->capacityFor($user, $delegatorId, $requesterId);
             if ($cap['capacity'] === 'delegated') {
                 ActingFor::set($request, $cap['delegation']);
@@ -885,6 +888,19 @@ class ApprovalInboxController extends Controller
             if ($cap['capacity'] === 'delegated') {
                 ActingFor::set($request, $cap['delegation']);
 
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Has this user already put their name to the record (any *_by / *_by_id column except returns and edits)? */
+    private function alreadyActedOn($record, $user): bool
+    {
+        $attributes = $record instanceof \Illuminate\Database\Eloquent\Model ? $record->getAttributes() : get_object_vars($record);
+        foreach ($attributes as $column => $value) {
+            if ($value !== null && preg_match('/_by(_id)?$/', (string) $column) && ! preg_match('/^(returned|updated)_by/', (string) $column) && (int) $value === (int) $user->id) {
                 return true;
             }
         }

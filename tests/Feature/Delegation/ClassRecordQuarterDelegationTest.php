@@ -94,6 +94,18 @@ class ClassRecordQuarterDelegationTest extends TestCase
         $this->assertSame($this->auh->id, $tab['items'][0]['delegated_for']['id']);
     }
 
+    public function test_one_person_covering_two_stages_cannot_sign_both(): void
+    {
+        $this->cover($this->auh);
+        $this->cover($this->acidaa);   // the same delegate covers the next stage too
+
+        $this->actingAs($this->delegate)->postJson("/inbox/class_record_quarters/{$this->approval->id}/approve");
+        $this->assertSame(Approval::STATUS_AWAITING_ACIDAA, $this->approval->fresh()->status);
+
+        $this->actingAs($this->delegate)->postJson("/inbox/class_record_quarters/{$this->approval->id}/approve")->assertForbidden();
+        $this->assertSame(Approval::STATUS_AWAITING_ACIDAA, $this->approval->fresh()->status);
+    }
+
     public function test_uncovered_person_is_refused(): void
     {
         $this->actingAs($this->delegate)->postJson("/inbox/class_record_quarters/{$this->approval->id}/approve")->assertForbidden();
