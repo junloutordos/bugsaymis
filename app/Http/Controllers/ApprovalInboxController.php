@@ -27,6 +27,7 @@ use App\Models\User;
 use App\Models\VehicleRequest;
 use App\Models\WorkRequest;
 use App\Services\ApprovalInboxService;
+use App\Services\HR\OcdCancellationScope;
 use App\Services\CoaRequestService;
 use App\Services\DigitalSignatureService;
 use App\Services\HR\HrDocumentRequestService;
@@ -489,8 +490,13 @@ class ApprovalInboxController extends Controller
         $isOwn = $requesterId !== null && (int) $requesterId === (int) $user->id;
         // The Head of Agency (OCD) has no Division Chief above her: HR (force-cancel holders) decides her leave cancellations.
         $isHeadOfAgencyLeave = $type === 'leave_cancellations' && $canForce && $record->user?->hasRole('OCD');
+        // The Campus Director decides leave forwarded to him or approved, and gate passes that went through him.
+        $isOcdScope = $type === 'leave_cancellations'
+            ? OcdCancellationScope::decidesLeave($user, $record->status, (int) $requesterId)
+            : OcdCancellationScope::decidesGatePass($user, $record->status, (string) $record->badgeNumber);
         $canDecide = ! $isOwn && ($user->isSuperAdmin()
             || $isHeadOfAgencyLeave
+            || $isOcdScope
             || ($requesterDivisionId && Division::where('id', $requesterDivisionId)->where('division_chief_id', $user->id)->exists()));
 
         $leave = $type === 'leave_cancellations' ? app(LeaveApplicationController::class) : null;

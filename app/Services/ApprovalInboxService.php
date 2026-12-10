@@ -11,6 +11,7 @@ use App\Models\ClassRecord\WatReview;
 use App\Models\WorkSubstitution\WorkSubstitutionPlan;
 use App\Models\ComputerLabScheduleApproval;
 use App\Models\Division;
+use App\Services\HR\OcdCancellationScope;
 use App\Models\Facility;
 use App\Models\FacilityRequest;
 use App\Models\FacultyLoading\AcademicUnit;
@@ -638,27 +639,38 @@ class ApprovalInboxService
         $chiefDivisionIds = Division::where('division_chief_id', $user->id)->pluck('id')->all();
         $isSuperAdmin = $user->isSuperAdmin() && ! $this->personal;
 
+        // The Campus Director decides leave forwarded to him or approved, and gate passes that went through him.
+        $isOcd = OcdCancellationScope::isOcd($user);
+
         $forceLeave = $this->holds('hr.leave.cancel.force');
-        if ($forceLeave || $chiefDivisionIds) {
+        if ($forceLeave || $chiefDivisionIds || $isOcd) {
             $query = LeaveApplication::with(['user:id,name,division_id', 'leaveType:id,name,code'])
                 ->where('cancellation_status', 'pending')
                 ->whereIn('status', ['pending', 'hr_verified', 'auh_verified', 'forwarded', 'approved'])
                 ->where('user_id', '<>', $user->id);
             if (! $forceLeave) {
-                $query->whereHas('user', fn ($q) => $q->whereIn('division_id', $chiefDivisionIds));
+                $query->where(function ($w) use ($chiefDivisionIds, $isOcd) {
+                    if ($chiefDivisionIds) {
+                        $w->orWhereHas('user', fn ($q) => $q->whereIn('division_id', $chiefDivisionIds));
+                    }
+                    if ($isOcd) {
+                        $w->orWhereIn('status', OcdCancellationScope::LEAVE_STATUSES);
+                    }
+                });
             }
 
             $items = $query->oldest('cancellation_requested_at')->get()
                 ->map(fn ($r) => $this->normaliseLeaveCancellation(
                     $r,
                     $isSuperAdmin || in_array($r->user?->division_id, $chiefDivisionIds, true)
-                        || ($forceLeave && $r->user?->hasRole('OCD')),
+                        || ($forceLeave && $r->user?->hasRole('OCD'))
+                        || ($isOcd && OcdCancellationScope::leaveStatusInScope($r->status)),
                 ))->values()->all();
             $this->addTab($tabs, 'leave_cancellations', 'Leave Cancellations', $items);
         }
 
         $forceGate = $this->holds('hr.gatepass.cancel.force');
-        if ($forceGate || $chiefDivisionIds) {
+        if ($forceGate || $chiefDivisionIds || $isOcd) {
             $query = DB::table('gatepass')
                 ->join('users', DB::raw('CAST(users.badge_id AS CHAR)'), '=', DB::raw('CAST(gatepass.badgeNumber AS CHAR)'))
                 ->select('gatepass.*', 'users.name as requester_name', 'users.position as requester_position', 'users.division_id')
@@ -666,13 +678,21 @@ class ApprovalInboxService
                 ->whereNotIn('gatepass.status', ['Unit Head Declined', 'Division Declined', 'OCD Declined', 'Cancelled'])
                 ->where('users.id', '<>', $user->id);
             if (! $forceGate) {
-                $query->whereIn('users.division_id', $chiefDivisionIds);
+                $query->where(function ($w) use ($chiefDivisionIds, $isOcd) {
+                    if ($chiefDivisionIds) {
+                        $w->orWhereIn('users.division_id', $chiefDivisionIds);
+                    }
+                    if ($isOcd) {
+                        $w->orWhereIn('gatepass.status', OcdCancellationScope::GATE_PASS_STATUSES);
+                    }
+                });
             }
 
             $items = $query->oldest('gatepass.cancellation_requested_at')->get()
                 ->map(fn ($r) => $this->normaliseGatePassCancellation(
                     $r,
-                    $isSuperAdmin || in_array($r->division_id, $chiefDivisionIds),
+                    $isSuperAdmin || in_array($r->division_id, $chiefDivisionIds)
+                        || ($isOcd && OcdCancellationScope::gatePassStatusInScope($r->status)),
                 ))->values()->all();
             $this->addTab($tabs, 'gate_pass_cancellations', 'Gate Pass Cancellations', $items);
         }

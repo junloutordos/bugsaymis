@@ -1384,6 +1384,10 @@ class GatePassController extends Controller
         if ($approver->isSuperAdmin()) {
             return;
         }
+        // The Campus Director decides passes that went through him (Division Approved / OCD Approved).
+        if (\App\Services\HR\OcdCancellationScope::decidesGatePass($approver, $row->status, (string) $row->badgeNumber)) {
+            return;
+        }
 
         $requester = User::whereRaw('CAST(badge_id AS CHAR) = ?', [(string) $row->badgeNumber])->first();
         $divisionIds = Division::where('division_chief_id', $approver->id)->pluck('id');
@@ -1494,6 +1498,7 @@ class GatePassController extends Controller
                     'Current Status' => $row->status,
                 ], fn ($v) => filled($v)),
                 reason: $row->cancellation_reason,
+                notifyOcd: \App\Services\HR\OcdCancellationScope::gatePassStatusInScope($row->status),
                 chiefMail: function (User $chief) use ($row, $requester) {
                     $approveUrl = URL::signedRoute('gatepass.cancel.approve', ['id' => $row->id, 'chief' => $chief->id], now()->addDays(7));
                     $declineUrl = URL::signedRoute('gatepass.cancel.decline', ['id' => $row->id, 'chief' => $chief->id], now()->addDays(7));

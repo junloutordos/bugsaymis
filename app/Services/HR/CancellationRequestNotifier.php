@@ -29,8 +29,9 @@ class CancellationRequestNotifier
         array $details,
         ?string $reason,
         ?callable $chiefMail = null,
+        bool $notifyOcd = false,
     ): void {
-        $recipients = $this->recipients($requester, $forcePermission);
+        $recipients = $this->recipients($requester, $forcePermission, $notifyOcd);
         $inboxUrl = route('approvals.inbox');
 
         foreach ($recipients as $entry) {
@@ -61,9 +62,9 @@ class CancellationRequestNotifier
     }
 
     /**
-     * @return Collection<int,array{user:User,role:string}> role is chief | hr | admin
+     * @return Collection<int,array{user:User,role:string}> role is chief | hr | ocd | admin
      */
-    public function recipients(User $requester, string $forcePermission): Collection
+    public function recipients(User $requester, string $forcePermission, bool $includeOcd = false): Collection
     {
         $entries = collect();
 
@@ -80,6 +81,20 @@ class CancellationRequestNotifier
         foreach ($hr as $user) {
             if (! $entries->has($user->id)) {
                 $entries->put($user->id, ['user' => $user, 'role' => 'hr']);
+            }
+        }
+
+        // The Campus Director, when the document went through him (leave forwarded / approved, gate pass at his stage).
+        if ($includeOcd) {
+            $ocds = User::query()
+                ->where('status', '<>', 'inactive')
+                ->whereHas('roles', fn ($q) => $q->where('name', 'OCD'))
+                ->get();
+
+            foreach ($ocds as $user) {
+                if (! $entries->has($user->id)) {
+                    $entries->put($user->id, ['user' => $user, 'role' => 'ocd']);
+                }
             }
         }
 
