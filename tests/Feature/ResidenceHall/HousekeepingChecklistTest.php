@@ -21,6 +21,7 @@ use Tests\TestCase;
 /** SWR-2026-0057 — online Good Housekeeping Checklist (PSHS-00-F-RHU-05). */
 class HousekeepingChecklistTest extends TestCase
 {
+    use \Tests\Feature\Delegation\Concerns\DelegationFixtures;
     use RefreshDatabase;
 
     private string $date;
@@ -368,6 +369,36 @@ class HousekeepingChecklistTest extends TestCase
         $this->assertSame('conformed', $batch->fresh()->status);
 
         $this->actingAs($this->chief)->postJson("/inbox/rh_housekeeping_batches/{$batch->id}/approve", ['pin' => '123456'])->assertStatus(409);
+    }
+
+    private function coverChief(User $delegate): void
+    {
+        $this->fakeEvidence();
+        config(['delegation.honoured_types' => ['rh_housekeeping_batches']]);
+        $r = $this->acceptedRequest($this->chief, $delegate, ['starts' => now()->toDateString()]);
+        app(\App\Services\Delegation\DelegationRequestService::class)->approve($this->admin(), $r, null);
+    }
+
+    public function test_a_delegate_conforms_the_batch_as_themselves_with_their_own_pin(): void
+    {
+        $delegate = $this->user('Delegate', []);
+        $this->coverChief($delegate);
+        $batch = $this->submittedBatch();
+
+        $this->actingAs($delegate)->postJson("/inbox/rh_housekeeping_batches/{$batch->id}/approve", ['pin' => '000000'])->assertStatus(422);
+        $this->actingAs($delegate)->postJson("/inbox/rh_housekeeping_batches/{$batch->id}/approve", ['pin' => '123456'])->assertRedirect();
+
+        $this->assertSame($delegate->id, (int) $batch->fresh()->reviewed_by);
+        $this->assertSame(1, \App\Models\DelegationAction::where('delegate_id', $delegate->id)->count());
+    }
+
+    public function test_a_delegate_who_submitted_the_batch_cannot_review_it_by_proxy(): void
+    {
+        $this->coverChief($this->assistant);
+        $batch = $this->submittedBatch();
+
+        $this->actingAs($this->assistant)->postJson("/inbox/rh_housekeeping_batches/{$batch->id}/approve", ['pin' => '123456'])->assertStatus(422);
+        $this->assertNull($batch->fresh()->reviewed_by);
     }
 
     public function test_an_assistant_cannot_conform_through_the_inbox(): void

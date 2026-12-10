@@ -1407,7 +1407,7 @@ class ApprovalInboxController extends Controller
 
             case 'rh_housekeeping_batches':
                 app(\App\Services\ResidenceHall\HousekeepingChecklistService::class)
-                    ->conform($user, $record->id, (string) $request->input('remarks'), $request->input('pin'));
+                    ->conform($user, $record->id, (string) $request->input('remarks'), $request->input('pin'), ActingFor::approver($request));
 
                 return back()->with('success', 'Good Housekeeping Checklist conformed and signed.');
 
@@ -1632,7 +1632,7 @@ class ApprovalInboxController extends Controller
             case 'rh_housekeeping_batches':
                 // The inbox returns the whole day; the review page returns individual rooms.
                 app(\App\Services\ResidenceHall\HousekeepingChecklistService::class)
-                    ->returnAll($user, $record->id, (string) $request->input('reason'));
+                    ->returnAll($user, $record->id, (string) $request->input('reason'), ActingFor::approver($request));
 
                 return back()->with('success', 'Returned to the Dorm Assistant.');
 

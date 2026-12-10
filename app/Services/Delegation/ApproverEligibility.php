@@ -20,6 +20,7 @@ class ApproverEligibility
         }
 
         return $user->hasAnyRole((array) config('delegation.approver_roles', []))
+            || $user->hasAnyPermission((array) config('delegation.approver_permissions', []))
             || Division::where('division_chief_id', $user->id)->exists()
             || UnitHead::where('user_id', $user->id)->where('is_current', true)->exists()
             || Office::where('unit_head', $user->id)->exists()   // the Academic Unit Head of the class-record chain
@@ -33,6 +34,7 @@ class ApproverEligibility
     {
         $ids = User::employees()->where('status', '<>', 'inactive')
             ->whereHas('roles', fn ($q) => $q->whereIn('name', (array) config('delegation.approver_roles', [])))->pluck('id')
+            ->merge(User::employees()->where('status', '<>', 'inactive')->whereHas('roles.permissions', fn ($q) => $q->whereIn('name', (array) config('delegation.approver_permissions', [])))->pluck('id'))
             ->merge(Division::whereNotNull('division_chief_id')->pluck('division_chief_id'))
             ->merge(UnitHead::where('is_current', true)->pluck('user_id'))
             ->merge(Office::whereNotNull('unit_head')->pluck('unit_head'))
