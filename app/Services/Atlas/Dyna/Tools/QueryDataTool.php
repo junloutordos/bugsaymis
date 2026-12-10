@@ -58,6 +58,10 @@ class QueryDataTool implements DynaTool
         if (! $this->catalog->tableAllowed($table)) {
             return ['error' => "I can't read the table \"{$table}\". Use describe_data to find a readable one."];
         }
+        if (app(\App\Services\Atlas\Dyna\DynaSensitiveRecords::class)->withholdsTable($table) && ! $this->isPlainTotal($input)) {
+            return ['error' => 'This table holds health, guidance or discipline records, which are not shared with the assistant. '
+                .'Only a count, optionally grouped by status, is available. Open the module to read the records.'];
+        }
         $allowed = $this->catalog->columns($table);
         $ok = fn ($c) => is_string($c) && in_array($c, $allowed, true);
 
@@ -152,6 +156,15 @@ class QueryDataTool implements DynaTool
                 fn ($c) => ['key' => $c, 'label' => ucfirst(str_replace('_', ' ', $c))] + ($this->catalog->isPrivateColumn($table, $c) ? ['private' => true] : []), $select,
             ), $this->stringify($rows), null, $total > $limit ? "First {$limit} of {$total}. Add filters to narrow it." : null, $table)],
         ];
+    }
+
+    /** A count of the whole table, optionally by status: nothing that can single out a person. */
+    private function isPlainTotal(array $input): bool
+    {
+        return ($input['aggregate']['fn'] ?? null) === 'count'
+            && empty($input['aggregate']['column'])
+            && empty($input['filters'])
+            && array_diff((array) ($input['group_by'] ?? []), ['status']) === [];
     }
 
     /** @param  list<array<string,mixed>>  $rows */

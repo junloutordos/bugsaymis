@@ -35,6 +35,11 @@ class GetDisciplineCaseStatsTool implements DynaTool
         }
 
         if (! empty($input['student_identifier'])) {
+            $sensitive = app(\App\Services\Atlas\Dyna\DynaSensitiveRecords::class);
+            if (! $sensitive->shared()) {
+                return ['withheld' => $sensitive->notice(['discipline'])];
+            }
+
             return $this->individualCases($input['student_identifier']);
         }
 

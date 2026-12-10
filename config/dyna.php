@@ -16,6 +16,10 @@
 $mancom = ['roles' => ['Administrator', 'OCD', 'DivisionChief', 'CID Chief']];
 
 return [
+    // Health, guidance and discipline records of students are not sent to the model, which runs outside the
+    // Philippines. Leave this off until the Data Protection Officer has assessed the transfer.
+    'share_sensitive_student_records' => env('DYNA_SHARE_SENSITIVE_STUDENT_RECORDS', false),
+
     // Stream answers token by token. Turn off (DYNA_STREAMING=false) to fall back to one-shot replies.
     'streaming' => env('DYNA_STREAMING', true),
 
