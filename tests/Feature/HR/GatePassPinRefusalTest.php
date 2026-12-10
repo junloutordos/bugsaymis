@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /** A refused signature PIN must reach the person filing: nothing is saved and they are told why. */
@@ -24,6 +25,11 @@ class GatePassPinRefusalTest extends TestCase
             'division_id' => $division->id,
             'signature_pin' => '123456',
         ]);
+        // Filing also needs a saved signature picture.
+        Storage::fake('s3');
+        $path = "signatures/user_{$staff->id}.png";
+        Storage::disk('s3')->put($path, 'png');
+        $staff->forceFill(['electronic_signature' => $path])->save();
         RateLimiter::clear('signature-pin:'.$staff->id);
 
         return $staff;
