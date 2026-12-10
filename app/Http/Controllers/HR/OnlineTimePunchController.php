@@ -252,7 +252,12 @@ class OnlineTimePunchController extends Controller
         }
 
         $s3Key = $this->faceService->decodeS3Key($fileId);
-        if (! $s3Key || ! Storage::disk('s3')->exists($s3Key)) {
+        abort_unless($s3Key, 404);
+
+        $access = app(\App\Services\PrivatePhotoAccess::class);
+        $access->authorizeOnlinePunch(request()->user(), $access->ownerOfKey($s3Key, 'online_punches'));
+
+        if (! Storage::disk('s3')->exists($s3Key)) {
             abort(404);
         }
 

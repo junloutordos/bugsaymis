@@ -26,12 +26,12 @@ class GetStudentFullProfileTool implements DynaTool
     {
         return 'Returns a comprehensive profile for one student: personal/contact details (birthday, sex, '
              . 'blood type, contact number, address, LRN), academic record/GWA, homeroom and gate '
-             . 'attendance, discipline cases, library activity, competitions, full enrollment history, '
-             . 'current section, guardian contact, clinic/health consultation records, guidance/counseling '
-             . 'referral records, activity (AMS) participation, and residence hall/dormer assignment — each '
+             . 'attendance, library activity, competitions, full enrollment history, '
+             . 'current section, guardian contact, activity (AMS) participation, and residence hall/dormer assignment — each '
              . 'section only included if the requesting user has access to it. Use for open-ended "tell me '
              . 'about student X" questions (including birthdate, contact number, address, or other personal '
-             . 'details); use get_student_info instead for a quick single-fact lookup.';
+             . 'details); use get_student_info instead for a quick single-fact lookup. Health, guidance and discipline '
+             . 'records are normally not available here: when the result says they are withheld, tell the user to open that module.';
     }
 
     public function inputSchema(): array
@@ -117,7 +117,23 @@ class GetStudentFullProfileTool implements DynaTool
                 ->latest('scan_time')->limit(10)->get(['scan_time', 'type', 'gate_location'])->toArray();
         }
 
-        if (app(\App\Services\Atlas\Dyna\DynaScope::class)->allows($user, 'discipline.view')) {
+        $sensitive = app(\App\Services\Atlas\Dyna\DynaSensitiveRecords::class);
+        $withheld = [];
+        // True only when the user may read the section AND it may be given to the model.
+        $include = function (string $permission, string $module) use ($user, $sensitive, &$withheld): bool {
+            if (! app(\App\Services\Atlas\Dyna\DynaScope::class)->allows($user, $permission)) {
+                return false;
+            }
+            if (! $sensitive->shared()) {
+                $withheld[] = $module;
+
+                return false;
+            }
+
+            return true;
+        };
+
+        if ($include('discipline.view', 'discipline')) {
             $profile['discipline'] = DisciplineCase::where('student_id', $student->id)
                 ->get(['case_no', 'status', 'threat_level', 'nature_of_offense'])->toArray();
         }
@@ -132,13 +148,13 @@ class GetStudentFullProfileTool implements DynaTool
                 ->get()->map(fn (CompetitionParticipant $c) => ['competition' => $c->competition?->name, 'role' => $c->role, 'award' => $c->award])->values()->toArray();
         }
 
-        if (app(\App\Services\Atlas\Dyna\DynaScope::class)->allows($user, 'health.manage')) {
+        if ($include('health.manage', 'health')) {
             $profile['health_records'] = Consultation::where('student_id', $student->id)
                 ->latest('id')->limit(10)
                 ->get(['reason', 'status', 'scheduled_at', 'date_attended', 'notes'])->toArray();
         }
 
-        if (app(\App\Services\Atlas\Dyna\DynaScope::class)->allows($user, 'guidance.view')) {
+        if ($include('guidance.view', 'guidance')) {
             // requestor_id is a legacy ambiguous FK (can point to students or users) — matches
             // the same students-table-first resolution GuidanceConsultationController uses.
             $profile['guidance_records'] = GuidanceConsultation::where('requestor_id', $student->id)
@@ -165,6 +181,10 @@ class GetStudentFullProfileTool implements DynaTool
                     'check_out_date' => $intern->check_out_date?->format('Y-m-d'),
                 ];
             }
+        }
+
+        if ($withheld !== []) {
+            $profile['withheld'] = $sensitive->notice($withheld);
         }
 
         return $profile;

@@ -107,6 +107,17 @@ class GetModuleRecordsTool implements DynaTool
             return ['total' => 0, 'module' => $a['label'], 'showing_for' => $showingFor, 'note' => "No {$a['label']} records match for {$showingFor}."];
         }
 
+        $sensitive = app(\App\Services\Atlas\Dyna\DynaSensitiveRecords::class);
+        if ($sensitive->withholdsModule($key)) {
+            return [
+                'module' => $a['label'],
+                'showing_for' => $showingFor,
+                'total' => $total,
+                'count_by_status' => $hasStatus ? (clone $base)->selectRaw('status, count(*) c')->groupBy('status')->pluck('c', 'status')->map(fn ($c) => (int) $c)->all() : null,
+                'withheld' => $sensitive->notice([$a['label']]),
+            ];
+        }
+
         $wide = $scope === 'widest' && $level !== DynaScope::OWN && ! empty($a['owner']);
         $page = (clone $q)->orderByDesc($dateCol ?? 'id')->limit(self::LIMIT)->get();
         $names = $wide ? User::whereIn('id', $page->pluck($a['owner'])->filter()->unique())->pluck('name', 'id') : collect();

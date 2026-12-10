@@ -75,6 +75,8 @@ class GetStudentFullProfileToolTest extends TestCase
 
     public function test_returns_health_records_when_permitted_and_omits_when_not(): void
     {
+        config(['dyna.share_sensitive_student_records' => true]);
+
         $lastname = 'HealthLookup'.uniqid();
         $studentId = \DB::table('students')->insertGetId(['lastname' => $lastname, 'firstname' => 'Test']);
         Consultation::create([
@@ -96,6 +98,8 @@ class GetStudentFullProfileToolTest extends TestCase
 
     public function test_returns_guidance_records_when_permitted_and_omits_when_not(): void
     {
+        config(['dyna.share_sensitive_student_records' => true]);
+
         $lastname = 'GuidanceLookup'.uniqid();
         $studentId = \DB::table('students')->insertGetId(['lastname' => $lastname, 'firstname' => 'Test']);
         GuidanceConsultation::create([

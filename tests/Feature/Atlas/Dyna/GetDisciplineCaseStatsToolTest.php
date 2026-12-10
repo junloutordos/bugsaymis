@@ -36,6 +36,8 @@ class GetDisciplineCaseStatsToolTest extends TestCase
 
     public function test_individual_mode_returns_that_students_cases(): void
     {
+        config(['dyna.share_sensitive_student_records' => true]);
+
         // students is a legacy MyISAM table -- RefreshDatabase can't roll it back between
         // tests (per the pattern in tests/Feature/Atlas/WorkspaceSyncTest.php), so use a
         // name unique to this test.
