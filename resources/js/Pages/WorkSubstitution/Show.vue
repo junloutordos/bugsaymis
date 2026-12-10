@@ -174,7 +174,7 @@ function saveAccomplished (p, patch) {
         </table>
       </div>
       <p v-if="plan.status === 'approved' && plan.periods.some(p => !p.tappable)" class="mt-3 text-xs text-slate-400">
-        Classes added by hand are not linked to a schedule, so they do not affect teacher attendance.
+        ALP sessions and classes added by hand are not linked to a class schedule, so they do not affect teacher attendance.
       </p>
     </AppCard>
 

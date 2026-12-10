@@ -2,6 +2,8 @@
 
 namespace App\Services\WorkSubstitution;
 
+use App\Models\ALP\AlpProgramCycle;
+use App\Models\ALP\AlpSession;
 use App\Models\DigitalSignature;
 use App\Models\FacultyLoading\ClassSchedule;
 use App\Models\HR\LeaveApplication;
@@ -11,6 +13,7 @@ use App\Models\WorkSubstitution\WorkSubstitutionPlan;
 use App\Models\WorkSubstitution\WorkSubstitutionPlanPeriod;
 use App\Services\ClassRecord\ClassRecordSignoffService;
 use App\Services\DigitalSignatureService;
+use App\Services\FacultyLoading\SchedulingConstants;
 use App\Services\NotificationService;
 use App\Services\TeacherAttendanceService;
 use Carbon\Carbon;
@@ -62,7 +65,9 @@ class WorkSubstitutionPlanService
             || (int) $plan->teacher_id === (int) $user->id
             || (int) $plan->approver_user_id === (int) $user->id
             || ($plan->status === WorkSubstitutionPlan::STATUS_APPROVED
-                && $plan->periods()->where('substitute_user_id', $user->id)->exists());
+                && $plan->periods()->where(fn ($q) => $q
+                    ->where('substitute_user_id', $user->id)
+                    ->orWhereHas('alpCycle', fn ($c) => $c->where('coordinator_id', $user->id)))->exists());
     }
 
     public function canEdit(WorkSubstitutionPlan $plan, User $user): bool
@@ -110,15 +115,60 @@ class WorkSubstitutionPlanService
     // ── Candidate periods (auto-fill from Faculty Loading) ──────────────────────
 
     /**
-     * The teacher's classes on a date (effective Adjusted-Day times) that overlap the absence window.
+     * The teacher's classes on a date (effective Adjusted-Day times), plus any ALP they advise that meets
+     * then, that overlap the absence window.
      *
      * @return Collection<int,array<string,mixed>>
      */
     public function candidatePeriods(User $teacher, string $date, ?string $from = null, ?string $to = null): Collection
     {
         return $this->attendance->effectiveSchedulesForDate($teacher->id, Carbon::parse($date))
-            ->filter(fn (ClassSchedule $s) => (! $to || $s->start_time < $this->hms($to)) && (! $from || $s->end_time > $this->hms($from)))
             ->map(fn (ClassSchedule $s) => $this->periodFromSchedule($s, $date))
+            ->toBase()
+            ->concat($this->alpPeriods($teacher, $date))
+            ->filter(fn (array $p) => (! $to || $p['start_time'] < $to) && (! $from || $p['end_time'] > $from))
+            ->sortBy('start_time')
+            ->values();
+    }
+
+    /**
+     * ALP sessions the user advises on a date. An ALP has no class schedule: it meets in the campus
+     * Wednesday ALP window, or on any date that has a session logged for it.
+     *
+     * @return Collection<int,array<string,mixed>>
+     */
+    private function alpPeriods(User $adviser, string $date): Collection
+    {
+        $cycles = AlpProgramCycle::with('program:id,name')
+            ->where('adviser_id', $adviser->id)
+            ->whereNull('closed_at')
+            ->whereHas('schoolYear', fn ($q) => $q->where('is_current', true))
+            ->get();
+
+        if ($cycles->isEmpty()) {
+            return collect();
+        }
+
+        $sessions = AlpSession::whereIn('alp_program_cycle_id', $cycles->pluck('id'))
+            ->whereDate('session_date', $date)->get()->keyBy('alp_program_cycle_id');
+        $isWednesday = Carbon::parse($date)->isWednesday();
+        $window = SchedulingConstants::setting('WEDNESDAY_ALP');
+
+        return $cycles
+            ->filter(fn (AlpProgramCycle $c) => $isWednesday || $sessions->has($c->id))
+            ->map(fn (AlpProgramCycle $c) => [
+                'date' => $date,
+                'class_schedule_id' => null,
+                'alp_program_cycle_id' => $c->id,
+                'section_id' => null,
+                'subject_id' => null,
+                'classroom_id' => null,
+                'section_label' => "ALP – {$c->program->name}",
+                'room_label' => $sessions->get($c->id)?->venue,
+                'start_time' => substr((string) ($sessions->get($c->id)?->start_time ?? $window['start']), 0, 5),
+                'end_time' => substr((string) ($sessions->get($c->id)?->end_time ?? $window['end']), 0, 5),
+                'subject_name' => null,
+            ])
             ->values();
     }
 
@@ -127,6 +177,7 @@ class WorkSubstitutionPlanService
         return [
             'date' => $date,
             'class_schedule_id' => $s->id,
+            'alp_program_cycle_id' => null,
             'section_id' => $s->section_id,
             'subject_id' => $s->subject_id,
             'classroom_id' => $s->classroom_id,
@@ -142,7 +193,8 @@ class WorkSubstitutionPlanService
 
     /**
      * Creates or replaces a plan's header and period rows. Class-linked rows take their section, room
-     * and effective times from the teacher's loading, not from the request.
+     * and effective times from the teacher's loading, not from the request. ALP rows take only the
+     * program name from the system; their time and venue vary, so the teacher's entry stands.
      *
      * @param  array{reason:string, periods:array<int,array<string,mixed>>}  $data
      */
@@ -184,6 +236,7 @@ class WorkSubstitutionPlanService
             $row = [
                 'date' => Carbon::parse($p['date'])->toDateString(),
                 'class_schedule_id' => null,
+                'alp_program_cycle_id' => null,
                 'section_id' => null,
                 'subject_id' => null,
                 'classroom_id' => null,
@@ -208,6 +261,15 @@ class WorkSubstitutionPlanService
                 $row['start_time'] = $this->hms($row['start_time']);
                 $row['end_time'] = $this->hms($row['end_time']);
                 unset($row['subject_name']);
+            } elseif (! empty($p['alp_program_cycle_id'])) {
+                $alp = $this->alpPeriods($teacher, $row['date'])->firstWhere('alp_program_cycle_id', (int) $p['alp_program_cycle_id']);
+                if (! $alp) {
+                    throw ValidationException::withMessages([
+                        "periods.$i.alp_program_cycle_id" => 'That is not an ALP you advise on this date.',
+                    ]);
+                }
+                $row['alp_program_cycle_id'] = $alp['alp_program_cycle_id'];
+                $row['section_label'] = $alp['section_label'];
             } elseif ($row['section_label'] === '') {
                 throw ValidationException::withMessages(["periods.$i.section_label" => 'Enter the grade and section.']);
             }
@@ -256,6 +318,9 @@ class WorkSubstitutionPlanService
             if ($row['class_schedule_id'] && $this->alreadyCovered($row, $ignorePlanId)) {
                 $errors["periods.$i.class_schedule_id"] = 'This class is already covered by another plan.';
             }
+            if ($row['alp_program_cycle_id'] && $this->alreadyCovered($row, $ignorePlanId, 'alp_program_cycle_id')) {
+                $errors["periods.$i.alp_program_cycle_id"] = 'This ALP session is already covered by another plan.';
+            }
         }
 
         if ($errors) {
@@ -296,9 +361,9 @@ class WorkSubstitutionPlanService
         return null;
     }
 
-    private function alreadyCovered(array $row, ?int $ignorePlanId): bool
+    private function alreadyCovered(array $row, ?int $ignorePlanId, string $column = 'class_schedule_id'): bool
     {
-        return WorkSubstitutionPlanPeriod::where('class_schedule_id', $row['class_schedule_id'])
+        return WorkSubstitutionPlanPeriod::where($column, $row[$column])
             ->whereDate('date', $row['date'])
             ->whereHas('plan', fn ($q) => $q
                 ->whereIn('status', [WorkSubstitutionPlan::STATUS_SUBMITTED, WorkSubstitutionPlan::STATUS_APPROVED])
@@ -306,7 +371,10 @@ class WorkSubstitutionPlanService
             ->exists();
     }
 
-    /** Substitutes who are on approved leave on the day they are assigned — a warning, not a block. */
+    /**
+     * Substitutes who are on approved leave, or who advise an ALP of their own at that time. Warnings, not
+     * blocks: an adviser can take two ALP groups together.
+     */
     public function warnings(WorkSubstitutionPlan $plan): array
     {
         $plan->loadMissing('periods.substitute:id,name');
@@ -318,6 +386,11 @@ class WorkSubstitutionPlanService
                 $date = $period->date->toDateString();
                 if ($leaves->contains(fn (LeaveApplication $l) => in_array($date, $l->leaveDates(), true))) {
                     $warnings[] = "{$period->substitute->name} is on approved leave on ".$period->date->format('M j, Y').'.';
+                }
+                foreach ($this->alpPeriods($period->substitute, $date) as $own) {
+                    if ($this->hms($own['start_time']) < $period->end_time && $this->hms($own['end_time']) > $period->start_time) {
+                        $warnings[] = "{$period->substitute->name} also advises {$own['section_label']} at that time on ".$period->date->format('M j, Y').'.';
+                    }
                 }
             }
         }
@@ -390,6 +463,16 @@ class WorkSubstitutionPlanService
             NotificationService::notifyUser(
                 $substitute, 'Work Substitution Plan', $this->label($plan),
                 "You are covering classes for {$plan->teacher->name}", $url,
+            );
+        }
+
+        $plan->loadMissing('periods.alpCycle.coordinator');
+        $coordinators = $plan->periods->pluck('alpCycle.coordinator')->filter()->unique('id')
+            ->reject(fn (User $c) => in_array($c->id, [$plan->teacher_id, $user->id], true));
+        foreach ($coordinators as $coordinator) {
+            NotificationService::notifyUser(
+                $coordinator, 'Work Substitution Plan', $this->label($plan),
+                "An ALP session of {$plan->teacher->name} has an approved substitute", $url,
             );
         }
 
@@ -532,6 +615,7 @@ class WorkSubstitutionPlanService
         return $plan->periods->map(fn (WorkSubstitutionPlanPeriod $p) => [
             'date' => $p->date->toDateString(),
             'class_schedule_id' => $p->class_schedule_id,
+            'alp_program_cycle_id' => $p->alp_program_cycle_id,
             'start_time' => $this->hms($p->start_time),
             'end_time' => $this->hms($p->end_time),
             'substitute_user_id' => $p->substitute_user_id,
