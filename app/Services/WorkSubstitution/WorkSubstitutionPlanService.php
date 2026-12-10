@@ -438,9 +438,10 @@ class WorkSubstitutionPlanService
         return $plan->fresh();
     }
 
-    public function approve(WorkSubstitutionPlan $plan, User $user, ?string $pin): WorkSubstitutionPlan
+    public function approve(WorkSubstitutionPlan $plan, User $user, ?string $pin, ?User $authority = null): WorkSubstitutionPlan
     {
-        if (! $this->canApprove($plan, $user)) {
+        $authority ??= $user;   // who holds the stage: the covered approver under a delegation
+        if (! $this->canApprove($plan, $authority)) {
             throw ValidationException::withMessages(['plan' => 'You cannot approve this plan.']);
         }
 
@@ -479,9 +480,10 @@ class WorkSubstitutionPlanService
         return $plan->fresh();
     }
 
-    public function returnToTeacher(WorkSubstitutionPlan $plan, User $user, string $reason): WorkSubstitutionPlan
+    public function returnToTeacher(WorkSubstitutionPlan $plan, User $user, string $reason, ?User $authority = null): WorkSubstitutionPlan
     {
-        if (! $this->canApprove($plan, $user)) {
+        $authority ??= $user;   // who holds the stage: the covered approver under a delegation
+        if (! $this->canApprove($plan, $authority)) {
             throw ValidationException::withMessages(['plan' => 'You cannot return this plan.']);
         }
         if (trim($reason) === '') {

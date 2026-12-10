@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Delegation\ActingFor;
+use App\Services\Delegation\ApprovalAuthority;
 use App\Http\Controllers\ClassRecord\ClassRecordAssessmentController;
 use App\Http\Controllers\ComputerLabScheduleApprovalController;
 use App\Http\Controllers\FacultyLoading\ClassScheduleApprovalController;
@@ -183,10 +185,10 @@ class ApprovalInboxController extends Controller
         try {
             [$model, $record] = $this->resolveRecord($type, $id);
 
-            $this->authoriseApprove($user, $type, $record);
+            $this->authoriseApproveOrDelegated($request, $type, $record);
             $this->checkPending($type, $record);
 
-            return $this->delegateApprove($request, $type, $record);
+            return $this->recordIfDelegated($request, 'approved', $type, $record, $this->delegateApprove($request, $type, $record));
         } catch (HttpResponseException $e) {
             throw $e;
         } catch (HttpException $e) {
@@ -255,10 +257,10 @@ class ApprovalInboxController extends Controller
         try {
             [$model, $record] = $this->resolveRecord($type, $id);
 
-            $this->authoriseApprove($user, $type, $record);
+            $this->authoriseApproveOrDelegated($request, $type, $record);
             $this->checkPending($type, $record);
 
-            return $this->delegateDecline($request, $type, $record);
+            return $this->recordIfDelegated($request, 'declined', $type, $record, $this->delegateDecline($request, $type, $record));
         } catch (HttpResponseException $e) {
             throw $e;
         } catch (HttpException $e) {
@@ -499,6 +501,11 @@ class ApprovalInboxController extends Controller
             || $isOcdScope
             || ($requesterDivisionId && Division::where('id', $requesterDivisionId)->where('division_chief_id', $user->id)->exists()));
 
+        // A delegate covering the requester's Division Chief decides as themselves, with the chief's authority.
+        if (! $canDecide && ! $isOwn && in_array($type, (array) config('delegation.honoured_types', []), true)) {
+            $canDecide = $this->coveredChiefFor($request, $requesterId, $requesterDivisionId);
+        }
+
         $leave = $type === 'leave_cancellations' ? app(LeaveApplicationController::class) : null;
         $gate = $type === 'gate_pass_cancellations' ? app(GatePassController::class) : null;
 
@@ -507,14 +514,14 @@ class ApprovalInboxController extends Controller
             $request->merge(['action' => 'reject', 'remarks' => $request->input('reason')]);
             $leave ? $leave->decideCancellation($request, $record) : $gate->decideCancellationInApp($request, $record->id);
 
-            return back()->with('success', 'Cancellation request declined.');
+            return $this->recordIfDelegated($request, 'declined', $type, $record, back()->with('success', 'Cancellation request declined.'));
         }
 
         if ($canDecide) {
             $request->merge(['action' => 'approve']);
             $leave ? $leave->decideCancellation($request, $record) : $gate->decideCancellationInApp($request, $record->id);
 
-            return back()->with('success', 'Cancellation approved.');
+            return $this->recordIfDelegated($request, 'approved', $type, $record, back()->with('success', 'Cancellation approved.'));
         }
 
         abort_unless($canForce && ! $isOwn, 403, 'You cannot decide this cancellation request.');
@@ -822,6 +829,120 @@ class ApprovalInboxController extends Controller
     /**
      * Verify the authenticated user is authorised to act on this record.
      */
+    /**
+     * Own authority first. Otherwise, for a type that honours delegation, the first delegator whose authority
+     * this person holds (an in-force approvals delegation) and who could act on this item; never the delegate's
+     * own request. Marks the request via ActingFor so the module checks the delegator's authority.
+     */
+    private function authoriseApproveOrDelegated(Request $request, string $type, $record): void
+    {
+        $user = $request->user();
+        try {
+            $this->authoriseApprove($user, $type, $record);
+
+            return;
+        } catch (HttpException $e) {
+            if ($e->getStatusCode() !== 403 || ! in_array($type, (array) config('delegation.honoured_types', []), true)) {
+                throw $e;
+            }
+        }
+
+        $authority = app(ApprovalAuthority::class);
+        $requesterId = $this->requesterIdOf($type, $record);
+        foreach ($authority->actingForIds($user) as $delegatorId) {
+            $delegator = User::find($delegatorId);
+            if (! $delegator) {
+                continue;
+            }
+            try {
+                $this->authoriseApprove($delegator, $type, $record);
+            } catch (HttpException) {
+                continue;
+            }
+            if ($requesterId !== null && $requesterId === (int) $delegatorId) {
+                continue;   // never approve the delegator's own request by proxy
+            }
+            if ($this->alreadyActedOn($record, $user)) {
+                continue;   // one person never signs two stages of the same item, even by covering two approvers
+            }
+            $cap = $authority->capacityFor($user, $delegatorId, $requesterId);
+            if ($cap['capacity'] === 'delegated') {
+                ActingFor::set($request, $cap['delegation']);
+
+                return;
+            }
+        }
+
+        abort(403);
+    }
+
+    /** Is the signed-in user covering a Division Chief of this requester's division? Sets the acting-for context if so. */
+    private function coveredChiefFor(Request $request, ?int $requesterId, $divisionId): bool
+    {
+        if (! $divisionId) {
+            return false;
+        }
+        $authority = app(ApprovalAuthority::class);
+        foreach ($authority->actingForIds($request->user()) as $delegatorId) {
+            if ($requesterId !== null && $requesterId === (int) $delegatorId) {
+                continue;   // never decide the delegator's own request by proxy
+            }
+            if (! Division::where('id', $divisionId)->where('division_chief_id', $delegatorId)->exists()) {
+                continue;
+            }
+            $cap = $authority->capacityFor($request->user(), $delegatorId, $requesterId);
+            if ($cap['capacity'] === 'delegated') {
+                ActingFor::set($request, $cap['delegation']);
+
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Has this user already put their name to the record (any *_by / *_by_id column except returns and edits)? */
+    private function alreadyActedOn($record, $user): bool
+    {
+        $attributes = $record instanceof \Illuminate\Database\Eloquent\Model ? $record->getAttributes() : get_object_vars($record);
+        foreach ($attributes as $column => $value) {
+            if ($value !== null && preg_match('/_by(_id)?$/', (string) $column) && ! preg_match('/^(returned|updated)_by/', (string) $column) && (int) $value === (int) $user->id) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function requesterIdOf(string $type, $record): ?int
+    {
+        $id = $record->requestor_id ?? $record->requester_id ?? $record->user_id ?? $record->prepared_by_id ?? $record->requested_by_id ?? $record->created_by ?? $record->teacher_id
+            ?? ($record->classRecord->teacher_id ?? null) ?? null;
+        if (! $id && ! empty($record->badgeNumber)) {
+            $id = User::whereRaw('CAST(badge_id AS CHAR) = ?', [(string) $record->badgeNumber])->value('id');   // gate passes name the requester by badge
+        }
+
+        return $id ? (int) $id : null;
+    }
+
+    /** After a delegated action that did not fail, put it in the delegation ledger. */
+    private function recordIfDelegated(Request $request, string $action, string $type, $record, $response)
+    {
+        $delegation = ActingFor::delegation($request);
+        $failed = $response instanceof \Illuminate\Http\JsonResponse ? $response->getStatusCode() >= 400
+            : (session()->has('error') || ($response instanceof \Illuminate\Http\RedirectResponse && session()->has('errors')));
+        if ($delegation && ! $failed) {
+            try {
+                app(ApprovalAuthority::class)->record($request->user(), $delegation, $action, $record, ucwords(str_replace('_', ' ', rtrim($type, 's'))).' #'.($record->id ?? ''));
+            } catch (\Throwable $e) {
+                // The decision already happened; never turn it into an error for the user, but make the gap loud.
+                logger()->error('Delegated action NOT ledgered', ['type' => $type, 'id' => $record->id ?? null, 'delegation' => $delegation->id, 'error' => $e->getMessage()]);
+            }
+        }
+
+        return $response;
+    }
+
     private function authoriseApprove($user, string $type, $record): void
     {
         $isDC = $user->hasRole('DivisionChief') || $user->hasRole('Administrator');
@@ -1245,7 +1366,7 @@ class ApprovalInboxController extends Controller
                 return $this->gatePassDivisionChiefDecision($request, $record->id, 'Approved', 'Gate pass approved.');
 
             case 'leave_applications':
-                $stage = $this->resolveLeaveStage($user, $record);
+                $stage = $this->resolveLeaveStage(ActingFor::approver($request), $record);
                 $action = match ($stage) {
                     'hr_officer' => 'certified',
                     'academic_unit_head' => 'recommended',
@@ -1276,7 +1397,7 @@ class ApprovalInboxController extends Controller
             case 'class_record_quarters':
             case 'class_record_unlock_requests':
                 app(\App\Services\ClassRecord\QuarterApprovalService::class)
-                    ->approve($record, $user, $request->input('pin'));
+                    ->approve($record, $user, $request->input('pin'), authority: ActingFor::approver($request));
 
                 return back()->with('success', $record->fresh()->status === ClassRecordQuarterApproval::STATUS_APPROVED
                     ? 'Approved and signed.'
@@ -1284,7 +1405,7 @@ class ApprovalInboxController extends Controller
 
             case 'wat_reviews':
                 $reviewed = app(\App\Services\ClassRecord\WatReviewService::class)
-                    ->approve($record, $user, $request->input('pin'));
+                    ->approve($record, $user, $request->input('pin'), authority: ActingFor::approver($request));
 
                 return back()->with('success', $reviewed->status === \App\Models\ClassRecord\WatReview::STATUS_APPROVED
                     ? 'Weekly Assessment Tracker approved and signed.'
@@ -1292,7 +1413,7 @@ class ApprovalInboxController extends Controller
 
             case 'ila_compliance_summaries':
                 $noted = app(\App\Services\ClassRecord\IlaComplianceSummaryService::class)
-                    ->approve($record, $user, $request->input('pin'));
+                    ->approve($record, $user, $request->input('pin'), authority: ActingFor::approver($request));
 
                 return back()->with('success', $noted->status === \App\Models\ClassRecord\IlaComplianceSummary::STATUS_APPROVED
                     ? 'Summary of ILA Compliance noted and signed.'
@@ -1300,7 +1421,7 @@ class ApprovalInboxController extends Controller
 
             case 'ila_monitoring_reports':
                 $signed = app(\App\Services\ClassRecord\IlaMonitoringReportService::class)
-                    ->approve($record, $user, $request->input('pin'));
+                    ->approve($record, $user, $request->input('pin'), authority: ActingFor::approver($request));
 
                 return back()->with('success', $signed->status === \App\Models\ClassRecord\IlaMonitoringReport::STATUS_APPROVED
                     ? 'ILA Monitoring Report approved and signed.'
@@ -1308,13 +1429,13 @@ class ApprovalInboxController extends Controller
 
             case 'rh_housekeeping_batches':
                 app(\App\Services\ResidenceHall\HousekeepingChecklistService::class)
-                    ->conform($user, $record->id, (string) $request->input('remarks'), $request->input('pin'));
+                    ->conform($user, $record->id, (string) $request->input('remarks'), $request->input('pin'), ActingFor::approver($request));
 
                 return back()->with('success', 'Good Housekeeping Checklist conformed and signed.');
 
             case 'submission_rating_reports':
                 $acked = app(\App\Services\SubmissionRating\SubmissionRatingReportService::class)
-                    ->approve($record, $user, $request->input('pin'));
+                    ->approve($record, $user, $request->input('pin'), authority: ActingFor::approver($request));
 
                 return back()->with('success', $acked->status === \App\Models\SubmissionRating\SubmissionRatingReport::STATUS_ACKNOWLEDGED
                     ? 'Submission Rating Report acknowledged and signed.'
@@ -1322,7 +1443,7 @@ class ApprovalInboxController extends Controller
 
             case 'work_substitution_plans':
                 app(\App\Services\WorkSubstitution\WorkSubstitutionPlanService::class)
-                    ->approve($record, $user, $request->input('pin'));
+                    ->approve($record, $user, $request->input('pin'), authority: ActingFor::approver($request));
 
                 return back()->with('success', 'Work Substitution Plan approved and signed. The substitutes have been notified.');
 
@@ -1479,7 +1600,7 @@ class ApprovalInboxController extends Controller
                 return $this->gatePassDivisionChiefDecision($request, $record->id, 'Division Declined', 'Gate pass declined.');
 
             case 'leave_applications':
-                $stage = $this->resolveLeaveStage($user, $record);
+                $stage = $this->resolveLeaveStage(ActingFor::approver($request), $record);
                 $request->merge(['stage' => $stage, 'action' => 'rejected']);
 
                 return app(LeaveApplicationController::class)
@@ -1508,44 +1629,44 @@ class ApprovalInboxController extends Controller
             case 'class_record_quarters':
             case 'class_record_unlock_requests':
                 app(\App\Services\ClassRecord\QuarterApprovalService::class)
-                    ->returnToTeacher($record, $user, (string) $request->input('reason'));
+                    ->returnToTeacher($record, $user, (string) $request->input('reason'), authority: ActingFor::approver($request));
 
                 return back()->with('success', 'Returned to the teacher.');
 
             case 'wat_reviews':
                 app(\App\Services\ClassRecord\WatReviewService::class)
-                    ->returnReview($record, $user, (string) $request->input('reason'));
+                    ->returnReview($record, $user, (string) $request->input('reason'), authority: ActingFor::approver($request));
 
                 return back()->with('success', 'Returned to the Homeroom Coordinator. Teachers can revise the week again.');
 
             case 'ila_compliance_summaries':
                 app(\App\Services\ClassRecord\IlaComplianceSummaryService::class)
-                    ->returnReview($record, $user, (string) $request->input('reason'));
+                    ->returnReview($record, $user, (string) $request->input('reason'), authority: ActingFor::approver($request));
 
                 return back()->with('success', 'Returned to the ACIDAA.');
 
             case 'ila_monitoring_reports':
                 app(\App\Services\ClassRecord\IlaMonitoringReportService::class)
-                    ->returnReview($record, $user, (string) $request->input('reason'));
+                    ->returnReview($record, $user, (string) $request->input('reason'), authority: ActingFor::approver($request));
 
                 return back()->with('success', 'Returned to the subject teacher.');
 
             case 'rh_housekeeping_batches':
                 // The inbox returns the whole day; the review page returns individual rooms.
                 app(\App\Services\ResidenceHall\HousekeepingChecklistService::class)
-                    ->returnAll($user, $record->id, (string) $request->input('reason'));
+                    ->returnAll($user, $record->id, (string) $request->input('reason'), ActingFor::approver($request));
 
                 return back()->with('success', 'Returned to the Dorm Assistant.');
 
             case 'submission_rating_reports':
                 app(\App\Services\SubmissionRating\SubmissionRatingReportService::class)
-                    ->returnReview($record, $user, (string) $request->input('reason'));
+                    ->returnReview($record, $user, (string) $request->input('reason'), authority: ActingFor::approver($request));
 
                 return back()->with('success', 'Returned to the unit head.');
 
             case 'work_substitution_plans':
                 app(\App\Services\WorkSubstitution\WorkSubstitutionPlanService::class)
-                    ->returnToTeacher($record, $user, (string) $request->input('reason'));
+                    ->returnToTeacher($record, $user, (string) $request->input('reason'), authority: ActingFor::approver($request));
 
                 return back()->with('success', 'Plan returned to the teacher.');
 

@@ -17,7 +17,7 @@ class ApprovalActionNeededMail extends Mailable
 
     public function __construct(public User $approver, public string $tabType, public string $tabLabel, array $item)
     {
-        $this->item = collect($item)->only(['reference_no', 'requester_name', 'summary', 'status', 'details'])->all();
+        $this->item = collect($item)->only(['reference_no', 'requester_name', 'summary', 'status', 'details', 'delegated_for'])->all();
     }
 
     public function envelopeSubject(): string

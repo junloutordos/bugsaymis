@@ -454,16 +454,17 @@ class FacilityRequestController extends Controller
     public function approveInApp(Request $request, FacilityRequest $facilityRequest)
     {
         $user = $request->user();
-        if (! $user || ! $user->hasPermission('facilities.dc-approve')) {
+        $authority = \App\Services\Delegation\ActingFor::approver($request);
+        if (! $user || ! $authority->hasPermission('facilities.dc-approve')) {
             logger()->warning('Blocked facility approve in-app: role mismatch', ['user_id' => $user?->id, 'role' => $user?->getRoleName(), 'facility_request_id' => $facilityRequest->id]);
             abort(403);
         }
 
         $assignedChiefId = $this->assignedChiefId($facilityRequest);
-        if ($assignedChiefId && (int) $assignedChiefId !== (int) $user->id) {
+        if ($assignedChiefId && (int) $assignedChiefId !== (int) $authority->id) {
             // allow if user is division chief for the unit of the request (by division name or by membership)
-            $myDivisionNames = Division::where('division_chief_id', $user->id)->pluck('division_name')->map(fn($n) => (string)$n)->toArray();
-            $myDivisionIds = Division::where('division_chief_id', $user->id)->pluck('id')->toArray();
+            $myDivisionNames = Division::where('division_chief_id', $authority->id)->pluck('division_name')->map(fn($n) => (string)$n)->toArray();
+            $myDivisionIds = Division::where('division_chief_id', $authority->id)->pluck('id')->toArray();
             $myDivisionEmails = User::whereIn('division_id', $myDivisionIds)->pluck('email')->toArray();
 
             $frUnit = $facilityRequest->requester?->division?->division_name ?? $facilityRequest->unit ?? null;
@@ -525,14 +526,15 @@ class FacilityRequestController extends Controller
     public function declineInApp(Request $request, FacilityRequest $facilityRequest)
     {
         $user = $request->user();
-        if (! $user || ! $user->hasPermission('facilities.dc-approve')) {
+        $authority = \App\Services\Delegation\ActingFor::approver($request);
+        if (! $user || ! $authority->hasPermission('facilities.dc-approve')) {
             logger()->warning('Blocked facility decline in-app: role mismatch', ['user_id' => $user?->id, 'role' => $user?->getRoleName(), 'facility_request_id' => $facilityRequest->id]);
             abort(403);
         }
         $assignedChiefId = $this->assignedChiefId($facilityRequest);
-        if ($assignedChiefId && (int) $assignedChiefId !== (int) $user->id) {
-            $myDivisionNames = Division::where('division_chief_id', $user->id)->pluck('division_name')->map(fn($n) => (string)$n)->toArray();
-            $myDivisionIds = Division::where('division_chief_id', $user->id)->pluck('id')->toArray();
+        if ($assignedChiefId && (int) $assignedChiefId !== (int) $authority->id) {
+            $myDivisionNames = Division::where('division_chief_id', $authority->id)->pluck('division_name')->map(fn($n) => (string)$n)->toArray();
+            $myDivisionIds = Division::where('division_chief_id', $authority->id)->pluck('id')->toArray();
             $myDivisionEmails = User::whereIn('division_id', $myDivisionIds)->pluck('email')->toArray();
 
             $frUnit = $facilityRequest->requester?->division?->division_name ?? $facilityRequest->unit ?? null;
@@ -1082,7 +1084,8 @@ class FacilityRequestController extends Controller
     public function fadAction(Request $request, FacilityRequest $facilityRequest)
     {
         $user = $request->user();
-        $isFAD = str_contains($user->position ?? '', 'FAD') || $user->hasRole('Administrator');
+        $authority = \App\Services\Delegation\ActingFor::approver($request);
+        $isFAD = str_contains($authority->position ?? '', 'FAD') || $authority->hasRole('Administrator');
         if (! $isFAD) abort(403);
 
         if ($facilityRequest->status === 'Cancelled') {

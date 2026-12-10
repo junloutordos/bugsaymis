@@ -13,12 +13,14 @@ use App\Services\ComputerLabScheduleApprovalService;
 use App\Services\DigitalSignatureService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class ComputerLabScheduleApprovalTest extends TestCase
 {
     use RefreshDatabase;
+    use \Tests\Feature\Delegation\Concerns\DelegationFixtures;
 
     private AcademicTerm $term;
     private Room $room;
@@ -124,6 +126,40 @@ class ComputerLabScheduleApprovalTest extends TestCase
             'signable_id' => $approval->id,
             'signer_id' => $cidChief->id,
         ]);
+    }
+
+    public function test_a_delegate_approves_and_returns_as_themselves_for_the_cid_chief(): void
+    {
+        $this->fakeEvidence();
+        config(['delegation.honoured_types' => ['computer_lab_schedules']]);
+        Storage::fake('s3');
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+        Storage::disk('s3')->put('signatures/delegate.png', $png);
+        $cidChief = $this->cidChief();
+        $delegate = $this->emp(['electronic_signature' => 'signatures/delegate.png', 'signature_pin' => bcrypt('222222')]);
+        $r = $this->acceptedRequest($cidChief, $delegate, ['starts' => now()->toDateString()]);
+        app(\App\Services\Delegation\DelegationRequestService::class)->approve($this->admin(), $r, null);
+        $service = app(ComputerLabScheduleApprovalService::class);
+
+        $preparer = $this->preparer();
+        $b = $service->submit($this->term, $preparer, '123456');
+        $this->actingAs($delegate)->postJson("/inbox/computer_lab_schedules/{$b->id}/decline", ['reason' => 'Check Monday slots']);
+        $this->assertSame('returned', $b->fresh()->status);
+
+        $a = $service->submit($this->term, $preparer, '123456');
+        $this->actingAs($delegate)->postJson("/inbox/computer_lab_schedules/{$a->id}/approve", ['pin' => '222222']);
+        $this->assertSame('approved', $a->fresh()->status);
+        $this->assertSame($delegate->id, (int) $a->fresh()->approved_by);
+        $this->assertSame(2, \App\Models\DelegationAction::where('delegate_id', $delegate->id)->count());
+    }
+
+    public function test_a_stranger_is_refused_on_the_computer_lab_schedule(): void
+    {
+        $this->fakeEvidence();
+        config(['delegation.honoured_types' => ['computer_lab_schedules']]);
+        $a = app(ComputerLabScheduleApprovalService::class)->submit($this->term, $this->preparer(), '123456');
+
+        $this->actingAs($this->emp())->postJson("/inbox/computer_lab_schedules/{$a->id}/approve", ['pin' => '1'])->assertForbidden();
     }
 
     public function test_non_cid_chief_cannot_approve(): void

@@ -306,11 +306,12 @@ class ServiceRequestController extends Controller
     public function approveInApp(Request $request, ServiceRequest $serviceRequest)
     {
         $user = $request->user();
-        if (! $user || ! $user->hasPermission('facilities.dc-approve')) abort(403);
+        $authority = \App\Services\Delegation\ActingFor::approver($request);
+        if (! $user || ! $authority->hasPermission('facilities.dc-approve')) abort(403);
 
         // Validate that the division chief is responsible for this request
         $assignedChiefId = $this->resolveDivisionChiefId($serviceRequest);
-        if ($assignedChiefId && (int) $assignedChiefId !== (int) $user->id) {
+        if ($assignedChiefId && (int) $assignedChiefId !== (int) $authority->id) {
             abort(403);
         }
         if ($serviceRequest->status === 'Approved') {
@@ -375,9 +376,10 @@ class ServiceRequestController extends Controller
     public function declineInApp(Request $request, ServiceRequest $serviceRequest)
     {
         $user = $request->user();
-        if (! $user || ! $user->hasPermission('facilities.dc-approve')) abort(403);
+        $authority = \App\Services\Delegation\ActingFor::approver($request);
+        if (! $user || ! $authority->hasPermission('facilities.dc-approve')) abort(403);
         $assignedChiefId = $this->resolveDivisionChiefId($serviceRequest);
-        if ($assignedChiefId && (int) $assignedChiefId !== (int) $user->id) {
+        if ($assignedChiefId && (int) $assignedChiefId !== (int) $authority->id) {
             abort(403);
         }
 
@@ -660,7 +662,8 @@ class ServiceRequestController extends Controller
     public function fadAction(Request $request, ServiceRequest $serviceRequest)
     {
         $user = $request->user();
-        $isFAD = str_contains($user->position ?? '', 'FAD') || $user->hasRole('Administrator');
+        $authority = \App\Services\Delegation\ActingFor::approver($request);
+        $isFAD = str_contains($authority->position ?? '', 'FAD') || $authority->hasRole('Administrator');
         if (! $isFAD) abort(403);
 
         $request->validate(['action' => 'required|in:approve,reject']);

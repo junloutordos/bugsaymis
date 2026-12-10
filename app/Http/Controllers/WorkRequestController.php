@@ -229,9 +229,10 @@ class WorkRequestController extends Controller
     public function approveInApp(Request $request, WorkRequest $workRequest)
     {
         $user = $request->user();
-        if (! $user || ! $user->hasPermission('facilities.dc-approve')) abort(403);
+        $authority = \App\Services\Delegation\ActingFor::approver($request);
+        if (! $user || ! $authority->hasPermission('facilities.dc-approve')) abort(403);
 
-        if ($workRequest->division_chief_id && (int) $workRequest->division_chief_id !== (int) $user->id) abort(403);
+        if ($workRequest->division_chief_id && (int) $workRequest->division_chief_id !== (int) $authority->id) abort(403);
         if (in_array($workRequest->status, ['Approved','Pending GSU Approval'])) return back()->with('success', 'Already processed');
 
         $this->requirePin($request);
@@ -281,8 +282,9 @@ class WorkRequestController extends Controller
     public function declineInApp(Request $request, WorkRequest $workRequest)
     {
         $user = $request->user();
-        if (! $user || ! $user->hasPermission('facilities.dc-approve')) abort(403);
-        if ($workRequest->division_chief_id && (int) $workRequest->division_chief_id !== (int) $user->id) abort(403);
+        $authority = \App\Services\Delegation\ActingFor::approver($request);
+        if (! $user || ! $authority->hasPermission('facilities.dc-approve')) abort(403);
+        if ($workRequest->division_chief_id && (int) $workRequest->division_chief_id !== (int) $authority->id) abort(403);
 
         $data = $request->validate(['reason' => 'required|string|max:1000']);
 
@@ -469,7 +471,8 @@ class WorkRequestController extends Controller
     public function approveInAppGSU(Request $request, WorkRequest $workRequest)
     {
         $user = $request->user();
-        if (! $user || (! $user->hasRole('GSU Head') && ! $user->hasRole('Administrator'))) abort(403);
+        $authority = \App\Services\Delegation\ActingFor::approver($request);
+        if (! $user || (! $authority->hasRole('GSU Head') && ! $authority->hasRole('Administrator'))) abort(403);
 
         if (in_array($workRequest->status, ['GSU Approved', 'FAD Approved', 'Approved', 'Pending FAD Approval', 'Declined'])) {
             return back()->with('success', 'Already processed.');
@@ -756,7 +759,8 @@ class WorkRequestController extends Controller
     public function fadAction(Request $request, WorkRequest $workRequest)
     {
         $user = $request->user();
-        $isFAD = str_contains($user->position ?? '', 'FAD') || $user->hasRole('FAD Chief') || $user->hasRole('Administrator');
+        $authority = \App\Services\Delegation\ActingFor::approver($request);
+        $isFAD = str_contains($authority->position ?? '', 'FAD') || $authority->hasRole('FAD Chief') || $authority->hasRole('Administrator');
         if (! $isFAD) abort(403);
 
         $request->validate(['action' => 'required|in:approve,reject']);

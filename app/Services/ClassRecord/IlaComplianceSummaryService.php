@@ -235,15 +235,16 @@ class IlaComplianceSummaryService
     }
 
     /** CID Chief notes, then the Campus Director notes. */
-    public function approve(IlaComplianceSummary $s, User $user, ?string $pin, bool $pinVerified = false): IlaComplianceSummary
+    public function approve(IlaComplianceSummary $s, User $user, ?string $pin, bool $pinVerified = false, ?User $authority = null): IlaComplianceSummary
     {
-        $stage = $this->actingStage($s, $user);
+        $authority ??= $user;   // who holds the stage: the covered approver under a delegation
+        $stage = $this->actingStage($s, $authority);
         abort_if($stage === null, 403, 'You cannot act on this summary at its current stage.');
         if (! $pinVerified) {
             $this->signatures->assertSigningPin($user, $pin);
         }
 
-        $designated = $stage === self::CID ? $user->hasRole('CID Chief') : $user->hasRole('OCD');
+        $designated = $stage === self::CID ? $authority->hasRole('CID Chief') : $authority->hasRole('OCD');
         $acting = $user->isSuperAdmin() && ! $designated;
         [$set, $sigStage] = $stage === self::CID
             ? [['cid_by_id' => $user->id, 'cid_at' => now(), 'status' => IlaComplianceSummary::STATUS_AWAITING_DIRECTOR], IlaComplianceSummary::STAGE_CID]
@@ -287,11 +288,12 @@ class IlaComplianceSummaryService
     }
 
     /** CID Chief / Campus Director send it back to the ACIDAA, who may resubmit in a new cycle. */
-    public function returnReview(IlaComplianceSummary $s, User $user, string $reason): IlaComplianceSummary
+    public function returnReview(IlaComplianceSummary $s, User $user, string $reason, ?User $authority = null): IlaComplianceSummary
     {
+        $authority ??= $user;   // who holds the stage: the covered approver under a delegation
         $reason = trim($reason);
         abort_if($reason === '', 422, 'A reason is required to return this summary.');
-        abort_if($this->actingStage($s, $user) === null, 403, 'You cannot return this summary.');
+        abort_if($this->actingStage($s, $authority) === null, 403, 'You cannot return this summary.');
 
         $this->cas($s, $s->status, [
             'status' => IlaComplianceSummary::STATUS_DRAFT,

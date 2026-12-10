@@ -422,13 +422,14 @@ class MessengerialController extends Controller
     public function divisionChiefAction(Request $request, MessengerialRequest $messengerialRequest)
     {
         $user = $request->user();
-        if (! $user->hasAnyPermission(['messengerial.dc-approve', 'messengerial.ocd-approve'])) {
+        $authority = \App\Services\Delegation\ActingFor::approver($request);
+        if (! $authority->hasAnyPermission(['messengerial.dc-approve', 'messengerial.ocd-approve'])) {
             abort(403);
         }
 
         // DC/OCD can only act on requests assigned to them
-        if ($user->hasAnyPermission(['messengerial.dc-approve', 'messengerial.ocd-approve']) && ! $user->isSuperAdmin()) {
-            if ((int) $messengerialRequest->division_chief_id !== $user->id) {
+        if ($authority->hasAnyPermission(['messengerial.dc-approve', 'messengerial.ocd-approve']) && ! $authority->isSuperAdmin()) {
+            if ((int) $messengerialRequest->division_chief_id !== (int) $authority->id) {
                 abort(403);
             }
         }

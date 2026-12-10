@@ -31,6 +31,7 @@ use Tests\TestCase;
 class ClassRecordAssessmentDeletionTest extends TestCase
 {
     use RefreshDatabase;
+    use \Tests\Feature\Delegation\Concerns\DelegationFixtures;
 
     private SchoolYear $sy;
     private GradingOption $option;
@@ -305,6 +306,30 @@ class ClassRecordAssessmentDeletionTest extends TestCase
 
         $this->assertDatabaseMissing('class_record_assessments', ['id' => $assessment->id]);
         $this->assertSame('approved', $deletionRequest->fresh()->status);
+    }
+
+    public function test_a_delegate_covering_the_acidaa_decides_a_deletion_request_and_the_teacher_cannot_by_proxy(): void
+    {
+        $this->fakeEvidence();
+        config(['delegation.honoured_types' => ['assessment_deletion_requests']]);
+        $teacher = User::factory()->create();
+        $acidaa = $this->makeAcidaaUser();
+        $delegate = $this->emp();
+        $r = $this->acceptedRequest($acidaa, $delegate, ['starts' => now()->toDateString()]);
+        app(\App\Services\Delegation\DelegationRequestService::class)->approve($this->admin(), $r, null);
+        $quarter = $this->makeRecordAndQuarter($teacher, $this->makeSection(), $this->makeSubject());
+        $assessment = $this->makeAssessment($quarter, 1, 'Quiz 1', now()->addMonth()->toDateString());
+        $this->actingAs($teacher)->postJson(route('class-records.assessments.request-deletion', [
+            'classRecord' => $quarter->class_record_id, 'q' => 1, 'assessment' => $assessment->id,
+        ]), ['reason' => 'Cancelled'])->assertOk();
+        $deletionRequest = ClassRecordAssessmentDeletionRequest::where('class_record_assessment_id', $assessment->id)->firstOrFail();
+
+        $this->actingAs($this->emp())->postJson(route('approvals.approve', ['type' => 'assessment_deletion_requests', 'id' => $deletionRequest->id]))->assertForbidden();
+        $this->actingAs($delegate)->postJson(route('approvals.approve', ['type' => 'assessment_deletion_requests', 'id' => $deletionRequest->id]))->assertRedirect();
+
+        $this->assertDatabaseMissing('class_record_assessments', ['id' => $assessment->id]);
+        $this->assertSame($delegate->id, (int) $deletionRequest->fresh()->reviewed_by_id);
+        $this->assertSame(1, \App\Models\DelegationAction::where('delegate_id', $delegate->id)->count());
     }
 
     public function test_acidaa_can_remove_one_date_without_deleting_the_multi_date_assessment(): void

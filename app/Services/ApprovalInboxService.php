@@ -40,7 +40,7 @@ class ApprovalInboxService
      *                          Skips the Administrator "every role at once" union. (A Division Chief's seeded
      *                          `hr.leave.approve` never turns them into an HR Officer, in either mode.)
      */
-    public function __construct(private User $user, private bool $personal = false) {}
+    public function __construct(private User $user, private bool $personal = false, private bool $withDelegated = true) {}
 
     /** Permission check that, in personal mode, ignores the Administrator bypass (role grants only). */
     private function holds(string $permission): bool
@@ -563,6 +563,14 @@ class ApprovalInboxService
             ->map(fn ($r) => $this->normaliseWorkSubstitutionPlan($r))->values()->all();
         $this->addTab($tabs, 'work_substitution_plans', 'Work Substitution Plans', $wspItems);
 
+        // ── Delegation of Authority: accepted requests wait for an Administrator's review (decided on the review page) ──
+        if ($isAdmin) {
+            $doaItems = \App\Models\DelegationRequest::where('status', \App\Models\DelegationRequest::STATUS_PENDING_REVIEW)
+                ->with(['delegator:id,name', 'delegate:id,name'])->oldest('created_at')->get()
+                ->map(fn ($r) => $this->normaliseDelegationRequest($r))->values()->all();
+            $this->addTab($tabs, 'delegation_requests', 'Delegation Requests', $doaItems);
+        }
+
         // ── HR Officer ────────────────────────────────────────────────────────
         if ($isHROfficer) {
             $laHR = LeaveApplication::with(['user:id,name', 'leaveType:id,name,code', 'academicUnitHead:id,name'])
@@ -573,6 +581,10 @@ class ApprovalInboxService
 
         // ── Cancellation requests (leave / gate pass) ─────────────────────────
         $this->addCancellationTabs($tabs, $user);
+
+        if ($this->withDelegated) {
+            $this->addDelegatedItems($tabs, $user);
+        }
 
         // Return only tabs with items, re-indexed
         return array_values(array_filter($tabs, fn ($t) => $t['count'] > 0));
@@ -614,6 +626,42 @@ class ApprovalInboxService
     }
 
     // ── Tab helpers ───────────────────────────────────────────────────────────
+
+    /**
+     * Items waiting on approvers whose authority this person holds under an in-force Special Order delegation,
+     * for the flow types that honour delegation. Each delegator is run through the same stage rules (never
+     * transitive: that pass lists no delegated items), items are tagged, and the delegate's own requests and
+     * items they already see by own authority are left out.
+     */
+    private function addDelegatedItems(array &$tabs, User $user): void
+    {
+        $authority = app(\App\Services\Delegation\ApprovalAuthority::class);
+        $honoured = (array) config('delegation.honoured_types', []);
+        if ($honoured === []) {
+            return;
+        }
+
+        foreach ($authority->actingForIds($user) as $delegatorId) {
+            $delegator = User::find($delegatorId);
+            $delegation = \App\Models\AccessDelegation::inForce()->approvals()
+                ->where('delegate_id', $user->id)->where('delegator_id', $delegatorId)->first();
+            if (! $delegator || ! $delegation) {
+                continue;
+            }
+
+            foreach ((new self($delegator, false, false))->getPendingItems() as $tab) {
+                if (! in_array($tab['type'], $honoured, true)) {
+                    continue;
+                }
+                $have = collect($tabs[$tab['type']]['items'] ?? [])->pluck('id')->all();
+                $items = collect($tab['items'])
+                    ->reject(fn ($i) => in_array($i['id'], $have, true) || ($i['requester_name'] ?? null) === $user->name)
+                    ->map(fn ($i) => $i + ['delegated_for' => ['id' => $delegator->id, 'name' => $delegator->name, 'so_number' => $delegation->so_number, 'delegation_id' => $delegation->id]])
+                    ->values()->all();
+                $items !== [] && $this->addTab($tabs, $tab['type'], $tab['label'], $items);
+            }
+        }
+    }
 
     private function addTab(array &$tabs, string $type, string $label, array $items): void
     {
@@ -1755,6 +1803,35 @@ class ApprovalInboxService
                     $r->missing_acknowledged ? ['label' => 'No submission from', 'value' => $r->missing_acknowledged] : null,
                     $r->cycle > 1 ? ['label' => 'Review round', 'value' => (string) $r->cycle] : null,
                 ])),
+            ]],
+        ];
+    }
+
+    private function normaliseDelegationRequest(\App\Models\DelegationRequest $r): array
+    {
+        $period = $r->starts_on->format('M j, Y').' – '.$r->ends_on->format('M j, Y');
+
+        return [
+            'id' => $r->id,
+            'type' => 'delegation_requests',
+            'review_only' => true,
+            'details' => InboxDetails::rows(['Acts for' => $r->delegator?->name, 'Delegate' => $r->delegate?->name, 'Period' => $period, 'Special Order' => $r->so_number]),
+            'scheduled_at' => $r->starts_on->toDateString(),
+            'reference_no' => $r->request_no,
+            'requester_name' => $r->delegator?->name ?? '—',
+            'filed_at' => $r->created_at?->toISOString(),
+            'status' => 'Awaiting Administrator review',
+            'summary' => "{$r->delegate?->name} acts for {$r->delegator?->name} · {$period} · SO {$r->so_number}",
+            'view_url' => route('delegation.requests.show', $r),
+            'sections' => [[
+                'title' => 'Delegation of authority',
+                'fields' => [
+                    ['label' => 'Approver', 'value' => $r->delegator?->name ?? '—'],
+                    ['label' => 'Delegate', 'value' => $r->delegate?->name ?? '—'],
+                    ['label' => 'Period', 'value' => $period],
+                    ['label' => 'Special Order', 'value' => (string) $r->so_number],
+                    ['label' => 'Reason', 'value' => $r->reason ?: '—', 'full' => true],
+                ],
             ]],
         ];
     }

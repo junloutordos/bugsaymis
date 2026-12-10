@@ -72,6 +72,7 @@ const needsDetail = computed(() => props.detailLoading && !props.item?.timeline 
                 <AppBadge :color="statusColor(item.status)">{{ item.status }}</AppBadge>
                 <AppBadge v-if="item.overdue" color="red">Overdue</AppBadge>
               </div>
+              <p v-if="item.delegated_for" class="mt-2 rounded-lg bg-indigo-50 px-3 py-2 text-xs text-indigo-900">You are acting for <strong>{{ item.delegated_for.name }}</strong> under {{ item.delegated_for.so_number }}. You approve as yourself, with your own PIN; the decision is recorded as made for them.</p>
             </div>
             <div class="flex items-center gap-0.5">
               <span class="mr-1.5 text-xs tabular-nums text-slate-400">{{ position }} of {{ total }}</span>
@@ -180,12 +181,14 @@ const needsDetail = computed(() => props.detailLoading && !props.item?.timeline 
                 class="app-input focus:ring-rose-400/50" />
             </div>
             <div class="flex items-center gap-2">
-              <a v-if="item.view_url && !showDecline" :href="item.view_url" target="_blank" rel="noopener"
+              <a v-if="item.view_url && !showDecline && !item.review_only" :href="item.view_url" target="_blank" rel="noopener"
                 class="mr-auto inline-flex items-center gap-1 text-sm font-medium text-indigo-600 hover:text-indigo-700">
                 <ArrowTopRightOnSquareIcon class="h-4 w-4" /> {{ item.stats ? 'Open record (read-only)' : 'Open full record' }}
               </a>
               <span v-else class="mr-auto" />
-              <template v-if="!showDecline">
+              <a v-if="item.review_only" :href="item.view_url"
+                 class="inline-flex items-center justify-center rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">Review request</a>
+              <template v-else-if="!showDecline">
                 <AppButton v-if="item.can_decline !== false" variant="secondary" class="!text-rose-700 hover:!bg-rose-50" :disabled="busy" @click="showDecline = true"><XCircleIcon class="h-4 w-4" /> {{ isReturn ? 'Return' : 'Decline' }}</AppButton>
                 <AppButton :disabled="busy" @click="emit('approve', item)"><CheckCircleIcon class="h-4 w-4" /> {{ approveLabel }}</AppButton>
               </template>

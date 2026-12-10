@@ -81,9 +81,9 @@ class ComputerLabScheduleApprovalService
         });
     }
 
-    public function approve(ComputerLabScheduleApproval $approval, User $cidChief, string $pin): void
+    public function approve(ComputerLabScheduleApproval $approval, User $cidChief, string $pin, ?User $authority = null): void
     {
-        $this->assertIsCidChief($cidChief);
+        $this->assertIsCidChief($authority ?? $cidChief);   // the covered CID Chief under a delegation
         $this->requireSigningIdentity($cidChief, $pin);
 
         DB::transaction(function () use ($approval, $cidChief) {
@@ -120,9 +120,9 @@ class ComputerLabScheduleApprovalService
         });
     }
 
-    public function returnForRevision(ComputerLabScheduleApproval $approval, User $cidChief, string $reason): void
+    public function returnForRevision(ComputerLabScheduleApproval $approval, User $cidChief, string $reason, ?User $authority = null): void
     {
-        $this->assertIsCidChief($cidChief);
+        $this->assertIsCidChief($authority ?? $cidChief);   // the covered CID Chief under a delegation
 
         DB::transaction(function () use ($approval, $cidChief, $reason) {
             $locked = ComputerLabScheduleApproval::whereKey($approval->id)->lockForUpdate()->firstOrFail();

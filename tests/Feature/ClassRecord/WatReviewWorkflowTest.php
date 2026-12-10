@@ -30,6 +30,7 @@ class WatReviewWorkflowTest extends TestCase
     use \Tests\Support\AssumesSignerPin;
 
     use BuildsClassRecordWorld;
+    use \Tests\Feature\Delegation\Concerns\DelegationFixtures;
     use RefreshDatabase;
 
     private const W = '2025-09-15';
@@ -316,6 +317,31 @@ class WatReviewWorkflowTest extends TestCase
     }
 
     // ── Return for revision ───────────────────────────────────────────────────
+
+    public function test_delegates_cover_the_acidaa_and_cid_chief_stages_signing_as_themselves(): void
+    {
+        $this->fakeEvidence();
+        config(['delegation.honoured_types' => ['wat_reviews']]);
+        $acidaaDelegate = $this->emp();
+        $cidDelegate = $this->emp();
+        foreach ([[$this->acidaa, $acidaaDelegate], [$this->cid, $cidDelegate]] as [$delegator, $delegate]) {
+            $r = $this->acceptedRequest($delegator, $delegate, ['starts' => now()->toDateString()]);
+            app(\App\Services\Delegation\DelegationRequestService::class)->approve($this->admin(), $r, null);
+        }
+        $this->plotQuizInW();
+        $this->coordinatorSigns();
+        $review = $this->review();
+
+        $this->inboxApprove($cidDelegate, $review)->assertForbidden();   // not at the CID stage yet
+        $this->inboxApprove($acidaaDelegate, $review)->assertRedirect();
+        $this->assertSame($acidaaDelegate->id, (int) $review->fresh()->acidaa_by_id);
+
+        $this->inboxApprove($acidaaDelegate, $review)->assertForbidden();
+        $this->inboxApprove($cidDelegate, $review)->assertRedirect();
+        $this->assertSame(WatReview::STATUS_APPROVED, $review->fresh()->status);
+        $this->assertSame($cidDelegate->id, (int) $review->fresh()->cid_by_id);
+        $this->assertSame(2, \App\Models\DelegationAction::count());
+    }
 
     public function test_acidaa_can_return_a_week_which_unlocks_teachers_and_restarts_the_chain(): void
     {
