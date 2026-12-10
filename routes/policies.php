@@ -28,4 +28,6 @@ Route::middleware(['auth', 'permission:policies.manage'])->prefix('admin/policie
     Route::get('/{document}', [PolicyAdminController::class, 'edit'])->name('edit');
     Route::put('/{document}', [PolicyAdminController::class, 'update'])->name('update');
     Route::post('/{document}/publish', [PolicyAdminController::class, 'publish'])->name('publish');
+    Route::post('/{document}/required-date', [PolicyAdminController::class, 'reschedule'])->name('reschedule');
+    Route::post('/{document}/withdraw', [PolicyAdminController::class, 'withdraw'])->name('withdraw');
 });

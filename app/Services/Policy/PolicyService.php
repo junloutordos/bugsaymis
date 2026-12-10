@@ -25,6 +25,7 @@ class PolicyService
     {
         return Cache::rememberForever(self::CACHE_KEY, function () {
             return PolicyVersion::query()
+                ->live()
                 ->orderBy('version')
                 ->get(['id', 'document_key', 'version', 'requires_reacceptance', 'required_from'])
                 ->groupBy('document_key')

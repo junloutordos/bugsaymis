@@ -56,7 +56,7 @@ const fmt = (d) => new Date(d).toLocaleDateString('en-PH', { year: 'numeric', mo
             <ChevronRightIcon class="h-4 w-4 shrink-0 text-slate-300 transition-colors group-hover:text-indigo-600" />
           </div>
           <div class="mt-4 flex flex-wrap items-center gap-2">
-            <AppBadge :color="d.version ? 'green' : 'slate'">{{ d.version ? `Version ${d.version} published` : 'Not published' }}</AppBadge>
+            <AppBadge :color="d.version ? 'green' : 'slate'">{{ d.version ? `Version ${d.version} published` : d.withdrawn ? 'Withdrawn' : 'Not published' }}</AppBadge>
             <AppBadge v-if="d.version && d.unpublished_changes" color="indigo">Draft has changes</AppBadge>
             <AppBadge v-if="d.blanks" color="amber"><ExclamationTriangleIcon class="mr-1 h-3 w-3" />{{ d.blanks }} blank(s) to fill</AppBadge>
           </div>

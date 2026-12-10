@@ -288,4 +288,107 @@ class PolicyTest extends TestCase
             ->get(route('admin.policies.export'))->assertOk()->streamedContent();
         $this->assertStringContainsString("'=Formula Person", $csv);
     }
+
+    private function officer(): User
+    {
+        return $this->userWithPermissions(['policies.manage'], ['account_type' => 'employee']);
+    }
+
+    /** Skips the agreement screen for the officer, who has accepted nothing in these tests. */
+    private function asOfficer(User $officer)
+    {
+        return $this->actingAs($officer)->withSession(['policies.ok' => 'employee:'.$officer->id.'@'.app(PolicyService::class)->stamp()]);
+    }
+
+    public function test_the_required_date_can_be_moved_for_everyone_still_to_answer(): void
+    {
+        $service = app(PolicyService::class);
+        $returning = PolicySubject::employee($this->employee()->id);
+        $service->accept($returning, [$this->publish('terms_of_use')->id], null, null);
+        $this->publish('terms_of_use', '2026-12-15');
+        $never = $this->employee();
+        $this->actingAs($never)->get('/profile')->assertRedirect(route('policies.review'));
+        $text = PolicyVersion::orderBy('id')->pluck('body')->all();
+
+        $officer = $this->officer();
+        $this->asOfficer($officer)->post(route('admin.policies.reschedule', 'terms_of_use'), ['required_from' => '2027-01-10'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertFalse($service->isMandatory($service->pending($returning)));
+        $this->assertFalse($service->isMandatory($service->pending(PolicySubject::employee($never->id))));
+        $this->actingAs($never)->patch('/profile', ['name' => 'Saved', 'email' => $never->email])->assertSessionHasNoErrors();
+        $this->assertSame($text, PolicyVersion::orderBy('id')->pluck('body')->all());
+        $this->assertDatabaseCount('policy_acceptances', 1);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'policy.rescheduled', 'user_id' => $officer->id]);
+    }
+
+    public function test_a_new_date_is_refused_in_the_past_or_when_there_is_nothing_to_date(): void
+    {
+        $officer = $this->officer();
+        $this->asOfficer($officer)->post(route('admin.policies.reschedule', 'terms_of_use'), ['required_from' => '2027-01-10'])
+            ->assertSessionHasErrors('required_from');
+
+        $this->publish('terms_of_use');
+        $this->publish('optional_consents', null);
+
+        $this->asOfficer($officer)->post(route('admin.policies.reschedule', 'terms_of_use'), ['required_from' => '2026-12-01'])
+            ->assertSessionHasErrors('required_from');
+        $this->asOfficer($officer)->post(route('admin.policies.reschedule', 'optional_consents'), ['required_from' => '2027-01-10'])
+            ->assertSessionHasErrors('required_from');
+    }
+
+    public function test_a_withdrawn_document_is_no_longer_asked_or_shown_and_records_stay(): void
+    {
+        $ids = $this->publishBoth();
+        app(PolicyService::class)->accept(PolicySubject::employee($this->employee()->id), $ids, null, null);
+        $blocked = $this->employee();
+        $officer = $this->officer();
+
+        $this->asOfficer($officer)->post(route('admin.policies.withdraw', 'terms_of_use'))->assertSessionHasNoErrors();
+        $this->get(route('policies.terms'))->assertNotFound();
+        $this->assertSame(['privacy_notice'], array_keys(app(PolicyService::class)->pending(PolicySubject::employee($blocked->id))));
+
+        $this->asOfficer($officer)->post(route('admin.policies.withdraw', 'privacy_notice'))->assertSessionHasNoErrors();
+        $this->actingAs($blocked)->get('/profile')->assertOk();
+
+        $this->assertSame(2, PolicyVersion::count());
+        $this->assertSame(2, PolicyVersion::whereNotNull('withdrawn_at')->where('withdrawn_by', $officer->id)->count());
+        $this->assertDatabaseCount('policy_acceptances', 2);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'policy.withdrawn', 'user_id' => $officer->id]);
+
+        $page = $this->asOfficer($officer)->get(route('admin.policies.edit', 'terms_of_use'))->assertOk()->viewData('page');
+        $this->assertNull($page['props']['effective']);
+        $this->assertNotNull($page['props']['versions'][0]['withdrawn_at']);
+
+        $this->asOfficer($officer)->post(route('admin.policies.withdraw', 'terms_of_use'))->assertSessionHasErrors('withdraw');
+    }
+
+    public function test_publishing_after_a_withdrawal_starts_again_with_the_new_date(): void
+    {
+        $body = "## Terms\n\nSame text.";
+        $first = $this->publish('terms_of_use', '2026-12-15', true, $body);
+        $accepted = PolicySubject::employee($this->employee()->id);
+        $service = app(PolicyService::class);
+        $service->accept($accepted, [$first->id], null, null);
+        $this->asOfficer($this->officer())->post(route('admin.policies.withdraw', 'terms_of_use'));
+
+        // The same text may be published again; "no need to accept again" cannot apply with nothing in effect.
+        $second = $this->publish('terms_of_use', '2027-01-05', false, $body);
+
+        $this->assertSame(2, $second->version);
+        $this->assertTrue($second->requires_reacceptance);
+        $never = PolicySubject::employee($this->employee()->id);
+        $this->assertSame('2027-01-05', $service->pending($never)['terms_of_use']['required_from']);
+        $this->assertSame('2027-01-05', $service->pending($accepted)['terms_of_use']['required_from']);
+    }
+
+    public function test_changing_what_is_published_needs_the_permission(): void
+    {
+        $this->publish('terms_of_use', '2026-12-30');
+        $user = $this->employee();
+
+        $this->actingAs($user)->post(route('admin.policies.reschedule', 'terms_of_use'), ['required_from' => '2027-01-10'])->assertForbidden();
+        $this->actingAs($user)->post(route('admin.policies.withdraw', 'terms_of_use'))->assertForbidden();
+        $this->assertNull(PolicyVersion::first()->withdrawn_at);
+    }
 }
