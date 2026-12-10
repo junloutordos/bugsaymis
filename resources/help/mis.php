@@ -530,6 +530,16 @@ return [
                 'tip' => 'A published version cannot be edited. To correct it, publish a new one.',
             ],
             [
+                'id'    => 'change',
+                'title' => 'Change the required date or withdraw a document',
+                'steps' => [
+                    'Open the document. The In effect box shows the published version.',
+                    'Choose Change date to give people more or less time. It applies to everyone who has not yet accepted.',
+                    'Choose Withdraw to stop asking for the document. Past versions and responses are kept.',
+                ],
+                'tip' => 'Publishing again after a withdrawal asks everyone to accept again.',
+            ],
+            [
                 'id'    => 'follow-up',
                 'title' => 'See who has accepted',
                 'steps' => [
@@ -547,6 +557,6 @@ return [
             'admin.policies.edit'       => 'edit',
             'admin.policies.compliance' => 'follow-up',
         ],
-        'updated' => '2026-12-10',
+        'updated' => '2026-12-11',
     ],
 ];
