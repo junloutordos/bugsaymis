@@ -606,6 +606,10 @@ class LeaveApplicationController extends Controller
         if ($user->isSuperAdmin()) {
             return true;
         }
+        // The Campus Director decides leave that is forwarded to him or approved.
+        if (\App\Services\HR\OcdCancellationScope::decidesLeave($user, $leaveApplication->status, (int) $leaveApplication->user_id)) {
+            return true;
+        }
         // The Head of Agency has no Division Chief above her: HR decides her cancellations.
         if ($this->approvals->isHeadOfAgency($leaveApplication->user)
             && $user->hasPermission('hr.leave.cancel.force')) {
@@ -671,6 +675,7 @@ class LeaveApplicationController extends Controller
                     'Current Status' => $leaveApplication->status,
                 ], fn ($v) => filled($v)),
                 reason: $leaveApplication->cancellation_reason,
+                notifyOcd: \App\Services\HR\OcdCancellationScope::leaveStatusInScope($leaveApplication->status),
             );
         } catch (\Throwable $e) {
             logger()->error('Failed to notify approvers of leave cancellation request', ['error' => $e->getMessage(), 'id' => $leaveApplication->id]);
