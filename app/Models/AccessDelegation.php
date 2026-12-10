@@ -21,6 +21,12 @@ class AccessDelegation extends Model
     public const MODULE_WAT                = 'wat';
     public const MODULE_HOMEROOM_ATTENDANCE = 'homeroom_attendance';
 
+    /** Whole approval authority, created only by approving a DelegationRequest (never from the manual form). */
+    public const MODULE_APPROVALS = 'approvals';
+
+    public const KIND_MODULE    = 'module';
+    public const KIND_APPROVALS = 'approvals';
+
     /** Module key => label shown in Access Control. */
     public const MODULES = [
         self::MODULE_CLASS_RECORDS       => 'Class Records',
@@ -32,6 +38,7 @@ class AccessDelegation extends Model
     protected $fillable = [
         'delegator_id', 'delegate_id', 'modules', 'starts_on', 'ends_on', 'status', 'reason',
         'created_by', 'ended_by', 'ended_at', 'end_reason',
+        'kind', 'request_id', 'so_number', 'pause_delegator',
     ];
 
     protected $casts = [
@@ -39,6 +46,7 @@ class AccessDelegation extends Model
         'starts_on' => 'date:Y-m-d',
         'ends_on'   => 'date:Y-m-d',
         'ended_at'  => 'datetime',
+        'pause_delegator' => 'boolean',
     ];
 
     public function delegator(): BelongsTo
@@ -49,6 +57,16 @@ class AccessDelegation extends Model
     public function delegate(): BelongsTo
     {
         return $this->belongsTo(User::class, 'delegate_id');
+    }
+
+    public function request(): BelongsTo
+    {
+        return $this->belongsTo(DelegationRequest::class, 'request_id');
+    }
+
+    public function scopeApprovals($query)
+    {
+        return $query->where('kind', self::KIND_APPROVALS);
     }
 
     public function creator(): BelongsTo

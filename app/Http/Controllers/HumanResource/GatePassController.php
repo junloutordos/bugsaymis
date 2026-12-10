@@ -415,7 +415,9 @@ class GatePassController extends Controller
         //   - HR-level (not just a chief) .... record actual time out/in
         $user = $request->user();
         abort_unless($user, 401);
-
+        $authority = \App\Services\Delegation\ActingFor::approver($request);
+        
+        // Full access is never delegated: a delegate approves through the Division Chief branch below, nothing wider.
         $isFullAccess = $user->isSuperAdmin() || $user->hasRole('OCD');
         $isOwner      = $user->badge_id !== null && $user->badge_id !== ''
             && (string) $user->badge_id === (string) $existing->badgeNumber;
@@ -425,7 +427,7 @@ class GatePassController extends Controller
             $isRequesterChief = ! $isOwner
                 && $requester
                 && $requester->division_id
-                && Division::where('division_chief_id', $user->id)->where('id', $requester->division_id)->exists();
+                && Division::where('division_chief_id', $authority->id)->where('id', $requester->division_id)->exists();
             $isChiefOfAny = Division::where('division_chief_id', $user->id)->exists();
             $canRecordActual = ! $isOwner && (
                 $user->hasPermission('hr.gatepass.cancel.force')
@@ -1022,7 +1024,8 @@ class GatePassController extends Controller
         if (! $row) abort(404);
 
         $user = $request->user();
-        abort_unless($user && ($user->isSuperAdmin() || $user->hasRole('OCD')), 403, 'Only the Office of the Campus Director can approve or decline a gate pass at this stage.');
+        $authority = \App\Services\Delegation\ActingFor::approver($request);
+        abort_unless($user && ($authority->isSuperAdmin() || $authority->hasRole('OCD')), 403, 'Only the Office of the Campus Director can approve or decline a gate pass at this stage.');
 
         if ($this->isRequester($user, $row)) {
             return $this->ocdActionDenied($request, \App\Http\Middleware\NoSelfApproval::MESSAGE, 403);
@@ -1107,7 +1110,8 @@ class GatePassController extends Controller
         if (! $row) abort(404);
 
         $user = $request->user();
-        abort_unless($user && ($user->isSuperAdmin() || (int) $row->unit_head_id === (int) $user->id), 403, 'Only this employee\'s Unit Head can check and sign this gate pass.');
+        $authority = \App\Services\Delegation\ActingFor::approver($request);
+        abort_unless($user && ($authority->isSuperAdmin() || (int) $row->unit_head_id === (int) $authority->id), 403, 'Only this employee\'s Unit Head can check and sign this gate pass.');
 
         if ($this->isRequester($user, $row)) {
             return $this->ocdActionDenied($request, \App\Http\Middleware\NoSelfApproval::MESSAGE, 403);
@@ -1305,7 +1309,7 @@ class GatePassController extends Controller
         if (! $row) abort(404);
 
         $approver = $request->user();
-        $this->assertCanDecideCancellation($row, $approver);
+        $this->assertCanDecideCancellation($row, \App\Services\Delegation\ActingFor::approver($request));
         $this->applyCancellationDecision($row, $approver, $request->action, $request->input('remarks'));
 
         return response()->json(['row' => $row->fresh()]);

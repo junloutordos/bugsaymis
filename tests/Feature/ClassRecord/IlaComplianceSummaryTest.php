@@ -22,6 +22,7 @@ class IlaComplianceSummaryTest extends TestCase
     use \Tests\Support\AssumesSignerPin;
 
     use BuildsClassRecordWorld;
+    use \Tests\Feature\Delegation\Concerns\DelegationFixtures;
     use RefreshDatabase;
 
     private Section $section;
@@ -155,6 +156,46 @@ class IlaComplianceSummaryTest extends TestCase
         $this->inbox($this->director, 'approve')->assertRedirect();
         $this->assertSame(IlaComplianceSummary::STATUS_APPROVED, $this->summary()->status);
         $this->assertDatabaseCount('digital_signatures', 3);
+    }
+
+    private function cover(User $delegator, User $delegate): void
+    {
+        $this->fakeEvidence();
+        config(['delegation.honoured_types' => ['ila_compliance_summaries']]);
+        $r = $this->acceptedRequest($delegator, $delegate, ['starts' => now()->toDateString()]);
+        app(\App\Services\Delegation\DelegationRequestService::class)->approve($this->admin(), $r, null);
+    }
+
+    public function test_delegates_cover_the_cid_chief_and_the_campus_director_signing_as_themselves(): void
+    {
+        $cidDelegate = $this->emp();
+        $directorDelegate = $this->emp();
+        $this->cover($this->cid, $cidDelegate);
+        $this->cover($this->director, $directorDelegate);
+        $this->submit($this->acidaa);
+
+        $this->inbox($directorDelegate, 'approve')->assertForbidden();   // the director is not at the table yet
+        $this->inbox($cidDelegate, 'approve');
+        $this->assertSame(IlaComplianceSummary::STATUS_AWAITING_DIRECTOR, $this->summary()->status);
+        $this->assertSame($cidDelegate->id, (int) $this->summary()->cid_by_id);
+
+        $this->inbox($cidDelegate, 'approve')->assertForbidden();        // the CID Chief's delegate has no say at the director stage
+        $this->inbox($directorDelegate, 'approve');
+        $this->assertSame(IlaComplianceSummary::STATUS_APPROVED, $this->summary()->status);
+        $this->assertSame($directorDelegate->id, (int) $this->summary()->director_by_id);
+        $this->assertSame(2, \App\Models\DelegationAction::count());
+    }
+
+    public function test_a_delegate_returns_it_to_the_acidaa(): void
+    {
+        $delegate = $this->emp();
+        $this->cover($this->cid, $delegate);
+        $this->submit($this->acidaa);
+
+        $this->inbox($delegate, 'decline', ['reason' => 'Recheck Q1 Math']);
+
+        $this->assertSame(IlaComplianceSummary::STATUS_DRAFT, $this->summary()->status);
+        $this->assertSame(1, \App\Models\DelegationAction::where('action', 'declined')->count());
     }
 
     public function test_a_return_goes_back_to_the_acidaa_and_can_be_resubmitted(): void

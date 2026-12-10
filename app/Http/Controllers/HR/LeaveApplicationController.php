@@ -375,8 +375,11 @@ class LeaveApplicationController extends Controller
         // an ACIDAA holder recommending their own leave has no dedicated RBAC
         // role/permission, mirroring how ApprovalInboxController already
         // treats ACIDAA designation membership as sufficient on its own.
+        // Under an Inbox delegation, authority and stage identity are the delegator's; PIN, signature and the
+        // recorded approver stay the signed-in delegate's.
+        $authority = \App\Services\Delegation\ActingFor::approver($request);
         if ($data['stage'] !== 'academic_unit_head') {
-            $this->authorize('hr.leave.approve');
+            \Illuminate\Support\Facades\Gate::forUser($authority)->authorize('hr.leave.approve');
         }
 
         $approver = Auth::user();
@@ -384,28 +387,28 @@ class LeaveApplicationController extends Controller
         // Nobody may act on their own leave application at any stage — even if
         // they separately hold HR Officer/AUH/Division Chief/Campus Director permission.
         abort_if(
-            $leaveApplication->user_id === $approver->id,
+            $leaveApplication->user_id === $approver->id || $leaveApplication->user_id === $authority->id,
             403,
             'You cannot act on your own leave application.'
         );
 
         // Academic Unit Head (or CID Chief, for an AUH's own leave) may only
         // act on the specific applicant they are the resolved recommender for.
-        if ($data['stage'] === 'academic_unit_head' && ! $approver->isSuperAdmin()) {
+        if ($data['stage'] === 'academic_unit_head' && ! $authority->isSuperAdmin()) {
             $ipcrWorkflow = app(\App\Services\PerformanceManagement\IPCRWorkflowService::class);
             $recommender = $leaveApplication->user
                 ? $ipcrWorkflow->leaveRecommenderFor($leaveApplication->user)
                 : null;
             abort_unless(
-                $recommender && (int) $recommender->id === (int) $approver->id,
+                $recommender && (int) $recommender->id === (int) $authority->id,
                 403,
                 'You are not the Academic Unit Head recommender for this employee.'
             );
         }
 
         // Division Chiefs may only act on leave from their own division
-        if ($data['stage'] === 'division_chief' && ! $approver->isSuperAdmin()) {
-            $divisionIds = \App\Models\Division::where('division_chief_id', $approver->id)
+        if ($data['stage'] === 'division_chief' && ! $authority->isSuperAdmin()) {
+            $divisionIds = \App\Models\Division::where('division_chief_id', $authority->id)
                 ->pluck('id');
             abort_unless(
                 $divisionIds->contains($leaveApplication->user?->division_id),
@@ -618,8 +621,9 @@ class LeaveApplicationController extends Controller
         abort_unless($leaveApplication->cancellation_status === 'pending', 422, 'There is no pending cancellation request for this application.');
 
         $approver = Auth::user();
+        $authority = \App\Services\Delegation\ActingFor::approver($request);   // the covered chief under a delegation
         abort_if($leaveApplication->user_id === $approver->id, 403, 'You cannot decide the cancellation of your own leave application.');
-        abort_unless($this->canDecideCancellationFor($leaveApplication, $approver), 403,
+        abort_unless($this->canDecideCancellationFor($leaveApplication, $authority), 403,
             'You can only decide cancellation requests from employees in your division.');
 
         if ($data['action'] === 'approve') {

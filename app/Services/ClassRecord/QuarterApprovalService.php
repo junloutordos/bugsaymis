@@ -264,14 +264,15 @@ class QuarterApprovalService
             ->update(['is_locked' => $locked, 'locked_at' => $locked ? now() : null]);
     }
 
-    public function approve(Approval $a, User $user, ?string $pin): void
+    public function approve(Approval $a, User $user, ?string $pin, ?User $authority = null): void
     {
-        $stage = $this->actingStage($a, $user);
+        $authority ??= $user;   // who holds the stage: the covered approver under a delegation
+        $stage = $this->actingStage($a, $authority);
         abort_if($stage === null, 403, 'You cannot act on this approval at its current stage.');
         $this->signatures->assertSigningPin($user, $pin);
 
         $from = $a->status;
-        $actingAsAdmin = $user->isSuperAdmin() && ! $this->designated($a, $user, $stage);
+        $actingAsAdmin = $user->isSuperAdmin() && ! $this->designated($a, $authority, $stage);
         [$set, $sigStage] = match ($stage) {
             'auh' => [['auh_by_id' => $user->id, 'auh_at' => now(),
                 'status' => $a->acidaa_user_id ? Approval::STATUS_AWAITING_ACIDAA : Approval::STATUS_AWAITING_CID], self::STAGE_AUH],
@@ -307,10 +308,11 @@ class QuarterApprovalService
         $this->notifier->approved($a);
     }
 
-    public function returnToTeacher(Approval $a, User $user, string $reason): void
+    public function returnToTeacher(Approval $a, User $user, string $reason, ?User $authority = null): void
     {
+        $authority ??= $user;   // who holds the stage: the covered approver under a delegation
         abort_if(trim($reason) === '', 422, 'A reason is required to return this to the teacher.');
-        abort_if($this->actingStage($a, $user) === null, 403, 'You cannot return this approval.');
+        abort_if($this->actingStage($a, $authority) === null, 403, 'You cannot return this approval.');
 
         $this->cas($a, $a->status, ['status' => Approval::STATUS_RETURNED, 'reason' => trim($reason)]);
         if ($a->type === Approval::TYPE_SUBMISSION) {

@@ -283,14 +283,15 @@ class HousekeepingChecklistService
 
     // ── Review (SSD Chief) ────────────────────────────────────────────────────
 
-    public function conform(User $actor, int $batchId, ?string $remarks, ?string $pin): RhHousekeepingBatch
+    public function conform(User $actor, int $batchId, ?string $remarks, ?string $pin, ?User $authority = null): RhHousekeepingBatch
     {
-        $this->assertReviewer($actor);
+        $authority ??= $actor;   // who holds the reviewer role: the covered approver under a delegation
+        $this->assertReviewer($authority);
         $this->signatures->assertSigningPin($actor, $pin);
 
-        $batch = DB::transaction(function () use ($actor, $batchId, $remarks) {
+        $batch = DB::transaction(function () use ($actor, $authority, $batchId, $remarks) {
             $batch = RhHousekeepingBatch::lockForUpdate()->findOrFail($batchId);
-            $this->assertReviewable($actor, $batch);
+            $this->assertReviewable($authority, $batch, $actor);
 
             $batch->update([
                 'status'              => RhHousekeepingBatch::CONFORMED,
@@ -311,18 +312,19 @@ class HousekeepingChecklistService
     /**
      * @param  array<int, string>  $remarksByRoom  room id => remark (a remark is required for every returned room)
      */
-    public function returnRooms(User $actor, int $batchId, array $remarksByRoom, ?string $overall = null): RhHousekeepingBatch
+    public function returnRooms(User $actor, int $batchId, array $remarksByRoom, ?string $overall = null, ?User $authority = null): RhHousekeepingBatch
     {
-        $this->assertReviewer($actor);
+        $authority ??= $actor;
+        $this->assertReviewer($authority);
 
         $remarksByRoom = array_filter(array_map(fn ($r) => is_string($r) ? trim($r) : '', $remarksByRoom), fn ($r) => $r !== '');
         if (! $remarksByRoom) {
             throw ValidationException::withMessages(['rooms' => 'Pick at least one room to return and give a remark for it.']);
         }
 
-        $batch = DB::transaction(function () use ($actor, $batchId, $remarksByRoom, $overall) {
+        $batch = DB::transaction(function () use ($actor, $authority, $batchId, $remarksByRoom, $overall) {
             $batch = RhHousekeepingBatch::lockForUpdate()->findOrFail($batchId);
-            $this->assertReviewable($actor, $batch);
+            $this->assertReviewable($authority, $batch, $actor);
 
             $checks = RhHousekeepingCheck::where('batch_id', $batch->id)->whereIn('rh_room_id', array_keys($remarksByRoom))->get();
             if ($checks->count() !== count($remarksByRoom)) {
@@ -349,7 +351,7 @@ class HousekeepingChecklistService
     }
 
     /** Inbox "Return": every room of the day goes back with the same reason (the review page returns single rooms). */
-    public function returnAll(User $actor, int $batchId, string $reason): RhHousekeepingBatch
+    public function returnAll(User $actor, int $batchId, string $reason, ?User $authority = null): RhHousekeepingBatch
     {
         $reason = trim($reason);
         if ($reason === '') {
@@ -357,7 +359,7 @@ class HousekeepingChecklistService
         }
         $rooms = RhHousekeepingCheck::where('batch_id', $batchId)->pluck('rh_room_id')->all();
 
-        return $this->returnRooms($actor, $batchId, array_fill_keys($rooms, $reason), $reason);
+        return $this->returnRooms($actor, $batchId, array_fill_keys($rooms, $reason), $reason, $authority);
     }
 
     private function assertReviewer(User $actor): void
@@ -367,8 +369,12 @@ class HousekeepingChecklistService
         }
     }
 
-    private function assertReviewable(User $actor, RhHousekeepingBatch $batch): void
+    /** $signer is the person actually acting when that is a delegate: they may not review a batch they submitted either. */
+    private function assertReviewable(User $actor, RhHousekeepingBatch $batch, ?User $signer = null): void
     {
+        if ($signer && $signer->id !== $actor->id && $batch->submitted_by === $signer->id) {
+            throw ValidationException::withMessages(['status' => 'You submitted this batch, so someone else must review it.']);
+        }
         if (! $this->canAccessHall($actor, $batch->residence_hall)) {
             abort(404);
         }
