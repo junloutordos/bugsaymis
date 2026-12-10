@@ -161,6 +161,13 @@ export const menuItems = [
         permissions: ["roles.assign"],
       },
       {
+        label: "Privacy & Terms",
+        routeName: "admin.policies.index",
+        href: route("admin.policies.index"),
+        icon: ShieldCheckIcon,
+        permissions: ["policies.manage"],
+      },
+      {
         label: "Division",
         routeName: "roles.divisions",
         href: route("roles.divisions"),

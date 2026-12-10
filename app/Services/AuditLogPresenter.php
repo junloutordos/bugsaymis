@@ -37,6 +37,7 @@ class AuditLogPresenter
         'watchtower.usage.viewed' => 'Viewed WatchTower usage analytics',
         'signature.activity.viewed' => "Viewed someone's signature activity",
         'user.suspended' => 'Suspended a user account',
+        'policy.published' => 'Published a policy version',
         'pds.signed' => 'Digitally signed their Personal Data Sheet',
         'system_setting.updated' => 'Changed a system setting',
         'digest.type_updated' => 'Changed a digest setting in Newsletter Studio',

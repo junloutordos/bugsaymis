@@ -62,6 +62,23 @@ class HandleInertiaRequests extends Middleware
     // app/Http/Middleware/HandleInertiaRequests.php
     public function share(Request $request): array
     {
+        $shared = $this->sharedProps($request);
+
+        // The policy screen is not the first real page: leave the one-shot setup prompts for the page after it.
+        if ($request->routeIs('policies.review', 'student-portal.policies.review')) {
+            $shared = array_merge($shared, [
+                'promptSignatureSetup' => false,
+                'promptEmployeeIdSetup' => false,
+                'promptEssentialInfoSetup' => false,
+                'approvalReminder' => null,
+            ]);
+        }
+
+        return $shared;
+    }
+
+    private function sharedProps(Request $request): array
+    {
         // A Google-only session on the code prompt has not proven who it is yet: give that page the same
         // payload a signed-out visitor gets (no profile, roles, permissions, counts or signed S3 links), and
         // leave the one-shot "set up your signature / ID" flags in the session for the real first page.
@@ -69,7 +86,7 @@ class HandleInertiaRequests extends Middleware
             $guest = clone $request;
             $guest->setUserResolver(fn () => null);
 
-            return array_merge($this->share($guest), [
+            return array_merge($this->sharedProps($guest), [
                 'promptSignatureSetup' => false,
                 'promptEmployeeIdSetup' => false,
                 'promptEssentialInfoSetup' => false,
@@ -170,6 +187,11 @@ class HandleInertiaRequests extends Middleware
             // Site-wide announcement banner (System Settings > Announcement banner); null when empty or expired.
             // Shared for guests too, but only AdminLayout renders SystemBanner today; GuestLayout (login) does not,
             // so guests receive the prop without seeing it.
+            // Which policy links the menus may offer: nothing until published.
+            'policyLinks' => fn () => [
+                'terms' => isset(app(\App\Services\Policy\PolicyService::class)->published()['terms_of_use']),
+                'choices' => (bool) app(\App\Services\Policy\PolicyService::class)->published(),
+            ],
             'systemBanner' => function () {
                 $settings = app(\App\Services\SystemSettings::class);
                 $text = trim((string) $settings->get('banner.text'));
