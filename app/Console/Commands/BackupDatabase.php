@@ -3,8 +3,9 @@
 namespace App\Console\Commands;
 
 use App\Services\Backup\BackupAlert;
+use App\Services\Backup\BackupEncryption;
 use App\Services\Backup\DatabaseDumper;
-use App\Services\Backup\DriveBackupLister;
+use App\Services\Backup\DriveBackupPruner;
 use App\Services\Backup\DriveBackupUploader;
 use Google\Service\Drive as GoogleDrive;
 use Illuminate\Console\Command;
@@ -13,12 +14,9 @@ use Illuminate\Support\Facades\Log;
 class BackupDatabase extends Command
 {
     protected $signature   = 'db:backup
-        {--file= : Upload an already-made .sql.gz (produced by scripts/db-backup-dump.sh) instead of dumping}
+        {--file= : Upload an already-made backup (.sql.gz, age-encrypted or not) from scripts/db-backup-dump.sh instead of dumping}
         {--report-failure= : Only raise the failure alert with this message (used by scripts/db-backup-dump.sh)}';
     protected $description = 'Dump the database (gzip) to a temp file and upload it to Google Drive (no local copy retained)';
-
-    // How many backups to retain on Google Drive
-    const DRIVE_RETENTION = 30;
 
     public function handle(DatabaseDumper $dumper, DriveBackupUploader $uploader): int
     {
@@ -52,6 +50,13 @@ class BackupDatabase extends Command
                 return $this->reportFailure('mysqldump failed — ' . $result['error']);
             }
 
+            $encryption = app(BackupEncryption::class);
+            if ($encryption->isEncrypted($tmpGz)) {
+                $name .= '.age';
+            } elseif ($encryption->required()) {
+                return $this->reportFailure('Refusing to upload an unencrypted backup: an encryption key is configured. Run scripts/db-backup-dump.sh.');
+            }
+
             $bytes  = (int) @filesize($tmpGz);
             $sizeMb = round($bytes / 1024 / 1024, 2);
             if ($bytes <= 20) { // gzip of empty input is exactly 20 bytes
@@ -70,12 +75,7 @@ class BackupDatabase extends Command
             $this->info("Uploaded to Google Drive: {$name}");
             Log::info("Backup uploaded to Google Drive: {$name}");
 
-            try {
-                $this->pruneGoogleDriveBackups($service, $folderId);
-            } catch (\Throwable $e) {
-                // Retention is housekeeping — the backup itself succeeded.
-                Log::warning('Drive backup pruning failed: ' . $e->getMessage());
-            }
+            $this->prune($service, $folderId);
 
             return self::SUCCESS;
         } finally {
@@ -97,30 +97,36 @@ class BackupDatabase extends Command
     }
 
     /**
-     * Delete the oldest backups in the Drive folder, retaining the most recent N.
+     * Retention is housekeeping: the backup itself has succeeded, so this never fails the run.
+     * A large backlog is left for a person to review with `backup:prune`.
      */
-    private function pruneGoogleDriveBackups(GoogleDrive $service, string $folderId): void
+    private function prune(GoogleDrive $service, string $folderId): void
     {
-        $files = app(DriveBackupLister::class)->list($service, $folderId)['files']; // oldest first
+        try {
+            $pruner = app(DriveBackupPruner::class);
+            $expired = $pruner->plan($service, $folderId)['expired'];
 
-        if (count($files) <= self::DRIVE_RETENTION) {
-            return;
-        }
+            if (count($expired) > (int) config('backup.prune_batch_limit', 20)) {
+                Log::warning(count($expired).' old Drive backups are past their keeping period. Review them with: php artisan backup:prune');
 
-        $toDelete = array_slice($files, 0, count($files) - self::DRIVE_RETENTION);
-        foreach ($toDelete as $file) {
-            try {
-                $service->files->delete($file->getId(), ['supportsAllDrives' => true]);
-                $this->line("Drive backup pruned: {$file->getName()}");
-                Log::info("Drive backup pruned: {$file->getName()}");
-            } catch (\Google\Service\Exception $e) {
-                if ($e->getCode() === 404) {
-                    continue; // already gone - Drive's index lags behind deletions
-                }
-                Log::warning("Failed to prune Drive backup {$file->getName()}: " . $e->getMessage());
-            } catch (\Throwable $e) {
-                Log::warning("Failed to prune Drive backup {$file->getName()}: " . $e->getMessage());
+                return;
             }
+
+            $result = $pruner->trash($service, $expired);
+            if ($result['trashed']) {
+                Log::info("Drive backups moved to trash: {$result['trashed']}");
+            }
+            if ($result['failed'] !== []) {
+                $this->warnPruneFailed(count($result['failed']).' could not be moved to the trash. First error: '.reset($result['failed']));
+            }
+        } catch (\Throwable $e) {
+            $this->warnPruneFailed($e->getMessage());
         }
+    }
+
+    private function warnPruneFailed(string $reason): void
+    {
+        Log::warning('Drive backup pruning failed: '.$reason);
+        BackupAlert::send('Old database backups were not removed', "Today's backup was made, but old copies could not be removed from Google Drive.\n\n{$reason}");
     }
 }
