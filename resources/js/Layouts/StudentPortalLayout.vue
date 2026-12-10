@@ -2,6 +2,7 @@
 import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { Link, router, usePage } from '@inertiajs/vue3'
 import {
+    ShieldCheckIcon,
     HomeIcon, AcademicCapIcon, BookOpenIcon, ClipboardDocumentListIcon,
     UserCircleIcon, HeartIcon, ClipboardDocumentCheckIcon, HomeModernIcon,
     MagnifyingGlassIcon, ChatBubbleBottomCenterTextIcon, EllipsisHorizontalIcon,
@@ -56,6 +57,9 @@ const secondary = computed(() => [
     { name: 'student-portal.lost-found', label: 'Lost & Found', icon: MagnifyingGlassIcon },
     { name: 'student-portal.alp', label: 'My ALP', icon: UserGroupIcon },
     { name: 'student-portal.signature', label: 'Digital Signature', icon: PencilSquareIcon },
+    ...(page.props.policyLinks?.choices
+        ? [{ name: 'student-portal.policies.choices', label: 'Privacy Choices', icon: ShieldCheckIcon }]
+        : []),
 ])
 const secondaryActive = computed(() => secondary.value.some((l) => isActive(l.name)))
 

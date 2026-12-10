@@ -32,7 +32,7 @@ Route::get('/downloads/dyna/appcast.xml', [DynaDownloadController::class, 'appca
 Route::get('/downloads/dyna/download/{filename}', [DynaDownloadController::class, 'download'])->name('dyna.download');
 
 // Data Privacy Policy — public, no auth (required by app store listings)
-Route::get('/privacy-policy', fn () => inertia('Privacy/Public'))->name('privacy.public');
+Route::get('/privacy-policy', [\App\Http\Controllers\Policy\PolicyPageController::class, 'privacyPublic'])->name('privacy.public');
 
 // Account & data deletion instructions — public, no auth (required by Play Store account-deletion policy)
 Route::get('/account-deletion', fn () => inertia('AccountDeletion/Public'))->name('account-deletion.public');
@@ -628,7 +628,7 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
 
 
     // ── Data Privacy Policy ───────────────────────────────────────────────────
-    Route::get('/privacy', fn () => inertia('Privacy/Index'))->name('privacy.index');
+    Route::get('/privacy', [\App\Http\Controllers\Policy\PolicyPageController::class, 'privacy'])->name('privacy.index');
 
     // ── Unified Approvals Inbox ───────────────────────────────────────────────
     Route::get('/inbox', [ApprovalInboxController::class, 'index'])->name('approvals.inbox');
@@ -3738,6 +3738,7 @@ require __DIR__.'/homeroom-attendance.php';
 require __DIR__.'/scm.php';
 require __DIR__.'/cid.php';
 require __DIR__.'/administration.php';
+require __DIR__.'/policies.php';
 require __DIR__.'/science-lab.php';
 require __DIR__.'/meetings.php';
 require __DIR__.'/discipline.php';

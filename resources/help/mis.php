@@ -496,4 +496,57 @@ return [
         ],
         'updated' => '2026-10-24',
     ],
+    [
+        'slug'     => 'privacy-and-terms',
+        'title'    => 'Privacy notice and terms of use',
+        'group'    => 'mis',
+        'icon'     => 'ScaleIcon',
+        'summary'  => 'Publish the Privacy Notice, Terms of Use and optional consents, and see who has accepted them.',
+        'keywords' => ['privacy', 'terms', 'consent', 'agreement', 'data privacy', 'publicity', 'policy'],
+        'access'   => ['permissions' => ['policies.manage']],
+        'route'    => 'admin.policies.index',
+        'audience' => ['Privacy officer', 'Administrators'],
+        'overview' => [
+            'Employees and Student Portal users are asked to read the Privacy Notice and agree to the Terms of Use. Nobody is asked anything until a document is published. Optional choices, such as publicity, are always up to the person.',
+        ],
+        'tasks' => [
+            [
+                'id'    => 'edit',
+                'title' => 'Edit a document',
+                'steps' => [
+                    'Open Privacy & Terms and choose a document.',
+                    'Change the draft. The preview shows how people will see it. Choose Save draft; users see nothing until you publish.',
+                    'Replace every highlighted blank, including its double square brackets.',
+                ],
+            ],
+            [
+                'id'    => 'publish',
+                'title' => 'Publish a version',
+                'steps' => [
+                    'Save the draft, then choose Publish.',
+                    'Set the date from which a response is required. Before that date people can choose Remind me later.',
+                    'For a later version, turn off People must accept again only for small corrections.',
+                ],
+                'tip' => 'A published version cannot be edited. To correct it, publish a new one.',
+            ],
+            [
+                'id'    => 'follow-up',
+                'title' => 'See who has accepted',
+                'steps' => [
+                    'Choose Who has agreed, then pick Employees or Students.',
+                    'Filter to Not yet to follow people up, or choose Export CSV. The export also shows each person’s optional choices.',
+                ],
+            ],
+        ],
+        'problems' => [
+            ['q' => 'The Publish button is greyed out.', 'a' => 'Save the draft first, fill in every blank, and make sure the text differs from the last version.'],
+        ],
+        'related' => [],
+        'routes'  => ['admin.policies.*'],
+        'page_tasks' => [
+            'admin.policies.edit'       => 'edit',
+            'admin.policies.compliance' => 'follow-up',
+        ],
+        'updated' => '2026-12-10',
+    ],
 ];
