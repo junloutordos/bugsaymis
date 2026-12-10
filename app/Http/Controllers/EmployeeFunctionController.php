@@ -376,7 +376,7 @@ class EmployeeFunctionController extends Controller
                 'id' => $u->id,
                 'name' => $u->name,
                 'position' => $u->position,
-                'office' => $u->office?->name,
+                'office' => $u->officeName(),
                 'division' => $u->division?->name,
             ])->values(),
         ]);

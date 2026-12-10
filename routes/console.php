@@ -139,6 +139,9 @@ Schedule::command('calendar:escalate-change-requests')->dailyAt('08:00')->withou
 
 Schedule::command('error-reports:prune-occurrences')->dailyAt('03:30')->withoutOverlapping();
 
+// Failed jobs older than 30 days are noise: keep the table small so the health checks and Pulse stay meaningful.
+Schedule::command('queue:prune-failed --hours=720')->weeklyOn(0, '03:45')->withoutOverlapping();
+
 // My Calendar — deliver due event reminders (in-app / push / email).
 Schedule::command('calendar:send-reminders')->everyMinute()->withoutOverlapping();
 Schedule::command('calendar:google-sync')->everyFifteenMinutes()->withoutOverlapping();

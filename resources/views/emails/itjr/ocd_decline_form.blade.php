@@ -11,7 +11,7 @@
     <div><dt>ITJR No.</dt><dd class="mono">{{ $jobRequest->itjr_no }}</dd></div>
     <div><dt>Title</dt><dd>{{ $jobRequest->title }}</dd></div>
     <div><dt>Submitted By</dt><dd>{{ $jobRequest->user?->name ?? '—' }}</dd></div>
-    <div><dt>DC Approved</dt><dd>{{ $jobRequest->dc_approval_date?->format('F j, Y') ?? '—' }}</dd></div>
+    <div><dt>DC Approved</dt><dd>{{ $jobRequest->dc_approval_date ? \Carbon\Carbon::parse($jobRequest->dc_approval_date)->format('F j, Y') : '—' }}</dd></div>
 </dl>
 
 <form method="POST" action="{{ $postAction }}">

@@ -50,7 +50,7 @@ class FacultyListController extends Controller
             'position'       => $u->position,
             'specialization' => $u->specialization,
             'division'        => $u->division ? ['id' => $u->division->id, 'name' => $u->division->division_name] : null,
-            'office'          => $u->office   ? ['id' => $u->office->id,   'name' => $u->office->name]           : null,
+            'office'          => ($o = $u->officeModel()) ? ['id' => $o->id, 'name' => $o->name] : null,
             'emp_category'    => $u->emp_category,
             'on_study_leave'  => (bool) $u->on_study_leave,
             'study_leave'     => $u->studyLeavePeriods->map->toTag()->values(),

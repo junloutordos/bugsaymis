@@ -34,7 +34,8 @@ class HealthController extends Controller
 
         // ── Queue (pending jobs check) ────────────────────────────────────────
         try {
-            $failed = DB::table('failed_jobs')->count();
+            // Only failures from the last 24 hours: an old backlog is not an outage.
+            $failed = DB::table('failed_jobs')->where('failed_at', '>=', now()->subDay())->count();
             $checks['failed_jobs'] = $failed;
             if ($failed > 50) {
                 $checks['queue'] = 'degraded';
