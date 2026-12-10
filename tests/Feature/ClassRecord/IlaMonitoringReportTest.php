@@ -23,6 +23,7 @@ class IlaMonitoringReportTest extends TestCase
     use \Tests\Support\AssumesSignerPin;
 
     use BuildsClassRecordWorld;
+    use \Tests\Feature\Delegation\Concerns\DelegationFixtures;
     use RefreshDatabase;
 
     private Section $section;
@@ -184,6 +185,38 @@ class IlaMonitoringReportTest extends TestCase
         $this->assertSame([$this->teacher->id, $this->coordinator->id, $this->acidaa->id, $this->cid->id],
             [$r->prepared_by_id, $r->coordinator_by_id, $r->acidaa_by_id, $r->cid_by_id]);
         $this->assertDatabaseCount('digital_signatures', 4);
+    }
+
+    private function cover(User $delegator, User $delegate): void
+    {
+        $this->fakeEvidence();
+        config(['delegation.honoured_types' => ['ila_monitoring_reports']]);
+        $r = $this->acceptedRequest($delegator, $delegate, ['starts' => now()->toDateString()]);
+        app(\App\Services\Delegation\DelegationRequestService::class)->approve($this->admin(), $r, null);
+    }
+
+    public function test_delegates_sign_the_acidaa_and_cid_stages_as_themselves_but_never_the_coordinator_stage(): void
+    {
+        $acidaaDelegate = $this->emp();
+        $cidDelegate = $this->emp();
+        $this->cover($this->acidaa, $acidaaDelegate);
+        $this->cover($this->cid, $cidDelegate);
+        $this->submit($this->teacher)->assertOk();
+
+        // Nothing here is delegable until the coordinator, who is not an approver, has signed.
+        $this->inbox($acidaaDelegate, 'approve')->assertForbidden();
+        $this->inbox($cidDelegate, 'approve')->assertForbidden();
+        $this->inbox($this->coordinator, 'approve')->assertRedirect();
+
+        $this->inbox($cidDelegate, 'approve')->assertForbidden();
+        $this->inbox($acidaaDelegate, 'approve');
+        $this->assertSame($acidaaDelegate->id, (int) $this->report()->acidaa_by_id);
+
+        $this->inbox($acidaaDelegate, 'approve')->assertForbidden();
+        $this->inbox($cidDelegate, 'approve');
+        $this->assertSame(IlaMonitoringReport::STATUS_APPROVED, $this->report()->status);
+        $this->assertSame($cidDelegate->id, (int) $this->report()->cid_by_id);
+        $this->assertSame(2, \App\Models\DelegationAction::count());
     }
 
     public function test_a_stale_second_click_gets_409_and_no_second_signature(): void
