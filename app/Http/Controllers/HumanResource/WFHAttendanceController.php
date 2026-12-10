@@ -235,8 +235,12 @@ class WFHAttendanceController extends Controller
             $pad     = strlen($padded) % 4;
             if ($pad) $padded .= str_repeat('=', 4 - $pad);
             $s3Key   = base64_decode($padded, true);
+            abort_unless($s3Key, 404);
 
-            if (! $s3Key || ! \Illuminate\Support\Facades\Storage::disk('s3')->exists($s3Key)) {
+            $access = app(\App\Services\PrivatePhotoAccess::class);
+            $access->authorizeWfh(Auth::user(), $access->ownerOfKey($s3Key, 'WFH'));
+
+            if (! \Illuminate\Support\Facades\Storage::disk('s3')->exists($s3Key)) {
                 abort(404);
             }
 
@@ -257,6 +261,9 @@ class WFHAttendanceController extends Controller
         }
 
         // ── Legacy: Google Drive photo ────────────────────────────────────────
+        $access = app(\App\Services\PrivatePhotoAccess::class);
+        $access->authorizeWfh(Auth::user(), $access->ownerOfDriveWfhPhoto($fileId));
+
         try {
             $file = $drive->download($fileId);
         } catch (\Throwable) {
