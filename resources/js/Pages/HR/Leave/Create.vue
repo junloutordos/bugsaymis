@@ -145,6 +145,30 @@
             />
           </div>
 
+          <!-- Filing rule for the chosen leave: info / warning / alert -->
+          <div v-if="activeType" class="space-y-2" aria-live="polite">
+            <div class="flex items-start gap-2.5 rounded-xl border border-blue-100 bg-blue-50 px-3.5 py-2.5 text-xs text-blue-800">
+              <InformationCircleIcon class="mt-0.5 h-4 w-4 shrink-0" />
+              <p><span class="font-semibold">{{ activeType.name }}.</span> {{ activeType.filing_rule }}</p>
+            </div>
+
+            <div v-if="filing && filing.blocked" class="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-800" role="alert">
+              <ExclamationCircleIcon class="mt-0.5 h-4 w-4 shrink-0" />
+              <p><span class="font-semibold">{{ filing.title }}.</span> {{ filing.message }}</p>
+            </div>
+            <div v-else-if="filing && filing.flag" class="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900" role="status">
+              <ExclamationTriangleIcon class="mt-0.5 h-4 w-4 shrink-0" />
+              <div class="space-y-2">
+                <p><span class="font-semibold">{{ filing.title }}.</span> {{ filing.message }}</p>
+                <label v-if="filing.needs_ack || form.late_filing_ack" class="flex items-start gap-2 text-sm text-amber-900 cursor-pointer">
+                  <input type="checkbox" v-model="form.late_filing_ack" class="mt-0.5 accent-indigo-600" />
+                  <span>This is an emergency or unavoidable. My reason below explains why this leave could not be filed earlier.</span>
+                </label>
+              </div>
+            </div>
+            <p v-if="form.errors.late_filing_ack" class="text-xs text-red-500">{{ form.errors.late_filing_ack }}</p>
+          </div>
+
           <!-- Date Selection (multi-date, non-consecutive) -->
           <div>
             <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-2">
@@ -163,6 +187,20 @@
                 />
               </div>
               <AppButton type="button" @click="addDate">Add Date</AppButton>
+            </div>
+
+            <!-- Date range: adds every day in the range as chips you can still remove one by one -->
+            <div v-if="activeType?.allow_date_range" class="mt-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+              <p class="text-xs font-medium text-slate-600 mb-2">
+                Or add a date range
+                <span class="font-normal text-slate-400">({{ activeType.counts_calendar_days ? 'every calendar day, weekends included' : 'Monday to Friday only' }})</span>
+              </p>
+              <div class="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+                <AppInput v-model="rangeFrom" label="From" type="date" />
+                <AppInput v-model="rangeTo" label="To" type="date" :min="rangeFrom || undefined" />
+                <AppButton type="button" variant="secondary" :disabled="!rangeFrom || !rangeTo" @click="addRange">Add range</AppButton>
+              </div>
+              <p v-if="rangeNote" class="mt-2 text-xs" :class="rangeNote.error ? 'text-red-500' : 'text-slate-500'">{{ rangeNote.text }}</p>
             </div>
 
             <!-- Selected dates chips -->
@@ -185,12 +223,18 @@
             <!-- Working days preview -->
             <div v-if="selectedDates.length" class="mt-2 bg-slate-50 rounded-lg px-4 py-2 text-sm text-slate-600">
               Selected: <strong class="text-slate-800">{{ selectedDates.length }}</strong> date(s) &mdash;
-              Estimated working days: <strong class="text-slate-800">{{ computedDays }}</strong>
+              {{ activeType?.counts_calendar_days ? 'Calendar days' : 'Estimated working days' }}: <strong class="text-slate-800">{{ computedDays }}</strong>
             </div>
           </div>
 
           <!-- Reason -->
-          <AppTextarea v-model="form.reason" label="Reason / Remarks" placeholder="Optional remarks…" :rows="3" />
+          <div>
+            <AppTextarea v-model="form.reason" label="Reason" required placeholder="Say why you are filing this leave (at least 10 characters)…" :rows="3" :error="form.errors.reason" />
+            <p class="mt-1 flex items-center justify-between text-xs" :class="reasonOk ? 'text-slate-400' : 'text-amber-600'">
+              <span>Required. Approvers read this.</span>
+              <span>{{ reasonLength }} / 10 minimum</span>
+            </p>
+          </div>
 
           <!-- Supporting Document: read in the browser and sent inside the JSON body (multipart uploads are blocked) -->
           <div>
@@ -204,10 +248,19 @@
             </p>
           </div>
 
+          <!-- What is still missing -->
+          <div v-if="missing.length" class="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900" role="status">
+            <ExclamationTriangleIcon class="mt-0.5 h-4 w-4 shrink-0" />
+            <div>
+              <p class="font-semibold">Before you can file:</p>
+              <ul class="mt-0.5 list-disc pl-4 space-y-0.5"><li v-for="m in missing" :key="m">{{ m }}</li></ul>
+            </div>
+          </div>
+
           <!-- Actions -->
           <div class="flex gap-3 justify-end pt-2">
             <AppButton as="link" variant="secondary" :href="route('hr.leave.index')">Cancel</AppButton>
-            <AppButton type="button" @click="openPinModal" :disabled="form.processing || documentReading" :loading="form.processing">
+            <AppButton type="button" @click="openPinModal" :disabled="form.processing || documentReading || missing.length > 0" :loading="form.processing">
               {{ form.processing ? 'Filing…' : 'File Application' }}
             </AppButton>
           </div>
@@ -228,7 +281,8 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
+import axios from 'axios'
 import { Head, useForm } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import DigitalSignaturePin from '@/Components/DigitalSignaturePin.vue'
@@ -237,7 +291,7 @@ import AppCard from '@/Components/AppCard.vue'
 import AppInput from '@/Components/AppInput.vue'
 import AppTextarea from '@/Components/AppTextarea.vue'
 import AppButton from '@/Components/AppButton.vue'
-import { XMarkIcon } from '@heroicons/vue/24/outline'
+import { XMarkIcon, InformationCircleIcon, ExclamationTriangleIcon, ExclamationCircleIcon } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
   leaveTypes:     Array,
@@ -307,6 +361,7 @@ const form = useForm({
   leave_details:         '',
   leave_details_specify: '',
   reason:                '',
+  late_filing_ack:       false,
   supporting_document_base64: null,   // data URI of the attachment, or null
   pin:                   null,
 })
@@ -468,12 +523,83 @@ const formatDate = (iso) => {
   return `${months[+m - 1]} ${+day}, ${y}`
 }
 
-// Count only weekdays in the selected dates
+// Days counted: every calendar day for Maternity/Paternity (weekends included), Monday to Friday otherwise
 const computedDays = computed(() => {
+  if (activeType.value?.counts_calendar_days) return selectedDates.value.length
   return selectedDates.value.filter(iso => {
     const dow = new Date(iso + 'T00:00:00').getDay()
     return dow !== 0 && dow !== 6
   }).length
+})
+
+// ── Date range ────────────────────────────────────────────────────────────────
+
+const MAX_RANGE_DAYS = 366
+const rangeFrom = ref('')
+const rangeTo   = ref('')
+const rangeNote = ref(null)
+
+const addRange = () => {
+  rangeNote.value = null
+  if (!rangeFrom.value || !rangeTo.value) return
+  const start = new Date(rangeFrom.value + 'T00:00:00')
+  const end   = new Date(rangeTo.value + 'T00:00:00')
+  if (end < start) { rangeNote.value = { error: true, text: 'The end date is before the start date.' }; return }
+  if ((end - start) / 86400000 + 1 > MAX_RANGE_DAYS) { rangeNote.value = { error: true, text: `A range can cover at most ${MAX_RANGE_DAYS} days.` }; return }
+
+  const calendar = !!activeType.value?.counts_calendar_days
+  const pad = (n) => String(n).padStart(2, '0')
+  let added = 0
+  for (const d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+    if (!calendar && (d.getDay() === 0 || d.getDay() === 6)) continue
+    const iso = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+    if (!selectedDates.value.includes(iso)) { selectedDates.value.push(iso); added++ }
+  }
+  rangeNote.value = added
+    ? { error: false, text: `Added ${added} date(s). Remove any you do not need.` }
+    : { error: true, text: 'No new dates were added. They are weekends or already selected.' }
+  rangeFrom.value = ''
+  rangeTo.value = ''
+}
+
+// ── Filing rules (the server is the single source of truth) ───────────────────
+
+const activeType = computed(() => typeByCode.value[activeCode.value] ?? null)
+const filing = ref(null)
+let filingTimer = null
+
+const checkFiling = async () => {
+  if (!activeType.value || !selectedDates.value.length) { filing.value = null; return }
+  try {
+    const { data } = await axios.get(route('hr.leave.filing-check'), {
+      params: { leave_type_id: activeType.value.id, dates: [...selectedDates.value], ack: form.late_filing_ack ? 1 : 0 },
+    })
+    filing.value = data
+  } catch {
+    filing.value = null   // the server still enforces the rules on submit
+  }
+}
+
+watch([activeType, () => selectedDates.value.length, () => form.late_filing_ack], () => {
+  clearTimeout(filingTimer)
+  filingTimer = setTimeout(checkFiling, 250)
+})
+// A new leave type or a fresh date set starts without a leftover emergency tick.
+watch([activeType, () => selectedDates.value.length], () => { if (!filing.value?.flag) form.late_filing_ack = false })
+
+// ── What is still missing ─────────────────────────────────────────────────────
+
+const reasonLength = computed(() => (form.reason || '').trim().length)
+const reasonOk = computed(() => reasonLength.value >= 10)
+
+const missing = computed(() => {
+  const out = []
+  if (!activeType.value) out.push('Choose the type of leave.')
+  if (!selectedDates.value.length) out.push('Add at least one leave date.')
+  if (filing.value?.blocked) out.push('Fix the leave dates: ' + filing.value.title.toLowerCase() + '.')
+  if (!reasonOk.value) out.push('Write a reason of at least 10 characters.')
+  if (filing.value?.needs_ack && !form.late_filing_ack) out.push('Tick the emergency box to file this leave late.')
+  return out
 })
 
 // ── Submit ────────────────────────────────────────────────────────────────────

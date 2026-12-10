@@ -58,7 +58,7 @@ class LeaveHeadOfAgencyAutoApprovalTest extends TestCase
             ->post(route('hr.leave.store'), [
                 'leave_type_id' => $this->leaveType->id,
                 'dates'         => [$date],
-                'reason'        => 'Personal',
+                'reason'        => 'Personal matter to attend to',
             ])
             ->assertRedirect(route('hr.leave.index'));
 

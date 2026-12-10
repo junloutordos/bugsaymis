@@ -6,6 +6,7 @@
       <AppPageHeader title="Leave Applications" :subtitle="canApprove ? 'All employee leave requests' : 'Your leave applications'">
         <template #actions>
           <AppButton v-if="canForceCancel" as="link" variant="secondary" :href="route('hr.leave.punch-conflicts.index')">Leave Days With Punches</AppButton>
+          <AppButton v-if="canManageRules" as="link" variant="secondary" :href="route('hr.leave.rules.index')">Filing Rules</AppButton>
           <AppButton v-if="canFile" as="link" data-help="file-leave" :href="route('hr.leave.create')">+ File Leave</AppButton>
         </template>
       </AppPageHeader>
@@ -150,6 +151,7 @@ const canApprove = page.props.auth?.user?.permissions?.includes('hr.leave.approv
 const canForceCancel = page.props.auth?.user?.permissions?.includes('hr.leave.cancel.force')
   || page.props.auth?.user?.permissions?.includes('hr.employee.manage')
 const canFile = page.props.auth?.user?.permissions?.includes('hr.leave.file')
+const canManageRules = page.props.auth?.user?.permissions?.includes('hr.leave.rules.manage')
 const search = ref(props.filters?.search ?? '')
 const activeStatus = ref(props.filters?.status ?? '')
 

@@ -2712,6 +2712,13 @@ Route::middleware(['auth', 'verified'])->prefix('hr')->name('hr.')->group(functi
         ->name('leave-credits.my');
     Route::post('/leave-credits/my/service-credits', [\App\Http\Controllers\HR\LeaveApplicationController::class, 'myServiceCreditsStore'])
         ->name('leave-credits.my.service-credits.store');
+    Route::get('/leave/rules', [\App\Http\Controllers\HR\LeaveFilingRulesController::class, 'index'])
+        ->name('leave.rules.index');
+    Route::put('/leave/rules/{leaveType}', [\App\Http\Controllers\HR\LeaveFilingRulesController::class, 'update'])
+        ->name('leave.rules.update');
+    Route::get('/leave/filing-check', [\App\Http\Controllers\HR\LeaveApplicationController::class, 'filingCheck'])
+        ->middleware('throttle:60,1')
+        ->name('leave.filing-check');
     Route::post('/leave', [\App\Http\Controllers\HR\LeaveApplicationController::class, 'store'])
         ->name('leave.store');
     // Approved leave days that have DTR punches — HR confirms whether the leave stands.

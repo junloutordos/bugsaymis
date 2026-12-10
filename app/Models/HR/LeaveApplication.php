@@ -33,6 +33,7 @@ class LeaveApplication extends Model
         'reason',
         'supporting_document',
         'status',
+        'filing_flag',
         // Stage 1 — HR Officer (certifies leave credits)
         'hr_officer_id',
         'hr_officer_action',
@@ -87,7 +88,17 @@ class LeaveApplication extends Model
         'cancellation_decided_at'   => 'datetime',
     ];
 
-    protected $appends = ['is_auto_approved'];
+    protected $appends = ['is_auto_approved', 'filing_label'];
+
+    /** What approvers should see when the leave was filed inside its notice period or after the leave date. */
+    public function getFilingLabelAttribute(): ?string
+    {
+        return match ($this->attributes['filing_flag'] ?? null) {
+            'late'         => 'Late filing — filed after the first leave date',
+            'short_notice' => 'Short notice — filed inside the notice period',
+            default        => null,
+        };
+    }
 
     /**
      * True when the applicant is recorded as their own final approver. Nobody can
