@@ -116,9 +116,13 @@ class DigitalSignatureService
         }
 
         if (empty($pin) || ! $this->verifyPin($user, $pin)) {
-            throw ValidationException::withMessages([
-                'pin' => 'The digital signature PIN is incorrect.',
-            ]);
+            // Past the limit even the right PIN is refused, so say that rather than "incorrect".
+            $key = 'signature-pin:' . $user->getKey();
+            $message = RateLimiter::attempts($key) > 5
+                ? 'Too many PIN attempts. Try again in ' . trans_choice(':count minute|:count minutes', (int) ceil(RateLimiter::availableIn($key) / 60)) . '.'
+                : 'The digital signature PIN is incorrect.';
+
+            throw ValidationException::withMessages(['pin' => $message]);
         }
     }
 

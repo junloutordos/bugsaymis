@@ -548,6 +548,14 @@ const editingId = ref(null)
 const saving    = ref(false)
 const form      = ref({ gatepass_type: '', gatepass_date: '', gatepass_timeout: '', gatepass_timein: '', destination: '', purpose: '' })
 
+// Without `Accept: application/json` a refusal (e.g. wrong signature PIN) comes back as a redirect that
+// fetch() follows to a 200 page, so it looks saved when nothing was.
+const jsonHeaders = () => ({
+  'Content-Type': 'application/json',
+  'Accept': 'application/json',
+  'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+})
+
 const showSubmitPin = ref(false)
 const pinLoading = ref(false)
 
@@ -581,13 +589,12 @@ function openEdit(r) {
 async function saveForm() {
   if (saving.value) return
   saving.value = true
-  const csrf = document.querySelector('meta[name="csrf-token"]').getAttribute('content')
   const url    = editingId.value ? `/hr/gatepass/${editingId.value}` : '/hr/gatepass'
   const method = editingId.value ? 'PUT' : 'POST'
   try {
     const res = await fetch(url, {
       method,
-      headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf },
+      headers: jsonHeaders(),
       body: JSON.stringify(form.value),
     })
     if (res.ok) {
@@ -607,11 +614,10 @@ function confirmDelete(r) { deleteTarget.value = r }
 async function doDelete() {
   if (saving.value) return
   saving.value = true
-  const csrf = document.querySelector('meta[name="csrf-token"]').getAttribute('content')
   try {
     const res = await fetch(`/hr/gatepass/${deleteTarget.value.id}`, {
       method: 'DELETE',
-      headers: { 'X-CSRF-TOKEN': csrf },
+      headers: jsonHeaders(),
     })
     if (res.ok) {
       deleteTarget.value = null
@@ -645,11 +651,10 @@ async function handleDcPinConfirm(pin) {
   if (saving.value || !dcTarget.value) return
   saving.value = true
   dcPinLoading.value = true
-  const csrf = document.querySelector('meta[name="csrf-token"]').getAttribute('content')
   try {
     const res = await fetch(`/hr/gatepass/${dcTarget.value.id}`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf },
+      headers: jsonHeaders(),
       body: JSON.stringify({ status: 'Division Approved', date_time_approved: new Date().toISOString(), pin: pin || null }),
     })
     if (res.ok) {
@@ -677,11 +682,10 @@ async function handleUhPinConfirm(pin) {
   if (saving.value || !uhTarget.value) return
   uhPinLoading.value = true
   saving.value = true
-  const csrf = document.querySelector('meta[name="csrf-token"]').getAttribute('content')
   try {
     const res = await fetch(`/hr/gatepass/${uhTarget.value.id}/unit-head`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf },
+      headers: jsonHeaders(),
       body: JSON.stringify({ action: 'approve', pin: pin || null }),
     })
     if (res.ok) {
@@ -711,12 +715,11 @@ function openDecline(r, by = 'division_chief') {
 async function submitDecline() {
   if (!declineReason.value.trim() || saving.value) return
   saving.value = true
-  const csrf = document.querySelector('meta[name="csrf-token"]').getAttribute('content')
   const byUnitHead = declineBy.value === 'unit_head'
   try {
     const res = await fetch(byUnitHead ? `/hr/gatepass/${declineTarget.value.id}/unit-head` : `/hr/gatepass/${declineTarget.value.id}`, {
       method: byUnitHead ? 'POST' : 'PUT',
-      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf },
+      headers: jsonHeaders(),
       body: JSON.stringify(byUnitHead
         ? { action: 'reject', reason: declineReason.value }
         : { status: 'Division Declined', decline_reason: declineReason.value, date_time_declined: new Date().toISOString() }),
@@ -754,11 +757,10 @@ function openActual(r) {
 async function submitActual() {
   if (saving.value) return
   saving.value = true
-  const csrf = document.querySelector('meta[name="csrf-token"]').getAttribute('content')
   try {
     const res = await fetch(`/hr/gatepass/${actualTarget.value.id}`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf },
+      headers: jsonHeaders(),
       body: JSON.stringify(actualForm.value),
     })
     if (res.ok) {
@@ -781,11 +783,10 @@ function printGatepass(r) {
 async function postCancelAction(url, body) {
   if (saving.value) return
   saving.value = true
-  const csrf = document.querySelector('meta[name="csrf-token"]').getAttribute('content')
   try {
     const res = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf },
+      headers: jsonHeaders(),
       body: JSON.stringify(body),
     })
     if (res.ok) {
