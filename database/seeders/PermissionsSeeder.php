@@ -274,6 +274,7 @@ class PermissionsSeeder extends Seeder
             ['module' => 'HR',     'name' => 'hr.leave.cancel.force',  'description' => 'Cancel any leave application instantly, bypassing Division Chief approval'],
 
             // ── HR — Leave Credits ─────────────────────────────────────────────
+            ['module' => 'HR',     'name' => 'hr.leave.rules.manage',  'description' => 'Edit the date-of-filing rules and range/day-count settings of each leave type'],
             ['module' => 'HR',     'name' => 'hr.leave.credits.view',    'description' => 'View own leave credit balances and transaction history'],
             ['module' => 'HR',     'name' => 'hr.leave.credits.manage',  'description' => 'Initialize and manually adjust employee leave credits'],
             ['module' => 'HR',     'name' => 'hr.leave.credits.service', 'description' => 'Approve or reject teaching service credit records'],

@@ -60,6 +60,12 @@
             <p class="text-xs text-slate-400 mb-0.5">Days Applied</p>
             <p class="font-medium text-slate-800">{{ application.days_applied }} day(s)</p>
           </div>
+          <div v-if="application.filing_label" class="col-span-2">
+            <p class="text-xs text-slate-400 mb-0.5">Filing</p>
+            <p class="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800">
+              <ExclamationTriangleIcon class="h-4 w-4 shrink-0" />{{ application.filing_label }}
+            </p>
+          </div>
           <div>
             <p class="text-xs text-slate-400 mb-0.5">Filed</p>
             <p class="font-medium text-slate-800">{{ fmtDate(application.filed_at) }}</p>
@@ -382,7 +388,7 @@ import AppBadge from '@/Components/AppBadge.vue'
 import AppButton from '@/Components/AppButton.vue'
 import AppModal from '@/Components/AppModal.vue'
 import AppTextarea from '@/Components/AppTextarea.vue'
-import { PrinterIcon, PaperClipIcon } from '@heroicons/vue/24/outline'
+import { PrinterIcon, PaperClipIcon, ExclamationTriangleIcon } from '@heroicons/vue/24/outline'
 import { confirmAction } from '@/Composables/useConfirm'
 import { formatLeaveDates } from '@/Utils/leaveDates'
 

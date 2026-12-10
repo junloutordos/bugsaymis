@@ -33,7 +33,7 @@ class PrepareLeaveApplicationTool implements DynaTool
             'properties' => [
                 'leave_type' => ['type' => 'string', 'description' => 'Leave type code such as VL or SL.'],
                 'dates' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Each day of leave as YYYY-MM-DD.'],
-                'reason' => ['type' => 'string', 'description' => 'Optional reason.'],
+                'reason' => ['type' => 'string', 'description' => 'The reason for the leave (required to file, at least 10 characters).'],
             ],
         ];
     }
@@ -59,8 +59,14 @@ class PrepareLeaveApplicationTool implements DynaTool
             return ['error' => 'Tell me which dates the leave covers.'];
         }
 
-        $days = collect($dates)->reject(fn ($d) => Carbon::parse($d)->isWeekend())->count();
+        $days = (int) app(\App\Services\HR\LeaveDayCounter::class)->count($dates, $type);
         $notes = [];
+
+        $filing = app(\App\Services\HR\LeaveFilingRules::class)->evaluate($type, $dates);
+        if ($filing['blocked'] || $filing['needs_ack'] || $filing['flag']) {
+            $notes[] = $filing['message'];
+        }
+        $notes[] = 'A reason of at least 10 characters is required to file.';
 
         if ($this->credits->isCos($user)) {
             $notes[] = 'Contract-of-service employees file without pay; no credits are deducted.';
