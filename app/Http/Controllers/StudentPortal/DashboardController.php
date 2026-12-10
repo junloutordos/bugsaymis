@@ -24,7 +24,14 @@ class DashboardController extends Controller
             $card['campus_blocked'] = ! $campus->allows($request, $evaluations->openPeriod());
         }
 
+        $seaap = app(\App\Services\Seaap\StudentSeaapService::class);
+        $alpCard = $studentId ? $seaap->card((int) $studentId) : null;
+        if ($alpCard) {
+            $alpCard['campus_blocked'] = ! $seaap->onAllowedNetwork($request, $seaap->openPeriod());
+        }
+
         return Inertia::render('StudentPortal/Dashboard', $overview + [
+            'alp_evaluation' => $alpCard,
             'teacher_evaluation' => $card,
             'alp' => $this->alpSummary($studentId ? (int) $studentId : null),
             'admission_slips_pending' => $studentId

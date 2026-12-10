@@ -3589,6 +3589,12 @@ Route::prefix('student-portal')->name('student-portal.')->group(function () {
             Route::post('/teacher-evaluations/{task}/submit', [\App\Http\Controllers\StudentPortal\TeacherEvaluationController::class, 'submit'])->name('teacher-evaluations.submit')->whereNumber('task');
         });
 
+        // SEAAP (SWR-2026-0078): the ALP member's evaluation of their adviser
+        Route::get('/alp-evaluation',                [\App\Http\Controllers\StudentPortal\SeaapController::class, 'index'])->name('alp-evaluation.index');
+        Route::post('/alp-evaluation/consent',       [\App\Http\Controllers\StudentPortal\SeaapController::class, 'accept'])->name('alp-evaluation.accept');
+        Route::put('/alp-evaluation/{task}/draft',   [\App\Http\Controllers\StudentPortal\SeaapController::class, 'draft'])->name('alp-evaluation.draft')->whereNumber('task');
+        Route::post('/alp-evaluation/{task}/submit', [\App\Http\Controllers\StudentPortal\SeaapController::class, 'submit'])->name('alp-evaluation.submit')->whereNumber('task');
+
         Route::get('/profile',                   [\App\Http\Controllers\StudentPortal\ProfileController::class, 'show'])->name('profile');
 
         // Digital Signature — signature image, signing PIN, emailed-code proof, lock (see SignatureController)

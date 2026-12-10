@@ -212,6 +212,18 @@ class AlpPdfService
         return $this->renderWithLetterhead(view('alp.consolidated-report', ['report' => $report, 'schoolYearName' => $schoolYearName])->render(), true);
     }
 
+    /** SWR-2026-0078: one adviser's SEAAP result (the IPCR supporting document). */
+    public function seaapResult(\App\Models\Seaap\Period $period, array $result): string
+    {
+        return $this->renderWithLetterhead(view('alp.seaap.result', compact('period', 'result'))->render());
+    }
+
+    /** SWR-2026-0078: every club's SEAAP ratings for a semester. */
+    public function seaapSummary(\App\Models\Seaap\Period $period, array $report): string
+    {
+        return $this->renderWithLetterhead(view('alp.seaap.summary', compact('period', 'report'))->render(), true);
+    }
+
     public function membersList(array $members, string $schoolYearName, ?string $filterLabel = null): string
     {
         return $this->renderWithLetterhead(view('alp.members-list', compact('members', 'schoolYearName', 'filterLabel'))->render());

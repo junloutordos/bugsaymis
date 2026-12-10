@@ -9,6 +9,7 @@ use App\Http\Controllers\ALP\AlpAttendanceController;
 use App\Http\Controllers\ALP\AlpController;
 use App\Http\Controllers\ALP\AlpNoticeController;
 use App\Http\Controllers\ALP\AlpPdfController;
+use App\Http\Controllers\ALP\SeaapController;
 use Illuminate\Support\Facades\Route;
 
 // Signing, and a signer's preview of the certificates. Both outside the ALP permission group because the CID Chief may hold no ALP
@@ -16,6 +17,32 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('auth')->post('/cid/alp/cycles/{cycle}/certificates/sign', [AlpCertificateController::class, 'sign'])->name('alp.certificates.sign');
 Route::middleware('auth')->get('/cid/alp/anecdotals/{report}.pdf', [AlpAnecdotalController::class, 'pdf'])->whereNumber('report')->name('alp.anecdotals.pdf');
 Route::middleware('auth')->get('/cid/alp/cycles/{cycle}/certificates/preview.pdf', [AlpCertificateController::class, 'preview'])->name('alp.certificates.preview');
+
+// SEAAP (SWR-2026-0078). Outside the ALP permission group: the ALP Coordinator is known by designation and may hold no ALP
+// permission; the controller decides who manages, who sees every result and which adviser sees their own.
+Route::middleware('auth')->prefix('cid/alp/seaap')->name('alp.seaap.')->group(function () {
+    Route::get('/', [SeaapController::class, 'index'])->name('index');
+    Route::post('/', [SeaapController::class, 'store'])->name('store');
+    Route::prefix('{period}')->whereNumber('period')->group(function () {
+        Route::get('/', [SeaapController::class, 'show'])->name('show');
+        Route::put('/', [SeaapController::class, 'update'])->name('update');
+        Route::delete('/', [SeaapController::class, 'destroy'])->name('destroy');
+        Route::post('/open', [SeaapController::class, 'open'])->name('open');
+        Route::post('/sync', [SeaapController::class, 'sync'])->name('sync');
+        Route::post('/close', [SeaapController::class, 'close'])->name('close');
+        Route::post('/reopen', [SeaapController::class, 'reopen'])->name('reopen');
+        Route::post('/release-all', [SeaapController::class, 'releaseAll'])->name('release-all');
+        Route::get('/summary.pdf', [SeaapController::class, 'summaryPdf'])->name('summary.pdf');
+        Route::get('/summary.xlsx', [SeaapController::class, 'summaryExcel'])->name('summary.xlsx');
+        Route::put('/responses/{response}', [SeaapController::class, 'moderate'])->whereUuid('response')->name('moderate');
+        Route::prefix('results/{cycle}/{adviser}')->whereNumber(['cycle', 'adviser'])->group(function () {
+            Route::get('/', [SeaapController::class, 'result'])->name('result');
+            Route::get('/result.pdf', [SeaapController::class, 'resultPdf'])->name('result.pdf');
+            Route::post('/release', [SeaapController::class, 'release'])->name('release');
+            Route::delete('/release', [SeaapController::class, 'unrelease'])->name('unrelease');
+        });
+    });
+});
 
 Route::middleware(['auth', 'permission:alp.view|alp.manage|alp.advise|alp.coordinate|alp.registrar-certify|alp.approve|alp.reports|alp.audit'])
     ->prefix('cid/alp')

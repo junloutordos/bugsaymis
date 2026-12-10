@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { Head, Link, router } from '@inertiajs/vue3'
 import StudentPortalLayout from '@/Layouts/StudentPortalLayout.vue'
 import TeacherEvaluationCard from '@/Pages/StudentPortal/TeacherEvaluationCard.vue'
+import SeaapCard from '@/Pages/StudentPortal/SeaapCard.vue'
 import {
     AcademicCapIcon, TrophyIcon, UserGroupIcon, BriefcaseIcon,
     HomeIcon, HeartIcon, ShieldCheckIcon, ExclamationTriangleIcon,
@@ -14,6 +15,7 @@ import {
 const props = defineProps({
     student:         Object,
     teacher_evaluation: Object,
+    alp_evaluation: Object,
     admission_slips_pending: { type: Number, default: 0 },
     alp:             { type: Object, default: () => ({ enlisted: false, needs_signature: 0 }) },
     grade_level:     Number,
@@ -109,6 +111,8 @@ const tileIcon = 'flex h-10 w-10 items-center justify-center rounded-lg bg-indig
 
             <!-- Teacher evaluation: first thing they see while a period is open -->
             <TeacherEvaluationCard :card="teacher_evaluation" />
+
+            <SeaapCard :card="alp_evaluation" />
 
             <!-- Needs attention -->
             <section v-if="todo.length" class="rounded-xl bg-white ring-1 ring-slate-200 shadow-sm">

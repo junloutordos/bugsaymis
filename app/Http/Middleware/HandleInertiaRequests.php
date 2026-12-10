@@ -684,11 +684,20 @@ class HandleInertiaRequests extends Middleware
                 } catch (\Throwable $e) {
                     $evaluation = null;
                 }
+                $alpEvaluation = null;
+                try {
+                    $alpEvaluation = ($studentId ?? null)
+                        ? app(\App\Services\Seaap\StudentSeaapService::class)->card((int) $studentId)
+                        : null;
+                } catch (\Throwable $e) {
+                    $alpEvaluation = null;
+                }
 
                 return [
                     'name' => $name,
                     'first_name' => trim(\Illuminate\Support\Str::afterLast($name, ',')),
                     'evaluation' => $evaluation,
+                    'alpEvaluation' => $alpEvaluation,
                 ];
             },
             'actingAs' => function () use ($request) {
