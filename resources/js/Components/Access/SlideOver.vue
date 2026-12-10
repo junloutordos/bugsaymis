@@ -1,6 +1,7 @@
 <script setup>
 import { watch, onBeforeUnmount } from 'vue'
 import { XMarkIcon } from '@heroicons/vue/24/outline'
+import { stepUpOpen } from '@/Composables/useStepUp'
 
 const props = defineProps({
   show:     { type: Boolean, default: false },
@@ -10,7 +11,8 @@ const props = defineProps({
 })
 const emit = defineEmits(['close'])
 
-const onKey = (e) => { if (e.key === 'Escape') emit('close') }
+// Esc cancels the step-up box when it is open; it must not also close the panel (and the form) behind it.
+const onKey = (e) => { if (e.key === 'Escape' && !stepUpOpen.value) emit('close') }
 watch(() => props.show, (open) => {
   document.removeEventListener('keydown', onKey)
   if (open) document.addEventListener('keydown', onKey)

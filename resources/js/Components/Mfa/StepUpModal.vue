@@ -57,8 +57,10 @@ async function usePasskey() {
 }
 </script>
 
+<!-- Layered above SweetAlert loaders and every other overlay; only the session-expired overlay and the error panel may be
+     higher. tests/js/stepUpZIndex.test.mjs enforces it. -->
 <template>
-  <AppModal :show="stepUpOpen" title="Confirm it's you" size="sm" z-class="z-[70]" :close-on-backdrop="false" @close="finishStepUp(false)">
+  <AppModal :show="stepUpOpen" title="Confirm it's you" size="sm" z-class="z-[9500]" :close-on-backdrop="false" @close="finishStepUp(false)">
     <p class="text-sm text-slate-600">{{ passkeyAvailable ? 'Use your passkey, or enter the 6-digit code from your authenticator app.' : 'Enter the 6-digit code from your authenticator app to continue.' }}</p>
     <div v-if="passkeyAvailable" class="mt-4">
       <AppButton variant="secondary" class="w-full justify-center" :loading="passkeyBusy" @click="usePasskey"><FingerPrintIcon class="h-5 w-5" />Use a passkey</AppButton>
