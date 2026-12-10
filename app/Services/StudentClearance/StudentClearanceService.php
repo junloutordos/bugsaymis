@@ -13,6 +13,7 @@ use App\Models\Registrar\StudentEnrollment;
 use App\Models\ResidenceHall\RhFeeLedger;
 use App\Models\ResidenceHall\RhIncident;
 use App\Models\ResidenceHall\RhIntern;
+use App\Models\Seaap\Task as SeaapTask;
 use App\Models\Student;
 use App\Models\StudentClearance\StudentClearance;
 use App\Models\StudentClearance\StudentClearanceActivityLog;
@@ -230,11 +231,12 @@ class StudentClearanceService
         return $created;
     }
 
-    public function applyAdvisoryBlockers(StudentClearance $clearance, StudentEnrollment $enrollment, Student $student): void
+    /** @param string[]|null $only limit the update to these requirement codes */
+    public function applyAdvisoryBlockers(StudentClearance $clearance, StudentEnrollment $enrollment, Student $student, ?array $only = null): void
     {
         $blockers = $this->advisoryBlockers($enrollment, $student);
 
-        $clearance->items()->get()->each(function (StudentClearanceItem $item) use ($blockers) {
+        $clearance->items()->when($only, fn ($q) => $q->whereIn('requirement_code', $only))->get()->each(function (StudentClearanceItem $item) use ($blockers) {
             $itemBlockers = $blockers[$item->requirement_code] ?? [];
 
             if ($itemBlockers === []) {
@@ -274,6 +276,27 @@ class StudentClearanceService
 
             $item->update($updates);
         });
+    }
+
+    /**
+     * SEAAP (SWR-2026-0078): put or lift the hold on the club adviser item as soon as the evaluation opens or the
+     * student submits, without re-checking any other requirement.
+     */
+    public function refreshClubEvaluationHold(int $schoolYearId, ?int $studentId = null): void
+    {
+        StudentClearance::where('school_year_id', $schoolYearId)
+            ->when($studentId, fn ($q) => $q->where('student_id', $studentId))
+            ->whereNotIn('status', ['cleared', 'archived'])
+            ->whereHas('items', fn ($q) => $q->where('requirement_code', 'office:ala_club'))
+            ->get()
+            ->each(function (StudentClearance $clearance) {
+                $enrollment = StudentEnrollment::find($clearance->student_enrollment_id);
+                $student = Student::find($clearance->student_id);
+                if ($enrollment && $student) {
+                    $this->applyAdvisoryBlockers($clearance, $enrollment, $student, ['office:ala_club']);
+                    $this->refreshClearanceStatus($clearance);
+                }
+            });
     }
 
     public function canActOnItem(User $user, StudentClearanceItem $item): bool
@@ -536,6 +559,20 @@ class StudentClearanceService
                 'source'   => 'student_portal_profile',
                 'sections' => $missingProfile,
                 'summary'  => 'Missing student portal profile section(s): '.implode(', ', $missingProfile).'.',
+            ];
+        }
+
+        $unanswered = SeaapTask::where('student_id', $student->id)
+            ->where('status', '!=', 'submitted')
+            ->whereHas('period', fn ($q) => $q->where('school_year_id', $enrollment->school_year_id)->whereIn('status', ['open', 'closed']))
+            ->with('period:id,name')
+            ->get();
+
+        if ($unanswered->isNotEmpty()) {
+            $blockers['office:ala_club'][] = [
+                'source'  => 'seaap',
+                'count'   => $unanswered->count(),
+                'summary' => 'Student evaluation of ALP adviser not yet submitted: '.$unanswered->pluck('period.name')->implode(', ').'.',
             ];
         }
 

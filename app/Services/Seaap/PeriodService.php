@@ -7,10 +7,13 @@ use App\Models\FacultyLoading\AcademicTerm;
 use App\Models\Seaap\Period;
 use App\Models\Seaap\Task;
 use App\Models\User;
+use App\Services\StudentClearance\StudentClearanceService;
 use Illuminate\Support\Facades\DB;
 
 class PeriodService
 {
+    public function __construct(private StudentClearanceService $clearances) {}
+
     public function create(array $data): Period
     {
         $term = AcademicTerm::findOrFail($data['academic_term_id']);
@@ -40,6 +43,7 @@ class PeriodService
         return DB::transaction(function () use ($period, $by) {
             $this->generate($period);
             $period->update(['status' => 'open', 'opened_at' => now(), 'opened_by' => $by->id]);
+            $this->clearances->refreshClubEvaluationHold($period->school_year_id);
 
             return $period;
         });
@@ -52,7 +56,12 @@ class PeriodService
             throw new \DomainException('Only an open evaluation can be updated from the club rosters.');
         }
 
-        return DB::transaction(fn () => $this->generate($period));
+        return DB::transaction(function () use ($period) {
+            $result = $this->generate($period);
+            $this->clearances->refreshClubEvaluationHold($period->school_year_id);
+
+            return $result;
+        });
     }
 
     public function close(Period $period, User $by): Period

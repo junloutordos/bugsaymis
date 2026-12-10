@@ -6,6 +6,7 @@ use App\Models\Seaap\Period;
 use App\Models\Seaap\Response;
 use App\Models\Seaap\Task;
 use App\Services\HR\NetworkTrustService;
+use App\Services\StudentClearance\StudentClearanceService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -13,7 +14,7 @@ class StudentSeaapService
 {
     public const MAX_COMMENT = 2000;
 
-    public function __construct(private NetworkTrustService $network) {}
+    public function __construct(private NetworkTrustService $network, private StudentClearanceService $clearances) {}
 
     public function openPeriod(): ?Period
     {
@@ -87,6 +88,7 @@ class StudentSeaapService
                 'suggestions' => $suggestions,
             ]);
             $locked->update(['status' => 'submitted', 'draft' => null, 'submitted_on' => now()->toDateString()]);
+            $this->clearances->refreshClubEvaluationHold($locked->period->school_year_id, (int) $locked->student_id);
         });
     }
 
