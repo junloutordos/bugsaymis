@@ -3,9 +3,10 @@
 #
 # Add a holder (each person keeps their own private key, so no key is ever shared):
 #   brew install age
-#   age-keygen -o atlas-backup.key        # keep this file offline; it prints your public key
+#   age-keygen -pq=false -o atlas-backup.key   # -pq=false is required: the server cannot use post-quantum keys
 #
 # Restore an encrypted backup (needs any one holder's private key):
 #   age -d -i atlas-backup.key backup_YYYY-MM-DD_HH-MM-SS.sql.gz.age | gunzip > backup.sql
 #   mysql -h <host> -u <user> -p <database> < backup.sql
 #   rm backup.sql                         # it holds the whole database
+age12tmn9thkp45q29qrrxsqpsts6dtaltydg9mehysv9g3dlqpcsv2sgl9hx0

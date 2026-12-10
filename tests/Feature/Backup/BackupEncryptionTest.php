@@ -139,4 +139,15 @@ class BackupEncryptionTest extends TestCase
 
         $this->assertArrayNotHasKey('name', $seen);
     }
+
+    public function test_every_committed_key_is_a_type_the_server_can_encrypt_to(): void
+    {
+        $keys = preg_grep('/^\s*(#|$)/', file(base_path('scripts/backup-recipients.txt'), FILE_IGNORE_NEW_LINES), PREG_GREP_INVERT);
+
+        // The image's age cannot use post-quantum (age1pq1...) keys, which newer age-keygen makes by default.
+        foreach ($keys as $key) {
+            $this->assertMatchesRegularExpression('/^age1[02-9ac-hj-np-z]{58}$/', $key);
+        }
+        $this->addToAssertionCount(1);
+    }
 }
