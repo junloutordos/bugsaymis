@@ -97,7 +97,12 @@ class FaceEnrollmentController extends Controller
         }
 
         $s3Key = $this->faceService->decodeS3Key($fileId);
-        if (! $s3Key || ! Storage::disk('s3')->exists($s3Key)) {
+        abort_unless($s3Key, 404);
+
+        $access = app(\App\Services\PrivatePhotoAccess::class);
+        $access->authorizeFaceEnrollment(request()->user(), $access->ownerOfKey($s3Key, 'face_enrollments'));
+
+        if (! Storage::disk('s3')->exists($s3Key)) {
             abort(404);
         }
 

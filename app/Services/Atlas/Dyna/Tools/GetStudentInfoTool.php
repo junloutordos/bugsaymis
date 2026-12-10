@@ -51,9 +51,14 @@ class GetStudentInfoTool implements DynaTool
         ];
 
         if (app(\App\Services\Atlas\Dyna\DynaScope::class)->allows($user, 'discipline.view')) {
-            $result['discipline_cases'] = DisciplineCase::where('student_id', $student->id)
-                ->get(['case_no', 'status', 'threat_level', 'nature_of_offense'])
-                ->toArray();
+            $sensitive = app(\App\Services\Atlas\Dyna\DynaSensitiveRecords::class);
+            if ($sensitive->shared()) {
+                $result['discipline_cases'] = DisciplineCase::where('student_id', $student->id)
+                    ->get(['case_no', 'status', 'threat_level', 'nature_of_offense'])
+                    ->toArray();
+            } else {
+                $result['withheld'] = $sensitive->notice(['discipline']);
+            }
         }
 
         return $result;

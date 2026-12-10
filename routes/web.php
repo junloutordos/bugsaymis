@@ -1958,8 +1958,8 @@ Route::middleware('auth')->get('/library/statistics/report', [\App\Http\Controll
         ->name('students.export');
     Route::get('/students/export/count', [\App\Http\Controllers\StudentController::class, 'exportCount'])->middleware('role:Administrator|Registrar')
         ->name('students.export.count');
-    Route::get('/students/{id}', [\App\Http\Controllers\StudentController::class, 'show'])->whereNumber('id')->name('students.show');
-    Route::get('/students/{id}/id-card', [\App\Http\Controllers\StudentController::class, 'idCard'])->name('students.id-card');
+    Route::get('/students/{id}', [\App\Http\Controllers\StudentController::class, 'show'])->whereNumber('id')->middleware('role:Administrator|Registrar')->name('students.show');
+    Route::get('/students/{id}/id-card', [\App\Http\Controllers\StudentController::class, 'idCard'])->middleware('role:Administrator|Registrar')->name('students.id-card');
     Route::get('/students/create', [\App\Http\Controllers\StudentController::class, 'create'])->name('students.create');
     Route::post('/students', [\App\Http\Controllers\StudentController::class, 'store'])->name('students.store');
     Route::get('/students/{id}/edit', [\App\Http\Controllers\StudentController::class, 'edit'])->middleware('role:Administrator|Registrar')

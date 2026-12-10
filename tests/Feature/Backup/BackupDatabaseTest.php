@@ -20,6 +20,7 @@ class BackupDatabaseTest extends TestCase
         parent::setUp();
         Cache::flush();
         config(['backup.alert_emails' => ['ops@example.test']]);
+        config(['backup.recipients_file' => '/nonexistent/recipients.txt']);
 
         $this->stub  = tempnam(sys_get_temp_dir(), 'fakedump_');
         $this->creds = tempnam(sys_get_temp_dir(), 'fakecreds_');
@@ -221,7 +222,7 @@ SH);
 
     private function runScript(array $env): array
     {
-        $env += ['BACKUP_SSL_CA' => $this->caFile()];
+        $env += ['BACKUP_SSL_CA' => $this->caFile(), 'BACKUP_RECIPIENTS_FILE' => '/nonexistent/recipients.txt'];
         $script = base_path('scripts/db-backup-dump.sh');
         $pre = '';
         foreach ($env as $k => $v) {

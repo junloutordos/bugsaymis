@@ -36,7 +36,7 @@ class DriveBackupUploader
                 ['supportsAllDrives' => true, 'fields' => 'id,name']
             );
 
-            $media = new MediaFileUpload($client, $request, 'application/gzip', null, true, $chunk);
+            $media = new MediaFileUpload($client, $request, str_ends_with($name, '.age') ? 'application/octet-stream' : 'application/gzip', null, true, $chunk);
             $media->setFileSize(filesize($path));
 
             $handle = fopen($path, 'rb');
