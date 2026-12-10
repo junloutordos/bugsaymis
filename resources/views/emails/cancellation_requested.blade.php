@@ -10,6 +10,8 @@
     {{ $requester->name ?? 'An employee' }} has requested to <strong>cancel</strong> {{ $label === 'Leave Application' ? 'a leave application' : 'a gate pass' }}.
     @if($audience === 'chief')
         As their Division Chief, you can approve or decline it. Nothing changes on the original record until you decide.
+    @elseif($audience === 'ocd')
+        This {{ $label === 'Leave Application' ? 'leave' : 'gate pass' }} went through your office, so you can approve or decline the cancellation. Nothing changes on the original record until you decide.
     @elseif($audience === 'admin')
         There is no Division Chief who can decide this request, so it needs an Administrator.
     @else
