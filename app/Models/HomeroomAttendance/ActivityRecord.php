@@ -67,6 +67,7 @@ class ActivityRecord extends Model
      * attended): a subject teacher marking them Absent for a class that clashed with the activity is not
      * cutting. The query must already alias class_record_students as `crs` and class_record_attendance_dates
      * as `cad`. A teacher's direct Cut Class assertion is never filtered — only the detected mismatch.
+     * LeAP Advising never counts: it is one scheduled period, not an event that clashes with classes.
      */
     public static function excludeAttended(Builder $query): Builder
     {
@@ -76,6 +77,7 @@ class ActivityRecord extends Model
                 ->join('homeroom_activity_logs as hal_act', 'hal_act.id', '=', 'har_act.homeroom_activity_log_id')
                 ->whereColumn('har_act.student_id', 'crs.student_id')
                 ->whereColumn('hal_act.activity_date', 'cad.date')
+                ->where('hal_act.is_leap', false)
                 ->where(fn ($held) => $held
                     ->where(fn ($am) => $am->whereIn('hal_act.session', ['whole', 'am'])->where('har_act.am_status', 'present'))
                     ->orWhere(fn ($pm) => $pm->whereIn('hal_act.session', ['whole', 'pm'])->where('har_act.pm_status', 'present')));

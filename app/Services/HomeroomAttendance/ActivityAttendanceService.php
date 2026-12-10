@@ -86,7 +86,7 @@ class ActivityAttendanceService
             'tabs'        => $this->quarters->tabs($ranges, $bucketsWithData),
             'hasCalendar' => $ranges->isNotEmpty(),
             'activities'  => $inQuarter->map(fn ($l) => [
-                'id' => $l->id, 'title' => $l->title, 'date' => $l->activity_date->toDateString(), 'is_off_campus' => $l->is_off_campus, 'session' => $l->session,
+                'id' => $l->id, 'title' => $l->title, 'date' => $l->activity_date->toDateString(), 'is_off_campus' => $l->is_off_campus, 'is_leap' => $l->is_leap, 'session' => $l->session,
             ])->all(),
             'students'    => $rows->all(),
         ];
@@ -105,8 +105,9 @@ class ActivityAttendanceService
         array $rows,
         string $session = 'whole',
         ?int $amsActivityId = null,
+        bool $isLeap = false,
     ): ActivityLog {
-        return DB::transaction(function () use ($sectionId, $schoolYearId, $title, $activityDate, $isOffCampus, $userId, $rows, $session, $amsActivityId) {
+        return DB::transaction(function () use ($sectionId, $schoolYearId, $title, $activityDate, $isOffCampus, $userId, $rows, $session, $amsActivityId, $isLeap) {
             $this->assertMonthOpen($sectionId, $activityDate);
 
             abort_if(
@@ -120,6 +121,7 @@ class ActivityAttendanceService
                 'title'         => $title,
                 'activity_date' => $activityDate,
                 'is_off_campus' => $isOffCampus,
+                'is_leap'       => $isLeap,
                 'session'       => $session,
                 'ams_activity_id' => $amsActivityId,
                 'created_by'    => $userId,
