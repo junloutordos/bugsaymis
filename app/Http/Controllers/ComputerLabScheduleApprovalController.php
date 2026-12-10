@@ -27,18 +27,20 @@ class ComputerLabScheduleApprovalController extends Controller
 
     public function approve(Request $request, ComputerLabScheduleApproval $approval)
     {
-        abort_unless($request->user()->hasRole('CID Chief') || $request->user()->isSuperAdmin(), 403);
+        $authority = \App\Services\Delegation\ActingFor::approver($request);   // the covered CID Chief under a delegation
+        abort_unless($authority->hasRole('CID Chief') || $authority->isSuperAdmin(), 403);
         $data = $request->validate(['pin' => 'required|string']);
-        $this->service->approve($approval, $request->user(), $data['pin']);
+        $this->service->approve($approval, $request->user(), $data['pin'], $authority);
 
         return back()->with('success', 'The computer laboratory schedule was approved and digitally signed.');
     }
 
     public function returnForRevision(Request $request, ComputerLabScheduleApproval $approval)
     {
-        abort_unless($request->user()->hasRole('CID Chief') || $request->user()->isSuperAdmin(), 403);
+        $authority = \App\Services\Delegation\ActingFor::approver($request);   // the covered CID Chief under a delegation
+        abort_unless($authority->hasRole('CID Chief') || $authority->isSuperAdmin(), 403);
         $data = $request->validate(['reason' => 'required|string|max:1000']);
-        $this->service->returnForRevision($approval, $request->user(), $data['reason']);
+        $this->service->returnForRevision($approval, $request->user(), $data['reason'], $authority);
 
         return back()->with('success', 'The computer laboratory schedule was returned for revision.');
     }

@@ -22,7 +22,7 @@ return [
     // Inbox types where an approved delegation takes effect. Each flow is added only once its module
     // honours ActingFor (see docs/superpowers/plans/2026-12-09-approver-delegation-phase2.md).
     'honoured_types' => ['vehicle_requests', 'it_job_requests', 'facility_requests', 'work_requests', 'service_requests', 'gate_passes', 'messengerial_requests', 'leave_applications', 'hr_document_requests', 'leave_cancellations', 'gate_pass_cancellations',
-        'class_record_quarters', 'class_record_unlock_requests', 'wat_reviews', 'ila_compliance_summaries', 'ila_monitoring_reports', 'submission_rating_reports', 'work_substitution_plans', 'rh_housekeeping_batches', 'coa_requests'],
+        'class_record_quarters', 'class_record_unlock_requests', 'wat_reviews', 'ila_compliance_summaries', 'ila_monitoring_reports', 'submission_rating_reports', 'work_substitution_plans', 'rh_housekeeping_batches', 'coa_requests', 'computer_lab_schedules', 'class_schedules'],
 
     // Plain-language names shown on the Delegation page for the honoured types.
     'type_labels' => [
@@ -32,7 +32,7 @@ return [
         'leave_cancellations' => 'Leave cancellations', 'gate_pass_cancellations' => 'Gate pass cancellations',
         'class_record_quarters' => 'Quarter grade approvals', 'class_record_unlock_requests' => 'Grade unlock requests', 'wat_reviews' => 'Weekly Assessment Tracker reviews',
         'ila_compliance_summaries' => 'ILA compliance summaries', 'ila_monitoring_reports' => 'ILA monitoring reports', 'submission_rating_reports' => 'Submission rating reports',
-        'work_substitution_plans' => 'Work substitution plans', 'rh_housekeeping_batches' => 'Housekeeping checklists', 'coa_requests' => 'Certificates of Appearance',
+        'work_substitution_plans' => 'Work substitution plans', 'rh_housekeeping_batches' => 'Housekeeping checklists', 'coa_requests' => 'Certificates of Appearance', 'computer_lab_schedules' => 'Computer lab schedules', 'class_schedules' => 'Class schedules',
     ],
 
     'max_scan_mb' => 10,

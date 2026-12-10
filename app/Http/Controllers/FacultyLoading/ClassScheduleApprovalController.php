@@ -28,7 +28,8 @@ class ClassScheduleApprovalController extends Controller
 
     public function approve(Request $request, ClassScheduleApprovalBatch $batch)
     {
-        abort_unless($request->user()->hasRole('OCD') || $request->user()->isSuperAdmin(), 403);
+        $authority = \App\Services\Delegation\ActingFor::approver($request);   // the covered Campus Director under a delegation
+        abort_unless($authority->hasRole('OCD') || $authority->isSuperAdmin(), 403);
         $data = $request->validate(['pin' => 'required|string']);
         $this->service->approve($batch, $request->user(), $data['pin']);
 
@@ -37,7 +38,8 @@ class ClassScheduleApprovalController extends Controller
 
     public function returnForRevision(Request $request, ClassScheduleApprovalBatch $batch)
     {
-        abort_unless($request->user()->hasRole('OCD') || $request->user()->isSuperAdmin(), 403);
+        $authority = \App\Services\Delegation\ActingFor::approver($request);   // the covered Campus Director under a delegation
+        abort_unless($authority->hasRole('OCD') || $authority->isSuperAdmin(), 403);
         $data = $request->validate(['reason' => 'required|string|max:1000']);
         $this->service->returnForRevision($batch, $request->user(), $data['reason']);
 
