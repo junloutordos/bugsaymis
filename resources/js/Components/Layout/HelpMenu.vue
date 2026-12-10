@@ -4,7 +4,9 @@ import { usePage } from '@inertiajs/vue3'
 import { usePwaInstall } from '@/Composables/usePwaInstall'
 import TopbarMenu from '@/Components/Layout/TopbarMenu.vue'
 import {
+  AdjustmentsHorizontalIcon,
   BookOpenIcon,
+  DocumentTextIcon,
   BugAntIcon,
   ChevronDownIcon,
   ComputerDesktopIcon,
@@ -27,6 +29,13 @@ const qmsLinks = [
 const qmsOpen = ref(false)
 
 const page = usePage()
+
+// Offered only once the campus has published them.
+const policyLinks = computed(() => [
+  page.props.policyLinks?.terms && { label: 'Terms of use', href: route('policies.terms'), icon: DocumentTextIcon },
+  page.props.policyLinks?.choices && page.props.auth?.user?.isEmployee && { label: 'My privacy choices', href: route('policies.choices'), icon: AdjustmentsHorizontalIcon },
+].filter(Boolean))
+
 const { mode, install, openHelp } = usePwaInstall()
 const canOfferInstall = computed(() => !!page.props.auth?.user?.isEmployee && mode.value !== 'hidden')
 const installApp = () => (mode.value === 'prompt' ? install() : openHelp())
@@ -100,6 +109,10 @@ const itemClass = 'group flex w-full items-start gap-3 px-3 py-2 text-left trans
           <span class="block text-sm font-medium text-slate-700">{{ link.label }}</span>
           <span v-if="link.hint" class="block text-xs text-slate-400">{{ link.hint }}</span>
         </span>
+      </a>
+      <a v-for="link in policyLinks" :key="link.label" :href="link.href" :class="itemClass" @click="close()">
+        <component :is="link.icon" class="mt-0.5 h-4 w-4 shrink-0 text-slate-400 group-hover:text-indigo-600" />
+        <span class="block text-sm font-medium text-slate-700">{{ link.label }}</span>
       </a>
       <button v-if="canOfferInstall" type="button" :class="itemClass" @click="close(); installApp()">
         <ComputerDesktopIcon class="mt-0.5 h-4 w-4 shrink-0 text-slate-400 group-hover:text-indigo-600" />
