@@ -495,6 +495,11 @@ class ApprovalInboxController extends Controller
             || $isHeadOfAgencyLeave
             || ($requesterDivisionId && Division::where('id', $requesterDivisionId)->where('division_chief_id', $user->id)->exists()));
 
+        // A delegate covering the requester's Division Chief decides as themselves, with the chief's authority.
+        if (! $canDecide && ! $isOwn && in_array($type, (array) config('delegation.honoured_types', []), true)) {
+            $canDecide = $this->coveredChiefFor($request, $requesterId, $requesterDivisionId);
+        }
+
         $leave = $type === 'leave_cancellations' ? app(LeaveApplicationController::class) : null;
         $gate = $type === 'gate_pass_cancellations' ? app(GatePassController::class) : null;
 
@@ -503,14 +508,14 @@ class ApprovalInboxController extends Controller
             $request->merge(['action' => 'reject', 'remarks' => $request->input('reason')]);
             $leave ? $leave->decideCancellation($request, $record) : $gate->decideCancellationInApp($request, $record->id);
 
-            return back()->with('success', 'Cancellation request declined.');
+            return $this->recordIfDelegated($request, 'declined', $type, $record, back()->with('success', 'Cancellation request declined.'));
         }
 
         if ($canDecide) {
             $request->merge(['action' => 'approve']);
             $leave ? $leave->decideCancellation($request, $record) : $gate->decideCancellationInApp($request, $record->id);
 
-            return back()->with('success', 'Cancellation approved.');
+            return $this->recordIfDelegated($request, 'approved', $type, $record, back()->with('success', 'Cancellation approved.'));
         }
 
         abort_unless($canForce && ! $isOwn, 403, 'You cannot decide this cancellation request.');
@@ -860,6 +865,31 @@ class ApprovalInboxController extends Controller
         }
 
         abort(403);
+    }
+
+    /** Is the signed-in user covering a Division Chief of this requester's division? Sets the acting-for context if so. */
+    private function coveredChiefFor(Request $request, ?int $requesterId, $divisionId): bool
+    {
+        if (! $divisionId) {
+            return false;
+        }
+        $authority = app(ApprovalAuthority::class);
+        foreach ($authority->actingForIds($request->user()) as $delegatorId) {
+            if ($requesterId !== null && $requesterId === (int) $delegatorId) {
+                continue;   // never decide the delegator's own request by proxy
+            }
+            if (! Division::where('id', $divisionId)->where('division_chief_id', $delegatorId)->exists()) {
+                continue;
+            }
+            $cap = $authority->capacityFor($request->user(), $delegatorId, $requesterId);
+            if ($cap['capacity'] === 'delegated') {
+                ActingFor::set($request, $cap['delegation']);
+
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function requesterIdOf(string $type, $record): ?int

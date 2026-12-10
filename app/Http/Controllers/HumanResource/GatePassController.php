@@ -1309,7 +1309,7 @@ class GatePassController extends Controller
         if (! $row) abort(404);
 
         $approver = $request->user();
-        $this->assertCanDecideCancellation($row, $approver);
+        $this->assertCanDecideCancellation($row, \App\Services\Delegation\ActingFor::approver($request));
         $this->applyCancellationDecision($row, $approver, $request->action, $request->input('remarks'));
 
         return response()->json(['row' => $row->fresh()]);

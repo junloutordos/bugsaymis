@@ -17,13 +17,14 @@ return [
 
     // Inbox types where an approved delegation takes effect. Each flow is added only once its module
     // honours ActingFor (see docs/superpowers/plans/2026-12-09-approver-delegation-phase2.md).
-    'honoured_types' => ['vehicle_requests', 'it_job_requests', 'facility_requests', 'work_requests', 'service_requests', 'gate_passes', 'messengerial_requests', 'leave_applications', 'hr_document_requests'],
+    'honoured_types' => ['vehicle_requests', 'it_job_requests', 'facility_requests', 'work_requests', 'service_requests', 'gate_passes', 'messengerial_requests', 'leave_applications', 'hr_document_requests', 'leave_cancellations', 'gate_pass_cancellations'],
 
     // Plain-language names shown on the Delegation page for the honoured types.
     'type_labels' => [
         'vehicle_requests' => 'Vehicle requests', 'it_job_requests' => 'IT job requests', 'facility_requests' => 'Facility requests',
         'work_requests' => 'Work requests', 'service_requests' => 'Service requests', 'messengerial_requests' => 'Messengerial requests',
         'gate_passes' => 'Gate passes', 'leave_applications' => 'Leave applications', 'hr_document_requests' => 'HR document requests',
+        'leave_cancellations' => 'Leave cancellations', 'gate_pass_cancellations' => 'Gate pass cancellations',
     ],
 
     'max_scan_mb' => 10,

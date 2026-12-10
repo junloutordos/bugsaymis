@@ -580,8 +580,9 @@ class LeaveApplicationController extends Controller
         abort_unless($leaveApplication->cancellation_status === 'pending', 422, 'There is no pending cancellation request for this application.');
 
         $approver = Auth::user();
+        $authority = \App\Services\Delegation\ActingFor::approver($request);   // the covered chief under a delegation
         abort_if($leaveApplication->user_id === $approver->id, 403, 'You cannot decide the cancellation of your own leave application.');
-        abort_unless($this->canDecideCancellationFor($leaveApplication, $approver), 403,
+        abort_unless($this->canDecideCancellationFor($leaveApplication, $authority), 403,
             'You can only decide cancellation requests from employees in your division.');
 
         if ($data['action'] === 'approve') {
