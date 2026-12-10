@@ -39,6 +39,7 @@ class AppVersionHighlights
             $row['type'] = 'image';
             $row['alt'] = filled($row['alt']) ? $row['alt'] : $row['title'];
             $row['email_image'] = self::emailImageUrl($row['image']);
+            $row['email_file'] = self::emailImageFile($row['image']);
             $row['image'] = self::publicImageUrl($row['image']);
 
             $out[] = $row;
@@ -47,24 +48,49 @@ class AppVersionHighlights
         return $out;
     }
 
+    public static function emailImageUrl(string $path): string
+    {
+        return self::publicImageUrl(self::emailImagePath($path));
+    }
+
+    /**
+     * Path under public/ of the file the email attaches inline, or null when there is no local file.
+     * Mail apps fetch linked images from abroad, which the site's firewall refuses.
+     */
+    public static function emailImageFile(string $path): ?string
+    {
+        if (self::isExternal($path)) {
+            return null;
+        }
+
+        $file = ltrim(self::emailImagePath($path), '/');
+
+        return is_file(public_path($file)) ? $file : null;
+    }
+
     /**
      * Mail apps such as Outlook do not render WebP, so the email uses a JPEG twin (same name) when one exists.
      */
-    public static function emailImageUrl(string $path): string
+    private static function emailImagePath(string $path): string
     {
-        if (! str_starts_with($path, 'http://') && ! str_starts_with($path, 'https://') && str_ends_with($path, '.webp')) {
+        if (! self::isExternal($path) && str_ends_with($path, '.webp')) {
             $twin = substr($path, 0, -5).'.jpg';
             if (is_file(public_path(ltrim($twin, '/')))) {
-                return self::publicImageUrl($twin);
+                return $twin;
             }
         }
 
-        return self::publicImageUrl($path);
+        return $path;
+    }
+
+    private static function isExternal(string $path): bool
+    {
+        return str_starts_with($path, 'http://') || str_starts_with($path, 'https://');
     }
 
     public static function publicImageUrl(string $path): string
     {
-        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
+        if (self::isExternal($path)) {
             return $path;
         }
 

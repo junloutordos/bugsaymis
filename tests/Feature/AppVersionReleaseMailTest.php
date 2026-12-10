@@ -6,6 +6,7 @@ use App\Mail\AppVersionReleaseMail;
 use App\Models\AppVersion;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class AppVersionReleaseMailTest extends TestCase
@@ -196,5 +197,28 @@ class AppVersionReleaseMailTest extends TestCase
 
         $this->assertStringContainsString('See Full Changelog', $html);
         $this->assertStringNotContainsString('Slide title 1', $html);
+    }
+
+    public function test_sent_email_carries_screenshots_inline_instead_of_linking_to_them(): void
+    {
+        // Mail apps fetch remote images from abroad, which the site's firewall refuses.
+        config(['mail.default' => 'array']);
+        $version = $this->makeVersion();
+        $version->update(['highlights' => [
+            ['type' => 'image', 'title' => 'Check a PDF', 'image' => 'whats-new/2.233.410/check-a-pdf.webp', 'alt' => 'Shot'],
+        ]]);
+
+        Mail::to('someone@example.com')->sendNow(new AppVersionReleaseMail($version->fresh(), User::factory()->create()));
+
+        $email = Mail::mailer('array')->getSymfonyTransport()->messages()->first()->getOriginalMessage();
+        $html = $email->getHtmlBody();
+
+        $this->assertStringNotContainsString('whats-new/', preg_replace('/cid:[^"]+/', '', $html));
+        $this->assertMatchesRegularExpression('/<img src="cid:[^"]+" alt="Shot"/', $html);
+
+        $jpeg = file_get_contents(public_path('whats-new/2.233.410/check-a-pdf.jpg'));
+        $inline = collect($email->getAttachments())->filter(fn ($part) => $part->getBody() === $jpeg);
+        $this->assertCount(1, $inline);
+        $this->assertSame('inline', $inline->first()->getDisposition());
     }
 }
