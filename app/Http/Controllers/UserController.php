@@ -267,7 +267,7 @@ class UserController extends Controller
                 'name' => $u->name,
                 'badge_id' => $u->badge_id,
                 'office_id' => $u->office_id,
-                'office' => $u->office?->name,
+                'office' => $u->officeName(),
             ];
         });
 

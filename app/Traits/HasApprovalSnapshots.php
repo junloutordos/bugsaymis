@@ -101,7 +101,7 @@ trait HasApprovalSnapshots
             'name'     => $user->name,
             'position' => $user->position,
             'division' => $user->division?->division_name,
-            'office'   => $user->office?->name,
+            'office'   => $user->officeName(),
             'source'   => 'live',
         ];
     }

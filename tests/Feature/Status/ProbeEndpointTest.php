@@ -89,6 +89,17 @@ class ProbeEndpointTest extends TestCase
         $this->assertSame('degraded', $this->probe()->assertOk()->json('queue'));
     }
 
+    public function test_old_failed_jobs_do_not_keep_the_queue_degraded(): void
+    {
+        $rows = [];
+        for ($i = 0; $i < 60; $i++) {
+            $rows[] = ['uuid' => (string) \Illuminate\Support\Str::uuid(), 'connection' => 'redis', 'queue' => 'default', 'payload' => '{}', 'exception' => 'x', 'failed_at' => now()->subDays(3)];
+        }
+        DB::table('failed_jobs')->insert($rows);
+
+        $this->assertSame('ok', $this->probe()->assertOk()->json('queue'));
+    }
+
     public function test_endpoint_is_throttled(): void
     {
         for ($i = 0; $i < 30; $i++) {

@@ -94,7 +94,12 @@ class AtlasWatchTowerController extends Controller
 
         $exceptions = count($this->recentEntries('exception', $since, fn (array $key) => $key));
         $failedJobs = (int) ($this->queueThroughput($since)['failed'] ?? 0);
-        $errors5xx = (int) ($last($infra['alb']['errors5xx'] ?? null) ?? 0);
+        // CloudWatch returns only the hours that had errors, so the last point can be hours old: count 5xx from the
+        // last two hours only (an hourly bucket that began inside that window overlaps the last hour).
+        $recentSince = now()->subHours(2)->getTimestamp();
+        $errors5xx = (int) collect($infra['alb']['errors5xx'] ?? [])
+            ->filter(fn ($point) => ($point['timestamp'] ?? 0) >= $recentSince)
+            ->sum('value');
         $p99 = $last($infra['alb']['latencyP99'] ?? null);
 
         $status = ($failedJobs > 0 || $errors5xx > 0) ? 'danger' : (($exceptions > 0 || ($p99 !== null && $p99 >= 2)) ? 'warning' : 'ok');

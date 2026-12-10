@@ -264,8 +264,8 @@ class FacultyLoadController extends Controller
         $overrideOfficeId = self::PRINT_AUH_OFFICE_OVERRIDE[$l->faculty?->id] ?? null;
         $office           = $overrideOfficeId
             ? Office::with('unitHeadUser.pds.personalInfo')->find($overrideOfficeId)
-            : $l->faculty?->office;
-        $academicUnitName = $overrideOfficeId ? $l->faculty?->office?->name : $office?->name;
+            : $l->faculty?->officeModel();
+        $academicUnitName = $overrideOfficeId ? $l->faculty?->officeName() : $office?->name;
         $auh = $office?->unitHeadUser ? [
             'name'     => $this->names->formal($office->unitHeadUser),
             'position' => $office->unitHeadUser->position ?? 'Academic Unit Head',

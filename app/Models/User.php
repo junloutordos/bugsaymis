@@ -159,6 +159,25 @@ class User extends Authenticatable
         return $this->belongsTo(\App\Models\Office::class);
     }
 
+    /**
+     * The Office row, read from the relation. `users` still has an old text column called `office`, and Eloquent
+     * returns a column before a relation of the same name, so `$user->office` can be that text. Use this
+     * (or officeName()) wherever a User is loaded with all of its columns.
+     */
+    public function officeModel(): ?\App\Models\Office
+    {
+        if (! $this->relationLoaded('office')) {
+            $this->load('office');
+        }
+
+        return $this->getRelation('office');
+    }
+
+    public function officeName(): ?string
+    {
+        return $this->officeModel()?->name;
+    }
+
     public function pmsPerformed()
     {
         return $this->hasMany(PMS::class, 'performed_by');

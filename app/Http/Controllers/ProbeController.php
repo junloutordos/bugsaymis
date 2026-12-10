@@ -45,7 +45,8 @@ class ProbeController extends Controller
     private function queue(): string
     {
         try {
-            return DB::table('failed_jobs')->count() > self::FAILED_JOBS_DEGRADED_AT ? 'degraded' : 'ok';
+            // Only failures from the last 24 hours: an old backlog is not an outage.
+            return DB::table('failed_jobs')->where('failed_at', '>=', now()->subDay())->count() > self::FAILED_JOBS_DEGRADED_AT ? 'degraded' : 'ok';
         } catch (\Throwable) {
             return 'fail';
         }
