@@ -63,6 +63,18 @@ class ClearanceTest extends TestCase
         $this->assertSame('hold', $this->item($member->student_id)->status);
     }
 
+    public function test_leaving_the_club_lifts_the_hold_on_the_next_roster_update(): void
+    {
+        $member = $this->member($this->club());
+        $this->clearanceFor($member->student_id);
+        $period = $this->opened();
+        $member->update(['status' => 'withdrawn']);
+
+        app(PeriodService::class)->sync($period);
+
+        $this->assertSame('pending', $this->item($member->student_id)->status);
+    }
+
     public function test_a_student_without_a_club_is_not_held(): void
     {
         $this->member($this->club());
