@@ -115,7 +115,7 @@ class OrgUnitController extends Controller
                 'emp_category' => $e->emp_category,
                 'position'     => $e->position,
                 'sex'          => $e->sex,
-                'office'       => $e->office?->name,
+                'office'       => $e->officeName(),
             ]);
 
         return Inertia::render('HR/OrgStructure/Show', [

@@ -704,7 +704,7 @@ class ClassScheduleController extends Controller
                 'name' => $u->name,
                 'position' => $u->position,
                 'division_name' => $u->division?->division_name,
-                'office_name' => $u->office?->name,
+                'office_name' => $u->officeName(),
             ]);
 
         // Official time + HR-approved lunch for every faculty shown in this

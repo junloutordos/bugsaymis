@@ -30,7 +30,7 @@
     @if($jobRequest->expected_completion_date)
     <tr><td class="lbl">Expected By</td><td class="val">{{ \Carbon\Carbon::parse($jobRequest->expected_completion_date)->format('F j, Y') }}</td></tr>
     @endif
-    <tr><td class="lbl">DC Approved On</td><td class="val">{{ $jobRequest->dc_approval_date?->format('F j, Y') ?? '—' }}</td></tr>
+    <tr><td class="lbl">DC Approved On</td><td class="val">{{ $jobRequest->dc_approval_date ? \Carbon\Carbon::parse($jobRequest->dc_approval_date)->format('F j, Y') : '—' }}</td></tr>
     <tr><td class="lbl">DC Approver</td><td class="val">{{ $jobRequest->divisionchief?->name ?? '—' }}</td></tr>
 </table>
 

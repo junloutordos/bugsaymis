@@ -53,7 +53,7 @@ class EmployeeFunctionOverviewController extends Controller
                 'id' => $u->id,
                 'name' => $u->name,
                 'position' => $u->position,
-                'office' => $u->office?->name,
+                'office' => $u->officeName(),
                 'division' => $u->division?->division_name,
                 'emp_category' => $u->emp_category,
                 'core_count' => (int) ($t->core_count ?? 0),

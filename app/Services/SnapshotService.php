@@ -49,7 +49,7 @@ class SnapshotService
             'name_snapshot'     => $this->nameFormatter->withTitles($user, $user->name ?? ''),
             'position_snapshot' => $user->position ?? '',
             'division_snapshot' => $user->division?->division_name ?? '',
-            'office_snapshot'   => $user->office?->name ?? '',
+            'office_snapshot'   => $user->officeName() ?? '',
         ];
     }
 
