@@ -69,7 +69,7 @@ return new class extends Migration
                 $t->unsignedBigInteger('adviser_id');
                 $t->unsignedBigInteger('released_by');
                 $t->timestamp('released_at');
-                $t->unique(['period_id', 'alp_program_cycle_id'], 'seaap_releases_period_cycle_uq');
+                $t->unique(['period_id', 'alp_program_cycle_id', 'adviser_id'], 'seaap_releases_unit_uq');
             });
         }
     }

@@ -35,7 +35,8 @@ Writing into IPCR scores. Editing the questionnaire in the app. Word ratings for
 ## Builder's calls
 - The questionnaire lives in `config/seaap.php`; each period stores its `instrument_version`.
 - Tables: `seaap_periods` (one per academic term), `seaap_tasks` (one per student per period),
-  `seaap_responses`, `seaap_releases` (one per period and club). Results are computed on read; a closed period
+  `seaap_responses`, `seaap_releases` (one per period, club and adviser, so a mid-semester change of adviser keeps each one's answers
+  apart). Scores are shown only after closing, so nobody can watch them move one student at a time. Results are computed on read; a closed period
   cannot be reopened while any result is released, so released numbers cannot move.
 - Only one evaluation can be open at a time.
 - Staff viewing the portal as a student cannot open or answer the form.
