@@ -214,15 +214,18 @@ class IlaMonitoringReportService
     }
 
     /** Homeroom Coordinator → ACIDAA → CID Chief each sign in turn. */
-    public function approve(IlaMonitoringReport $r, User $user, ?string $pin, bool $pinVerified = false): IlaMonitoringReport
+    public function approve(IlaMonitoringReport $r, User $user, ?string $pin, bool $pinVerified = false, ?User $authority = null): IlaMonitoringReport
     {
-        $stage = $this->actingStage($r, $user);
+        $authority ??= $user;   // who holds the stage: the covered approver under a delegation
+        $stage = $this->actingStage($r, $authority);
         abort_if($stage === null, 403, 'You cannot act on this report at its current stage.');
+        // The coordinator signs as the person holding that role, so it is never covered by a delegate.
+        abort_if($stage === self::COORDINATOR && $authority->id !== $user->id, 403, 'The coordinator stage cannot be signed under a delegation.');
         if (! $pinVerified) {
             $this->signatures->assertSigningPin($user, $pin);
         }
 
-        $acting = $user->isSuperAdmin() && ! $this->designated($r, $user, $stage);
+        $acting = $user->isSuperAdmin() && ! $this->designated($r, $authority, $stage);
         [$set, $sigStage] = match ($stage) {
             self::COORDINATOR => [['coordinator_by_id' => $user->id, 'coordinator_at' => now(), 'status' => IlaMonitoringReport::STATUS_AWAITING_ACIDAA], IlaMonitoringReport::STAGE_COORDINATOR],
             self::ACIDAA => [['acidaa_by_id' => $user->id, 'acidaa_at' => now(), 'status' => IlaMonitoringReport::STATUS_AWAITING_CID], IlaMonitoringReport::STAGE_ACIDAA],
@@ -267,11 +270,12 @@ class IlaMonitoringReportService
     }
 
     /** Any signer sends it back to the teacher, who may edit the ILA and resubmit in a new cycle. */
-    public function returnReview(IlaMonitoringReport $r, User $user, string $reason): IlaMonitoringReport
+    public function returnReview(IlaMonitoringReport $r, User $user, string $reason, ?User $authority = null): IlaMonitoringReport
     {
+        $authority ??= $user;   // who holds the stage: the covered approver under a delegation
         $reason = trim($reason);
         abort_if($reason === '', 422, 'A reason is required to return this report.');
-        abort_if($this->actingStage($r, $user) === null, 403, 'You cannot return this report.');
+        abort_if($this->actingStage($r, $authority) === null, 403, 'You cannot return this report.');
 
         $teacherId = $r->prepared_by_id;
         $this->cas($r, $r->status, [

@@ -17,7 +17,8 @@ return [
 
     // Inbox types where an approved delegation takes effect. Each flow is added only once its module
     // honours ActingFor (see docs/superpowers/plans/2026-12-09-approver-delegation-phase2.md).
-    'honoured_types' => ['vehicle_requests', 'it_job_requests', 'facility_requests', 'work_requests', 'service_requests', 'gate_passes', 'messengerial_requests', 'leave_applications', 'hr_document_requests', 'leave_cancellations', 'gate_pass_cancellations'],
+    'honoured_types' => ['vehicle_requests', 'it_job_requests', 'facility_requests', 'work_requests', 'service_requests', 'gate_passes', 'messengerial_requests', 'leave_applications', 'hr_document_requests', 'leave_cancellations', 'gate_pass_cancellations',
+        'class_record_quarters', 'class_record_unlock_requests', 'wat_reviews', 'ila_compliance_summaries', 'ila_monitoring_reports', 'submission_rating_reports', 'work_substitution_plans'],
 
     // Plain-language names shown on the Delegation page for the honoured types.
     'type_labels' => [
@@ -25,6 +26,9 @@ return [
         'work_requests' => 'Work requests', 'service_requests' => 'Service requests', 'messengerial_requests' => 'Messengerial requests',
         'gate_passes' => 'Gate passes', 'leave_applications' => 'Leave applications', 'hr_document_requests' => 'HR document requests',
         'leave_cancellations' => 'Leave cancellations', 'gate_pass_cancellations' => 'Gate pass cancellations',
+        'class_record_quarters' => 'Quarter grade approvals', 'class_record_unlock_requests' => 'Grade unlock requests', 'wat_reviews' => 'Weekly Assessment Tracker reviews',
+        'ila_compliance_summaries' => 'ILA compliance summaries', 'ila_monitoring_reports' => 'ILA monitoring reports', 'submission_rating_reports' => 'Submission rating reports',
+        'work_substitution_plans' => 'Work substitution plans',
     ],
 
     'max_scan_mb' => 10,

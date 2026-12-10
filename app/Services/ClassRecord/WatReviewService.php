@@ -318,9 +318,10 @@ class WatReviewService
 
     // ── ACIDAA / CID Chief ────────────────────────────────────────────────────
 
-    public function approve(WatReview $r, User $user, ?string $pin, bool $pinVerified = false): WatReview
+    public function approve(WatReview $r, User $user, ?string $pin, bool $pinVerified = false, ?User $authority = null): WatReview
     {
-        $stage = $this->actingStage($r, $user);
+        $authority ??= $user;   // who holds the stage: the covered approver under a delegation
+        $stage = $this->actingStage($r, $authority);
         abort_if($stage === null || $stage === self::COORDINATOR, 403, 'You cannot act on this WAT at its current stage.');
         if (! $pinVerified) {
             $this->signatures->assertSigningPin($user, $pin);
@@ -336,7 +337,7 @@ class WatReviewService
         );
 
         $from = $r->status;
-        $acting = $user->isSuperAdmin() && ! $this->designated($r, $user, $stage);
+        $acting = $user->isSuperAdmin() && ! $this->designated($r, $authority, $stage);
         [$set, $sigStage] = $stage === self::ACIDAA
             ? [['acidaa_by_id' => $user->id, 'acidaa_at' => now(), 'status' => WatReview::STATUS_ACIDAA_REVIEWED], WatReview::STAGE_ACIDAA]
             : [['cid_by_id' => $user->id, 'cid_at' => now(), 'status' => WatReview::STATUS_APPROVED], WatReview::STAGE_CID];
@@ -401,11 +402,12 @@ class WatReviewService
     }
 
     /** ACIDAA / CID Chief send the week back to the coordinator; teachers may edit again; new cycle. */
-    public function returnReview(WatReview $r, User $user, string $reason): WatReview
+    public function returnReview(WatReview $r, User $user, string $reason, ?User $authority = null): WatReview
     {
+        $authority ??= $user;   // who holds the stage: the covered approver under a delegation
         $reason = trim($reason);
         abort_if($reason === '', 422, 'A reason is required to return this WAT.');
-        $stage = $this->actingStage($r, $user);
+        $stage = $this->actingStage($r, $authority);
         abort_if($stage === null || $stage === self::COORDINATOR, 403, 'You cannot return this WAT.');
 
         $cycle = (int) $r->cycle;

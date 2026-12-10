@@ -20,6 +20,7 @@ use App\Services\WorkSubstitution\WorkSubstitutionPlanService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
+use Tests\Feature\Delegation\Concerns\DelegationFixtures;
 use Tests\TestCase;
 
 /**
@@ -30,6 +31,7 @@ class WorkSubstitutionPlanTest extends TestCase
 {
     use \Tests\Support\AssumesSignerPin;
 
+    use DelegationFixtures;
     use RefreshDatabase;
 
     private SchoolYear $sy;
@@ -320,6 +322,39 @@ class WorkSubstitutionPlanTest extends TestCase
         $this->actingAs($this->substitute)
             ->post(route('approvals.approve', ['type' => 'work_substitution_plans', 'id' => $plan->id]))
             ->assertForbidden();
+    }
+
+    // ── Delegation of the unit head's approval ──────────────────────────────
+
+    private function coverHead(User $delegate): void
+    {
+        $this->fakeEvidence();
+        config(['delegation.honoured_types' => ['work_substitution_plans']]);
+        $r = $this->acceptedRequest($this->head, $delegate, ['starts' => now()->toDateString()]);
+        app(\App\Services\Delegation\DelegationRequestService::class)->approve($this->admin(), $r, null);
+    }
+
+    public function test_a_delegate_approves_the_plan_as_themselves(): void
+    {
+        $delegate = $this->emp();
+        $this->coverHead($delegate);
+        $plan = $this->submittedPlan();
+
+        $this->actingAs($delegate)->postJson("/inbox/work_substitution_plans/{$plan->id}/approve");
+
+        $this->assertSame('approved', $plan->fresh()->status);
+        $this->assertSame($delegate->id, (int) $plan->fresh()->approved_by_id);
+        $this->assertSame(1, \App\Models\DelegationAction::where('delegate_id', $delegate->id)->count());
+    }
+
+    public function test_the_teacher_cannot_approve_their_own_plan_by_proxy_and_strangers_are_refused(): void
+    {
+        $this->coverHead($this->teacher);
+        $plan = $this->submittedPlan();
+
+        $this->actingAs($this->teacher)->postJson("/inbox/work_substitution_plans/{$plan->id}/approve")->assertForbidden();
+        $this->actingAs($this->emp())->postJson("/inbox/work_substitution_plans/{$plan->id}/approve")->assertForbidden();
+        $this->assertSame('submitted', $plan->fresh()->status);
     }
 
     // ── Teacher attendance ──────────────────────────────────────────────────

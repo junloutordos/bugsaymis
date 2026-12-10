@@ -894,7 +894,8 @@ class ApprovalInboxController extends Controller
 
     private function requesterIdOf(string $type, $record): ?int
     {
-        $id = $record->requestor_id ?? $record->requester_id ?? $record->user_id ?? null;
+        $id = $record->requestor_id ?? $record->requester_id ?? $record->user_id ?? $record->prepared_by_id ?? $record->requested_by_id ?? $record->teacher_id
+            ?? ($record->classRecord->teacher_id ?? null) ?? null;
         if (! $id && ! empty($record->badgeNumber)) {
             $id = User::whereRaw('CAST(badge_id AS CHAR) = ?', [(string) $record->badgeNumber])->value('id');   // gate passes name the requester by badge
         }
@@ -1374,7 +1375,7 @@ class ApprovalInboxController extends Controller
             case 'class_record_quarters':
             case 'class_record_unlock_requests':
                 app(\App\Services\ClassRecord\QuarterApprovalService::class)
-                    ->approve($record, $user, $request->input('pin'));
+                    ->approve($record, $user, $request->input('pin'), authority: ActingFor::approver($request));
 
                 return back()->with('success', $record->fresh()->status === ClassRecordQuarterApproval::STATUS_APPROVED
                     ? 'Approved and signed.'
@@ -1382,7 +1383,7 @@ class ApprovalInboxController extends Controller
 
             case 'wat_reviews':
                 $reviewed = app(\App\Services\ClassRecord\WatReviewService::class)
-                    ->approve($record, $user, $request->input('pin'));
+                    ->approve($record, $user, $request->input('pin'), authority: ActingFor::approver($request));
 
                 return back()->with('success', $reviewed->status === \App\Models\ClassRecord\WatReview::STATUS_APPROVED
                     ? 'Weekly Assessment Tracker approved and signed.'
@@ -1390,7 +1391,7 @@ class ApprovalInboxController extends Controller
 
             case 'ila_compliance_summaries':
                 $noted = app(\App\Services\ClassRecord\IlaComplianceSummaryService::class)
-                    ->approve($record, $user, $request->input('pin'));
+                    ->approve($record, $user, $request->input('pin'), authority: ActingFor::approver($request));
 
                 return back()->with('success', $noted->status === \App\Models\ClassRecord\IlaComplianceSummary::STATUS_APPROVED
                     ? 'Summary of ILA Compliance noted and signed.'
@@ -1398,7 +1399,7 @@ class ApprovalInboxController extends Controller
 
             case 'ila_monitoring_reports':
                 $signed = app(\App\Services\ClassRecord\IlaMonitoringReportService::class)
-                    ->approve($record, $user, $request->input('pin'));
+                    ->approve($record, $user, $request->input('pin'), authority: ActingFor::approver($request));
 
                 return back()->with('success', $signed->status === \App\Models\ClassRecord\IlaMonitoringReport::STATUS_APPROVED
                     ? 'ILA Monitoring Report approved and signed.'
@@ -1412,7 +1413,7 @@ class ApprovalInboxController extends Controller
 
             case 'submission_rating_reports':
                 $acked = app(\App\Services\SubmissionRating\SubmissionRatingReportService::class)
-                    ->approve($record, $user, $request->input('pin'));
+                    ->approve($record, $user, $request->input('pin'), authority: ActingFor::approver($request));
 
                 return back()->with('success', $acked->status === \App\Models\SubmissionRating\SubmissionRatingReport::STATUS_ACKNOWLEDGED
                     ? 'Submission Rating Report acknowledged and signed.'
@@ -1420,7 +1421,7 @@ class ApprovalInboxController extends Controller
 
             case 'work_substitution_plans':
                 app(\App\Services\WorkSubstitution\WorkSubstitutionPlanService::class)
-                    ->approve($record, $user, $request->input('pin'));
+                    ->approve($record, $user, $request->input('pin'), authority: ActingFor::approver($request));
 
                 return back()->with('success', 'Work Substitution Plan approved and signed. The substitutes have been notified.');
 
@@ -1606,25 +1607,25 @@ class ApprovalInboxController extends Controller
             case 'class_record_quarters':
             case 'class_record_unlock_requests':
                 app(\App\Services\ClassRecord\QuarterApprovalService::class)
-                    ->returnToTeacher($record, $user, (string) $request->input('reason'));
+                    ->returnToTeacher($record, $user, (string) $request->input('reason'), authority: ActingFor::approver($request));
 
                 return back()->with('success', 'Returned to the teacher.');
 
             case 'wat_reviews':
                 app(\App\Services\ClassRecord\WatReviewService::class)
-                    ->returnReview($record, $user, (string) $request->input('reason'));
+                    ->returnReview($record, $user, (string) $request->input('reason'), authority: ActingFor::approver($request));
 
                 return back()->with('success', 'Returned to the Homeroom Coordinator. Teachers can revise the week again.');
 
             case 'ila_compliance_summaries':
                 app(\App\Services\ClassRecord\IlaComplianceSummaryService::class)
-                    ->returnReview($record, $user, (string) $request->input('reason'));
+                    ->returnReview($record, $user, (string) $request->input('reason'), authority: ActingFor::approver($request));
 
                 return back()->with('success', 'Returned to the ACIDAA.');
 
             case 'ila_monitoring_reports':
                 app(\App\Services\ClassRecord\IlaMonitoringReportService::class)
-                    ->returnReview($record, $user, (string) $request->input('reason'));
+                    ->returnReview($record, $user, (string) $request->input('reason'), authority: ActingFor::approver($request));
 
                 return back()->with('success', 'Returned to the subject teacher.');
 
@@ -1637,13 +1638,13 @@ class ApprovalInboxController extends Controller
 
             case 'submission_rating_reports':
                 app(\App\Services\SubmissionRating\SubmissionRatingReportService::class)
-                    ->returnReview($record, $user, (string) $request->input('reason'));
+                    ->returnReview($record, $user, (string) $request->input('reason'), authority: ActingFor::approver($request));
 
                 return back()->with('success', 'Returned to the unit head.');
 
             case 'work_substitution_plans':
                 app(\App\Services\WorkSubstitution\WorkSubstitutionPlanService::class)
-                    ->returnToTeacher($record, $user, (string) $request->input('reason'));
+                    ->returnToTeacher($record, $user, (string) $request->input('reason'), authority: ActingFor::approver($request));
 
                 return back()->with('success', 'Plan returned to the teacher.');
 

@@ -485,15 +485,16 @@ class SubmissionRatingReportService
     }
 
     /** ACIDAA reviews, then the CID Chief acknowledges. */
-    public function approve(SubmissionRatingReport $r, User $user, ?string $pin, bool $pinVerified = false): SubmissionRatingReport
+    public function approve(SubmissionRatingReport $r, User $user, ?string $pin, bool $pinVerified = false, ?User $authority = null): SubmissionRatingReport
     {
-        $stage = $this->actingStage($r, $user);
+        $authority ??= $user;   // who holds the stage: the covered approver under a delegation
+        $stage = $this->actingStage($r, $authority);
         abort_if($stage === null, 403, 'You cannot act on this report at its current stage.');
         if (! $pinVerified) {
             $this->signatures->assertSigningPin($user, $pin);
         }
 
-        $designated = $stage === self::ACIDAA ? $this->holdsAcidaa($user, $r->school_year_id) : $user->hasRole('CID Chief');
+        $designated = $stage === self::ACIDAA ? $this->holdsAcidaa($authority, $r->school_year_id) : $authority->hasRole('CID Chief');
         $acting = $user->isSuperAdmin() && ! $designated;
         [$set, $sigStage] = $stage === self::ACIDAA
             ? [['acidaa_by_id' => $user->id, 'acidaa_at' => now(), 'status' => SubmissionRatingReport::STATUS_AWAITING_CID], SubmissionRatingReport::STAGE_ACIDAA]
@@ -535,11 +536,12 @@ class SubmissionRatingReportService
     }
 
     /** ACIDAA / CID Chief send it back to the unit head, who may revise and resubmit in a new cycle. */
-    public function returnReview(SubmissionRatingReport $r, User $user, string $reason): SubmissionRatingReport
+    public function returnReview(SubmissionRatingReport $r, User $user, string $reason, ?User $authority = null): SubmissionRatingReport
     {
+        $authority ??= $user;   // who holds the stage: the covered approver under a delegation
         $reason = trim($reason);
         abort_if($reason === '', 422, 'A reason is required to return this report.');
-        abort_if($this->actingStage($r, $user) === null, 403, 'You cannot return this report.');
+        abort_if($this->actingStage($r, $authority) === null, 403, 'You cannot return this report.');
 
         $this->cas($r, $r->status, [
             'status' => SubmissionRatingReport::STATUS_DRAFT,
