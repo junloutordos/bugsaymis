@@ -894,7 +894,7 @@ class ApprovalInboxController extends Controller
 
     private function requesterIdOf(string $type, $record): ?int
     {
-        $id = $record->requestor_id ?? $record->requester_id ?? $record->user_id ?? $record->prepared_by_id ?? $record->requested_by_id ?? $record->teacher_id
+        $id = $record->requestor_id ?? $record->requester_id ?? $record->user_id ?? $record->prepared_by_id ?? $record->requested_by_id ?? $record->created_by ?? $record->teacher_id
             ?? ($record->classRecord->teacher_id ?? null) ?? null;
         if (! $id && ! empty($record->badgeNumber)) {
             $id = User::whereRaw('CAST(badge_id AS CHAR) = ?', [(string) $record->badgeNumber])->value('id');   // gate passes name the requester by badge
