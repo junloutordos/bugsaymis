@@ -102,6 +102,7 @@ Route::middleware(['auth', 'permission:alp.view|alp.manage|alp.advise|alp.coordi
         Route::post('/cycles/{cycle}/attendance/records', [AlpAttendanceController::class, 'upsert'])->name('attendance.upsert');
         Route::post('/cycles/{cycle}/finances', [AlpController::class, 'storeFinance'])->name('finances.store');
         Route::delete('/cycles/{cycle}/finances/{entry}', [AlpController::class, 'destroyFinance'])->name('finances.destroy');
+        Route::get('/cycles/{cycle}/reports/preview', [AlpController::class, 'previewReport'])->name('reports.preview');
         Route::post('/cycles/{cycle}/reports', [AlpController::class, 'storeReport'])->name('reports.store');
         Route::post('/cycles/{cycle}/reports/{report}/approve', [AlpController::class, 'approveReport'])->name('reports.approve');
         Route::get('/cycles/{cycle}/reports/{report}.pdf', [AlpPdfController::class, 'report'])->name('reports.pdf');

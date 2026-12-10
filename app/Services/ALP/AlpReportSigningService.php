@@ -8,6 +8,7 @@ use App\Models\DigitalSignature;
 use App\Models\User;
 use App\Services\SnapshotService;
 use App\Services\DigitalSignatureService;
+use App\Services\NotificationService;
 use App\Services\StudentSignature\FormContentSnapshot;
 use App\Services\StudentSignature\OfficerFormSigningService;
 use Illuminate\Support\Facades\Cache;
@@ -129,7 +130,35 @@ class AlpReportSigningService
             $this->snapshots->recordApproval($report, 'alp_report_'.$stage, 1, 'approved', $user, $remarks);
             $this->workflow->log($report->cycle, $user, 'report_signed', $report, ['stage' => $stage]);
             $this->settle($report, $user);
+            $this->notifyNext($report, $user);
         });
+    }
+
+    /** In-app notice to the staff signer whose turn it now is. Student officers are told by their own flow. */
+    public function notifyNext(AlpReport $report, User $actor): void
+    {
+        $report->refresh();
+        $userId = $this->nextStage($report)['user_id'] ?? null;
+        if (! $userId || (int) $userId === (int) $actor->id || ! ($signer = User::find($userId))) {
+            return;
+        }
+        $cycle = $report->cycle()->with('program:id,code,name')->first();
+        NotificationService::notifyUser($signer, 'ALP Report', "{$cycle->program->code} {$report->period}", 'Waiting for your signature',
+            route('alp.cycles.show', $cycle), self::title($report));
+    }
+
+    /**
+     * Once the Coordinator or the ACIDSA has signed, or the report is approved, saving over it is refused. Until then
+     * the preparer may still revise it, which voids their own signature.
+     */
+    public function isLocked(AlpReport $report): bool
+    {
+        if ($report->status === 'approved') {
+            return true;
+        }
+
+        return $report->status === 'submitted' && collect($this->status($report))
+            ->contains(fn ($s) => $s['state'] === 'signed' && in_array($s['stage'], ['coordinator', 'acidsa'], true));
     }
 
     /** Mark approved once every stage has signed (also after an unchanged report is resubmitted). */

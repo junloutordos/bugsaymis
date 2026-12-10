@@ -72,7 +72,7 @@ class AlpReportSigningChainTest extends TestCase
 
     private function store(string $type, string $period = '1st Quarter', array $extra = [])
     {
-        return $this->actingAs($this->adviser)->post(route('alp.reports.store', $this->cycle), ['report_type' => $type, 'period' => $period, 'status' => 'submitted'] + $extra);
+        return $this->actingAs($this->adviser)->post(route('alp.reports.store', $this->cycle), $extra + ['report_type' => $type, 'period' => $period, 'status' => 'submitted']);
     }
 
     private function report(): AlpReport
@@ -158,9 +158,10 @@ class AlpReportSigningChainTest extends TestCase
             $this->cycle->activities()->create(['title' => $title, 'activity_type' => 'major', 'start_date' => $date, 'end_date' => $date, 'status' => 'completed', 'prepared_by' => $this->adviser->id]);
         }
 
-        $this->store('accomplishment', '1st Quarter');
+        $remarks = ['data' => ['remarks' => $this->cycle->activities()->pluck('id')->mapWithKeys(fn ($id) => [$id => 'Fully Implemented'])->all()]];
+        $this->store('accomplishment', '1st Quarter', $remarks);
         $this->assertSame(['August'], array_column($this->report()->data['activities'], 'title'));
-        $this->store('accomplishment', '1st Semester');
+        $this->store('accomplishment', '1st Semester', $remarks);
         $this->assertSame(['August', 'November'], array_column($this->report()->data['activities'], 'title'));
     }
 
@@ -233,5 +234,79 @@ class AlpReportSigningChainTest extends TestCase
         $this->sign($this->adviser, $this->report());
         $this->assertCount(0, $ids($this->adviser));
         $this->assertCount(1, $ids($this->coordinator));
+    }
+
+    private function activity(string $title, string $date, string $status): \App\Models\ALP\AlpActivity
+    {
+        return $this->cycle->activities()->create(['title' => $title, 'activity_type' => 'major', 'start_date' => $date, 'end_date' => $date,
+            'status' => $status, 'prepared_by' => $this->adviser->id, 'learning_outcomes' => '<p>Think ahead</p>', 'venue' => 'Gym']);
+    }
+
+    private function preview(string $type, string $period = '1st Quarter')
+    {
+        return $this->actingAs($this->adviser)->getJson(route('alp.reports.preview', [$this->cycle->id, 'report_type' => $type, 'period' => $period]));
+    }
+
+    public function test_the_accomplishment_table_lists_every_planned_activity_of_the_quarter_except_returned_ones(): void
+    {
+        foreach (['draft', 'submitted', 'approved', 'completed', 'returned'] as $i => $status) {
+            $this->activity($status, '2026-08-1'.$i, $status);
+        }
+        $this->activity('next quarter', '2026-11-10', 'approved');
+
+        $this->preview('accomplishment')->assertOk()
+            ->assertJsonPath('form_code', 'PSHS-00-F-DSA-35-Ver02-Rev0 05/08/2026')
+            ->assertJsonPath('activities.0.learning_outcomes', 'Think ahead')
+            ->assertJsonPath('existing', null)
+            ->assertJsonCount(4, 'activities');
+        $this->assertSame(0, AlpReport::count());
+    }
+
+    public function test_submitting_needs_a_listed_remark_for_every_activity_but_a_draft_does_not(): void
+    {
+        $a = $this->activity('A', '2026-08-10', 'approved');
+        $b = $this->activity('B', '2026-08-11', 'approved');
+
+        $this->actingAs($this->adviser)->post(route('alp.reports.store', $this->cycle), ['report_type' => 'accomplishment', 'period' => '1st Quarter', 'status' => 'draft'])->assertSessionHasNoErrors();
+        $this->store('accomplishment', '1st Quarter', ['data' => ['remarks' => [$a->id => 'Ongoing']]])->assertSessionHasErrors('data.remarks');
+        $this->store('accomplishment', '1st Quarter', ['data' => ['remarks' => [$a->id => 'Ongoing', $b->id => 'Great']]])->assertSessionHasErrors("data.remarks.{$b->id}");
+        $this->store('accomplishment', '1st Quarter', ['data' => ['remarks' => [$a->id => 'Ongoing', $b->id => 'Cancelled']]])->assertSessionHasNoErrors();
+
+        $this->assertSame(['Ongoing', 'Cancelled'], array_column($this->report()->data['activities'], 'remarks'));
+        $this->preview('accomplishment')->assertJsonPath("existing.remarks.{$a->id}", 'Ongoing')->assertJsonPath('existing.locked', false);
+    }
+
+    public function test_submitting_with_the_pin_signs_as_adviser_and_tells_the_coordinator(): void
+    {
+        \Illuminate\Support\Facades\Notification::fake();
+
+        $this->store('attendance_summary', '1st Semester', ['pin' => '123456'])->assertSessionHasNoErrors();
+
+        $this->assertSame(['adviser'], $this->signedStages($this->report()));
+        \Illuminate\Support\Facades\Notification::assertSentTo($this->coordinator, \App\Notifications\RequestStatusNotification::class);
+        \Illuminate\Support\Facades\Notification::assertNotSentTo($this->acidsa, \App\Notifications\RequestStatusNotification::class);
+        $this->sign($this->coordinator, $this->report());
+        \Illuminate\Support\Facades\Notification::assertSentTo($this->acidsa, \App\Notifications\RequestStatusNotification::class);
+    }
+
+    public function test_a_wrong_pin_saves_nothing(): void
+    {
+        $this->store('attendance_summary', '1st Semester', ['pin' => '000000'])->assertSessionHasErrors('pin');
+
+        $this->assertSame(0, AlpReport::count());
+    }
+
+    public function test_a_report_the_coordinator_signed_or_that_is_approved_cannot_be_overwritten(): void
+    {
+        $this->store('accomplishment', '1st Quarter', ['pin' => '123456']);
+        $report = $this->report();
+        $this->sign($this->coordinator, $report);
+
+        $this->store('accomplishment')->assertSessionHasErrors('period');
+        $this->sign($this->acidsa, $report);
+        $this->store('accomplishment', '1st Quarter', ['status' => 'draft'])->assertSessionHasErrors('period');
+
+        $this->assertSame('approved', $report->fresh()->status);
+        $this->preview('accomplishment')->assertJsonPath('existing.locked', true)->assertJsonPath('existing.status', 'approved');
     }
 }
