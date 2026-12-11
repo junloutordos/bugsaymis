@@ -158,6 +158,67 @@ class LeaveFilingHttpTest extends TestCase
             ->assertJsonPath('days_counted', 1);
     }
 
+    public function test_a_same_day_emergency_is_recorded_and_labelled(): void
+    {
+        $wl = $this->type('WLX', ['emergency_declaration' => 'required']);
+
+        $this->file($wl, ['2026-12-10'])->assertSessionHasErrors('late_filing_ack');
+        $this->file($wl, ['2026-12-10'], ['late_filing_ack' => true])->assertSessionHasNoErrors();
+
+        $app = LeaveApplication::firstOrFail();
+        $this->assertTrue($app->emergency_declared);
+        $this->assertNull($app->filing_flag);
+        $this->assertSame('Emergency — filed on the day of the leave', $app->filing_label);
+    }
+
+    public function test_a_declared_emergency_is_labelled_for_late_and_short_notice(): void
+    {
+        $vl = $this->type('VL', ['min_days_notice' => 5]);
+
+        $this->file($vl, ['2026-12-07'], ['late_filing_ack' => true])->assertSessionHasNoErrors();
+        $this->file($vl, ['2026-12-12'], ['late_filing_ack' => true])->assertSessionHasNoErrors();
+
+        $this->assertSame(
+            ['Emergency — filed after the first leave date', 'Emergency — filed inside the notice period'],
+            LeaveApplication::orderBy('id')->get()->pluck('filing_label')->all(),
+        );
+    }
+
+    public function test_a_tick_sent_when_no_box_applies_is_not_recorded(): void
+    {
+        $vl = $this->type('VL', ['min_days_notice' => 5]);
+
+        $this->file($vl, ['2026-12-21'], ['late_filing_ack' => true])->assertSessionHasNoErrors();
+
+        $app = LeaveApplication::firstOrFail();
+        $this->assertFalse($app->emergency_declared);
+        $this->assertNull($app->filing_label);
+    }
+
+    public function test_an_optional_box_left_unticked_files_as_an_ordinary_late_filing(): void
+    {
+        $sl = $this->type('SL', ['emergency_declaration' => 'optional']);
+
+        $this->file($sl, ['2026-12-07'])->assertSessionHasNoErrors();
+
+        $app = LeaveApplication::firstOrFail();
+        $this->assertFalse($app->emergency_declared);
+        $this->assertSame('Late filing — filed after the first leave date', $app->filing_label);
+    }
+
+    public function test_the_form_gets_the_holidays_and_each_types_emergency_setting(): void
+    {
+        $this->type('VL', ['min_days_notice' => 5]);
+        \App\Models\HR\Holiday::create(['name' => 'Rizal Day', 'holiday_date' => '2020-12-30', 'type' => 'regular', 'is_recurring' => true, 'is_active' => true]);
+
+        $this->actingAs($this->employee)->get(route('hr.leave.create'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('today', '2026-12-10')
+                ->where('holidays', fn ($h) => collect($h)->contains(fn ($row) => $row['date'] === '2026-12-30' && $row['name'] === 'Rizal Day'))
+                ->where('leaveTypes', fn ($types) => collect($types)->firstWhere('code', 'VL')['emergency_mode'] === 'required'));
+    }
+
     public function test_the_filing_check_endpoint_needs_the_file_permission(): void
     {
         $vl = $this->type('VL');

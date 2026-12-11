@@ -29,6 +29,7 @@ class LeaveType extends Model
         'min_days_notice',
         'max_days_after',
         'allows_late_filing',
+        'emergency_declaration',
         'allow_date_range',
         'counts_calendar_days',
         'max_days_per_application',
@@ -52,6 +53,21 @@ class LeaveType extends Model
         'applicable_employment_types' => 'array',
         'is_active'                  => 'boolean',
     ];
+
+    public const EMERGENCY_OFF = 'off';
+
+    public const EMERGENCY_OPTIONAL = 'optional';
+
+    public const EMERGENCY_REQUIRED = 'required';
+
+    public const EMERGENCY_MODES = [self::EMERGENCY_OFF, self::EMERGENCY_OPTIONAL, self::EMERGENCY_REQUIRED];
+
+    /** The emergency box setting in force: HR's choice, else required only where there is a notice period. */
+    public function emergencyMode(): string
+    {
+        return $this->emergency_declaration
+            ?: ((int) $this->min_days_notice > 0 ? self::EMERGENCY_REQUIRED : self::EMERGENCY_OFF);
+    }
 
     public function leaveCredits(): HasMany
     {

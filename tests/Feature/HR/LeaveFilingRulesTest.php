@@ -133,6 +133,69 @@ class LeaveFilingRulesTest extends TestCase
         $this->assertStringContainsString('cannot be in the past', $this->rules->describe($this->type(['code' => 'X1', 'min_days_notice' => 0, 'max_days_after' => 0])));
     }
 
+    private function wellness(array $over = []): LeaveType
+    {
+        return $this->type(array_merge(['name' => 'Wellness Leave', 'min_days_notice' => 0, 'emergency_declaration' => 'required'], $over));
+    }
+
+    public function test_the_emergency_setting_follows_the_notice_period_until_hr_chooses(): void
+    {
+        $this->assertSame('required', $this->type()->emergencyMode());
+        $this->assertSame('off', $this->type(['min_days_notice' => 0])->emergencyMode());
+        $this->assertSame('optional', $this->type(['emergency_declaration' => 'optional'])->emergencyMode());
+    }
+
+    public function test_a_required_no_notice_type_asks_for_the_tick_on_the_same_day_and_after(): void
+    {
+        $type = $this->wellness();
+
+        $sameDay = $this->rules->evaluate($type, ['2026-12-10']);
+        $this->assertTrue($sameDay['show_emergency']);
+        $this->assertTrue($sameDay['needs_ack']);
+        $this->assertNull($sameDay['flag']);
+
+        $past = $this->rules->evaluate($type, ['2026-12-07']);
+        $this->assertTrue($past['show_emergency']);
+        $this->assertTrue($past['needs_ack']);
+        $this->assertSame('late', $past['flag']);
+
+        $ahead = $this->rules->evaluate($type, ['2026-12-11']);
+        $this->assertFalse($ahead['show_emergency']);
+        $this->assertFalse($ahead['needs_ack']);
+    }
+
+    public function test_the_optional_setting_shows_the_box_without_requiring_it(): void
+    {
+        $r = $this->rules->evaluate($this->type(['emergency_declaration' => 'optional']), ['2026-12-12']);
+
+        $this->assertTrue($r['show_emergency']);
+        $this->assertFalse($r['needs_ack']);
+        $this->assertSame('short_notice', $r['flag']);
+    }
+
+    public function test_the_off_setting_never_shows_the_box(): void
+    {
+        $type = $this->type(['emergency_declaration' => 'off']);
+
+        foreach (['2026-12-08', '2026-12-10', '2026-12-12'] as $date) {
+            $r = $this->rules->evaluate($type, [$date]);
+            $this->assertFalse($r['show_emergency'], $date);
+            $this->assertFalse($r['needs_ack'], $date);
+        }
+    }
+
+    public function test_a_blocked_filing_never_shows_the_box(): void
+    {
+        $this->assertFalse($this->rules->evaluate($this->wellness(), ['2026-11-01'])['show_emergency']);
+        $this->assertFalse($this->rules->evaluate($this->type(['allows_late_filing' => false]), ['2026-12-12'])['show_emergency']);
+    }
+
+    public function test_describe_mentions_the_emergency_box_for_a_required_no_notice_type(): void
+    {
+        $this->assertStringContainsString('on the day of the leave or later needs the emergency box', $this->rules->describe($this->wellness()));
+        $this->assertStringNotContainsString('emergency box', $this->rules->describe($this->type(['emergency_declaration' => 'off'])));
+    }
+
     public function test_day_counter_uses_calendar_days_only_where_the_type_says_so(): void
     {
         $counter = new LeaveDayCounter();
