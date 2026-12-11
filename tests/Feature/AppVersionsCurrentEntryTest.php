@@ -10,16 +10,16 @@ class AppVersionsCurrentEntryTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_the_current_production_version_is_2_233_410(): void
+    public function test_the_current_production_version_is_2_236_417(): void
     {
         $row = DB::table('app_versions')->where('is_current', true)->first();
 
         $this->assertNotNull($row);
-        $this->assertSame('2.233.410', $row->version);
+        $this->assertSame('2.236.417', $row->version);
 
         $changes = json_decode($row->changes, true);
-        $this->assertCount(5, $changes['features']);
-        $this->assertCount(4, $changes['fixes']);
+        $this->assertCount(3, $changes['features']);
+        $this->assertCount(2, $changes['fixes']);
         $this->assertCount(2, $changes['improvements']);
     }
 
@@ -45,12 +45,12 @@ class AppVersionsCurrentEntryTest extends TestCase
     public function test_composer_json_matches_the_current_version(): void
     {
         $composer = json_decode(file_get_contents(base_path('composer.json')), true);
-        $this->assertSame('2.233.410', $composer['version']);
+        $this->assertSame('2.236.417', $composer['version']);
     }
 
     public function test_release_slides_point_at_real_screenshots_and_routes(): void
     {
-        foreach (['2.227.394' => 5, '2.233.410' => 3] as $version => $count) {
+        foreach (['2.227.394' => 5, '2.233.410' => 3, '2.236.417' => 3] as $version => $count) {
             $this->assertReleaseSlides($version, $count);
         }
     }
