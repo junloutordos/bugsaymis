@@ -25,8 +25,11 @@ class ApprovalsBlock implements DigestBlock
             return null;
         }
 
-        $items = $tabs->sortByDesc('count')->take(5)->map(function ($tab) {
-            $overdue = collect($tab['items'] ?? [])->filter(fn ($i) => ! empty($i['overdue']))->count();
+        // Overdue work first, then the longest queues.
+        $items = $tabs->map(fn ($tab) => $tab + ['overdue_count' => collect($tab['items'] ?? [])->filter(fn ($i) => ! empty($i['overdue']))->count()])
+            ->sortBy([['overdue_count', 'desc'], ['count', 'desc']])
+            ->take(5)->map(function ($tab) {
+            $overdue = $tab['overdue_count'];
 
             return [
                 'title' => $tab['label'],

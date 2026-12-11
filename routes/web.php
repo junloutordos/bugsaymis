@@ -2151,6 +2151,7 @@ Route::middleware('auth')->get('/library/statistics/report', [\App\Http\Controll
     Route::post('/profile/notifications/pause', [\App\Http\Controllers\NotificationSettingsController::class, 'pause'])->name('profile.notifications.pause');
     Route::get('/profile/notifications/digests', [\App\Http\Controllers\DigestPreferenceController::class, 'show'])->name('profile.digests');
     Route::put('/profile/notifications/digests', [\App\Http\Controllers\DigestPreferenceController::class, 'update'])->name('profile.digests.update');
+    Route::get('/profile/notifications/digests/{key}/preview', [\App\Http\Controllers\DigestPreferenceController::class, 'preview'])->middleware('throttle:20,1')->name('profile.digests.preview');
     Route::post('/preferences/student-sort', [\App\Http\Controllers\StudentListSortController::class, 'update'])->name('preferences.student-sort');
 
     // Employee Digital ID — own card, print layout with verify QR

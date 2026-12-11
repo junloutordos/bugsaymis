@@ -11,7 +11,7 @@ class DigestSeeder extends Seeder
     {
         $roundup = ['approvals', 'my_work', 'announcements', 'calendar', 'hr_snapshot', 'whats_new'];
         $types = [
-            ['daily', 'Daily briefing', ['approvals', 'announcements', 'calendar'], false],
+            ['daily', 'Morning briefing', ['approvals', 'calendar', 'announcements'], false],
             ['weekly', 'Weekly roundup', $roundup, true],
             ['monthly', 'Monthly report', [...$roundup, 'campus_snapshot'], true],
             ['quarterly', 'Quarterly review', [...$roundup, 'campus_snapshot'], true],

@@ -21,11 +21,16 @@ class CalendarBlock implements DigestBlock
 
     public function build(User $user, DigestPeriod $period, string $typeKey): ?array
     {
-        $start = Carbon::now()->startOfDay();
+        // The morning briefing is about the day it arrives, even when it is reopened later in the browser.
+        $start = $typeKey === 'daily'
+            ? Carbon::parse($period->arrivalDay()->toDateString())
+            : Carbon::now()->startOfDay();
         $end = $start->copy()->addDays(self::WINDOW_DAYS[$typeKey] ?? self::DEFAULT_WINDOW_DAYS);
 
         $events = collect(app(PersonalDashboardService::class)->calendarEvents($user, $start, $end))
-            ->filter(fn ($e) => empty($e['muted']) && Carbon::parse($e['start'])->gte($start))
+            ->filter(fn ($e) => empty($e['muted']) && (Carbon::parse($e['start'])->gte($start)
+                // Event end dates are exclusive, so this is something still running on the first day.
+                || ($typeKey === 'daily' && ! empty($e['end']) && Carbon::parse($e['end'])->gt($start))))
             ->sortBy('start')
             ->values();
 
@@ -33,14 +38,27 @@ class CalendarBlock implements DigestBlock
             return null;
         }
 
-        return [
+        $row = fn ($e) => [
+            'title' => $e['title'],
+            'meta' => Carbon::parse($e['start'])->format('D j M'),
+            'url' => $e['url'] ?: route('dashboard'),
+        ];
+
+        $data = [
             'count' => $events->count(),
-            'items' => $events->take(5)->map(fn ($e) => [
-                'title' => $e['title'],
-                'meta' => Carbon::parse($e['start'])->format('D j M'),
-                'url' => $e['url'] ?: route('dashboard'),
-            ])->all(),
+            'items' => $events->take(5)->map($row)->all(),
             'cta_url' => route('dashboard'),
         ];
+
+        if ($typeKey === 'daily') {
+            [$today, $later] = $events->partition(fn ($e) => Carbon::parse($e['start'])->lte($start));
+            $data['today_count'] = $today->count();
+            $data['groups'] = collect(['Today' => $today, 'Next two days' => $later])
+                ->filter->isNotEmpty()
+                ->map(fn ($rows, $label) => ['label' => $label, 'items' => $rows->take(5)->map($row)->values()->all()])
+                ->values()->all();
+        }
+
+        return $data;
     }
 }

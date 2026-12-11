@@ -13,7 +13,7 @@ use App\Services\AuditLogger;
 use App\Services\Digest\BlockRegistry;
 use App\Services\Digest\DigestComposer;
 use App\Services\Digest\DigestDispatcher;
-use App\Services\Digest\DigestPeriod;
+use App\Services\Digest\DigestPreview;
 use App\Services\Digest\DigestUnsubscribeLinks;
 use App\Services\Digest\PeriodResolver;
 use App\Services\SystemSettings;
@@ -219,21 +219,9 @@ class NewsletterController extends Controller
         return $edition ? $this->editionSummary($edition->setRelation('type', $type)) + ['editors_note' => $edition->editors_note] : null;
     }
 
-    /** What a preview or test would use: the period the type would report on next, or the last seven days as a fallback. */
     private function previewEdition(DigestType $type): DigestEdition
     {
-        $now = CarbonImmutable::now(PeriodResolver::TZ);
-        $sendAt = $this->periods->nextSendAt($type->key, $now);
-        $period = ($sendAt ? $this->periods->closedPeriod($type->key, $sendAt) : null)
-            ?? new DigestPeriod($now->subDays(7)->startOfDay(), $now->subDay()->startOfDay(), $now->subDays(7)->format('j M').' – '.$now->subDay()->format('j M Y'));
-
-        $edition = new DigestEdition([
-            'period_start' => $period->start->toDateString(), 'period_end' => $period->end->toDateString(),
-            'label' => $period->label,
-        ]);
-        $edition->setRelation('type', $type);
-
-        return $edition;
+        return app(DigestPreview::class)->edition($type);
     }
 
     private function editionSummary(DigestEdition $e): array
