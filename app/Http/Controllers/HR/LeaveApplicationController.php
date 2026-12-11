@@ -92,7 +92,13 @@ class LeaveApplicationController extends Controller
 
         return Inertia::render('HR/Leave/Create', [
             'leaveTypes'     => LeaveType::where('is_active', true)->orderBy('sort_order')->get()
-                ->map(fn (LeaveType $t) => array_merge($t->toArray(), ['filing_rule' => app(LeaveFilingRules::class)->describe($t)]))->values(),
+                ->map(fn (LeaveType $t) => array_merge($t->toArray(), [
+                    'filing_rule'    => app(LeaveFilingRules::class)->describe($t),
+                    'emergency_mode' => $t->emergencyMode(),
+                ]))->values(),
+            // The date picker marks holidays and greys out dates the type no longer accepts.
+            'today'          => now()->toDateString(),
+            'holidays'       => $this->holidaysFor($authUser),
             'credits'        => $isCos ? [] : LeaveCredit::where('user_id', Auth::id())
                 ->where('year', now()->year)
                 ->with('leaveType')
@@ -109,6 +115,27 @@ class LeaveApplicationController extends Controller
             // don't list the employee's type in applicable_employment_types.
             'employmentType' => $authUser->employeeProfile?->employment_type,
         ]);
+    }
+
+    /** Non-working holidays that apply to this employee, from last year to two years ahead. */
+    private function holidaysFor($user): array
+    {
+        $years = range(now()->year - 1, now()->year + 2);
+
+        return \App\Models\HR\Holiday::where('is_active', true)
+            ->whereIn('type', \App\Models\HR\Holiday::EXCUSING_TYPES)
+            ->get()
+            ->filter(fn ($h) => $h->appliesToEmployee($user->emp_category))
+            ->flatMap(function ($h) use ($years) {
+                $date = \Carbon\Carbon::parse($h->holiday_date);
+                $dates = $h->is_recurring
+                    ? collect($years)->filter(fn ($y) => $y >= $date->year)->map(fn ($y) => sprintf('%04d-%s', $y, $date->format('m-d')))
+                    : collect([$date->toDateString()]);
+
+                return $dates->map(fn ($d) => ['date' => $d, 'name' => $h->name, 'coverage' => $h->coverage_label]);
+            })
+            ->values()
+            ->all();
     }
 
     /**
@@ -146,7 +173,7 @@ class LeaveApplicationController extends Controller
             'leave_details'         => 'nullable|string',
             'leave_details_specify' => 'nullable|string|max:255',
             'reason'                => 'required|string|min:10|max:1000',
-            // Ticked by the filer for a short-notice or late filing of a leave that has a notice period.
+            // The emergency box: see LeaveFilingRules for when it is shown and required.
             'late_filing_ack'       => 'nullable|boolean',
             // Base64 data URI in the JSON body — multipart uploads are refused by nginx and Cloudflare.
             // 5 MB of file is about 7 MB of base64.
@@ -172,6 +199,8 @@ class LeaveApplicationController extends Controller
             throw ValidationException::withMessages(['late_filing_ack' => $filing['message']]);
         }
         $data['filing_flag'] = $filing['flag'];
+        // A tick only counts where the box was actually asked for.
+        $data['emergency_declared'] = $filing['show_emergency'] && ! empty($data['late_filing_ack']);
         unset($data['late_filing_ack']);
 
         // ── Balance validation before filing ──────────────────────────────────

@@ -34,6 +34,7 @@ class LeaveApplication extends Model
         'supporting_document',
         'status',
         'filing_flag',
+        'emergency_declared',
         // Stage 1 — HR Officer (certifies leave credits)
         'hr_officer_id',
         'hr_officer_action',
@@ -84,16 +85,27 @@ class LeaveApplication extends Model
         'auh_at'                    => 'datetime',
         'division_chief_at'         => 'datetime',
         'approved_at'               => 'datetime',
+        'emergency_declared'        => 'boolean',
         'cancellation_requested_at' => 'datetime',
         'cancellation_decided_at'   => 'datetime',
     ];
 
     protected $appends = ['is_auto_approved', 'filing_label'];
 
-    /** What approvers should see when the leave was filed inside its notice period or after the leave date. */
+    /** What approvers should see: a declared emergency, or a filing inside the notice period or after the date. */
     public function getFilingLabelAttribute(): ?string
     {
-        return match ($this->attributes['filing_flag'] ?? null) {
+        $flag = $this->attributes['filing_flag'] ?? null;
+
+        if (! empty($this->attributes['emergency_declared'])) {
+            return 'Emergency — filed '.match ($flag) {
+                'late'         => 'after the first leave date',
+                'short_notice' => 'inside the notice period',
+                default        => 'on the day of the leave',
+            };
+        }
+
+        return match ($flag) {
             'late'         => 'Late filing — filed after the first leave date',
             'short_notice' => 'Short notice — filed inside the notice period',
             default        => null,

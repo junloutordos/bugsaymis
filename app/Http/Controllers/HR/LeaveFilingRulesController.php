@@ -12,7 +12,7 @@ use Inertia\Inertia;
 /** HR edits the date-of-filing rules, range picker and day-count setting of each leave type. */
 class LeaveFilingRulesController extends Controller
 {
-    private const FIELDS = ['min_days_notice', 'max_days_after', 'allows_late_filing', 'allow_date_range', 'counts_calendar_days'];
+    private const FIELDS = ['min_days_notice', 'max_days_after', 'allows_late_filing', 'emergency_declaration', 'allow_date_range', 'counts_calendar_days'];
 
     public function index(LeaveFilingRules $rules)
     {
@@ -27,6 +27,7 @@ class LeaveFilingRulesController extends Controller
                 'min_days_notice'      => (int) $t->min_days_notice,
                 'max_days_after'       => (int) $t->max_days_after,
                 'allows_late_filing'   => (bool) $t->allows_late_filing,
+                'emergency_declaration' => $t->emergencyMode(),
                 'allow_date_range'     => (bool) $t->allow_date_range,
                 'counts_calendar_days' => (bool) $t->counts_calendar_days,
                 'rule'                 => $rules->describe($t),
@@ -42,9 +43,15 @@ class LeaveFilingRulesController extends Controller
             'min_days_notice'      => 'required|integer|min:0|max:365',
             'max_days_after'       => 'required|integer|min:0|max:365',
             'allows_late_filing'   => 'required|boolean',
+            'emergency_declaration' => 'sometimes|required|in:'.implode(',', LeaveType::EMERGENCY_MODES),
             'allow_date_range'     => 'required|boolean',
             'counts_calendar_days' => 'required|boolean',
         ]);
+
+        // A setting HR never chose, sent back as shown, stays unset so it keeps following the notice period.
+        if ($leaveType->emergency_declaration === null && ($data['emergency_declaration'] ?? null) === $leaveType->emergencyMode()) {
+            unset($data['emergency_declaration']);
+        }
 
         $old = $leaveType->only(self::FIELDS);
         $leaveType->update($data);
