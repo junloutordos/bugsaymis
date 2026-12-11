@@ -685,6 +685,18 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
         ->middleware('permission:hr.schedule.manage')
         ->name('hr.date-parameters.destroy');
 
+    // Gate Pass Returns (HR): unreturned slips, reminders, DTR print releases
+    Route::middleware('permission:hr.gatepass.returns.manage')->prefix('hr/gatepass/returns')->name('gatepass.returns.')->group(function () {
+        $c = \App\Http\Controllers\HR\GatePassReturnController::class;
+        Route::get('/', [$c, 'index'])->name('index');
+        Route::put('/settings', [$c, 'settings'])->name('settings');
+        Route::post('/remind', [$c, 'remind'])->name('remind');
+        Route::post('/release', [$c, 'release'])->name('release');
+        Route::get('/export/{format}', [$c, 'export'])->whereIn('format', ['xlsx', 'pdf'])->name('export');
+        Route::post('/{id}/resolve', [$c, 'resolve'])->whereNumber('id')->name('resolve');
+        Route::delete('/{id}/resolve', [$c, 'unresolve'])->whereNumber('id')->name('unresolve');
+    });
+
     // Gate Pass (Human Resource)
     Route::get('/hr/gatepass', [\App\Http\Controllers\HumanResource\GatePassController::class, 'index'])
         ->name('gatepass.index');

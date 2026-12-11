@@ -1,6 +1,15 @@
 <template>
   <Head :title="`DTR Batch Print — ${monthLabel}`" />
 
+  <div v-if="held?.length" class="held-panel">
+    <p class="held-title">Not printed: {{ held.length }} employee(s) with gate passes not returned to HR</p>
+    <ul>
+      <li v-for="h in held" :key="h.user_id">
+        <strong>{{ h.name }}</strong> — {{ h.passes.map(p => `${p.controlno} (${p.date})`).join(', ') }}
+      </li>
+    </ul>
+  </div>
+
   <div class="print-root">
     <div v-for="emp in employees" :key="emp.user.id" class="employee-page">
       <div class="copy-pair">
@@ -125,6 +134,7 @@ import { Head } from '@inertiajs/vue3'
 import { isWorkSuspension, wsCellLabel, hasPunch } from '@/Utils/HR/holidayDisplay.js'
 
 const props = defineProps({
+  held: { type: Array, default: () => [] },
   employees:  Array,
   date_from:  String,
   date_to:    String,
@@ -311,6 +321,7 @@ function empPosition(user) {
 // before layout settles gives Chrome a blank preview. Wait for fonts and two
 // frames after the DOM has rendered.
 onMounted(async () => {
+  if (!props.employees.length) return
   await nextTick()
   if (document.fonts?.ready) await document.fonts.ready
   requestAnimationFrame(() => requestAnimationFrame(() => window.print()))
@@ -319,6 +330,11 @@ onMounted(async () => {
 
 <style>
 * { box-sizing: border-box; }
+
+.held-panel { margin: 12px; padding: 12px 16px; border: 1px solid #f59e0b; border-left-width: 4px; border-radius: 8px; background: #fffbeb; font: 13px/1.5 Arial, Helvetica, sans-serif; color: #111; }
+.held-title { margin: 0 0 4px; font-weight: bold; }
+.held-panel ul { margin: 0; padding-left: 18px; }
+@media print { .held-panel { display: none; } }
 html, body { margin: 0; padding: 0; background: #fff; }
 
 .print-root {

@@ -72,9 +72,10 @@ class HazardOverviewService
 
         $gatepassNoActual = DB::table('gatepass')
             ->whereIn('badgeNumber', $users->pluck('badge_id')->filter(fn ($b) => ctype_digit((string) $b))->all())
-            ->where('status', 'OCD Approved')
+            ->where(fn ($q) => $q->where('status', 'OCD Approved')
+                ->orWhere(fn ($a) => $a->where('status', 'Approved')->where('gatepass_date', '>=', \App\Models\GatePass::APPROVED_DEDUCTS_FROM)))
             ->whereBetween('gatepass_date', [$from, $to])
-            ->where(fn ($q) => $q->where('actual_timeout', '')->orWhere('actual_timein', ''))
+            ->where('actual_timeout', '')
             ->get(['badgeNumber', 'gatepass_date']);
         $badgeToName = $users->mapWithKeys(fn ($u) => [(string) $u->badge_id => $u->name]);
 
@@ -87,7 +88,7 @@ class HazardOverviewService
                 'severity' => 'blocker', 'count' => $notCertified->count(), 'items' => $names($notCertified), 'link' => 'hazard.risk-levels'],
             ['key' => 'penned', 'label' => 'Self-declared (penned) DTR entries awaiting HR review', 'hint' => 'These days earn nothing until HR approves them.',
                 'severity' => 'blocker', 'count' => $penned->sum('c'), 'items' => $names($penned->map(fn ($p) => ($nameById[$p->user_id] ?? '—')." ({$p->c})")), 'link' => null],
-            ['key' => 'gatepass', 'label' => 'Approved gate passes with no recorded actual time', 'hint' => 'No deduction is applied until the guard records the actual out/in.',
+            ['key' => 'gatepass', 'label' => 'Approved gate passes with no recorded actual time', 'hint' => 'No deduction is applied until the actual time out is recorded.',
                 'severity' => 'warning', 'count' => $gatepassNoActual->count(), 'items' => $names($gatepassNoActual->map(fn ($g) => ($badgeToName[(string) $g->badgeNumber] ?? '—').' · '.$g->gatepass_date)), 'link' => null],
             ['key' => 'incomplete', 'label' => 'Days with incomplete punches', 'hint' => 'A lone time-in or time-out earns no credit.',
                 'severity' => 'warning', 'count' => $incomplete->sum('incomplete_days'), 'items' => $names($incomplete->map(fn ($r) => $r['name']." ({$r['incomplete_days']})")), 'link' => null],

@@ -9,6 +9,36 @@ class GatePass extends Model
 {
     protected $table = 'gatepass';
 
+    /** Statuses at which a pass is finally approved ('OCD Approved' is the pre-QMS 4.10 final status). */
+    public const FINAL_STATUSES = ['Approved', 'OCD Approved'];
+
+    /**
+     * When the Division Chief's approval became final. From this pass date: 'Approved' passes reach the DTR,
+     * a blank actual time in falls back to the applied one, official trips are not deducted and personal
+     * time outside counts as undertime. Earlier DTRs are left as they were.
+     */
+    public const APPROVED_DEDUCTS_FROM = '2026-11-25';
+
+    public const OFFICIAL_TYPES = ['official business', 'official time'];
+
+    public static function deductsFromDtr(?string $status, string $date): bool
+    {
+        return $status === 'OCD Approved' || ($status === 'Approved' && $date >= self::APPROVED_DEDUCTS_FROM);
+    }
+
+    /** The recorded time in, else (from the cut-over) the time in applied for on the pass. Null when neither exists. */
+    public static function effectiveTimeIn(object $pass, string $date): ?string
+    {
+        $actual = trim((string) ($pass->actual_timein ?? ''));
+        if ($actual !== '') {
+            return $actual;
+        }
+
+        $applied = $date >= self::APPROVED_DEDUCTS_FROM ? trim((string) ($pass->gatepass_timein ?? '')) : '';
+
+        return $applied !== '' ? $applied : null;
+    }
+
     protected $fillable = [
         'controlno',
         'badgeNumber',
@@ -24,6 +54,10 @@ class GatePass extends Model
         'time_consumed',
         'hr_checked_by',
         'hr_checked_at',
+        'return_resolution',
+        'return_resolution_reason',
+        'return_resolved_by',
+        'return_resolved_at',
         'status',
         'unit_head_id',
         'unit_head_acted_at',
@@ -42,6 +76,7 @@ class GatePass extends Model
     protected $casts = [
         'unit_head_acted_at'        => 'datetime',
         'hr_checked_at'             => 'datetime',
+        'return_resolved_at'        => 'datetime',
         'cancellation_requested_at' => 'datetime',
         'cancellation_decided_at'   => 'datetime',
     ];

@@ -232,6 +232,7 @@ class DtrRecordController extends Controller
             ->first();
 
         return Inertia::render('HR/DTR/My', [
+            'unreturned'     => app(\App\Services\HR\GatePassReturnService::class)->noticeFor($user),
             'employee'       => $user->load('employeeProfile'),
             'records'        => $records,
             'summary'        => $summary,
@@ -338,6 +339,10 @@ class DtrRecordController extends Controller
             $dateFrom = "$y-" . str_pad($m, 2, '0', STR_PAD_LEFT) . "-01";
             $dateTo   = date('Y-m-t', strtotime($dateFrom));
             $firstDay = $dateFrom;
+        }
+
+        if ($held = $this->heldPrint($user, $dateFrom, $dateTo)) {
+            return $held;
         }
 
         $records = DtrRecord::where('user_id', $user->id)
@@ -705,6 +710,21 @@ class DtrRecordController extends Controller
         }
         $users = $usersQuery->orderBy('name')->get();
 
+        // Employees with unreturned gate passes in the period are left out and listed instead.
+        $blocking = app(\App\Services\HR\GatePassReturnService::class)->blockingForMany($users, $dateFrom, $dateTo);
+        $held = [];
+        $users = $users->reject(function (User $user) use ($blocking, &$held) {
+            $passes = $blocking->get($user->id, collect());
+            if ($passes->isEmpty()) {
+                return false;
+            }
+            app(\App\Services\HR\GatePassReturnReminderService::class)
+                ->noticeBlockedPrint($user, $passes->pluck('gatepass_id')->all(), Auth::id());
+            $held[] = ['user_id' => $user->id, 'name' => $user->name, 'passes' => $passes->all()];
+
+            return true;
+        })->values();
+
         // For each user, load their DTR records for the period
         $employees = $users->map(function ($user) use ($dateFrom, $dateTo, $holidayMapFor) {
             $holidays = $holidayMapFor($user->emp_category);
@@ -743,9 +763,35 @@ class DtrRecordController extends Controller
         })->values();
 
         return Inertia::render('HR/DTR/PrintBatch', [
+            'held'       => $held,
             'employees'  => $employees,
             'date_from'  => $dateFrom,
             'date_to'    => $dateTo,
+        ]);
+    }
+
+    /**
+     * The "DTR held" page when unreturned gate passes fall inside the period (see GatePassReturnService),
+     * else null. No role is exempt; HR releases a DTR explicitly instead.
+     */
+    private function heldPrint(User $employee, string $from, string $to): ?\Inertia\Response
+    {
+        $passes = app(\App\Services\HR\GatePassReturnService::class)->blockingFor($employee, $from, $to);
+        if ($passes->isEmpty()) {
+            return null;
+        }
+
+        $viewer = Auth::user();
+        app(\App\Services\HR\GatePassReturnReminderService::class)
+            ->noticeBlockedPrint($employee, $passes->pluck('gatepass_id')->all(), $viewer->id);
+
+        return Inertia::render('HR/DTR/PrintBlocked', [
+            'employee'   => ['id' => $employee->id, 'name' => $employee->name],
+            'passes'     => $passes->all(),
+            'dateFrom'   => $from,
+            'dateTo'     => $to,
+            'isSelf'     => $viewer->id === $employee->id,
+            'canRelease' => $viewer->id !== $employee->id && $viewer->hasPermission('hr.gatepass.returns.manage'),
         ]);
     }
 
@@ -819,6 +865,10 @@ class DtrRecordController extends Controller
         [$y, $m] = explode('-', $month);
 
         $monthStart = \Carbon\Carbon::createFromDate((int) $y, (int) $m, 1);
+        if ($held = $this->heldPrint($user, $monthStart->copy()->startOfMonth()->toDateString(), $monthStart->copy()->endOfMonth()->toDateString())) {
+            return $held;
+        }
+
         $holidays   = (new \App\Services\HR\HolidayCalendar())
             ->forRange($monthStart->toDateString(), $monthStart->copy()->endOfMonth()->toDateString(), $user->emp_category);
 
@@ -1018,6 +1068,10 @@ class DtrRecordController extends Controller
             $dateFrom = "$y-" . str_pad($m, 2, '0', STR_PAD_LEFT) . "-01";
             $dateTo   = date('Y-m-t', strtotime($dateFrom));
             $firstDay = $dateFrom;
+        }
+
+        if ($held = $this->heldPrint($user, $dateFrom, $dateTo)) {
+            return $held;
         }
 
         $records = DtrRecord::where('user_id', $user->id)
@@ -1255,7 +1309,7 @@ class DtrRecordController extends Controller
 
         $rows = DB::table('gatepass')
             ->whereRaw("CAST(badgeNumber AS CHAR) = ?", [(string) $badgeId])
-            ->whereIn('status', ['Approved', 'OCD Approved'])
+            ->whereIn('status', \App\Models\GatePass::FINAL_STATUSES)
             ->get();
 
         $result = [];
@@ -1271,14 +1325,15 @@ class DtrRecordController extends Controller
             }
             $label   = $typeMap[strtolower(trim($gp->gatepass_type ?? ''))] ?? 'OB';
 
-            // Compute minutes consumed from actual times when both are recorded
+            // Minutes consumed: actual time out to the recorded (or applied) time in
             $consumedMinutes = 0;
             $actualOut = trim($gp->actual_timeout ?? '');
             $actualIn  = trim($gp->actual_timein  ?? '');
-            if ($actualOut !== '' && $actualIn !== '') {
+            $untilIn   = \App\Models\GatePass::effectiveTimeIn($gp, $dateStr);
+            if ($actualOut !== '' && $untilIn !== null) {
                 try {
                     $out = Carbon::parse($actualOut);
-                    $in  = Carbon::parse($actualIn);
+                    $in  = Carbon::parse($untilIn);
                     $consumedMinutes = max(0, (int) $out->diffInMinutes($in));
                 } catch (\Throwable) {}
             }

@@ -518,6 +518,13 @@ export const menuItems = [
         permissions: ["hr.gatepass.view"],
       },
       {
+        label: "Gate Pass Returns",
+        routeName: "gatepass.returns.index",
+        href: route('gatepass.returns.index'),
+        icon: ClipboardDocumentCheckIcon,
+        permissions: ["hr.gatepass.returns.manage"],
+      },
+      {
         label: "Leave Applications",
         routeName: "hr.leave.index",
         href: route('hr.leave.index'),

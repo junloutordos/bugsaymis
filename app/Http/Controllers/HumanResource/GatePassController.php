@@ -164,6 +164,7 @@ class GatePassController extends Controller
         $isForceCanceller = $user ? $user->hasPermission('hr.gatepass.cancel.force') : false;
 
         return Inertia::render('HumanResource/GatePass/Index', [
+            'unreturned'        => $user ? app(\App\Services\HR\GatePassReturnService::class)->noticeFor($user) : null,
             'rows'              => $rows,
             'divisionChief'     => $divisionChief,
             'director'          => $director,
@@ -431,6 +432,7 @@ class GatePassController extends Controller
             $isChiefOfAny = Division::where('division_chief_id', $user->id)->exists();
             $canRecordActual = ! $isOwner && (
                 $user->hasPermission('hr.gatepass.cancel.force')
+                || $user->hasPermission('hr.gatepass.returns.manage')
                 || ($user->hasPermission('hr.gatepass.approve') && ! $isChiefOfAny)
             );
 
@@ -483,6 +485,13 @@ class GatePassController extends Controller
         // remove any incoming badgeID to avoid attempting to update a non-existent column
         if (isset($data['badgeID'])) unset($data['badgeID']);
 
+        // A cleared time box arrives as null (empty strings are converted), but these columns are NOT NULL.
+        foreach (['actual_timeout', 'actual_timein', 'time_consumed'] as $column) {
+            if (array_key_exists($column, $data)) {
+                $data[$column] ??= '';
+            }
+        }
+
         // Only keep keys that correspond to actual DB columns to avoid SQL errors
         // when migrations (e.g., adding `remarks`) haven't been applied yet.
         $availableColumns = Schema::getColumnListing('gatepass');
@@ -493,13 +502,13 @@ class GatePassController extends Controller
         // Remove id from update payload if present
         if (isset($update['id'])) unset($update['id']);
 
-        // QMS 4.10 steps 5-6: once HR has both the departure and the return time of a finally approved pass,
-        // it is checked — record who and when.
+        // QMS 4.10 steps 5-6: once HR has the departure time of a finally approved pass it is checked — record
+        // who and when. The return time is optional: not every official trip comes back to campus.
         $recordsActual = array_key_exists('actual_timeout', $filteredData) || array_key_exists('actual_timein', $filteredData);
-        if ($recordsActual && ! $isOwner
-            && in_array($existing->status, ['Approved', 'OCD Approved'], true)
-            && trim((string) ($update['actual_timeout'] ?? '')) !== ''
-            && trim((string) ($update['actual_timein'] ?? '')) !== '') {
+        if ($recordsActual && trim((string) ($update['actual_timeout'] ?? '')) === '') {
+            $update['hr_checked_by'] = null;
+            $update['hr_checked_at'] = null;
+        } elseif ($recordsActual && ! $isOwner && in_array($existing->status, GatePass::FINAL_STATUSES, true)) {
             $update['hr_checked_by'] = $user->id;
             $update['hr_checked_at'] = now();
         }
@@ -515,15 +524,13 @@ class GatePassController extends Controller
             ->where('gatepass.id', $id)
             ->first();
 
-        // When actual times are recorded or corrected, re-apply the DTR deduction.
+        // When actual times are recorded, corrected or cleared, re-apply the DTR deduction.
         // recompute() derives the deduction live from this table, so it's safe to
         // call again on a later correction — not just the first recording.
         $actualTimeoutChanged = trim($existing->actual_timeout ?? '') !== trim($update['actual_timeout'] ?? '');
         $actualTimeinChanged  = trim($existing->actual_timein  ?? '') !== trim($update['actual_timein']  ?? '');
-        $nowActualTimein      = ! empty(trim($update['actual_timein'] ?? ''));
-        $nowActualTimeout     = ! empty(trim($update['actual_timeout'] ?? ''));
 
-        if (($actualTimeoutChanged || $actualTimeinChanged) && $nowActualTimein && $nowActualTimeout) {
+        if ($actualTimeoutChanged || $actualTimeinChanged) {
             try {
                 $gateDate = \Carbon\Carbon::parse($existing->gatepass_date)->toDateString();
                 $user     = User::whereRaw("CAST(badge_id AS CHAR) = ?", [(string) $existing->badgeNumber])->first();
@@ -1440,16 +1447,15 @@ class GatePassController extends Controller
 
     /**
      * Commit the cancellation: mark the record Cancelled and, if it had
-     * already been OCD-approved with actual times recorded, re-run the DTR
-     * recompute so the deduction reverses (it's derived live from
-     * status = 'OCD Approved', so flipping the status away from that and
-     * recomputing is all that's needed — see DTRService::applyGatepassToDate()).
+     * already been finally approved, re-run the DTR recompute so any
+     * deduction reverses (it's derived live from the final statuses, so
+     * flipping the status away from them and recomputing is all that's needed — see DTRService::applyGatepassToDate()).
      * If that day's DTR is already locked, the recompute silently no-ops and
      * the reversal has to be handled via the existing DTR admin recompute tool.
      */
     private function finalizeCancellation(GatePass $row, ?User $actor, ?string $reason, ?string $decidedRemarks = null): void
     {
-        $wasOcdApproved = $row->status === 'OCD Approved';
+        $wasFinal = in_array($row->status, GatePass::FINAL_STATUSES, true);
 
         $row->update([
             'status'                        => 'Cancelled',
@@ -1462,7 +1468,7 @@ class GatePassController extends Controller
             'cancellation_decision_remarks' => $decidedRemarks,
         ]);
 
-        if ($wasOcdApproved) {
+        if ($wasFinal) {
             try {
                 $gateDate  = \Carbon\Carbon::parse($row->gatepass_date)->toDateString();
                 $requester = User::whereRaw('CAST(badge_id AS CHAR) = ?', [(string) $row->badgeNumber])->first();
