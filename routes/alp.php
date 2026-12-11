@@ -6,6 +6,7 @@ use App\Http\Controllers\ALP\AlpConsolidatedReportController;
 use App\Http\Controllers\ALP\AlpDownloadableController;
 use App\Http\Controllers\ALP\AlpReportRegisterController;
 use App\Http\Controllers\ALP\AlpAttendanceController;
+use App\Http\Controllers\ALP\AlpAwardController;
 use App\Http\Controllers\ALP\AlpController;
 use App\Http\Controllers\ALP\AlpNoticeController;
 use App\Http\Controllers\ALP\AlpPdfController;
@@ -83,6 +84,10 @@ Route::middleware(['auth', 'permission:alp.view|alp.manage|alp.advise|alp.coordi
         Route::post('/cycles/{cycle}/anecdotals/{report}/resend', [AlpAnecdotalController::class, 'resend'])->name('anecdotals.resend');
         Route::post('/cycles/{cycle}/anecdotals/{report}/withdraw', [AlpAnecdotalController::class, 'withdraw'])->name('anecdotals.withdraw');
         Route::get('/cycles/{cycle}/members/{membership}/consent-form.pdf', [AlpPdfController::class, 'consentForm'])->name('members.consent-form.pdf');
+        // Awards (SWR-2026-0085).
+        Route::post('/cycles/{cycle}/awards', [AlpAwardController::class, 'store'])->name('awards.store');
+        Route::put('/cycles/{cycle}/awards/{award}', [AlpAwardController::class, 'update'])->whereNumber('award')->name('awards.update');
+        Route::delete('/cycles/{cycle}/awards/{award}', [AlpAwardController::class, 'destroy'])->whereNumber('award')->name('awards.destroy');
         Route::post('/cycles/{cycle}/officers', [AlpController::class, 'storeOfficer'])->name('officers.store');
         Route::delete('/cycles/{cycle}/officers/{officer}', [AlpController::class, 'destroyOfficer'])->name('officers.destroy');
         Route::put('/cycles/{cycle}/officers/{officer}/replace', [AlpController::class, 'replaceOfficer'])->name('officers.replace');

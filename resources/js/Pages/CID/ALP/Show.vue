@@ -28,10 +28,13 @@ import SearchInput from '@/Components/SearchInput.vue'
 import { confirmDelete, promptReason } from '@/Composables/useConfirm.js'
 import AppActionCell from '@/Components/AppActionCell.vue'
 import DigitalSignaturePin from '@/Components/DigitalSignaturePin.vue'
+import AlpAwards from './components/AlpAwards.vue'
 
 const { showError } = useErrorHandler()
 
 const props = defineProps({
+  awards: { type: Array, default: () => [] },
+  awardOptions: { type: Object, default: () => ({}) },
   cycle: Object, headOfficer: { type: Object, default: () => ({ title: 'ALP President', name: null, officer_id: null }) }, checklist: Array, yearEndDeficiencies: Array,
   classListProgress: { type: Object, default: () => ({ signed: 0, total: 0, unsigned_membership_ids: [] }) },
   officerSignatureStatus: { type: Object, default: () => ({ forms: [], summary: { signed: 0, total: 0 } }) },
@@ -53,6 +56,7 @@ const tabs = [
   { key: 'reports', label: 'Reports' },
   { key: 'anecdotals', label: 'Anecdotal' },
   { key: 'certificates', label: 'Certificates' },
+  { key: 'awards', label: 'Awards' },
   { key: 'audit', label: 'Audit Trail' },
 ]
 const activeTab = ref('overview')
@@ -149,7 +153,7 @@ const confirmSign = (pin) => {
     onFinish: () => { gate.value.loading = false },
   })
 }
-const transitionLabel = { submit: 'Submit package', review: 'Sign & review', recommend: 'Sign & recommend', late_recommend: 'Sign recommendation', approve: 'Sign & accredit', close: 'Sign & close year' }
+const transitionLabel = { submit: 'Submit package', review: 'Sign as reviewed', recommend: 'Sign & recommend', late_recommend: 'Sign recommendation', approve: 'Sign & accredit', close: 'Sign & close year' }
 const transition = async (action) => {
   const url = route('alp.cycles.transition', props.cycle.id)
   if (action === 'return') {
@@ -302,14 +306,16 @@ const workflowActions = computed(() => {
   const status = props.cycle.status
   const actions = []
   if (props.abilities.manage && ['draft', 'returned'].includes(status)) actions.push(['submit', 'Submit package'])
-  if (props.abilities.coordinate && status === 'pending_coordinator') actions.push(['review', 'Begin review'])
-  if (props.abilities.recommend && status === 'reviewed') actions.push(['recommend', 'Recommend'])
-  if (props.abilities.approve && status === 'recommended') actions.push(['approve', 'Accredit'])
+  if (props.abilities.coordinate && status === 'pending_coordinator') actions.push(['review', 'Sign as reviewed'])
+  if (props.abilities.recommend && status === 'reviewed') actions.push(['recommend', 'Sign & recommend'])
+  if (props.abilities.approve && status === 'recommended') actions.push(['approve', 'Sign & accredit'])
   if (props.abilities.lateRecommend) actions.push(['late_recommend', 'Sign recommendation'])
-  if ((props.abilities.coordinate || props.abilities.recommend || props.abilities.approve) && ['pending_coordinator', 'reviewed', 'recommended'].includes(status)) actions.push(['return', 'Return'])
+  if (props.abilities.return) actions.push(['return', 'Return'])
   if (props.abilities.manage && status === 'accredited') actions.push(['close', 'Close year'])
   return actions
 })
+
+const awaitingMySignature = computed(() => workflowActions.value.some(([action]) => ['review', 'recommend', 'approve'].includes(action)))
 
 const financeStats = computed(() => [
   ['Opening', props.financialSummary.opening],
@@ -355,6 +361,8 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
         <p class="text-xs text-warning-700">Reviewing, recommending, accrediting, certifying and approving are signed with your PIN or passkey. Set it up in Profile → Digital Signature.</p>
       </div>
       <p v-else-if="!signatureUri && (abilities.approve || abilities.recommend || abilities.coordinate || abilities.certify || abilities.activityApprove)" class="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">No signature image is on file, so the forms will show your name and date without a signature. Add one in Profile → Digital Signature.</p>
+
+      <p v-if="awaitingMySignature" class="rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-sm text-indigo-900">This package is waiting for your signature. Check the QMS package and the QMS Forms tab first. Nothing changes until you sign.</p>
 
       <DigitalSignaturePin
         :show="gate.show"
@@ -605,6 +613,10 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
           </AppTable>
         </AppCard>
         </div>
+      </template>
+
+      <template v-else-if="activeTab === 'awards'">
+        <AlpAwards :cycle-id="cycle.id" :awards="awards" :options="awardOptions" :members="activeMembers" :club-name="cycle.program.name" :can-manage="abilities.manage" />
       </template>
 
       <template v-else-if="activeTab === 'anecdotals'">

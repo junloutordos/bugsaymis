@@ -12,7 +12,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Feature\ALP\Concerns\MakesAlpSigners;
 use Tests\TestCase;
 
-/** SWR-2026-0075: the eight consolidated ALP reports. */
+/** SWR-2026-0075: the consolidated ALP reports. */
 class AlpConsolidatedReportTest extends TestCase
 {
     use MakesAlpSigners, RefreshDatabase;
@@ -44,7 +44,7 @@ class AlpConsolidatedReportTest extends TestCase
     public function test_every_report_renders_for_a_reports_user(): void
     {
         foreach (array_keys(AlpConsolidatedReportService::TITLES) as $key) {
-            $this->assertCount($key === 'recognized' ? 1 : 2, $this->data($key)['rows'], $key);
+            $this->assertCount(match ($key) { 'recognized' => 1, 'awards' => 0, default => 2 }, $this->data($key)['rows'], $key);
         }
     }
 

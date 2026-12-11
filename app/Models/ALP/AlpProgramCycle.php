@@ -97,6 +97,11 @@ class AlpProgramCycle extends Model
         return $this->hasMany(AlpReport::class);
     }
 
+    public function awards(): HasMany
+    {
+        return $this->hasMany(AlpAward::class);
+    }
+
     public function activityLogs(): HasMany
     {
         return $this->hasMany(AlpActivityLog::class);

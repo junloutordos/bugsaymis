@@ -13,10 +13,10 @@ $fmt = fn ($col, $v) => ! $col['numeric'] || ! is_numeric($v) ? $v : number_form
 @endphp
 <div class="page-body">
 <h1>{{ strtoupper($report['title']) }}</h1>
-<div class="meta">Alternative Learning Program | S.Y. {{ $schoolYearName }} | {{ count($report['rows']) }} club(s)</div>
+<div class="meta">Alternative Learning Program | S.Y. {{ $schoolYearName }} | {{ count($report['rows']) }} {{ $report['unit'] ?? 'club' }}(s)</div>
 <table><thead><tr><th>#</th>@foreach($report['columns'] as $col)<th>{{ $col['label'] }}</th>@endforeach</tr></thead><tbody>
 @forelse($report['rows'] as $row)<tr><td>{{ $loop->iteration }}</td>@foreach($report['columns'] as $col)<td class="{{ $col['numeric'] ? 'num' : '' }}">{{ $fmt($col, $row[$col['key']]) }}</td>@endforeach</tr>@empty
-<tr><td colspan="{{ count($report['columns']) + 1 }}" class="no-data">No clubs found for this school year.</td></tr>@endforelse
+<tr><td colspan="{{ count($report['columns']) + 1 }}" class="no-data">{{ $report['empty'] ?? 'No clubs found for this school year' }}.</td></tr>@endforelse
 @if($report['totals'])<tr class="total"><td></td>@foreach($report['columns'] as $col)<td class="{{ $col['numeric'] ? 'num' : '' }}">{{ $fmt($col, $report['totals'][$col['key']] ?? '') }}</td>@endforeach</tr>@endif
 </tbody></table>
 <div class="footer">Printed from Atlas &bull; {{ now()->format('m/d/Y g:i A') }}</div>

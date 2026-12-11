@@ -50,6 +50,7 @@ const CONSOLIDATED_LINKS = [
   ['quarterly', 'Quarterly Accomplishment Reports'],
   ['summary', 'Summary Reports'],
   ['recognized', 'List of Recognized ALP Programs'],
+  ['awards', 'Awards'],
 ]
 
 const statusColor = (status) => ({

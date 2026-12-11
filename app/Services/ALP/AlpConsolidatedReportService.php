@@ -8,7 +8,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * SWR-2026-0075: the eight consolidated ALP reports (BOT 163) — one row per club for a school year.
+ * SWR-2026-0075: the consolidated ALP reports (BOT 163) — one row per club for a school year (Awards: one row per award).
  * Figures are computed from the ledger, rosters and attendance with grouped queries, never per-club loops over models.
  */
 class AlpConsolidatedReportService
@@ -22,6 +22,7 @@ class AlpConsolidatedReportService
         'quarterly' => 'Quarterly Accomplishment Reports',
         'summary' => 'Summary Reports',
         'recognized' => 'List of Recognized ALP Programs',
+        'awards' => 'Awards',
     ];
 
     private const QUARTERS = ['1st Quarter', '2nd Quarter', '3rd Quarter', '4th Quarter'];
@@ -56,7 +57,29 @@ class AlpConsolidatedReportService
             }
         }
 
-        return ['key' => $key, 'title' => self::TITLES[$key], 'columns' => $columns, 'rows' => $rows, 'totals' => $totals];
+        $report = ['key' => $key, 'title' => self::TITLES[$key], 'columns' => $columns, 'rows' => $rows, 'totals' => $totals];
+
+        return $key === 'awards' ? $report + ['unit' => 'award', 'empty' => 'No awards recorded for this school year'] : $report;
+    }
+
+    /** SWR-2026-0085: every award of the school year's clubs, grouped by club, oldest first. */
+    private function awards(Collection $cycles): array
+    {
+        $awards = DB::table('alp_awards')->whereIn('alp_program_cycle_id', $cycles->pluck('id'))
+            ->orderBy('date_received')->orderBy('id')->get()->groupBy('alp_program_cycle_id');
+        $named = fn (string $value, ?string $other) => $value === 'Other' && $other ? "Other: {$other}" : $value;
+
+        $rows = $cycles->flatMap(fn ($c) => ($awards[$c->id] ?? collect())->map(fn ($a) => [
+            'club' => $c->program?->name, 'date' => \Carbon\Carbon::parse($a->date_received)->format('M j, Y'), 'title' => $a->title,
+            'classification' => $named($a->classification, $a->classification_other), 'placement' => $a->placement, 'level' => $a->level,
+            'recipient' => $a->recipient, 'field' => $named($a->field, $a->field_other), 'awarding_body' => $a->awarding_body,
+        ]))->values()->all();
+
+        return [[
+            $this->col('club', 'Club'), $this->col('date', 'Date received'), $this->col('title', 'Award title / event'),
+            $this->col('classification', 'Classification'), $this->col('placement', 'Rank / placement'), $this->col('level', 'Level'),
+            $this->col('recipient', 'Recipient'), $this->col('field', 'Field / discipline'), $this->col('awarding_body', 'Awarding body'),
+        ], $rows, []];
     }
 
     private function col(string $key, string $label, bool $numeric = false): array
