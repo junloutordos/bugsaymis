@@ -87,6 +87,29 @@ class LeaveFilingRulesAdminTest extends TestCase
         $this->assertSame(0, (int) $type->fresh()->min_days_notice);
     }
 
+    public function test_hr_can_choose_the_emergency_setting(): void
+    {
+        $type = $this->type();
+        $hr = $this->user(['hr.leave.rules.manage']);
+
+        $this->actingAs($hr)->put(route('hr.leave.rules.update', $type), $this->payload(['emergency_declaration' => 'optional']))->assertSessionHasNoErrors();
+        $this->assertSame('optional', $type->fresh()->emergency_declaration);
+
+        $this->actingAs($hr)->put(route('hr.leave.rules.update', $type), $this->payload(['emergency_declaration' => 'maybe']))->assertSessionHasErrors('emergency_declaration');
+    }
+
+    public function test_an_untouched_setting_keeps_following_the_notice_period(): void
+    {
+        $type = $this->type();   // no notice: the screen shows "off"
+
+        $this->actingAs($this->user(['hr.leave.rules.manage']))
+            ->put(route('hr.leave.rules.update', $type), $this->payload(['emergency_declaration' => 'off']))   // HR only changed the notice days
+            ->assertSessionHasNoErrors();
+
+        $this->assertNull($type->fresh()->emergency_declaration);
+        $this->assertSame('required', $type->fresh()->emergencyMode());
+    }
+
     public function test_recount_command_dry_runs_then_applies_only_to_non_deductible_calendar_types(): void
     {
         $ml = $this->type('ML', ['counts_calendar_days' => true]);

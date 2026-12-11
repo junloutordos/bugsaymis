@@ -18,7 +18,8 @@
         <div class="space-y-1">
           <p class="font-medium">How the rules work</p>
           <ul class="list-disc pl-4 text-xs leading-relaxed text-blue-700 space-y-0.5">
-            <li><strong>Notice days</strong>: the first leave date must be at least this many calendar days after the filing date. Filing inside it needs the emergency box and a reason.</li>
+            <li><strong>Notice days</strong>: the first leave date must be at least this many calendar days after the filing date.</li>
+            <li><strong>Emergency box</strong>: Required, Optional or Off for filings inside the notice period or after the leave date. A type with no notice period also shows it when filing on the day of the leave.</li>
             <li><strong>Days back</strong>: how many calendar days before the filing date the first leave date may be. Leaves with no notice period (for example Sick) are then filed on return; 0 means no past dates.</li>
             <li><strong>Count calendar days</strong>: weekends and holidays count as leave days (Maternity, Paternity). Otherwise only Monday to Friday count.</li>
             <li>Changes apply to new filings only, and every change is written to the audit log. A reason of at least 10 characters is always required.</li>
@@ -60,8 +61,19 @@
                 <span>Allow late filing<span class="block text-xs text-slate-400">Off refuses short-notice and past-dated filings</span></span>
                 <AppSwitch v-model="t.allows_late_filing" label="Allow late filing" />
               </label>
+              <div class="text-sm text-slate-700">
+                <p>Emergency box<span class="block text-xs text-slate-400">Shown on short-notice and late filings (and same day, where there is no notice period)</span></p>
+                <div class="mt-1.5 grid grid-cols-3 gap-1 rounded-lg bg-slate-100 p-1" role="group" :aria-label="`Emergency box for ${t.name}`">
+                  <button v-for="o in EMERGENCY_OPTIONS" :key="o.value" type="button" :disabled="!t.allows_late_filing" :aria-pressed="t.emergency_declaration === o.value"
+                    @click="t.emergency_declaration = o.value"
+                    class="rounded-md px-2 py-1 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+                    :class="t.emergency_declaration === o.value ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'">
+                    {{ o.label }}
+                  </button>
+                </div>
+              </div>
               <label class="flex items-center justify-between gap-3 text-sm text-slate-700">
-                <span>Date range picker<span class="block text-xs text-slate-400">Show From / To next to Add Date</span></span>
+                <span>Date range picker<span class="block text-xs text-slate-400">Let the filer choose a first and last day</span></span>
                 <AppSwitch v-model="t.allow_date_range" label="Date range picker" />
               </label>
               <label class="flex items-center justify-between gap-3 text-sm text-slate-700">
@@ -98,7 +110,8 @@ import { CheckCircleIcon, ExclamationTriangleIcon, InformationCircleIcon } from 
 
 const props = defineProps({ types: Array })
 
-const FIELDS = ['min_days_notice', 'max_days_after', 'allows_late_filing', 'allow_date_range', 'counts_calendar_days']
+const FIELDS = ['min_days_notice', 'max_days_after', 'allows_late_filing', 'emergency_declaration', 'allow_date_range', 'counts_calendar_days']
+const EMERGENCY_OPTIONS = [{ value: 'off', label: 'Off' }, { value: 'optional', label: 'Optional' }, { value: 'required', label: 'Required' }]
 const clone = (list) => list.map((t) => ({ ...t }))
 
 const drafts = ref(clone(props.types))
