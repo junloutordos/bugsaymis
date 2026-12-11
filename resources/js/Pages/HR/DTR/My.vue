@@ -66,6 +66,8 @@
         </div>
       </AppCard>
 
+      <UnreturnedBanner :notice="unreturned" />
+
       <!-- Flash -->
       <div v-if="$page.props.flash?.success"
         class="bg-success-50 border border-success-100 text-success-700 rounded-lg px-4 py-3 text-sm flex items-center gap-2">
@@ -610,6 +612,7 @@
 </template>
 
 <script setup>
+import UnreturnedBanner from '@/Components/GatePass/UnreturnedBanner.vue'
 import { ref, computed, reactive, watch } from 'vue'
 import { Head, router, useForm } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -633,6 +636,7 @@ import { wsCellLabel, statusOverride, holidayChip, holidayChipTitle } from '@/Ut
 const { showError } = useErrorHandler()
 
 const props = defineProps({
+  unreturned: { type: Object, default: null },
   employee:       Object,
   records:        Array,
   summary:        Object,

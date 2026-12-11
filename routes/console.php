@@ -35,6 +35,7 @@ Schedule::command('study-leave:sync')->dailyAt('00:02')->withoutOverlapping(); /
 Schedule::command('leave:scan-punch-conflicts')->dailyAt('06:20')->withoutOverlapping(); // approved leave days with DTR punches → HR review list + notices
 // ── HR: lock unsubmitted DTR periods past their lock date, then remind/escalate ──
 Schedule::command('dtr:submissions:auto-lock')->dailyAt('06:55')->withoutOverlapping();
+Schedule::command('gatepass:return-reminders')->dailyAt('07:15')->withoutOverlapping(); // unreturned gate passes; both switches are off until HR turns them on
 Schedule::command('dtr:submission-reminders')->dailyAt('07:05')->withoutOverlapping();
 
 // ── Payroll: accrue monthly leave credits on the 1st of each month ───────

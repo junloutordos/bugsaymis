@@ -53,8 +53,9 @@ class GatePassHrCheckTest extends TestCase
         $this->assertNotNull($gp->hr_checked_at);
     }
 
-    public function test_only_the_departure_time_does_not_mark_it_checked_yet(): void
+    public function test_the_departure_time_alone_is_enough_to_mark_it_checked(): void
     {
+        $this->mock(DTRService::class)->shouldReceive('applyGatepassToDate')->once();
         $hr = $this->hr();
         $gp = $this->pass();
 
@@ -62,7 +63,8 @@ class GatePassHrCheckTest extends TestCase
 
         $gp->refresh();
         $this->assertSame('08:05', $gp->actual_timeout);
-        $this->assertNull($gp->hr_checked_at);
+        $this->assertSame($hr->id, (int) $gp->hr_checked_by);
+        $this->assertNotNull($gp->hr_checked_at);
     }
 
     public function test_a_pass_that_is_not_finally_approved_is_never_marked_checked(): void
