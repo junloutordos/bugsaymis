@@ -208,6 +208,11 @@ class AlpController extends Controller
             'classListProgress' => $classList->progress($cycle),
             'officerSignatureStatus' => app(\App\Services\StudentSignature\OfficerFormSigningService::class)->statusFor($cycle),
             'checklist' => $this->compliance->checklist($cycle),
+            'awards' => $cycle->awards()->orderByDesc('date_received')->orderByDesc('id')->get(),
+            'awardOptions' => [
+                'classifications' => \App\Models\ALP\AlpAward::CLASSIFICATIONS, 'placements' => \App\Models\ALP\AlpAward::PLACEMENTS,
+                'levels' => \App\Models\ALP\AlpAward::LEVELS, 'fields' => \App\Models\ALP\AlpAward::FIELDS,
+            ],
             'yearEndDeficiencies' => $this->compliance->yearEndDeficiencies($cycle),
             'financialSummary' => $balances,
             'attendanceSummary' => $attendanceSummary,
@@ -232,6 +237,7 @@ class AlpController extends Controller
                 'certify' => $request->user()->isSuperAdmin() || $request->user()->hasPermission('alp.registrar-certify'),
                 'recommend' => $this->access->isDsaChief($request->user()),
                 'approve' => $this->access->isCampusDirector($request->user()),
+                'return' => $this->access->canReturn($request->user(), $cycle),
                 'lateRecommend' => $this->access->actingAction($request->user(), $cycle) === 'late_recommend',
                 'activityApprove' => $request->user()->isSuperAdmin() || $request->user()->hasPermission('alp.approve'),
                 'reports' => $request->user()->isSuperAdmin() || $request->user()->hasAnyPermission(['alp.reports', 'alp.coordinate', 'alp.manage']),
@@ -669,7 +675,7 @@ class AlpController extends Controller
             abort_unless($this->access->actingAction($request->user(), $cycle) === 'late_recommend', 403);
         }
         if ($action === 'return') {
-            abort_unless($request->user()->isSuperAdmin() || $request->user()->hasAnyPermission(['alp.coordinate', 'alp.approve']) || (int) $cycle->coordinator_id === (int) $request->user()->id, 403);
+            abort_unless($this->access->canReturn($request->user(), $cycle), 403);
         }
         $this->workflow->transition($cycle, $action, $request->user(), $data['remarks'] ?? null, $data['pin'] ?? null);
 

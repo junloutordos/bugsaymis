@@ -67,7 +67,7 @@ const format = (col, value) => {
           </table>
         </div>
       </AppCard>
-      <EmptyState v-else title="No clubs for this school year" subtitle="Clubs appear here once an ALP cycle exists for the school year." />
+      <EmptyState v-else :title="report.empty || 'No clubs for this school year'" :subtitle="report.key === 'awards' ? 'Awards appear here once advisers add them on the club page.' : 'Clubs appear here once an ALP cycle exists for the school year.'" />
     </div>
   </AdminLayout>
 </template>

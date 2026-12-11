@@ -116,6 +116,13 @@ class AlpAccessService
         return $user->hasAnyPermission(['alp.manage', 'alp.coordinate']) || (int) $cycle->coordinator_id === (int) $user->id;
     }
 
+    /** A package may be sent back only by whoever it is waiting for (an Administrator may at any waiting stage). */
+    public function canReturn(User $user, AlpProgramCycle $cycle): bool
+    {
+        return in_array($cycle->status, ['pending_coordinator', 'reviewed', 'recommended'], true)
+            && ($user->isSuperAdmin() || $this->actingAction($user, $cycle) !== null);
+    }
+
     /**
      * The workflow action this person can take on the cycle right now ('review' | 'recommend' | 'approve'), or null.
      * $adminBypass lets a superadmin act at every stage (the controller's rule); the inbox's print mode turns it off.
