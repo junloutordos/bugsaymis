@@ -8,6 +8,9 @@
         :subtitle="isDivisionChief ? 'Review pending gate pass requests from your division, and file or manage your own.' : 'Manage your gate pass applications.'"
       >
         <template #actions>
+          <AppButton v-if="canManageReturns" variant="secondary" @click="router.visit(route('gatepass.returns.index'))">
+            <ClockIcon class="w-4 h-4" /> Returns
+          </AppButton>
           <AppButton v-if="ocdQueueCount !== null" variant="secondary" @click="router.visit(route('gatepass.ocd-approval'))">
             <InboxArrowDownIcon class="w-4 h-4" /> OCD review
             <span v-if="ocdQueueCount" class="ml-1 rounded-full bg-indigo-600 px-1.5 py-px text-[10px] font-semibold text-white">{{ ocdQueueCount }}</span>
@@ -17,6 +20,8 @@
           </AppButton>
         </template>
       </AppPageHeader>
+
+      <UnreturnedBanner :notice="$page.props.unreturned" />
 
       <!-- Search -->
       <AppFilterBar>
@@ -294,11 +299,14 @@
                    class="app-input font-mono" />
           </div>
           <div>
-            <label class="app-label">Actual Time In</label>
+            <label class="app-label">Actual Time In <span class="font-normal normal-case text-slate-400">(optional)</span></label>
             <input v-model="actualForm.actual_timein" type="time"
                    class="app-input font-mono" />
           </div>
         </div>
+        <p v-if="!actualForm.actual_timein && actualTarget?.gatepass_timein" class="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
+          Left blank, the applied time in <span class="font-mono font-semibold">{{ actualTarget.gatepass_timein }}</span> counts as the return time.
+        </p>
         <p class="text-xs text-slate-400">
           Requested: <span class="font-mono font-medium text-slate-600">{{ actualTarget?.gatepass_timeout || '—' }} → {{ actualTarget?.gatepass_timein || '—' }}</span>
         </p>
@@ -408,6 +416,7 @@ import DigitalSignaturePin from '@/Components/DigitalSignaturePin.vue'
 import { confirmAction, notifyError, errorMessage } from '@/Composables/useConfirm'
 import GatePassDateTile from '@/Components/GatePass/GatePassDateTile.vue'
 import GatePassDetails from '@/Components/GatePass/GatePassDetails.vue'
+import UnreturnedBanner from '@/Components/GatePass/UnreturnedBanner.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
 
 const page        = usePage()
@@ -423,7 +432,8 @@ const isDivisionChief = computed(() => page.props.isDivisionChief ?? false)
 const isAdmin     = computed(() => (currentUser.value.roleNames ?? []).includes('Administrator'))
 // Any active employee may file their own gate pass, whatever approver roles they also hold.
 const canFile     = computed(() => currentUser.value.isEmployee ?? false)
-const canRecordActualTime = computed(() => currentUser.value.permissions?.includes('hr.gatepass.approve') ?? false)
+const canManageReturns = computed(() => currentUser.value.permissions?.includes('hr.gatepass.returns.manage') ?? false)
+const canRecordActualTime = computed(() => canManageReturns.value || (currentUser.value.permissions?.includes('hr.gatepass.approve') ?? false))
 const isForceCanceller = computed(() => page.props.isForceCanceller ?? false)
 // Set only for the OCD / Administrator: how many gate passes are waiting for them.
 const ocdQueueCount = computed(() => page.props.ocdQueueCount ?? null)

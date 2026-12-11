@@ -36,6 +36,7 @@ class PermissionsSeeder extends Seeder
             ['module' => 'HR',       'name' => 'hr.gatepass.view', 'description' => 'View gate passes'],
             ['module' => 'HR',       'name' => 'hr.gatepass.create', 'description' => 'Create gate passes'],
             ['module' => 'HR',       'name' => 'hr.gatepass.approve', 'description' => 'Approve gate passes'],
+            ['module' => 'HR',       'name' => 'hr.gatepass.returns.manage', 'description' => 'Manage unreturned gate passes: report, reminders, waivers and DTR print releases'],
             ['module' => 'HR',       'name' => 'hr.gatepass.cancel.force', 'description' => 'Cancel any gate pass instantly, bypassing Division Chief approval'],
             ['module' => 'HR Service Records', 'name' => 'hr.service-records.view', 'description' => 'View employee service records'],
             ['module' => 'HR Service Records', 'name' => 'hr.service-records.view-own', 'description' => 'View own verified service record'],
