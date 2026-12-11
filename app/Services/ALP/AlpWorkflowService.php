@@ -98,14 +98,14 @@ class AlpWorkflowService
         });
 
         // Tell whoever acts next: Coordinator after filing, DSA Chief after review, Campus Director after the
-        // recommendation, the Adviser after an approval or a return.
+        // recommendation. The Adviser hears of every signature and of a return.
         $recipients = match ($action) {
-            'review' => [$this->access->dsaChiefHolder()],
-            'recommend' => User::havingRole('OCD')->where('status', '<>', 'inactive')->get()->all(),
+            'review' => [$this->access->dsaChiefHolder(), $cycle->adviser],
+            'recommend' => [...User::havingRole('OCD')->where('status', '<>', 'inactive')->get()->all(), $cycle->adviser],
             'return', 'approve' => [$cycle->adviser],
             default => [$cycle->coordinator],
         };
-        foreach (array_filter($recipients) as $recipient) {
+        foreach (collect($recipients)->filter()->unique('id') as $recipient) {
             if ($recipient->id === $actor->id) {
                 continue;
             }
@@ -119,7 +119,7 @@ class AlpWorkflowService
             );
         }
 
-        // The adviser's final answer by email; review and recommendation steps stay in-app.
+        // The adviser's final answer by email; review and recommendation notices stay in-app.
         if (in_array($action, ['approve', 'return'], true) && $cycle->adviser?->id !== $actor->id) {
             \App\Services\Approvals\ApprovalDecisionNotifier::send($cycle->adviser, 'ALP Accreditation Package', $cycle->program?->code ?? (string) $cycle->id, $action === 'approve' ? 'approved' : 'returned', remarks: $remarks, url: route('alp.cycles.show', $cycle));
         }
