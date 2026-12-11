@@ -91,4 +91,30 @@ class PreferencesTest extends TestCase
     {
         $this->getJson(route('profile.digests'))->assertUnauthorized();
     }
+
+    public function test_the_daily_is_named_morning_briefing_and_each_row_says_what_it_holds(): void
+    {
+        $this->seed(DigestSeeder::class);
+
+        $rows = array_column($this->actingAs($this->employee())->getJson(route('profile.digests'))->json('digests'), null, 'key');
+
+        $this->assertSame('Morning briefing', $rows['daily']['name']);
+        $this->assertNotEmpty($rows['daily']['description']);
+        $this->assertSame(['approvals', 'calendar', 'announcements'], DigestType::where('key', 'daily')->first()->blocks);
+    }
+
+    public function test_a_person_can_see_an_example_of_their_own_summary_without_sending_anything(): void
+    {
+        $this->seed(DigestSeeder::class);
+        \Illuminate\Support\Facades\Mail::fake();
+        \App\Models\Administration\Announcement::query()->delete();
+
+        $this->actingAs($this->employee())->getJson(route('profile.digests.preview', 'daily'))
+            ->assertOk()
+            ->assertJsonStructure(['empty', 'subject', 'html']);
+
+        \Illuminate\Support\Facades\Mail::assertNothingSent();
+        $this->assertSame(0, DigestEdition::count());
+        $this->getJson(route('profile.digests.preview', 'nope'))->assertNotFound();
+    }
 }

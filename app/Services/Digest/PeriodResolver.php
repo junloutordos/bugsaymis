@@ -127,10 +127,12 @@ class PeriodResolver
         if ($today->isWeekend()) {
             return null;
         }
-        $day = $today->isMonday() ? $today->subDays(3) : $today->subDay();
+        // Monday covers Friday through Sunday, so nothing published over the weekend is missed. The label is
+        // the day the briefing arrives; period_start is unchanged, so an edition already sent is not repeated.
+        $start = $today->isMonday() ? $today->subDays(3) : $today->subDay();
 
         return [
-            'period' => new DigestPeriod($day, $day, $day->format('D j M Y')),
+            'period' => new DigestPeriod($start, $today->subDay(), $today->format('D j M Y')),
             'sendAt' => $today->setTime(7, 0),
         ];
     }

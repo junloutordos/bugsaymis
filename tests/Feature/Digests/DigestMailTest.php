@@ -106,4 +106,24 @@ class DigestMailTest extends TestCase
         $this->assertStringContainsString('12 requests filed', $html);
         $this->assertStringContainsString('up 4 from the previous period', $html);
     }
+
+    public function test_group_headings_and_the_today_split_are_printed_in_both_parts(): void
+    {
+        $content = $this->content(['lead' => 'Here is what needs you today.', 'blocks' => [
+            ['key' => 'calendar', 'label' => 'Your calendar', 'view' => 'emails.digest.blocks.calendar', 'group' => 'Looking ahead',
+                'data' => ['count' => 1, 'items' => [], 'cta_url' => 'https://x.test/d', 'groups' => [
+                    ['label' => 'Today', 'items' => [['title' => 'Faculty meeting', 'meta' => 'Mon 7 Dec', 'url' => 'https://x.test/m']]],
+                ]]],
+        ]]);
+        config(['mail.default' => 'array']);
+        Mail::to('maria@example.test')->send($this->mail($content));
+        $sent = Mail::mailer('array')->getSymfonyTransport()->messages()->last()->getOriginalMessage();
+
+        foreach ([$sent->getHtmlBody(), $sent->getTextBody()] as $body) {
+            $this->assertStringContainsString('Here is what needs you today.', $body);
+            $this->assertStringContainsString('Looking ahead', $body);
+            $this->assertStringContainsString('Today', $body);
+            $this->assertStringContainsString('Faculty meeting', $body);
+        }
+    }
 }

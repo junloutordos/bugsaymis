@@ -17,7 +17,20 @@ class DigestComposer
         'calendar' => 'Coming up',
     ];
 
-    /** @return array{subject:string,period_label:string,type_name:string,cadence:string,kpis:array,blocks:array,editors_note:?string}|null */
+    private const DAILY_KPI_LABELS = [
+        'approvals' => 'Waiting for you',
+        'calendar' => 'Today',
+        'announcements' => 'New',
+    ];
+
+    /** Longer summaries read in this order: what is open now, what happened, what is next. */
+    private const GROUPS = [
+        'approvals' => 0, 'hr_snapshot' => 0,
+        'my_work' => 1, 'announcements' => 1, 'whats_new' => 1, 'campus_snapshot' => 1,
+        'calendar' => 2,
+    ];
+
+    /** @return array{subject:string,period_label:string,type_name:string,cadence:string,lead:string,kpis:array,blocks:array,editors_note:?string}|null */
     public function compose(DigestEdition $edition, User $user): ?array
     {
         $type = $edition->type;
@@ -32,24 +45,48 @@ class DigestComposer
             return null;
         }
 
+        $daily = $type->key === 'daily';
+
+        $labels = $daily ? self::DAILY_KPI_LABELS : self::KPI_LABELS;
         $kpis = [];
         foreach ($blocks as $block) {
-            if (isset(self::KPI_LABELS[$block['key']]) && isset($block['data']['count'])) {
-                $kpis[] = ['label' => self::KPI_LABELS[$block['key']], 'value' => number_format((int) $block['data']['count'])];
+            $count = $block['data'][$daily && $block['key'] === 'calendar' ? 'today_count' : 'count'] ?? null;
+            if (isset($labels[$block['key']]) && $count !== null) {
+                $kpis[] = ['label' => $labels[$block['key']], 'value' => number_format((int) $count)];
             }
         }
 
-        $subject = "Your {$type->cadence} digest · {$edition->label}";
         $approvals = collect($blocks)->firstWhere('key', 'approvals');
-        if ($approvals && ($approvals['data']['count'] ?? 0) > 0) {
-            $subject .= ' · '.number_format((int) $approvals['data']['count']).' waiting for your action';
+        $waiting = (int) ($approvals['data']['count'] ?? 0);
+
+        if ($daily) {
+            $day = $period->arrivalDay();
+            $periodLabel = $day->format('l, j F Y');
+            $subject = "{$type->name} · {$day->format('D j M')}".($waiting > 0 ? ' · '.number_format($waiting).' waiting for you' : '');
+            $lead = 'Here is what needs you today.';
+            $names = [
+                'approvals' => 'Needs your action',
+                'calendar' => 'Your calendar',
+                'announcements' => 'New since '.$period->start->format('l'),
+            ];
+            $blocks = array_map(fn ($b) => ['label' => $names[$b['key']] ?? $b['label']] + $b, $blocks);
+        } else {
+            $periodLabel = $edition->label;
+            $subject = "{$type->name} · {$edition->label}".($waiting > 0 ? ' · '.number_format($waiting).' waiting for your action' : '');
+            $lead = 'Here is your '.mb_strtolower($type->name)." for {$edition->label}.";
+            $groups = ['Right now', 'Looking back · '.$edition->label, 'Looking ahead'];
+            $blocks = collect($blocks)
+                ->sortBy(fn ($b) => self::GROUPS[$b['key']] ?? 1)   // stable: the Studio's order holds inside a group
+                ->map(fn ($b) => $b + ['group' => $groups[self::GROUPS[$b['key']] ?? 1]])
+                ->values()->all();
         }
 
         return [
             'subject' => $subject,
-            'period_label' => $edition->label,
+            'period_label' => $periodLabel,
             'type_name' => $type->name,
             'cadence' => $type->cadence,
+            'lead' => $lead,
             'kpis' => array_slice($kpis, 0, 4),
             'blocks' => $blocks,
             'editors_note' => $edition->editors_note,
