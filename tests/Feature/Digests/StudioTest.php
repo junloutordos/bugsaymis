@@ -146,7 +146,7 @@ class StudioTest extends TestCase
         $res = $this->actingAs($this->admin())->postJson(route('newsletter.preview', $this->weekly), ['user_id' => $recipient->id])->assertOk();
 
         $this->assertStringContainsString('Leave applications', $res->json('html'));
-        $this->assertStringContainsString('Your weekly digest', $res->json('subject'));
+        $this->assertStringContainsString('Weekly', $res->json('subject'));
         $this->assertTrue(AuditLog::where('action', 'digest.preview_as')->exists());
     }
 

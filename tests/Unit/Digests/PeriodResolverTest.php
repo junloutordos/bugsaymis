@@ -26,10 +26,10 @@ class PeriodResolverTest extends TestCase
         $this->assertFalse($r->isDue('daily', $this->at('2026-12-06 07:00')));
     }
 
-    public function test_daily_monday_covers_friday_and_midweek_covers_previous_day(): void
+    public function test_daily_monday_covers_the_whole_weekend_and_midweek_covers_previous_day(): void
     {
         $r = new PeriodResolver();
-        $this->assertSame('2026-12-04..2026-12-04', $this->range($r->closedPeriod('daily', $this->at('2026-12-07 07:00')))); // Mon => Fri
+        $this->assertSame('2026-12-04..2026-12-06', $this->range($r->closedPeriod('daily', $this->at('2026-12-07 07:00')))); // Mon => Fri to Sun
         $this->assertSame('2026-12-07..2026-12-07', $this->range($r->closedPeriod('daily', $this->at('2026-12-08 07:00')))); // Tue => Mon
     }
 
@@ -56,7 +56,8 @@ class PeriodResolverTest extends TestCase
     public function test_labels_are_readable(): void
     {
         $r = new PeriodResolver();
-        $this->assertSame('Fri 4 Dec 2026', $r->closedPeriod('daily', $this->at('2026-12-07 07:00'))->label);
+        $this->assertSame('Mon 7 Dec 2026', $r->closedPeriod('daily', $this->at('2026-12-07 07:00'))->label); // the day it arrives
+        $this->assertSame('2026-12-07', $r->closedPeriod('daily', $this->at('2026-12-07 07:00'))->arrivalDay()->toDateString());
         $this->assertSame('30 Nov – 6 Dec 2026', $r->closedPeriod('weekly', $this->at('2026-12-07 07:00'))->label);
         $this->assertSame('December 2026', $r->closedPeriod('monthly', $this->at('2027-01-01 07:30'))->label);
     }

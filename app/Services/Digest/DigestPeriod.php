@@ -12,4 +12,15 @@ final class DigestPeriod
         public readonly CarbonImmutable $end,
         public readonly string $label,
     ) {}
+
+    /** The weekday morning a digest for this period goes out: the first working day after it closes. */
+    public function arrivalDay(): CarbonImmutable
+    {
+        $day = $this->end->addDay()->startOfDay();
+        while ($day->isWeekend()) {
+            $day = $day->addDay();
+        }
+
+        return $day;
+    }
 }

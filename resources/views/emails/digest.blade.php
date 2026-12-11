@@ -16,7 +16,7 @@
 <p class="muted" style="margin:0 0 14px 0;text-align:right;"><a href="{{ $browserUrl }}" style="color:#64748B;">View in browser</a></p>
 
 <p class="greeting">Hello <strong>{{ $firstName }}</strong>,</p>
-<p class="lead">Here is your {{ $content['cadence'] }} summary for <strong>{{ $content['period_label'] }}</strong>.</p>
+<p class="lead">{{ $content['lead'] ?? 'Here is your summary for '.$content['period_label'].'.' }}</p>
 
 @if(!empty($content['editors_note']))
 <div class="callout callout-blue">
@@ -38,11 +38,16 @@
 </table>
 @endif
 
+@php $group = null; @endphp
 @foreach($content['blocks'] as $block)
+    @if(!empty($block['group']) && $block['group'] !== $group)
+        @php $group = $block['group']; @endphp
+        <p style="margin:32px 0 0 0;padding:0 0 6px 0;border-bottom:2px solid #0A2A5E;font-size:16px;line-height:24px;font-weight:700;color:#0A2A5E;">{{ $group }}</p>
+    @endif
     @include($block['view'], ['label' => $block['label'], 'data' => $block['data'], 'ctaLabel' => $ctaLabels[$block['key']] ?? 'Open'])
 @endforeach
 @endsection
 
 @section('footer-note')
-<a href="{{ $preferencesUrl }}" style="color:#6B7A93;">Manage digest preferences</a> &nbsp;·&nbsp; <a href="{{ $unsubscribeUrl }}" style="color:#6B7A93;">Unsubscribe from this digest</a>
+<a href="{{ $preferencesUrl }}" style="color:#6B7A93;">Manage email summaries</a> &nbsp;·&nbsp; <a href="{{ $unsubscribeUrl }}" style="color:#6B7A93;">Unsubscribe from this email</a>
 @endsection

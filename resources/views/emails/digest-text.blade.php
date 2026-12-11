@@ -1,6 +1,8 @@
 {{ $content['type_name'] }} · {{ $content['period_label'] }}
 
 Hello {{ $firstName }},
+
+{{ $content['lead'] ?? '' }}
 @if(!empty($content['editors_note']))
 
 {{ $content['editors_note'] }}
@@ -10,11 +12,19 @@ Hello {{ $firstName }},
 @foreach($content['kpis'] as $kpi){{ $kpi['label'] }}: {{ $kpi['value'] }}
 @endforeach
 @endif
+@php $group = null; @endphp
 @foreach($content['blocks'] as $block)
+@if(!empty($block['group']) && $block['group'] !== $group)
+@php $group = $block['group']; @endphp
 
-== {{ $block['label'] }} ==
-@foreach($block['data']['items'] ?? [] as $item)
+### {{ $group }} ###
+@endif
+@foreach($block['data']['groups'] ?? [['label' => $block['label'], 'items' => $block['data']['items'] ?? []]] as $part)
+
+== {{ $part['label'] }} ==
+@foreach($part['items'] as $item)
 - {{ $item['title'] }}@if(!empty($item['meta'])) ({{ $item['meta'] }})@endif {{ $item['url'] }}
+@endforeach
 @endforeach
 @foreach($block['data']['kpis'] ?? [] as $kpi)
 - {{ $kpi['label'] }}: {{ $kpi['value'] }}

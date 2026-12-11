@@ -62,4 +62,22 @@ class CalendarBlockTest extends BlockTestCase
 
         $this->assertSame(['2026-12-09', '2026-12-14', '2027-01-06'], $ends); // +2 days, +7 days, +30 days
     }
+
+    public function test_the_morning_briefing_splits_today_from_the_next_two_days(): void
+    {
+        Carbon::setTestNow('2026-12-09 15:00:00');   // "view in browser" two days later still shows Monday's briefing
+        $this->source([
+            ['title' => 'Training (day 2)', 'start' => '2026-12-06', 'end' => '2026-12-08', 'muted' => false, 'url' => null],
+            ['title' => 'Yesterday only', 'start' => '2026-12-06', 'end' => '2026-12-07', 'muted' => false, 'url' => null],
+            ['title' => 'Faculty meeting', 'start' => '2026-12-07', 'end' => null, 'muted' => false, 'url' => null],
+            ['title' => 'Document due', 'start' => '2026-12-09', 'end' => null, 'muted' => false, 'url' => null],
+        ]);
+
+        $data = (new CalendarBlock())->build(User::factory()->create(), $this->period('2026-12-04', '2026-12-06'), 'daily');
+
+        $this->assertSame(2, $data['today_count']);
+        $this->assertSame(['Today', 'Next two days'], array_column($data['groups'], 'label'));
+        $this->assertSame(['Training (day 2)', 'Faculty meeting'], array_column($data['groups'][0]['items'], 'title'));
+        $this->assertSame(['Document due'], array_column($data['groups'][1]['items'], 'title'));
+    }
 }
