@@ -89,6 +89,35 @@ class AlpAccessService
         return User::havingRole('OCD')->where('status', '<>', 'inactive')->first();
     }
 
+    /** Active holders of a role, those who head a division first (shared office accounts hold the same roles). */
+    private function roleHolders(string $role): \Illuminate\Support\Collection
+    {
+        $chiefIds = \App\Models\Division::whereNotNull('division_chief_id')->pluck('division_chief_id');
+
+        return User::havingRole($role)->where('status', '<>', 'inactive')->orderBy('id')->get()
+            ->sortBy(fn (User $u) => $chiefIds->contains($u->id) ? 0 : 1)->values();
+    }
+
+    /** The CID Chief of the Recommending Approval block. The DSA Chief also holds the CID Chief role, so is never picked for it. */
+    public function cidChiefHolder(): ?User
+    {
+        $dsa = $this->dsaChiefHolder()?->id;
+
+        return $this->roleHolders('CID Chief')->first(fn (User $u) => (int) $u->id !== (int) $dsa);
+    }
+
+    public function divisionChiefHolder(string $role): ?User
+    {
+        return $this->roleHolders($role)->first();
+    }
+
+    /** Someone who holds a role, or failing that whose position names it (the Accountant and Budget Officer carry only Staff). */
+    public function positionHolder(string $role, string $positionNeedle): ?User
+    {
+        return $this->roleHolders($role)->first()
+            ?? User::where('status', '<>', 'inactive')->where('position', 'like', "%{$positionNeedle}%")->orderBy('id')->first();
+    }
+
     /** The DSA Chief signs "Recommended by" — exactly the person printed on the forms, never the CID Chief by role. */
     public function isDsaChief(User $user): bool
     {

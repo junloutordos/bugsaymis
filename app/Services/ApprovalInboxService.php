@@ -1548,29 +1548,32 @@ class ApprovalInboxService
     {
         $program = $r->cycle?->program?->name ?? 'ALP';
         $title = \App\Services\ALP\AlpReportSigningService::title($r);
+        $subject = \App\Services\ALP\AlpReportSigningService::subject($r);
+        $isForm = $r->isActivityForm();
 
         return [
             'id' => $r->id,
             'type' => 'alp_reports',
-            'details' => InboxDetails::rows(['Program' => $program, 'Period' => $r->period]),
+            'details' => InboxDetails::rows(['Program' => $program, ($isForm ? 'Activity' : 'Period') => $subject, 'Form no.' => $r->form_no]),
             'scheduled_at' => null,
-            'reference_no' => 'ALP · '.($r->cycle?->program?->code ?? $program),
+            'reference_no' => $r->form_no ?: 'ALP · '.($r->cycle?->program?->code ?? $program),
             'requester_name' => $r->preparer?->name ?? '—',
             'filed_at' => $r->submitted_at?->toISOString(),
             'stage_key' => $stage['stage'],
             'status' => 'Awaiting '.$stage['label'].' signature',
             'approve_label' => 'Sign',
-            'summary' => "{$title} · {$r->period} · {$program}",
-            'view_url' => route('alp.reports.pdf', [$r->alp_program_cycle_id, $r->id]),
+            'summary' => "{$title} · {$subject} · {$program}",
+            'view_url' => $isForm ? route('alp.activity-forms.pdf', $r->id) : route('alp.reports.pdf', [$r->alp_program_cycle_id, $r->id]),
             'overdue' => $r->submitted_at !== null && $r->submitted_at->lt(now()->subDays(3)),
             'sections' => [[
-                'title' => 'ALP report',
-                'fields' => [
-                    ['label' => 'Report', 'value' => $title],
-                    ['label' => 'Period', 'value' => $r->period],
+                'title' => $isForm ? 'ALP '.strtolower($title) : 'ALP report',
+                'fields' => array_values(array_filter([
+                    ['label' => $isForm ? 'Form' : 'Report', 'value' => $title],
+                    ['label' => $isForm ? 'Activity' : 'Period', 'value' => $subject],
+                    $r->form_no ? ['label' => 'Form no.', 'value' => $r->form_no] : null,
                     ['label' => 'Program', 'value' => $program],
                     ['label' => 'You sign as', 'value' => $stage['label']],
-                ],
+                ])),
             ]],
         ];
     }

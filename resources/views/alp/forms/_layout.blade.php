@@ -8,7 +8,7 @@
 @yield('content')
 @include('partials.signature.verify-footer', ['footer' => $sigFooter ?? null, 'reference' => 'ALP Accreditation'])
 <div class="form-footer">
-    <span>{{ $formCode ?? '' }} 05/08/2026</span>
+    <span>{{ $formFooterText ?? (($formCode ?? '').' 05/08/2026') }}</span>
 </div>
 </body>
 </html>

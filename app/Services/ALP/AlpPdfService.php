@@ -305,6 +305,8 @@ class AlpPdfService
         'attendance_summary' => 'alp.forms.report-36-attendance-summary',
         'coordinator' => 'alp.forms.report-37-coordinator',
         'attendance_infractions' => 'alp.forms.report-attendance-infractions',
+        'activity_proposal' => 'alp.forms.activity-proposal-01',
+        'activity_report' => 'alp.forms.activity-report-06',
     ];
 
     public function report(AlpReport $report): string
@@ -337,7 +339,25 @@ class AlpPdfService
             'signatureDates' => $printed['dates'],
             'sigFooter' => $signing->footer($report),
             'formCode' => $this->formCode($report->form_code, $report->version_no, $report->revision_no),
-        ] + $this->officerSignatureData($report, $officerMap))->render();
+        ] + $this->officerSignatureData($report, $officerMap) + $this->activityFormData($report))->render();
+    }
+
+    /** Extra data of the Activity Proposal / Report views: the footer as printed on the Word forms, the other signers' names, the snapshots. */
+    private function activityFormData(AlpReport $report): array
+    {
+        if (! $report->isActivityForm()) {
+            return [];
+        }
+        $signing = app(AlpReportSigningService::class);
+        $forms = app(AlpActivityFormService::class);
+        $names = [];
+        foreach (['cid_chief', 'accountant', 'budget_officer', 'fad_chief'] as $stage) {
+            $holder = $signing->holder($report->cycle, $stage);
+            $names[$stage] = $holder ? AlpNameFormatter::format($holder->name, $holder) : null;
+        }
+        $photos = collect($report->data['photos'] ?? [])->map(fn ($p) => ['uri' => $forms->photoDataUri($p['file_id']), 'caption' => $p['caption'] ?? ''])->filter(fn ($p) => $p['uri'])->values()->all();
+
+        return ['formFooterText' => AlpActivityFormService::footerCode($report), 'stageNames' => $names, 'photoUris' => $photos];
     }
 
     /**
