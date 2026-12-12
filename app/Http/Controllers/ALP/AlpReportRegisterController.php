@@ -22,6 +22,32 @@ class AlpReportRegisterController extends Controller
         'activity_report' => 'Activity Reports',
     ];
 
+    /** Consolidated reports, keyed as AlpConsolidatedReportController expects. */
+    public const CONSOLIDATED = [
+        'terminal' => 'Terminal Report',
+        'accreditation' => 'Accreditation Documents',
+        'attendance' => 'Attendance Infractions',
+        'certificates' => 'Certificates of Completion',
+        'financials' => 'Financials',
+        'quarterly' => 'Quarterly Accomplishment Reports',
+        'summary' => 'Summary Reports',
+        'recognized' => 'List of Recognized ALP Programs',
+        'awards' => 'Awards',
+    ];
+
+    /** One page that lists every ALP report, instead of a long dropdown. */
+    public function hub(Request $request)
+    {
+        $schoolYears = SchoolYear::orderByDesc('name')->get(['id', 'name', 'is_current']);
+
+        return Inertia::render('CID/ALP/ReportsHub', [
+            'registers' => collect(self::TYPES)->map(fn ($name, $type) => ['type' => $type, 'name' => $name])->values(),
+            'consolidated' => collect(self::CONSOLIDATED)->map(fn ($name, $key) => ['key' => $key, 'name' => $name])->values(),
+            'schoolYears' => $schoolYears,
+            'selectedSchoolYearId' => $request->integer('school_year_id') ?: $schoolYears->firstWhere('is_current', true)?->id,
+        ]);
+    }
+
     public function __invoke(Request $request, string $type)
     {
         abort_unless(isset(self::TYPES[$type]), 404);

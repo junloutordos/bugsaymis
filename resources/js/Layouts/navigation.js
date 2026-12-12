@@ -55,6 +55,8 @@ import {
   DocumentChartBarIcon,
   AcademicCapIcon,
   CalendarDaysIcon,
+  Squares2X2Icon,
+  ArrowDownTrayIcon,
   SparklesIcon,
   ScaleIcon,
   CpuChipIcon,
@@ -1602,11 +1604,63 @@ export const menuItems = [
   },
 
   {
+    // Children are filtered by the same permissions as the old single link. `routeName` may hold several
+    // route patterns joined by "|" (see isActive in AdminLayout) so a club page keeps its parent lit.
     label: "Alternative Learning Program",
-    routeName: "alp.index",
-    href: route("alp.index"),
     icon: ExtracurricularIcon,
     permissions: ["alp.view", "alp.manage", "alp.advise", "alp.coordinate", "alp.registrar-certify", "alp.approve", "alp.reports", "alp.audit"],
+    children: [
+      {
+        label: "ALP Dashboard",
+        routeName: "alp.index|alp.cycles.show|alp.attendance.*",
+        href: route("alp.index"),
+        icon: Squares2X2Icon,
+        permissions: ["alp.view", "alp.manage", "alp.advise", "alp.coordinate", "alp.registrar-certify", "alp.approve", "alp.reports", "alp.audit"],
+      },
+      {
+        label: "Members",
+        routeName: "alp.members.index|alp.unassigned.index",
+        href: route("alp.members.index"),
+        icon: UserGroupIcon,
+        permissions: ["alp.view", "alp.manage", "alp.advise", "alp.coordinate", "alp.registrar-certify", "alp.approve", "alp.reports", "alp.audit"],
+      },
+      {
+        label: "Calendar",
+        routeName: "alp.calendar.*",
+        href: route("alp.calendar.index"),
+        icon: CalendarDaysIcon,
+        permissions: ["alp.view", "alp.manage", "alp.advise", "alp.coordinate", "alp.registrar-certify", "alp.approve", "alp.reports", "alp.audit"],
+      },
+      {
+        label: "Notices",
+        routeName: "alp.notices.*|alp.cycles.notices.index",
+        href: route("alp.notices.index"),
+        icon: MegaphoneIcon,
+        permissions: ["alp.view", "alp.manage", "alp.advise", "alp.coordinate", "alp.registrar-certify", "alp.approve", "alp.reports", "alp.audit"],
+      },
+      {
+        label: "Reports",
+        routeName: "alp.reports.hub|alp.reports.index|alp.reports.consolidated.*",
+        href: route("alp.reports.hub"),
+        icon: DocumentChartBarIcon,
+        permissions: ["alp.view", "alp.manage", "alp.advise", "alp.coordinate", "alp.registrar-certify", "alp.approve", "alp.reports", "alp.audit"],
+      },
+      {
+        // Coordinator, Campus Director, ACIDSA and advisers (their released result). Badge = answers still owed.
+        label: "Adviser Evaluation",
+        routeName: "alp.seaap.*",
+        href: route("alp.seaap.index"),
+        icon: ClipboardDocumentCheckIcon,
+        permissions: ["alp.manage", "alp.coordinate", "alp.advise", "alp.approve"],
+      },
+      {
+        label: "Downloadables",
+        routeName: "alp.downloadables.*",
+        href: route("alp.downloadables.index"),
+        icon: ArrowDownTrayIcon,
+        permissions: ["alp.view", "alp.manage", "alp.advise", "alp.coordinate", "alp.registrar-certify", "alp.approve", "alp.reports", "alp.audit"],
+      },
+    ],
   },
 
   {

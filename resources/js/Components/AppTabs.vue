@@ -1,16 +1,31 @@
 <script setup>
-defineProps({
+import { nextTick, onMounted, ref, watch } from 'vue'
+
+const props = defineProps({
   tabs: { type: Array, required: true }, // [{ key, label, icon?, count?, countTone? }]  countTone: slate (default) | amber | indigo
   modelValue: { type: String, required: true },
   variant: { type: String, default: 'line' }, // line (underline) | pills (segmented control)
 })
 defineEmits(['update:modelValue'])
+
+// On a phone the row scrolls sideways; bring the selected tab into view (centred) instead of leaving it off-screen.
+// Scrolls the row only, never the page.
+const scroller = ref(null)
+const reveal = () => nextTick(() => {
+  const row = scroller.value
+  const active = row?.querySelector('[aria-selected="true"]')
+  if (!row || !active || row.scrollWidth <= row.clientWidth) return
+  const offset = active.getBoundingClientRect().left - row.getBoundingClientRect().left
+  row.scrollTo({ left: Math.max(0, row.scrollLeft + offset - (row.clientWidth - active.offsetWidth) / 2) })
+})
+watch(() => props.modelValue, reveal)
+onMounted(reveal)
 </script>
 
 <template>
   <div>
     <!-- Segmented pills -->
-    <div v-if="variant === 'pills'" class="overflow-x-auto pb-0.5">
+    <div v-if="variant === 'pills'" ref="scroller" class="overflow-x-auto pb-0.5">
       <nav class="inline-flex min-w-max gap-1 rounded-xl bg-slate-100/80 p-1 ring-1 ring-inset ring-slate-200/60" role="tablist">
         <button
           v-for="tab in tabs"
@@ -42,7 +57,7 @@ defineEmits(['update:modelValue'])
     </div>
 
     <!-- Underline (default) -->
-    <div v-else class="border-b border-slate-200 overflow-x-auto">
+    <div v-else ref="scroller" class="border-b border-slate-200 overflow-x-auto">
       <nav class="flex gap-1 -mb-px min-w-max" role="tablist">
         <button
           v-for="tab in tabs"

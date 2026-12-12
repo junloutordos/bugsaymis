@@ -10,17 +10,13 @@ import AppPageHeader from '@/Components/AppPageHeader.vue'
 import AppSelect from '@/Components/AppSelect.vue'
 import AppTable from '@/Components/AppTable.vue'
 import EmptyState from '@/Components/EmptyState.vue'
+import AlpSeaapProgress from './components/AlpSeaapProgress.vue'
 import {
   AcademicCapIcon,
-  ArrowDownTrayIcon,
-  ChevronDownIcon,
-  DocumentChartBarIcon,
   ArrowPathIcon,
-  CalendarDaysIcon,
-  MegaphoneIcon,
   CheckBadgeIcon,
   ChevronRightIcon,
-  ClipboardDocumentCheckIcon,
+  EllipsisHorizontalIcon,
   UserGroupIcon,
   UserMinusIcon,
 } from '@heroicons/vue/24/outline'
@@ -32,28 +28,9 @@ const props = defineProps({
   stats: { type: Object, default: () => ({}) },
   canSync: Boolean,
   canSeaap: Boolean,
+  canRemindSeaap: Boolean,
+  seaap: { type: Object, default: null },
 })
-
-const REPORT_LINKS = [
-  ['accomplishment', 'Accomplishment'],
-  ['activity_proposal', 'Activity Proposals'],
-  ['activity_report', 'Activity Reports'],
-  ['attendance_summary', 'Attendance Summary'],
-  ['attendance_infractions', 'Attendance Infractions'],
-  ['anecdotal', 'Anecdotal'],
-]
-
-const CONSOLIDATED_LINKS = [
-  ['terminal', 'Terminal Report'],
-  ['accreditation', 'Accreditation Documents'],
-  ['attendance', 'Attendance Infractions'],
-  ['certificates', 'Certificates of Completion'],
-  ['financials', 'Financials'],
-  ['quarterly', 'Quarterly Accomplishment Reports'],
-  ['summary', 'Summary Reports'],
-  ['recognized', 'List of Recognized ALP Programs'],
-  ['awards', 'Awards'],
-]
 
 const statusColor = (status) => ({
   accredited: 'green',
@@ -100,40 +77,19 @@ const TD = 'px-4 py-3 text-sm text-slate-600'
           >
             <option v-for="year in schoolYears" :key="year.id" :value="year.id">{{ year.name }}</option>
           </AppSelect>
-          <AppButton as="link" variant="secondary" :href="route('alp.calendar.index')">
-            <CalendarDaysIcon class="h-4 w-4" />
-            Calendar
-          </AppButton>
-          <AppButton as="link" variant="secondary" :href="route('alp.notices.index')">
-            <MegaphoneIcon class="h-4 w-4" />
-            Notices
-          </AppButton>
-          <AppButton v-if="canSeaap" as="link" variant="secondary" :href="route('alp.seaap.index')">
-            <ClipboardDocumentCheckIcon class="h-4 w-4" />
-            Adviser evaluation
-          </AppButton>
-          <Dropdown align="right" width="72">
+          <Dropdown v-if="canSync" align="right" width="56">
             <template #trigger>
-              <AppButton variant="secondary" aria-haspopup="menu">
-                <DocumentChartBarIcon class="h-4 w-4" />
-                Reports
-                <ChevronDownIcon class="h-4 w-4" />
+              <AppButton variant="secondary" aria-haspopup="menu" aria-label="More actions">
+                <EllipsisHorizontalIcon class="h-5 w-5" />
               </AppButton>
             </template>
             <template #content>
-              <Link v-for="[type, name] in REPORT_LINKS" :key="type" :href="route('alp.reports.index', type)" class="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-50">{{ name }}</Link>
-              <p class="border-t border-slate-100 px-4 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Consolidated</p>
-              <Link v-for="[key, name] in CONSOLIDATED_LINKS" :key="key" :href="route('alp.reports.consolidated.show', { report: key, school_year_id: selectedSchoolYearId })" class="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-50">{{ name }}</Link>
+              <button type="button" class="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-slate-700 hover:bg-slate-50" @click="sync">
+                <ArrowPathIcon class="h-4 w-4 text-slate-400" />
+                Sync designations
+              </button>
             </template>
           </Dropdown>
-          <AppButton as="link" variant="secondary" :href="route('alp.downloadables.index')">
-            <ArrowDownTrayIcon class="h-4 w-4" />
-            Downloadables
-          </AppButton>
-          <AppButton v-if="canSync" variant="secondary" @click="sync">
-            <ArrowPathIcon class="h-4 w-4" />
-            Sync designations
-          </AppButton>
         </template>
       </AppPageHeader>
 
@@ -157,6 +113,8 @@ const TD = 'px-4 py-3 text-sm text-slate-600'
           </div>
         </AppCard>
       </section>
+
+      <AlpSeaapProgress :seaap="seaap" :can-seaap="canSeaap" :can-remind="canRemindSeaap" />
 
       <AppCard
         :padded="false"

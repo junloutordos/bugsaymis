@@ -16,6 +16,7 @@ const BADGE_PROPS = {
   'software-requests.manage.queue': 'softwareRequestQueueCount',
   'error-reports.index': 'errorReportQueueCount',
   'approvals.inbox': 'approvalInboxCount',
+  'alp.seaap.*': 'alpSeaapPendingCount',
   'homeroom-attendance.signatures.index': 'admissionSlipSignCount',
 }
 

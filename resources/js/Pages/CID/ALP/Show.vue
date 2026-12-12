@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { Head, router, useForm } from '@inertiajs/vue3'
 import axios from 'axios'
 import Swal from 'sweetalert2'
@@ -47,21 +47,36 @@ const props = defineProps({
   letterSectionLimit: { type: Number, default: 400 }, letterSectionFields: { type: Object, default: () => ({}) }, richFields: { type: Object, default: () => ({}) }, fieldOrder: { type: Object, default: () => ({}) }, fieldMeta: { type: Object, default: () => ({}) }, radioFields: { type: Object, default: () => ({}) },
 })
 
-const tabs = [
-  { key: 'overview', label: 'Overview' },
-  { key: 'members', label: 'Members & Officers' },
-  { key: 'forms', label: 'QMS Forms' },
-  { key: 'activities', label: 'Activities' },
-  { key: 'attendance', label: 'Attendance' },
-  { key: 'notices', label: 'Notices' },
-  { key: 'finance', label: 'Finance' },
-  { key: 'reports', label: 'Reports' },
-  { key: 'anecdotals', label: 'Anecdotal' },
-  { key: 'certificates', label: 'Certificates' },
-  { key: 'awards', label: 'Awards' },
-  { key: 'audit', label: 'Audit Trail' },
+// Twelve flat tabs were too many to scan, so they sit in five groups with a pill row for the group's pages.
+// `activeTab` stays the leaf key every section below already checks.
+const TAB_GROUPS = [
+  { key: 'overview', label: 'Overview', tabs: [{ key: 'overview', label: 'Overview' }] },
+  { key: 'people', label: 'People', tabs: [{ key: 'members', label: 'Members & Officers' }, { key: 'attendance', label: 'Attendance' }, { key: 'anecdotals', label: 'Anecdotal' }] },
+  { key: 'activities', label: 'Activities', tabs: [{ key: 'activities', label: 'Activities' }, { key: 'notices', label: 'Notices' }] },
+  { key: 'paperwork', label: 'Forms & Reports', tabs: [{ key: 'forms', label: 'QMS Forms' }, { key: 'reports', label: 'Reports' }, { key: 'certificates', label: 'Certificates' }, { key: 'awards', label: 'Awards' }] },
+  { key: 'finance', label: 'Finance', tabs: [{ key: 'finance', label: 'Finance' }] },
+  { key: 'audit', label: 'Audit Trail', tabs: [{ key: 'audit', label: 'Audit Trail' }] },
 ]
-const activeTab = ref('overview')
+const LEAF_KEYS = TAB_GROUPS.flatMap((g) => g.tabs.map((t) => t.key))
+const initialTab = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('tab') : null
+const activeTab = ref(LEAF_KEYS.includes(initialTab) ? initialTab : 'overview')
+const lastTabOfGroup = {}
+const currentGroup = computed(() => TAB_GROUPS.find((g) => g.tabs.some((t) => t.key === activeTab.value)) || TAB_GROUPS[0])
+const activeGroup = computed({
+  get: () => currentGroup.value.key,
+  set: (key) => {
+    const group = TAB_GROUPS.find((g) => g.key === key)
+    if (group) activeTab.value = lastTabOfGroup[key] || group.tabs[0].key
+  },
+})
+const groupTabs = TAB_GROUPS.map(({ key, label }) => ({ key, label }))
+watch(activeTab, (tab) => {
+  lastTabOfGroup[currentGroup.value.key] = tab
+  // Keep the open tab in the address so a refresh or shared link lands on it, without another server round trip.
+  const url = new URL(window.location.href)
+  tab === 'overview' ? url.searchParams.delete('tab') : url.searchParams.set('tab', tab)
+  window.history.replaceState(window.history.state, '', url)
+})
 const attendanceMonth = ref(new Date().toISOString().slice(0, 7))
 const attendanceGridPdfUrl = computed(() => route('alp.attendance.grid.pdf', [props.cycle.id]) + '?month=' + attendanceMonth.value)
 const FINANCE_CATEGORIES = {
@@ -416,7 +431,8 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
         @cancel="gate.show = false"
       />
 
-      <AppTabs v-model="activeTab" :tabs="tabs">
+      <AppTabs v-model="activeGroup" :tabs="groupTabs">
+      <AppTabs v-if="currentGroup.tabs.length > 1" v-model="activeTab" :tabs="currentGroup.tabs" variant="pills" />
       <template v-if="activeTab === 'overview'">
         <div class="space-y-5">
         <div class="grid gap-5 lg:grid-cols-3">
