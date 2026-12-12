@@ -245,14 +245,28 @@ class AlpActivityFormService
         }
     }
 
+    /**
+     * The storage key of a file id, only if it is a plain file name directly inside this club's activity-forms folder.
+     * File ids are reversible encodings of the key, so anything with a path segment ("..", slashes, backslashes, NUL) is refused.
+     */
+    public function ownedKey(AlpProgramCycle $cycle, string $fileId): ?string
+    {
+        $key = $this->files->decode($fileId);
+        $folder = "ALP/{$cycle->school_year_id}/{$cycle->id}/activity-forms/";
+        if (! $key || ! str_starts_with($key, $folder)) {
+            return null;
+        }
+        $name = substr($key, strlen($folder));
+
+        return preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]*$/', $name) && ! str_contains($name, '..') ? $key : null;
+    }
+
     /** Only files this club uploaded for activity forms can be attached; at most MAX_PHOTOS. */
     private function cleanPhotos(AlpProgramCycle $cycle, $photos): array
     {
-        $prefix = "ALP/{$cycle->school_year_id}/{$cycle->id}/activity-forms/";
         $out = [];
         foreach (array_slice(array_values(array_filter((array) $photos, 'is_array')), 0, self::MAX_PHOTOS) as $photo) {
-            $key = $this->files->decode((string) ($photo['file_id'] ?? ''));
-            if ($key && str_starts_with($key, $prefix)) {
+            if ($this->ownedKey($cycle, (string) ($photo['file_id'] ?? ''))) {
                 $out[] = ['file_id' => $photo['file_id'], 'caption' => mb_substr(trim(strip_tags((string) ($photo['caption'] ?? ''))), 0, 160)];
             }
         }
@@ -271,10 +285,10 @@ class AlpActivityFormService
     }
 
     /** A photo for the PDF, scaled down so a page of snapshots stays light. */
-    public function photoDataUri(string $fileId): ?string
+    public function photoDataUri(AlpProgramCycle $cycle, string $fileId): ?string
     {
-        $key = $this->files->decode($fileId);
-        if (! $key || ! str_starts_with($key, 'ALP/') || ! Storage::disk('s3')->exists($key)) {
+        $key = $this->ownedKey($cycle, $fileId);
+        if (! $key || ! Storage::disk('s3')->exists($key)) {
             return null;
         }
         $bytes = Storage::disk('s3')->get($key);
@@ -353,7 +367,7 @@ class AlpActivityFormService
 
             // Pictures taken off the form are removed from storage; the ones that stay are untouched.
             $kept = collect($data['photos'] ?? [])->pluck('file_id');
-            $previousPhotos->diff($kept)->each(fn ($id) => $this->files->delete($id));
+            $previousPhotos->diff($kept)->filter(fn ($id) => $this->ownedKey($cycle, (string) $id))->each(fn ($id) => $this->files->delete($id));
 
             return [$report, $submitting];
         });

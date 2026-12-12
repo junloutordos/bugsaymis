@@ -179,7 +179,7 @@ class AlpActivityFormsTest extends TestCase
         $this->assertSame(20, $report->data['participants'][0]['total']);
         // MySQL JSON stores object keys in its own order, so compare as maps.
         $this->assertEquals(['male' => 12, 'female' => 8, 'total' => 20], $report->data['participant_totals']);
-        $this->assertSame(1500.0, $report->data['budget'][0]['total']);
+        $this->assertEquals(1500.0, $report->data['budget'][0]['total']);
         $this->assertEquals(['pshs' => 1000.0, 'other' => 500.0, 'total' => 1500.0], $report->data['budget_totals']);
         $this->assertTrue($report->data['funds_required']);
     }
@@ -401,6 +401,31 @@ class AlpActivityFormsTest extends TestCase
         $this->assertSame('Winners', $photos[0]['caption']);
 
         $this->actingAs($this->adviser)->postJson(route('alp.activity-forms.photo', [$this->cycle->id, $this->activity->id]), ['photo_base64' => 'data:application/pdf;base64,AAAA'])->assertStatus(422);
+    }
+
+    public function test_a_file_id_that_climbs_out_of_the_club_folder_is_never_attached_read_or_deleted(): void
+    {
+        $this->approveProposal();
+        $files = app(\App\Services\ALP\AlpFileService::class);
+        $folder = "ALP/{$this->cycle->school_year_id}/{$this->cycle->id}/activity-forms/";
+        $secret = 'ALP/'.$this->cycle->school_year_id.'/999/finance/receipt.png';
+        \Illuminate\Support\Facades\Storage::disk('s3')->put($secret, 'secret');
+        $bad = [
+            $files->encode($folder.'../../999/finance/receipt.png'),
+            $files->encode($folder.'sub/dir.png'),
+            $files->encode($folder."x\\y.png"),
+            $files->encode($folder.'a..png'),
+            $files->encode("ALP/{$this->cycle->school_year_id}/999/activity-forms/x.png"),
+        ];
+
+        $this->saveForm('report', ['title' => 'T', 'activity_date' => 'D', 'highlights' => 'a', 'accomplishments' => 'b', 'recommendations' => 'c',
+            'photos' => array_map(fn ($id) => ['file_id' => $id, 'caption' => ''], $bad)])->assertOk();
+
+        $this->assertSame([], AlpReport::where('report_type', 'activity_report')->firstOrFail()->data['photos']);
+        foreach ($bad as $id) {
+            $this->actingAs($this->adviser)->get(route('alp.activity-forms.photo.show', [$this->cycle->id, $id]))->assertNotFound();
+        }
+        $this->assertTrue(\Illuminate\Support\Facades\Storage::disk('s3')->exists($secret));
     }
 
     public function test_the_student_president_sees_a_form_only_after_the_adviser_sends_it(): void

@@ -74,8 +74,7 @@ class AlpActivityFormController extends Controller
     public function photoFile(Request $request, AlpProgramCycle $cycle, string $fileId)
     {
         $this->access->authorizeView($request->user(), $cycle);
-        $key = app(\App\Services\ALP\AlpFileService::class)->decode($fileId);
-        abort_unless($key && str_starts_with($key, "ALP/{$cycle->school_year_id}/{$cycle->id}/activity-forms/"), 404);
+        abort_unless($this->forms->ownedKey($cycle, $fileId), 404);
 
         return app(\App\Services\ALP\AlpFileService::class)->stream($fileId);
     }

@@ -355,7 +355,7 @@ class AlpPdfService
             $holder = $signing->holder($report->cycle, $stage);
             $names[$stage] = $holder ? AlpNameFormatter::format($holder->name, $holder) : null;
         }
-        $photos = collect($report->data['photos'] ?? [])->map(fn ($p) => ['uri' => $forms->photoDataUri($p['file_id']), 'caption' => $p['caption'] ?? ''])->filter(fn ($p) => $p['uri'])->values()->all();
+        $photos = collect($report->data['photos'] ?? [])->map(fn ($p) => ['uri' => $forms->photoDataUri($report->cycle, (string) $p['file_id']), 'caption' => $p['caption'] ?? ''])->filter(fn ($p) => $p['uri'])->values()->all();
 
         return ['formFooterText' => AlpActivityFormService::footerCode($report), 'stageNames' => $names, 'photoUris' => $photos];
     }

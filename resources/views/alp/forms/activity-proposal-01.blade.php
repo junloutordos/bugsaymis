@@ -79,19 +79,22 @@
         ['action' => 'Prepared by:', 'name' => $president, 'role' => ($signatories['president_title'] ?? 'President').', '.$club, 'signature' => $officerSignatures['president']['image'] ?? null, 'signed_at' => $officerSignatures['president']['signed_at'] ?? null, 'date' => true],
         ['action' => 'Noted by:', 'name' => $signatories['adviser'] ?? null, 'role' => 'ALP Adviser, '.$club, 'signature' => $signatureImages['adviser'] ?? null, 'signed_at' => $signatureDates['adviser'] ?? null, 'date' => true],
     ],
-    [['action' => 'Noted by:', 'name' => $signatories['coordinator'] ?? null, 'role' => 'ALP Coordinator', 'signature' => $signatureImages['coordinator'] ?? null, 'signed_at' => $signatureDates['coordinator'] ?? null, 'date' => true]],
+    [
+        ['action' => "\u{00A0}", 'name' => null, 'role' => "\u{00A0}"],
+        ['action' => 'Noted by:', 'name' => $signatories['coordinator'] ?? null, 'role' => 'ALP Coordinator', 'signature' => $signatureImages['coordinator'] ?? null, 'signed_at' => $signatureDates['coordinator'] ?? null, 'date' => true],
+    ],
     [
         ['action' => 'Recommending Approval:', 'name' => $stageNames['cid_chief'] ?? null, 'role' => 'DSA Chief/CID Chief', 'signature' => $signatureImages['cid_chief'] ?? null, 'signed_at' => $signatureDates['cid_chief'] ?? null, 'date' => true],
-        ['action' => '', 'name' => 'Not applicable', 'role' => 'RPAD Chief (For OED-initiated activity)'],
+        ['action' => "\u{00A0}", 'name' => 'Not applicable', 'role' => 'RPAD Chief (For OED-initiated activity)'],
     ],
 ]])
 @if($needsFunds)
 @include('alp.forms._signatures', ['rowGap' => 14, 'gapLines' => 2, 'rows' => [
     [
         ['action' => 'Certificate of Availability of Fund:', 'name' => $stageNames['accountant'] ?? null, 'role' => 'Accountant', 'signature' => $signatureImages['accountant'] ?? null, 'signed_at' => $signatureDates['accountant'] ?? null, 'date' => true],
-        ['action' => '', 'name' => $stageNames['budget_officer'] ?? null, 'role' => 'Budget Officer', 'signature' => $signatureImages['budget_officer'] ?? null, 'signed_at' => $signatureDates['budget_officer'] ?? null, 'date' => true],
+        ['action' => "\u{00A0}", 'name' => $stageNames['budget_officer'] ?? null, 'role' => 'Budget Officer', 'signature' => $signatureImages['budget_officer'] ?? null, 'signed_at' => $signatureDates['budget_officer'] ?? null, 'date' => true],
     ],
-    [['action' => '', 'name' => $stageNames['fad_chief'] ?? null, 'role' => 'FAD Chief', 'signature' => $signatureImages['fad_chief'] ?? null, 'signed_at' => $signatureDates['fad_chief'] ?? null, 'date' => true]],
+    [['action' => "\u{00A0}", 'name' => $stageNames['fad_chief'] ?? null, 'role' => 'FAD Chief', 'signature' => $signatureImages['fad_chief'] ?? null, 'signed_at' => $signatureDates['fad_chief'] ?? null, 'date' => true]],
 ]])
 @else
 <p style="margin-top:10px"><strong>Certificate of Availability of Fund:</strong> Not applicable (no funds required).</p>

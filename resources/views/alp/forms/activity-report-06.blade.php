@@ -45,7 +45,10 @@
         ['action' => 'Prepared by:', 'name' => $signatories['president'] ?? null, 'role' => ($signatories['president_title'] ?? 'President').', '.$club, 'signature' => $officerSignatures['president']['image'] ?? null, 'signed_at' => $officerSignatures['president']['signed_at'] ?? null, 'date' => true],
         ['action' => 'Noted by:', 'name' => $signatories['adviser'] ?? null, 'role' => 'ALP Adviser, '.$club, 'signature' => $signatureImages['adviser'] ?? null, 'signed_at' => $signatureDates['adviser'] ?? null, 'date' => true],
     ],
-    [['action' => '', 'name' => $signatories['coordinator'] ?? null, 'role' => 'ALP Coordinator', 'signature' => $signatureImages['coordinator'] ?? null, 'signed_at' => $signatureDates['coordinator'] ?? null, 'date' => true]],
+    [
+        ['action' => "\u{00A0}", 'name' => null, 'role' => "\u{00A0}"],
+        ['action' => "\u{00A0}", 'name' => $signatories['coordinator'] ?? null, 'role' => 'ALP Coordinator', 'signature' => $signatureImages['coordinator'] ?? null, 'signed_at' => $signatureDates['coordinator'] ?? null, 'date' => true],
+    ],
     [['action' => 'Submitted to:', 'name' => $signatories['dsa_chief'] ?? null, 'role' => 'DSA Chief/Asst. Division Chief for Student Affairs', 'signature' => $signatureImages['dsa_chief'] ?? null, 'signed_at' => $signatureDates['dsa_chief'] ?? null, 'date' => true]],
 ]])
 </div>
