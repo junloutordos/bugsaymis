@@ -32,6 +32,7 @@ Route::middleware('auth')->prefix('cid/alp/seaap')->name('alp.seaap.')->group(fu
         Route::put('/', [SeaapController::class, 'update'])->name('update');
         Route::delete('/', [SeaapController::class, 'destroy'])->name('destroy');
         Route::post('/open', [SeaapController::class, 'open'])->name('open');
+        Route::post('/remind', [SeaapController::class, 'remind'])->name('remind');
         Route::post('/sync', [SeaapController::class, 'sync'])->name('sync');
         Route::post('/close', [SeaapController::class, 'close'])->name('close');
         Route::post('/reopen', [SeaapController::class, 'reopen'])->name('reopen');
@@ -54,6 +55,7 @@ Route::middleware(['auth', 'permission:alp.view|alp.manage|alp.advise|alp.coordi
     ->group(function () {
         Route::get('/', [AlpController::class, 'index'])->name('index');
         Route::get('/calendar', [AlpController::class, 'calendar'])->name('calendar.index');
+        Route::get('/reports', [AlpReportRegisterController::class, 'hub'])->name('reports.hub');
         Route::get('/reports/{type}', AlpReportRegisterController::class)->name('reports.index');
         // Consolidated reports (SWR-2026-0075): all clubs of a school year; advisers and club coordinators see only their own clubs.
         Route::prefix('reports/consolidated/{report}')->whereAlpha('report')->group(function () {

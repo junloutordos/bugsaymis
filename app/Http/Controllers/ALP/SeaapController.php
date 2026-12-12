@@ -16,7 +16,12 @@ use App\Services\ALP\AlpRosterService;
 use App\Services\Seaap\PeriodService;
 use App\Services\Seaap\ResultService;
 use App\Services\Seaap\SeaapAccess;
+use App\Mail\SeaapReminderMail;
+use App\Models\Student;
+use App\Services\StudentAttendance\StudentPushService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Mail;
 use Inertia\Inertia;
 use Maatwebsite\Excel\Facades\Excel;
 
@@ -121,6 +126,46 @@ class SeaapController extends Controller
 
             return back()->with('success', 'Evaluation opened. Club members can now answer in the Student Portal.');
         });
+    }
+
+    /** Nudge the students who have not answered yet (push + email). The whole evaluation or one club. */
+    public function remind(Request $request, Period $period)
+    {
+        $this->authorizeManage($request);
+        $data = $request->validate(['cycle_id' => 'nullable|integer']);
+        if ($period->status !== 'open') {
+            return response()->json(['message' => 'Only an open evaluation can be reminded.'], 422);
+        }
+
+        $pending = Task::where('period_id', $period->id)->where('status', '!=', 'submitted')
+            ->when($data['cycle_id'] ?? null, fn ($q, $cycle) => $q->where('alp_program_cycle_id', $cycle))->get();
+        if ($pending->isEmpty()) {
+            return response()->json(['sent' => 0, 'message' => 'Everyone has answered.']);
+        }
+        if (! Cache::add('seaap-remind:'.$period->id.':'.($data['cycle_id'] ?? 'all'), now()->toIso8601String(), now()->addHours(6))) {
+            return response()->json(['message' => 'A reminder was already sent recently. You can send another in a few hours.'], 429);
+        }
+
+        $push = app(StudentPushService::class);
+        $closesOn = $period->closes_on?->toDateString();
+        $sent = 0;
+        foreach (Student::whereIn('id', $pending->pluck('student_id'))->get() as $student) {
+            $sent++;
+            try {
+                $push->send((int) $student->id, 'Answer your ALP adviser evaluation', "The {$period->name} evaluation is still waiting for your answers.", ['type' => 'seaap_reminder']);
+            } catch (\Throwable $e) {
+                logger()->warning('SEAAP push reminder failed', ['student_id' => $student->id, 'error' => $e->getMessage()]);
+            }
+            if (($email = trim((string) $student->student_email)) !== '') {
+                try {
+                    Mail::to($email)->send(new SeaapReminderMail($student, $period->name, $closesOn));
+                } catch (\Throwable $e) {
+                    logger()->warning('SEAAP email reminder failed', ['student_id' => $student->id, 'error' => $e->getMessage()]);
+                }
+            }
+        }
+
+        return response()->json(['sent' => $sent]);
     }
 
     public function sync(Request $request, Period $period)

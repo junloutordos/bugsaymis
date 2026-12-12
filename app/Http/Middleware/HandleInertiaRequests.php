@@ -603,6 +603,19 @@ class HandleInertiaRequests extends Middleware
                     return 0;
                 }
             },
+            // Sidebar badge on ALP > Adviser Evaluation: answers still owed while an evaluation is open. Coordinator-side viewers only.
+            'alpSeaapPendingCount' => function () use ($request) {
+                try {
+                    $user = $request->user();
+                    if (! $user || ! app(\App\Services\Seaap\SeaapAccess::class)->canViewAll($user)) {
+                        return 0;
+                    }
+
+                    return Cache::remember('badge.alp_seaap_pending', 60, fn () => app(\App\Services\Seaap\ProgressService::class)->pendingCount());
+                } catch (\Throwable $e) {
+                    return 0;
+                }
+            },
             'errorReportQueueCount' => function () use ($request) {
                 try {
                     $user = $request->user();

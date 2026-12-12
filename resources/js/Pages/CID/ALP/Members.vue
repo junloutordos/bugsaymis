@@ -6,6 +6,7 @@ import AppButton from '@/Components/AppButton.vue'
 import AppCard from '@/Components/AppCard.vue'
 import AppFilterBar from '@/Components/AppFilterBar.vue'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
+import AlpPillNav from './components/AlpPillNav.vue'
 import AppSelect from '@/Components/AppSelect.vue'
 import AppTable from '@/Components/AppTable.vue'
 import EmptyState from '@/Components/EmptyState.vue'
@@ -78,6 +79,11 @@ const TD = 'px-4 py-3 text-sm text-slate-600'
           </AppButton>
         </template>
       </AppPageHeader>
+
+      <AlpPillNav :items="[
+        { label: 'Active members', href: route('alp.members.index', { school_year_id: selectedSchoolYearId }), active: true },
+        { label: 'Unassigned Grades 7–10', href: route('alp.unassigned.index', { school_year_id: selectedSchoolYearId }), active: false },
+      ]" />
 
       <AppFilterBar>
         <div class="relative">

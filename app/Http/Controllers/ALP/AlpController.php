@@ -85,6 +85,8 @@ class AlpController extends Controller
                 'unassignedRequired' => max(0, $requiredStudentCount - $assignedRequiredCount),
             ],
             'canSync' => $user->isSuperAdmin() || $user->hasAnyPermission(['alp.manage', 'alp.coordinate']),
+            'seaap' => app(\App\Services\Seaap\SeaapAccess::class)->canViewAll($user) ? app(\App\Services\Seaap\ProgressService::class)->open() : null,
+            'canRemindSeaap' => app(\App\Services\Seaap\SeaapAccess::class)->canManage($user),
             'canSeaap' => app(\App\Services\Seaap\SeaapAccess::class)->canViewAll($user)
                 || \App\Models\ALP\AlpProgramCycle::where('adviser_id', $user->id)->exists(),
         ]);
