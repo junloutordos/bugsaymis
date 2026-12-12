@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ALP\AlpActivityFormController;
 use App\Http\Controllers\ALP\AlpAnecdotalController;
 use App\Http\Controllers\ALP\AlpCertificateController;
 use App\Http\Controllers\ALP\AlpConsolidatedReportController;
@@ -17,6 +18,8 @@ use Illuminate\Support\Facades\Route;
 // permission; the controller admits only the club's signers and managers.
 Route::middleware('auth')->post('/cid/alp/cycles/{cycle}/certificates/sign', [AlpCertificateController::class, 'sign'])->name('alp.certificates.sign');
 Route::middleware('auth')->get('/cid/alp/anecdotals/{report}.pdf', [AlpAnecdotalController::class, 'pdf'])->whereNumber('report')->name('alp.anecdotals.pdf');
+// Activity Proposal / Activity Report (SWR-2026-0086/0087): the PDF is opened by every signer of the form, so it sits here too.
+Route::middleware('auth')->get('/cid/alp/activity-forms/{report}.pdf', [AlpActivityFormController::class, 'pdf'])->whereNumber('report')->name('alp.activity-forms.pdf');
 Route::middleware('auth')->get('/cid/alp/cycles/{cycle}/certificates/preview.pdf', [AlpCertificateController::class, 'preview'])->name('alp.certificates.preview');
 
 // SEAAP (SWR-2026-0078). Outside the ALP permission group: the ALP Coordinator is known by designation and may hold no ALP
@@ -98,6 +101,10 @@ Route::middleware(['auth', 'permission:alp.view|alp.manage|alp.advise|alp.coordi
         Route::post('/cycles/{cycle}/activities/submit-all', [AlpController::class, 'submitAllActivities'])->name('activities.submit-all');
         Route::delete('/cycles/{cycle}/activities/{activity}', [AlpController::class, 'destroyActivity'])->name('activities.destroy');
         Route::put('/cycles/{cycle}/activities/{activity}', [AlpController::class, 'updateActivity'])->name('activities.update');
+        Route::get('/cycles/{cycle}/activities/{activity}/forms/{kind}', [AlpActivityFormController::class, 'show'])->whereIn('kind', ['proposal', 'report'])->name('activity-forms.show');
+        Route::post('/cycles/{cycle}/activities/{activity}/forms/{kind}', [AlpActivityFormController::class, 'store'])->whereIn('kind', ['proposal', 'report'])->name('activity-forms.store');
+        Route::post('/cycles/{cycle}/activities/{activity}/form-photos', [AlpActivityFormController::class, 'photo'])->name('activity-forms.photo');
+        Route::get('/cycles/{cycle}/activity-form-photos/{fileId}', [AlpActivityFormController::class, 'photoFile'])->where('fileId', '[A-Za-z0-9_.=-]+')->name('activity-forms.photo.show');
         Route::post('/cycles/{cycle}/activities/{activity}/action', [AlpController::class, 'activityAction'])->name('activities.action');
         Route::get('/cycles/{cycle}/sessions/{session}/attendance.pdf', [AlpPdfController::class, 'attendance'])->name('attendance.pdf');
         Route::get('/cycles/{cycle}/attendance/grid.pdf', [AlpPdfController::class, 'attendanceGrid'])->name('attendance.grid.pdf');

@@ -29,7 +29,7 @@ class OfficerFormSigningService
         'calendar' => ['president'],
     ];
 
-    private const REPORT_SLOTS = ['financial' => ['treasurer', 'president']];
+    private const REPORT_SLOTS = ['financial' => ['treasurer', 'president'], 'activity_proposal' => ['president'], 'activity_report' => ['president']];
 
     private const TITLES = [
         'application' => 'Application for Accreditation',
@@ -37,6 +37,8 @@ class OfficerFormSigningService
         'adviser_acceptance' => 'Adviser Acceptance Letter',
         'calendar' => 'Calendar of Activities',
         'financial' => 'Financial Report',
+        'activity_proposal' => 'Activity Proposal',
+        'activity_report' => 'Activity Report',
     ];
 
     public function __construct(
@@ -101,6 +103,9 @@ class OfficerFormSigningService
                 ->concat(AlpReport::where('alp_program_cycle_id', $cycle->id)->whereIn('report_type', array_keys(self::REPORT_SLOTS))->orderBy('id')->get());
 
             foreach ($forms as $form) {
+                if ($this->isUnsentActivityForm($form)) {
+                    continue;
+                }
                 foreach (array_intersect($slots, $this->slotsOn($form)) as $slot) {
                     $entry = $signatures[self::key($form)][$slot] ?? null;
                     $status = match (true) {
@@ -134,6 +139,12 @@ class OfficerFormSigningService
         }
 
         return $rows;
+    }
+
+    /** An Activity Proposal/Report the adviser has not sent yet (or has been returned): nothing for the proponent to sign. */
+    private function isUnsentActivityForm(AlpDocument|AlpReport $form): bool
+    {
+        return $form instanceof AlpReport && $form->isActivityForm() && ! in_array($form->status, ['submitted', 'approved'], true);
     }
 
     /** True on a financial report whose current Treasurer has not validly signed yet. */
@@ -180,6 +191,9 @@ class OfficerFormSigningService
             403
         );
 
+        if ($this->isUnsentActivityForm($form)) {
+            throw ValidationException::withMessages(['status' => 'The adviser has not sent this form for signing yet.']);
+        }
         // DSA-34 is signed Treasurer first, then the President.
         if ($slot === 'president' && $this->awaitsTreasurer($cycle, $form)) {
             throw ValidationException::withMessages(['status' => 'The ALP Treasurer signs this financial report first.']);
@@ -242,6 +256,10 @@ class OfficerFormSigningService
             if ($slot === 'treasurer' && $form instanceof AlpReport && $form->report_type === 'financial' && $form->status === 'submitted') {
                 $this->notifyTurn($form, 'president');
             }
+            // The proponent signs first on an activity form; the adviser is next.
+            if ($slot === 'president' && $form instanceof AlpReport && $form->isActivityForm() && $form->status === 'submitted') {
+                app(\App\Services\ALP\AlpReportSigningService::class)->notifyNext($form);
+            }
 
             return $sig;
         });
@@ -274,7 +292,7 @@ class OfficerFormSigningService
         }
 
         $forms = AlpDocument::where('alp_program_cycle_id', $cycle->id)->whereIn('document_type', array_keys(self::DOCUMENT_SLOTS))->orderBy('id')->get()
-            ->concat(AlpReport::where('alp_program_cycle_id', $cycle->id)->whereIn('report_type', array_keys(self::REPORT_SLOTS))->orderBy('id')->get());
+            ->concat(AlpReport::where('alp_program_cycle_id', $cycle->id)->whereIn('report_type', array_keys(self::REPORT_SLOTS))->whereNotIn('report_type', \App\Services\ALP\AlpActivityFormService::TYPES)->orderBy('id')->get());
 
         $rows = [];
         $signed = $total = 0;

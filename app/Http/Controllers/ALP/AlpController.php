@@ -196,9 +196,11 @@ class AlpController extends Controller
             'canSign' => $signing->canSign($r, $request->user()),
         ]]);
         $periods = app(\App\Services\ALP\AlpReportPeriod::class);
+        $cycle->reports->each(fn ($r) => $r->setAttribute('subject', \App\Services\ALP\AlpReportSigningService::subject($r)));
 
         return Inertia::render('CID/ALP/Show', [
             'cycle' => $cycle,
+            'activityForms' => $this->activityFormStates($cycle, $signing),
             // What the printed forms will show for the head officer (a null name prints a blank line).
             'headOfficer' => [
                 'title' => $cycle->headOfficerTitle(),
@@ -252,6 +254,25 @@ class AlpController extends Controller
                 ['label' => 'IT Job Requests', 'href' => route('jobrequests.index')],
             ],
         ]);
+    }
+
+    /**
+     * Where each activity stands on its Activity Proposal and Activity Report, for the stepper on the Activities tab.
+     *
+     * @return array<int, array<string, array{id: int, status: string, form_no: ?string, next: ?string, pdf_url: string}|null>>
+     */
+    private function activityFormStates(AlpProgramCycle $cycle, \App\Services\ALP\AlpReportSigningService $signing): array
+    {
+        $out = [];
+        foreach ($cycle->reports->filter(fn ($r) => $r->isActivityForm() && $r->alp_activity_id) as $r) {
+            $out[$r->alp_activity_id][$r->report_type === 'activity_proposal' ? 'proposal' : 'report'] = [
+                'id' => $r->id, 'status' => $r->status, 'form_no' => $r->form_no,
+                'next' => $r->status === 'submitted' ? ($signing->nextStage($r)['label'] ?? null) : null,
+                'pdf_url' => route('alp.activity-forms.pdf', $r->id),
+            ];
+        }
+
+        return $out;
     }
 
     public function updateProgram(Request $request, AlpProgramCycle $cycle)
@@ -711,6 +732,7 @@ class AlpController extends Controller
         $this->access->authorizeManage($request->user(), $cycle);
         abort_unless($activity->alp_program_cycle_id === $cycle->id, 404);
         abort_if(! in_array($activity->status, ['draft', 'returned'], true), 422, 'Only draft or returned activities can be deleted.');
+        abort_if(AlpReport::where('alp_activity_id', $activity->id)->exists(), 422, 'This activity has a proposal or report on file, so it cannot be deleted.');
         $this->workflow->log($cycle, $request->user(), 'activity_deleted', $activity, ['title' => $activity->title]);
         $activity->delete();
 
@@ -773,6 +795,8 @@ class AlpController extends Controller
             $activity->update(['status' => 'returned']);
         } else {
             abort_unless($activity->status === 'approved', 422);
+            $forms = app(\App\Services\ALP\AlpActivityFormService::class);
+            abort_if($forms->requiresProposal($activity) && ! $forms->proposalApproved($activity), 422, 'The activity proposal (PSHS-00-F-DSA-01) must be approved before the activity can be marked completed.');
             $activity->update(['status' => 'completed', 'completed_at' => now(), 'completion_highlights' => $data['remarks'] ?? $activity->completion_highlights]);
         }
         $this->workflow->log($cycle, $request->user(), 'activity_'.$action, $activity, ['remarks' => $data['remarks'] ?? null]);

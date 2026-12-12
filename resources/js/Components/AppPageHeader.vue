@@ -11,11 +11,11 @@ defineProps({
 </script>
 
 <template>
-  <div :class="hero ? 'relative mb-6 overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70' : 'mb-6'">
-    <div v-if="hero && $slots.cover" class="h-28 w-full">
+  <div :class="hero ? 'relative mb-6 rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70' : 'mb-6'">
+    <div v-if="hero && $slots.cover" class="h-28 w-full overflow-hidden rounded-t-xl">
       <slot name="cover" />
     </div>
-    <div v-else-if="hero" class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-600 via-indigo-500 to-indigo-100" aria-hidden="true"></div>
+    <div v-else-if="hero" class="absolute inset-x-0 top-0 h-1 rounded-t-xl bg-gradient-to-r from-indigo-600 via-indigo-500 to-indigo-100" aria-hidden="true"></div>
     <div :class="hero ? 'px-5 py-5 sm:px-6 sm:py-6' : ''">
       <AppBreadcrumb v-if="breadcrumb?.length" :items="breadcrumb" />
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-x-4 gap-y-3">

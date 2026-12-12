@@ -36,6 +36,8 @@ const props = defineProps({
 
 const REPORT_LINKS = [
   ['accomplishment', 'Accomplishment'],
+  ['activity_proposal', 'Activity Proposals'],
+  ['activity_report', 'Activity Reports'],
   ['attendance_summary', 'Attendance Summary'],
   ['attendance_infractions', 'Attendance Infractions'],
   ['anecdotal', 'Anecdotal'],
