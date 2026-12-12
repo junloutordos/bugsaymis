@@ -114,7 +114,7 @@ const answering = computed(() => props.task && !done.value && !props.campus_bloc
 
       <template v-else>
         <!-- Who is being evaluated -->
-        <header class="relative overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
+        <header data-help="alp-student-who" class="relative overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
           <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-600 via-indigo-500 to-indigo-100" aria-hidden="true"></div>
           <div class="flex items-center gap-4 px-5 pb-5 pt-6">
             <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-indigo-50 font-heading text-sm font-semibold text-indigo-700">{{ initials }}</span>
@@ -152,7 +152,7 @@ const answering = computed(() => props.task && !done.value && !props.campus_bloc
             <p class="mt-3 text-sm leading-relaxed text-slate-700">{{ instrument.request }}</p>
           </AppCard>
 
-          <section class="flex items-start gap-3 rounded-xl border border-indigo-100 bg-indigo-50 p-4">
+          <section data-help="alp-student-privacy" class="flex items-start gap-3 rounded-xl border border-indigo-100 bg-indigo-50 p-4">
             <LockClosedIcon class="mt-0.5 h-5 w-5 shrink-0 text-indigo-600" />
             <div class="text-sm text-slate-700">
               <h2 class="font-medium text-indigo-900">Data privacy notice</h2>
@@ -161,7 +161,7 @@ const answering = computed(() => props.task && !done.value && !props.campus_bloc
             </div>
           </section>
 
-          <AppCard title="Rating scale" :padded="false">
+          <AppCard data-help="alp-student-scale" title="Rating scale" :padded="false">
             <dl class="divide-y divide-slate-100 text-sm">
               <div v-for="s in scale" :key="s.score" class="flex items-start gap-3 px-5 py-3">
                 <dt class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-xs font-semibold text-white">{{ s.score }}</dt>
@@ -171,7 +171,7 @@ const answering = computed(() => props.task && !done.value && !props.campus_bloc
           </AppCard>
 
           <form class="space-y-4" @submit.prevent="accept">
-            <label class="flex items-start gap-3 rounded-xl bg-white p-4 text-sm text-slate-700 ring-1 ring-slate-200/70">
+            <label data-help="alp-student-consent" class="flex items-start gap-3 rounded-xl bg-white p-4 text-sm text-slate-700 ring-1 ring-slate-200/70">
               <input v-model="consent.agree" type="checkbox" class="mt-0.5 h-5 w-5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
               <span>I have read the data privacy notice, and I am answering this evaluation myself.</span>
             </label>
@@ -182,7 +182,7 @@ const answering = computed(() => props.task && !done.value && !props.campus_bloc
 
         <!-- Answering -->
         <template v-else>
-          <div>
+          <div data-help="alp-student-progress">
             <div class="flex items-center justify-between text-xs">
               <span class="font-medium text-slate-600">{{ rated }} of {{ total }} rated</span>
               <span :class="saving === 'error' ? 'text-danger-600' : 'text-slate-400'">
@@ -201,7 +201,7 @@ const answering = computed(() => props.task && !done.value && !props.campus_bloc
               <h2 class="font-heading text-base font-semibold text-slate-900">{{ section.title }}</h2>
               <p class="text-xs text-slate-500">Part {{ step + 1 }} of {{ sections.length }} · 5 is Always, 1 is Rarely</p>
             </div>
-            <fieldset v-for="it in section.items" :key="it.number" class="rounded-xl bg-white p-4 shadow-sm ring-1 transition-shadow"
+            <fieldset v-for="it in section.items" :key="it.number" data-help="alp-student-item" class="rounded-xl bg-white p-4 shadow-sm ring-1 transition-shadow"
               :class="answers[it.number] ? 'ring-indigo-200' : 'ring-slate-200/70'">
               <legend class="sr-only">Item {{ it.number }}</legend>
               <p class="text-sm font-medium leading-relaxed text-slate-800"><span class="text-slate-400">{{ it.number }}.</span> {{ it.text }}</p>
@@ -249,7 +249,7 @@ const answering = computed(() => props.task && !done.value && !props.campus_bloc
           </AppCard>
         </template>
 
-        <div v-if="answering" class="flex items-center justify-between gap-3 pt-1">
+        <div v-if="answering" data-help="alp-student-nav" class="flex items-center justify-between gap-3 pt-1">
           <AppButton v-if="step > 0" variant="ghost" class="min-h-[2.75rem]" @click="go(step - 1)"><ArrowLeftIcon class="h-4 w-4" /> Back</AppButton>
           <Link v-else :href="route('student-portal.dashboard')" class="text-sm text-slate-500 hover:text-slate-700">Finish later</Link>
           <AppButton v-if="step < REVIEW" size="lg" class="min-h-[2.75rem]" :disabled="!canNext" @click="go(step + 1)">Continue <ArrowRightIcon class="h-4 w-4" /></AppButton>

@@ -69,6 +69,7 @@ const TD = 'px-4 py-3 text-sm text-slate-600'
         </template>
         <template #actions>
           <AppSelect
+            data-help="alp-year"
             :model-value="selectedSchoolYearId"
             :show-blank="false"
             aria-label="School year"
@@ -93,7 +94,7 @@ const TD = 'px-4 py-3 text-sm text-slate-600'
         </template>
       </AppPageHeader>
 
-      <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="ALP summary">
+      <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="ALP summary" data-help="alp-stats">
         <AppCard
           v-for="item in statCards"
           :key="item.label"
@@ -114,9 +115,10 @@ const TD = 'px-4 py-3 text-sm text-slate-600'
         </AppCard>
       </section>
 
-      <AlpSeaapProgress :seaap="seaap" :can-seaap="canSeaap" :can-remind="canRemindSeaap" />
+      <AlpSeaapProgress data-help="alp-seaap-card" :seaap="seaap" :can-seaap="canSeaap" :can-remind="canRemindSeaap" />
 
       <AppCard
+        data-help="alp-cycles"
         :padded="false"
         title="Program cycles"
       >

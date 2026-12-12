@@ -76,12 +76,12 @@ const TD = 'px-4 py-3 text-sm text-slate-600'
         </template>
       </AppPageHeader>
 
-      <AlpPillNav :items="[
+      <AlpPillNav data-help="alp-unassigned-switch" :items="[
         { label: 'Active members', href: route('alp.members.index', { school_year_id: selectedSchoolYearId }), active: false },
         { label: 'Unassigned Grades 7–10', href: route('alp.unassigned.index', { school_year_id: selectedSchoolYearId }), active: true },
       ]" />
 
-      <AppFilterBar>
+      <AppFilterBar data-help="alp-unassigned-filters">
         <div class="relative">
           <MagnifyingGlassIcon class="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input v-model="search" type="text" placeholder="Search name..."
@@ -97,7 +97,7 @@ const TD = 'px-4 py-3 text-sm text-slate-600'
         </select>
       </AppFilterBar>
 
-      <AppCard :padded="false">
+      <AppCard data-help="alp-unassigned-table" :padded="false">
         <AppTable :is-empty="displayed.length === 0" :skeleton-cols="3" :card="false">
           <template #head>
             <tr>

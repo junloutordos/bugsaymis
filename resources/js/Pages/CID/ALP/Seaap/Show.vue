@@ -76,7 +76,7 @@ const subtitle = computed(() => [`${props.period.term}, S.Y. ${props.period.scho
       <AppPageHeader hero :title="period.name" :subtitle="subtitle"
         :breadcrumb="[{ label: 'Alternative Learning Program', href: route('alp.index') }, { label: 'Adviser evaluation', href: route('alp.seaap.index') }, { label: period.term }]">
         <template #actions>
-          <AppBadge :color="STATUS[period.status][1]">{{ STATUS[period.status][0] }}</AppBadge>
+          <AppBadge data-help="alp-eval-status" :color="STATUS[period.status][1]">{{ STATUS[period.status][0] }}</AppBadge>
           <template v-if="closed">
             <AppButton as="a" variant="secondary" :href="route('alp.seaap.summary.pdf', period.id)" target="_blank">Summary PDF</AppButton>
             <AppButton as="a" variant="secondary" :href="route('alp.seaap.summary.xlsx', period.id)">Excel</AppButton>
@@ -102,7 +102,7 @@ const subtitle = computed(() => [`${props.period.term}, S.Y. ${props.period.scho
 
       <FlashMessage :success="page.props.flash?.success" :error="page.props.flash?.error" />
 
-      <div v-if="canManage && period.status !== 'closed'" class="flex items-start justify-between gap-4 rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
+      <div v-if="canManage && period.status !== 'closed'" data-help="alp-eval-network" class="flex items-start justify-between gap-4 rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
         <div class="text-sm">
           <p class="font-medium text-slate-800">Students must answer on the campus network</p>
           <p class="mt-0.5 text-slate-500">Turn this off only if students on campus are being blocked.</p>
@@ -110,7 +110,7 @@ const subtitle = computed(() => [`${props.period.term}, S.Y. ${props.period.scho
         <AppSwitch :model-value="period.campus_only" label="Students must answer on the campus network" :disabled="busy" @update:model-value="setCampus" />
       </div>
 
-      <div v-if="coverage.unassigned || coverage.clubs_without_adviser.length" class="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+      <div v-if="coverage.unassigned || coverage.clubs_without_adviser.length" data-help="alp-eval-coverage" class="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
         <ExclamationTriangleIcon class="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
         <div class="space-y-1">
           <p v-if="coverage.unassigned">
@@ -121,7 +121,7 @@ const subtitle = computed(() => [`${props.period.term}, S.Y. ${props.period.scho
         </div>
       </div>
 
-      <section v-if="period.status !== 'draft'" class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4" aria-label="Evaluation summary">
+      <section v-if="period.status !== 'draft'" class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4" aria-label="Evaluation summary" data-help="alp-eval-stats">
         <AppCard v-for="s in stats" :key="s.label" padding="sm">
           <div class="flex items-start justify-between gap-3">
             <div>
@@ -138,7 +138,7 @@ const subtitle = computed(() => [`${props.period.term}, S.Y. ${props.period.scho
       </AppCard>
 
       <!-- While open: who has answered. Scores stay hidden so nobody can watch them move one student at a time. -->
-      <AppCard v-else-if="!closed" class="overflow-hidden" title="Completion by club" subtitle="Scores appear after you close the evaluation." :padded="false">
+      <AppCard v-else-if="!closed" data-help="alp-eval-progress" class="overflow-hidden" title="Completion by club" subtitle="Scores appear after you close the evaluation." :padded="false">
         <AppTable :is-empty="!units.length" :skeleton-cols="4" :card="false">
           <template #head>
             <tr><th :class="TH">Club</th><th :class="TH">Adviser</th><th :class="TH">Progress</th><th :class="TH"><span class="sr-only">Pending</span></th></tr>
@@ -175,7 +175,7 @@ const subtitle = computed(() => [`${props.period.term}, S.Y. ${props.period.scho
       </AppCard>
 
       <!-- Closed: results -->
-      <AppCard v-else class="overflow-hidden" title="Results by club" subtitle="Ratings are out of 5. Open a result to review its comments before releasing it." :padded="false">
+      <AppCard v-else data-help="alp-eval-results" class="overflow-hidden" title="Results by club" subtitle="Ratings are out of 5. Open a result to review its comments before releasing it." :padded="false">
         <AppTable :is-empty="!units.length" :skeleton-cols="9" :card="false">
           <template #head>
             <tr>

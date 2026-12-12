@@ -1607,6 +1607,7 @@ export const menuItems = [
     // Children are filtered by the same permissions as the old single link. `routeName` may hold several
     // route patterns joined by "|" (see isActive in AdminLayout) so a club page keeps its parent lit.
     label: "Alternative Learning Program",
+    helpAnchor: "alp-sidebar",
     icon: ExtracurricularIcon,
     permissions: ["alp.view", "alp.manage", "alp.advise", "alp.coordinate", "alp.registrar-certify", "alp.approve", "alp.reports", "alp.audit"],
     children: [
