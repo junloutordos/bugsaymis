@@ -258,7 +258,8 @@ onBeforeUnmount(() => {
 });
 
 // --- Menu (permission/role filtered) ---
-const isActive = (name) => name && route().current(name);
+// `name` may be one route pattern or several joined by "|" (e.g. a child that owns a few related pages).
+const isActive = (name) => name && name.split('|').some((pattern) => route().current(pattern));
 
 // Children render alphabetically, with explicitly pinned self-service entries
 // first, followed by dashboard entries (any label containing "Dashboard",
