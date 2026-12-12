@@ -170,7 +170,14 @@ class AuthController extends Controller
             'notify_email' => ['required', 'boolean'],
         ]);
 
-        $request->user()->update($validated);
+        $user = $request->user();
+
+        // Only a parent's row holds these settings; the students table is read-only and has no such columns.
+        if (! $user instanceof ParentContact) {
+            return response()->json(['message' => 'Notification settings are not available for student accounts.'], 422);
+        }
+
+        $user->update($validated);
 
         return response()->json(['message' => 'Preferences updated.']);
     }
