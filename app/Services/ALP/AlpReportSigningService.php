@@ -27,17 +27,31 @@ class AlpReportSigningService
         'attendance_infractions' => ['adviser', 'coordinator', 'acidsa'],
         'financial' => ['treasurer', 'president', 'adviser', 'acidsa'],
         'coordinator' => ['coordinator', 'acidsa'],
+        // SWR-2026-0086/0087: the order of the printed signature blocks of PSHS-00-F-DSA-01 and DSA-06.
+        'activity_proposal' => ['president', 'adviser', 'coordinator', 'cid_chief', 'accountant', 'budget_officer', 'fad_chief', 'campus_director'],
+        'activity_report' => ['president', 'adviser', 'coordinator', 'acidsa'],
     ];
+
+    /** Certificate of Availability of Fund: only a proposal that asks for money has these three stages. */
+    private const FUND_STAGES = ['accountant', 'budget_officer', 'fad_chief'];
+
+    /** Staff stages after which the preparer can no longer change the form. */
+    private const LOCKING_STAGES = ['coordinator', 'acidsa', 'cid_chief', 'accountant', 'budget_officer', 'fad_chief', 'campus_director'];
 
     private const OFFICERS = ['treasurer', 'president'];
 
     private const LABELS = [
         'treasurer' => 'ALP Treasurer', 'president' => 'ALP President', 'adviser' => 'ALP Adviser',
         'coordinator' => 'ALP Coordinator', 'acidsa' => 'Assistant CID Chief for Student Affairs',
+        'cid_chief' => 'CID Chief', 'accountant' => 'Accountant', 'budget_officer' => 'Budget Officer',
+        'fad_chief' => 'FAD Chief', 'campus_director' => 'Campus Director',
     ];
 
     /** The signature block's role name for each staff stage. */
-    private const PRINT_KEYS = ['adviser' => 'adviser', 'coordinator' => 'coordinator', 'acidsa' => 'dsa_chief'];
+    private const PRINT_KEYS = [
+        'adviser' => 'adviser', 'coordinator' => 'coordinator', 'acidsa' => 'dsa_chief',
+        'cid_chief' => 'cid_chief', 'accountant' => 'accountant', 'budget_officer' => 'budget_officer', 'fad_chief' => 'fad_chief', 'campus_director' => 'campus_director',
+    ];
 
     private const STAGE_PREFIX = 'alp_report_';
 
@@ -54,9 +68,32 @@ class AlpReportSigningService
         return isset(self::CHAINS[$report->report_type]);
     }
 
+    /** The stages this report is signed through, in order. A proposal that asks for no money skips the fund certification. */
+    public function chain(AlpReport $report): array
+    {
+        $chain = self::CHAINS[$report->report_type];
+        if ($report->report_type === AlpActivityFormService::PROPOSAL && ! data_get($report->data, 'funds_required', false)) {
+            $chain = array_values(array_diff($chain, self::FUND_STAGES));
+        }
+
+        return $chain;
+    }
+
+    /** The chain an editor shows before the form has been saved: nobody has signed, nobody's turn yet. */
+    public function previewChain(string $type): array
+    {
+        return array_map(fn ($stage) => ['stage' => $stage, 'label' => self::LABELS[$stage], 'name' => null, 'user_id' => null, 'signed_at' => null, 'state' => 'waiting', 'conditional' => in_array($stage, self::FUND_STAGES, true)], self::CHAINS[$type] ?? []);
+    }
+
+    /** What the form is about, for lists and notices: an activity form's activity, otherwise the report period. */
+    public static function subject(AlpReport $report): string
+    {
+        return $report->isActivityForm() ? ($report->activity?->title ?? ($report->data['title'] ?? $report->period)) : (string) $report->period;
+    }
+
     public static function title(AlpReport $report): string
     {
-        return ucwords(str_replace('_', ' ', $report->report_type)).' Report';
+        return $report->isActivityForm() ? AlpActivityFormService::FORMS[$report->report_type]['title'] : ucwords(str_replace('_', ' ', $report->report_type)).' Report';
     }
 
     /**
@@ -71,7 +108,7 @@ class AlpReportSigningService
         $cycle = $report->cycle()->with(['adviser', 'coordinator', 'program', 'schoolYear'])->first();
         $staff = $this->validStaffSignatures($report, $cycle);
         $officers = app(OfficerFormSigningService::class);
-        $officerEntries = array_intersect(self::CHAINS[$report->report_type], self::OFFICERS)
+        $officerEntries = array_intersect($this->chain($report), self::OFFICERS)
             ? ($officers->signaturesFor($cycle)[OfficerFormSigningService::key($report)] ?? [])
             : [];
         $resolver = app(AlpOfficerResolver::class);
@@ -95,7 +132,7 @@ class AlpReportSigningService
             $pendingFound = $pendingFound || $state !== 'signed';
 
             return ['stage' => $stage, 'label' => self::LABELS[$stage], 'name' => $name, 'user_id' => $userId, 'signed_at' => $state === 'signed' ? $signedAt : null, 'state' => $state];
-        }, self::CHAINS[$report->report_type]);
+        }, $this->chain($report));
     }
 
     /** The stage a submitted report is waiting on, or null. */
@@ -107,7 +144,16 @@ class AlpReportSigningService
     /** Exactly the person printed on the form signs; there is no administrator bypass. */
     public function canSign(AlpReport $report, User $user): bool
     {
-        return (int) ($this->nextStage($report)['user_id'] ?? 0) === (int) $user->id;
+        $next = $this->nextStage($report);
+
+        return (int) ($next['user_id'] ?? 0) === (int) $user->id
+            || (($next['stage'] ?? null) === 'campus_director' && $this->isCampusDirector($user));
+    }
+
+    /** The Campus Director may hold more than one OCD account; whichever of them is signed in signs. */
+    private function isCampusDirector(User $user): bool
+    {
+        return $user->status !== 'inactive' && $user->hasRole('OCD');
     }
 
     public function sign(AlpReport $report, User $user, ?string $pin, string $remarks = ''): void
@@ -135,16 +181,16 @@ class AlpReportSigningService
     }
 
     /** In-app notice to the staff signer whose turn it now is. Student officers are told by their own flow. */
-    public function notifyNext(AlpReport $report, User $actor): void
+    public function notifyNext(AlpReport $report, ?User $actor = null): void
     {
         $report->refresh();
         $userId = $this->nextStage($report)['user_id'] ?? null;
-        if (! $userId || (int) $userId === (int) $actor->id || ! ($signer = User::find($userId))) {
+        if (! $userId || (int) $userId === (int) $actor?->id || ! ($signer = User::find($userId))) {
             return;
         }
         $cycle = $report->cycle()->with('program:id,code,name')->first();
-        NotificationService::notifyUser($signer, 'ALP Report', "{$cycle->program->code} {$report->period}", 'Waiting for your signature',
-            route('alp.cycles.show', $cycle), self::title($report));
+        NotificationService::notifyUser($signer, 'ALP Report', "{$cycle->program->code} ".self::subject($report), 'Waiting for your signature',
+            $report->isActivityForm() ? route('approvals.inbox') : route('alp.cycles.show', $cycle), self::title($report));
     }
 
     /**
@@ -158,7 +204,7 @@ class AlpReportSigningService
         }
 
         return $report->status === 'submitted' && collect($this->status($report))
-            ->contains(fn ($s) => $s['state'] === 'signed' && in_array($s['stage'], ['coordinator', 'acidsa'], true));
+            ->contains(fn ($s) => $s['state'] === 'signed' && in_array($s['stage'], self::LOCKING_STAGES, true));
     }
 
     /** Mark approved once every stage has signed (also after an unchanged report is resubmitted). */
@@ -222,6 +268,11 @@ class AlpReportSigningService
             'adviser' => $cycle->adviser,
             'coordinator' => $cycle->coordinator,
             'acidsa' => $this->access->dsaChiefHolder(),
+            'cid_chief' => $this->access->cidChiefHolder(),
+            'accountant' => $this->access->positionHolder('Accountant', 'Accountant'),
+            'budget_officer' => $this->access->positionHolder('Budget Officer', 'Budget Officer'),
+            'fad_chief' => $this->access->divisionChiefHolder('FAD Chief'),
+            'campus_director' => $this->access->campusDirector(),
             default => null,
         };
     }
@@ -242,7 +293,8 @@ class AlpReportSigningService
         foreach (array_keys(self::PRINT_KEYS) as $stage) {
             $signature = $rows->get($stage);
             if ($signature && hash_equals($hash, (string) $signature->document_hash)
-                && (int) $signature->signer_id === (int) $this->holder($cycle, $stage)?->id) {
+                && ((int) $signature->signer_id === (int) $this->holder($cycle, $stage)?->id
+                    || ($stage === 'campus_director' && $signature->signer && $this->isCampusDirector($signature->signer)))) {
                 $valid[$stage] = $signature;
             }
         }

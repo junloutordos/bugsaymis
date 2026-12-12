@@ -18,6 +18,8 @@ class AlpReportRegisterController extends Controller
         'attendance_summary' => 'Attendance Summaries',
         'attendance_infractions' => 'Attendance Infractions',
         'anecdotal' => 'Anecdotal Reports',
+        'activity_proposal' => 'Activity Proposals',
+        'activity_report' => 'Activity Reports',
     ];
 
     public function __invoke(Request $request, string $type)
@@ -42,11 +44,12 @@ class AlpReportRegisterController extends Controller
                     'subject' => $r->membership?->student?->full_name, 'period' => $r->quarter, 'status' => $r->status,
                     'pdf_url' => route('alp.anecdotals.pdf', $r->id),
                 ])
-            : AlpReport::with('cycle.program:id,name')->whereIn('alp_program_cycle_id', $cycleIds)->where('report_type', $type)->latest('id')->get()
+            : AlpReport::with(['cycle.program:id,name', 'activity:id,title'])->whereIn('alp_program_cycle_id', $cycleIds)->where('report_type', $type)->latest('id')->get()
                 ->map(fn ($r) => [
                     'id' => $r->id, 'cycle_id' => $r->alp_program_cycle_id, 'club' => $r->cycle?->program?->name,
-                    'subject' => null, 'period' => $r->period, 'status' => $r->status,
-                    'pdf_url' => route('alp.reports.pdf', [$r->alp_program_cycle_id, $r->id]),
+                    'subject' => $r->isActivityForm() ? \App\Services\ALP\AlpReportSigningService::subject($r) : null,
+                    'period' => $r->isActivityForm() ? $r->form_no : $r->period, 'status' => $r->status,
+                    'pdf_url' => $r->isActivityForm() ? route('alp.activity-forms.pdf', $r->id) : route('alp.reports.pdf', [$r->alp_program_cycle_id, $r->id]),
                 ]);
 
         return Inertia::render('CID/ALP/Reports', [

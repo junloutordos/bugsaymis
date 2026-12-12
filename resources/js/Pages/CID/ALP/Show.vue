@@ -29,10 +29,12 @@ import { confirmDelete, promptReason } from '@/Composables/useConfirm.js'
 import AppActionCell from '@/Components/AppActionCell.vue'
 import DigitalSignaturePin from '@/Components/DigitalSignaturePin.vue'
 import AlpAwards from './components/AlpAwards.vue'
+import AlpActivityFormEditor from './components/AlpActivityFormEditor.vue'
 
 const { showError } = useErrorHandler()
 
 const props = defineProps({
+  activityForms: { type: Object, default: () => ({}) },
   awards: { type: Array, default: () => [] },
   awardOptions: { type: Object, default: () => ({}) },
   cycle: Object, headOfficer: { type: Object, default: () => ({ title: 'ALP President', name: null, officer_id: null }) }, checklist: Array, yearEndDeficiencies: Array,
@@ -153,6 +155,35 @@ const confirmSign = (pin) => {
     onFinish: () => { gate.value.loading = false },
   })
 }
+// ── Activity Proposal (DSA-01) and Activity Report (DSA-06), SWR-2026-0086/0087 ──
+const formEditor = ref({ show: false, activity: null, kind: 'proposal' })
+const openForm = (activity, kind) => { formEditor.value = { show: true, activity, kind } }
+const signFromEditor = (e) => { formEditor.value.show = false; signPost(e.label, e.url, {}) }
+const afterFormSaved = () => router.reload({ only: ['activityForms', 'cycle', 'reportSigning'], preserveScroll: true })
+const formProgress = (activity) => {
+  const f = props.activityForms?.[activity.id] || {}
+  const p = f.proposal
+  const r = f.report
+  const done = [
+    ['submitted', 'approved'].includes(p?.status),
+    p?.status === 'approved',
+    activity.status === 'completed',
+    r?.status === 'approved',
+  ]
+  const labels = ['Proposal sent', 'Approved', 'Conducted', 'Report signed']
+  const current = done.findIndex(d => !d)
+  const wait = (form) => form?.status === 'submitted' && form.next ? `Waiting for ${form.next}` : null
+  const notes = [p?.status === 'returned' ? 'Returned for revision' : null, wait(p), null, r?.status === 'returned' ? 'Returned for revision' : wait(r)]
+  return {
+    steps: labels.map((text, i) => ({ text, state: done[i] ? 'done' : i === current ? 'current' : 'todo' })),
+    note: current >= 0 ? notes[current] : null,
+    proposalLabel: !p ? 'Write proposal' : p.status === 'returned' ? 'Revise proposal' : p.status === 'draft' ? 'Continue proposal' : 'Proposal',
+    reportLabel: !r ? 'Write report' : r.status === 'returned' ? 'Revise report' : r.status === 'draft' ? 'Continue report' : 'Report',
+    highlight: current === 0 || current === 1 ? 'proposal' : current === 3 ? 'report' : null,
+    proposalNo: p?.form_no || null,
+  }
+}
+
 const transitionLabel = { submit: 'Submit package', review: 'Sign as reviewed', recommend: 'Sign & recommend', late_recommend: 'Sign recommendation', approve: 'Sign & accredit', close: 'Sign & close year' }
 const transition = async (action) => {
   const url = route('alp.cycles.transition', props.cycle.id)
@@ -363,6 +394,16 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
       <p v-else-if="!signatureUri && (abilities.approve || abilities.recommend || abilities.coordinate || abilities.certify || abilities.activityApprove)" class="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">No signature image is on file, so the forms will show your name and date without a signature. Add one in Profile → Digital Signature.</p>
 
       <p v-if="awaitingMySignature" class="rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-sm text-indigo-900">This package is waiting for your signature. Check the QMS package and the QMS Forms tab first. Nothing changes until you sign.</p>
+
+      <AlpActivityFormEditor
+        :show="formEditor.show"
+        :cycle-id="cycle.id"
+        :activity="formEditor.activity"
+        :kind="formEditor.kind"
+        @close="formEditor.show = false"
+        @saved="afterFormSaved"
+        @sign="signFromEditor"
+      />
 
       <DigitalSignaturePin
         :show="gate.show"
@@ -587,7 +628,22 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
           <AppCard v-for="activity in cycle.activities" :key="activity.id">
             <div class="flex justify-between gap-3"><div><h2 class="font-heading text-sm font-semibold text-slate-800">{{ activity.title }}</h2><p class="text-sm text-slate-500">{{ label(activity.activity_type) }} · {{ date(activity.start_date) }} to {{ date(activity.end_date) }}</p></div><AppBadge :color="statusColor(activity.status)">{{ label(activity.status) }}</AppBadge></div>
             <p class="mt-3 text-sm text-slate-700">{{ activity.learning_outcomes }}</p><p class="mt-2 text-xs text-slate-500">{{ activity.venue }} · Risk: {{ label(activity.risk_level) }}<span v-if="activity.ams_activity_id"> · Synced to AMS #{{ activity.ams_activity_id }}</span></p>
-            <div class="mt-4 flex flex-wrap gap-2"><template v-if="abilities.manage && ['draft', 'returned'].includes(activity.status)"><AppButton size="sm" variant="ghost" @click="editActivity(activity)">Edit</AppButton><AppButton size="sm" variant="ghost" @click="removeActivity(activity)">Delete</AppButton></template><AppButton v-if="abilities.manage && cycle.status === 'accredited' && ['draft', 'returned'].includes(activity.status)" size="sm" variant="secondary" @click="activityAction(activity, 'submit')">Submit</AppButton><template v-if="abilities.activityApprove && activity.status === 'submitted'"><AppButton size="sm" variant="success" @click="activityAction(activity, 'approve')">Approve</AppButton><AppButton size="sm" variant="danger" @click="activityAction(activity, 'return')">Return</AppButton></template><AppButton v-if="abilities.manage && activity.status === 'approved'" size="sm" variant="success" @click="activityAction(activity, 'complete')">Complete</AppButton></div>
+            <div class="mt-4 rounded-lg border border-slate-100 bg-slate-50/70 p-3">
+              <ol class="flex items-center gap-1.5" aria-label="Proposal and report progress">
+                <li v-for="(step, i) in formProgress(activity).steps" :key="step.text" class="flex min-w-0 items-center gap-1.5" :class="i < 3 ? 'flex-1' : ''">
+                  <span :class="['h-2.5 w-2.5 shrink-0 rounded-full', step.state === 'done' ? 'bg-success-500' : step.state === 'current' ? 'bg-indigo-600 ring-4 ring-indigo-100' : 'bg-slate-200']" />
+                  <span :class="['truncate text-[11px]', step.state === 'todo' ? 'text-slate-400' : step.state === 'current' ? 'font-semibold text-slate-800' : 'text-slate-600']">{{ step.text }}</span>
+                  <span v-if="i < 3" :class="['h-px min-w-3 flex-1', step.state === 'done' ? 'bg-success-500' : 'bg-slate-200']" />
+                </li>
+              </ol>
+              <p v-if="formProgress(activity).note" class="mt-2 text-xs text-slate-500">{{ formProgress(activity).note }}</p>
+              <div class="mt-2.5 flex flex-wrap items-center gap-2">
+                <AppButton size="sm" :variant="formProgress(activity).highlight === 'proposal' ? 'primary' : 'secondary'" @click="openForm(activity, 'proposal')">{{ formProgress(activity).proposalLabel }}</AppButton>
+                <AppButton size="sm" :variant="formProgress(activity).highlight === 'report' ? 'primary' : 'secondary'" @click="openForm(activity, 'report')">{{ formProgress(activity).reportLabel }}</AppButton>
+                <span v-if="formProgress(activity).proposalNo" class="text-[11px] text-slate-400">AP {{ formProgress(activity).proposalNo }}</span>
+              </div>
+            </div>
+            <div class="mt-3 flex flex-wrap gap-2"><template v-if="abilities.manage && ['draft', 'returned'].includes(activity.status)"><AppButton size="sm" variant="ghost" @click="editActivity(activity)">Edit</AppButton><AppButton size="sm" variant="ghost" @click="removeActivity(activity)">Delete</AppButton></template><AppButton v-if="abilities.manage && cycle.status === 'accredited' && ['draft', 'returned'].includes(activity.status)" size="sm" variant="secondary" @click="activityAction(activity, 'submit')">Submit</AppButton><template v-if="abilities.activityApprove && activity.status === 'submitted'"><AppButton size="sm" variant="success" @click="activityAction(activity, 'approve')">Approve</AppButton><AppButton size="sm" variant="danger" @click="activityAction(activity, 'return')">Return</AppButton></template><AppButton v-if="abilities.manage && activity.status === 'approved'" size="sm" variant="success" @click="activityAction(activity, 'complete')">Complete</AppButton></div>
           </AppCard>
         </div>
         <AppCard v-else><EmptyState title="No activities planned" /></AppCard>
@@ -655,7 +711,7 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
         <div class="space-y-5">
         <AlpReportPrepare v-if="abilities.manage" :cycle-id="cycle.id" :school-year="cycle.school_year?.name" :periods="reportPeriods" :remark-options="reportRemarks"
           :has-ledger="cycle.financial_entries.length > 0" :is-adviser="isAdviser" :stamp="reportStamp" @sign="e => signPost(e.label, e.url, e.data, e.done)" />
-        <div v-if="cycle.reports.length" class="grid gap-4 lg:grid-cols-2"><AppCard v-for="report in cycle.reports" :key="report.id"><div class="flex justify-between gap-3"><div><h2 class="font-heading text-sm font-semibold text-slate-800">{{ label(report.report_type) }}</h2><p class="text-sm text-slate-500">{{ report.period }}</p></div><AppBadge :color="statusColor(report.status)">{{ label(report.status) }}</AppBadge></div><ol v-if="reportSigning[report.id] && report.status !== 'draft'" class="mt-3 space-y-1.5"><li v-for="(step, i) in reportSigning[report.id].stages" :key="step.stage" class="flex items-start gap-2 text-xs"><span :class="['mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold', step.state === 'signed' ? 'bg-success-100 text-success-700' : step.state === 'next' && report.status === 'submitted' ? 'bg-warning-100 text-warning-700' : 'bg-slate-100 text-slate-500']">{{ i + 1 }}</span><span class="min-w-0 flex-1 text-slate-700">{{ step.label }} · <span class="text-slate-500">{{ step.name || 'No one assigned' }}</span></span><span class="shrink-0 text-slate-500">{{ step.state === 'signed' ? date(step.signed_at) : step.state === 'next' && report.status === 'submitted' ? 'Their turn' : 'Waiting' }}</span></li></ol><div class="mt-4 flex gap-2"><AppButton as="a" :href="route('alp.reports.pdf', [cycle.id, report.id])" target="_blank" size="sm" variant="secondary">PDF</AppButton><AppButton v-if="reportSigning[report.id]?.canSign" size="sm" variant="success" @click="signPost('Sign report', route('alp.reports.approve', [cycle.id, report.id]))">Sign</AppButton><AppButton v-else-if="!reportSigning[report.id] && (abilities.coordinate || abilities.approve) && report.status === 'submitted'" size="sm" variant="success" @click="signPost('Sign & approve', route('alp.reports.approve', [cycle.id, report.id]))">Approve</AppButton></div></AppCard></div>
+        <div v-if="cycle.reports.length" class="grid gap-4 lg:grid-cols-2"><AppCard v-for="report in cycle.reports" :key="report.id"><div class="flex justify-between gap-3"><div><h2 class="font-heading text-sm font-semibold text-slate-800">{{ label(report.report_type) }}</h2><p class="text-sm text-slate-500">{{ report.subject || report.period }}</p></div><AppBadge :color="statusColor(report.status)">{{ label(report.status) }}</AppBadge></div><ol v-if="reportSigning[report.id] && report.status !== 'draft'" class="mt-3 space-y-1.5"><li v-for="(step, i) in reportSigning[report.id].stages" :key="step.stage" class="flex items-start gap-2 text-xs"><span :class="['mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold', step.state === 'signed' ? 'bg-success-100 text-success-700' : step.state === 'next' && report.status === 'submitted' ? 'bg-warning-100 text-warning-700' : 'bg-slate-100 text-slate-500']">{{ i + 1 }}</span><span class="min-w-0 flex-1 text-slate-700">{{ step.label }} · <span class="text-slate-500">{{ step.name || 'No one assigned' }}</span></span><span class="shrink-0 text-slate-500">{{ step.state === 'signed' ? date(step.signed_at) : step.state === 'next' && report.status === 'submitted' ? 'Their turn' : 'Waiting' }}</span></li></ol><div class="mt-4 flex gap-2"><AppButton as="a" :href="route('alp.reports.pdf', [cycle.id, report.id])" target="_blank" size="sm" variant="secondary">PDF</AppButton><AppButton v-if="reportSigning[report.id]?.canSign" size="sm" variant="success" @click="signPost('Sign report', route('alp.reports.approve', [cycle.id, report.id]))">Sign</AppButton><AppButton v-else-if="!reportSigning[report.id] && (abilities.coordinate || abilities.approve) && report.status === 'submitted'" size="sm" variant="success" @click="signPost('Sign & approve', route('alp.reports.approve', [cycle.id, report.id]))">Approve</AppButton></div></AppCard></div>
         <AppCard v-else><EmptyState title="No reports prepared" /></AppCard>
         </div>
       </template>
