@@ -162,7 +162,7 @@ function clubDotStyle(code) { return { backgroundColor: subjectColor(code).hex }
           <AppSelect v-model="summarySemester" :show-blank="false" aria-label="Semester for the summary" class="min-w-36">
             <option value="">All semesters</option><option value="1st">1st Semester</option><option value="2nd">2nd Semester</option>
           </AppSelect>
-          <AppButton as="a" variant="secondary" target="_blank" :href="summaryUrl">Summary PDF (DSA-30)</AppButton>
+          <AppButton data-help="alp-calendar-summary" as="a" variant="secondary" target="_blank" :href="summaryUrl">Summary PDF (DSA-30)</AppButton>
           <AppSelect
             :model-value="selectedSchoolYearId"
             :show-blank="false"
@@ -176,7 +176,7 @@ function clubDotStyle(code) { return { backgroundColor: subjectColor(code).hex }
       </AppPageHeader>
 
       <!-- Filters + legend -->
-      <div class="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
+      <div data-help="alp-calendar-filters" class="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
         <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
             <p class="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Clubs</p>
@@ -224,7 +224,7 @@ function clubDotStyle(code) { return { backgroundColor: subjectColor(code).hex }
       </div>
 
       <!-- Month grid (desktop / tablet) -->
-      <div class="hidden overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70 sm:block">
+      <div data-help="alp-calendar-grid" class="hidden overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70 sm:block">
         <div class="flex items-center justify-between gap-3 border-b border-slate-100 bg-gradient-to-r from-indigo-50 to-slate-50 px-4 py-3">
           <h2 class="font-heading text-sm font-semibold text-slate-800">{{ monthLabel }}</h2>
           <div class="flex items-center gap-1">

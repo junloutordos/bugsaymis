@@ -46,13 +46,13 @@ const tile = 'group flex items-center gap-3 rounded-xl bg-white p-4 shadow-sm ri
         :breadcrumb="[{ label: 'Alternative Learning Program', href: route('alp.index') }, { label: 'Reports' }]"
       >
         <template #actions>
-          <AppSelect :model-value="selectedSchoolYearId" :show-blank="false" aria-label="School year" class="min-w-40" @update:model-value="selectYear">
+          <AppSelect data-help="alp-reports-year" :model-value="selectedSchoolYearId" :show-blank="false" aria-label="School year" class="min-w-40" @update:model-value="selectYear">
             <option v-for="year in schoolYears" :key="year.id" :value="year.id">{{ year.name }}</option>
           </AppSelect>
         </template>
       </AppPageHeader>
 
-      <section aria-labelledby="registers-h">
+      <section aria-labelledby="registers-h" data-help="alp-reports-registers">
         <div class="mb-3">
           <h2 id="registers-h" class="text-xs font-semibold uppercase tracking-wide text-slate-500">Club reports</h2>
           <p class="mt-1 text-sm text-slate-500">One report type across the clubs you can see, with status and PDF.</p>
@@ -68,7 +68,7 @@ const tile = 'group flex items-center gap-3 rounded-xl bg-white p-4 shadow-sm ri
         </div>
       </section>
 
-      <section aria-labelledby="consolidated-h">
+      <section aria-labelledby="consolidated-h" data-help="alp-reports-consolidated">
         <div class="mb-3">
           <h2 id="consolidated-h" class="text-xs font-semibold uppercase tracking-wide text-slate-500">Consolidated reports</h2>
           <p class="mt-1 text-sm text-slate-500">All clubs combined for the selected school year, with PDF and Excel export.</p>
