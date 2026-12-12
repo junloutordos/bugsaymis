@@ -109,17 +109,17 @@ const FIELD = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 te
         :breadcrumb="[{ label: 'Alternative Learning Program', href: route('alp.index') }, { label: 'Notices' }]"
       >
         <template #actions>
-          <AppButton v-if="canPost" @click="openNew"><PlusIcon class="h-4 w-4" /> New notice</AppButton>
+          <AppButton v-if="canPost" data-help="alp-notice-new" @click="openNew"><PlusIcon class="h-4 w-4" /> New notice</AppButton>
           <AppSelect :model-value="f.school_year_id" :show-blank="false" aria-label="School year" class="min-w-40" @update:model-value="changeYear">
             <option v-for="y in schoolYears" :key="y.id" :value="y.id">{{ y.name }}</option>
           </AppSelect>
-          <AppButton as="a" :href="pdfHref" target="_blank" variant="secondary">
+          <AppButton data-help="alp-notice-pdf" as="a" :href="pdfHref" target="_blank" variant="secondary">
             <DocumentArrowDownIcon class="h-4 w-4" /> Download PDF
           </AppButton>
         </template>
       </AppPageHeader>
 
-      <AppFilterBar>
+      <AppFilterBar data-help="alp-notice-filters">
         <div class="relative w-full sm:w-64">
           <MagnifyingGlassIcon class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input v-model="f.q" type="search" placeholder="Search title or memo no." :class="[FIELD, 'pl-9']" />

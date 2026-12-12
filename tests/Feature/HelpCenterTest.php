@@ -244,6 +244,9 @@ class HelpCenterTest extends TestCase
             }
         }
 
+        // The sidebar is data, not a page: an item's `helpAnchor: "x"` renders as data-help="x".
+        $source .= preg_replace('/helpAnchor: "([^"]+)"/', 'data-help="$1"', file_get_contents(resource_path('js/Layouts/navigation.js')));
+
         foreach (app(HelpCenterService::class)->all() as $slug => $m) {
             foreach ($m['tours'] ?? [] as $tour) {
                 foreach ($tour['steps'] as $step) {
@@ -442,6 +445,8 @@ class HelpCenterTest extends TestCase
                 $vue .= file_get_contents($f->getPathname());
             }
         }
+
+        $vue .= preg_replace('/helpAnchor: "([^"]+)"/', 'data-help="$1"', file_get_contents(resource_path('js/Layouts/navigation.js')));
 
         foreach (app(HelpCenterService::class)->all() as $slug => $m) {
             foreach ($m['tours'] ?? [] as $tour) {

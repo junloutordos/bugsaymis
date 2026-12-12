@@ -205,7 +205,7 @@ defineExpose({ rememberScroll })
       />
 
       <!-- Group with children -->
-      <div v-else>
+      <div v-else :data-help="item.helpAnchor || null">
         <button
           type="button"
           :aria-expanded="collapsed ? flyout?.item.label === item.label : isGroupOpen(item)"

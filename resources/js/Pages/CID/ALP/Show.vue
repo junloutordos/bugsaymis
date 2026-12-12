@@ -380,6 +380,7 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
   <AdminLayout :title="cycle.program.name">
     <div class="space-y-6">
       <AppPageHeader
+        data-help="alp-club-header"
         hero
         :title="cycle.program.name"
         :subtitle="`${cycle.school_year.name} · Adviser: ${cycle.adviser?.name || 'Unassigned'} · Coordinator: ${cycle.coordinator?.name || 'Unassigned'}`"
@@ -387,7 +388,7 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
       >
         <template #actions>
           <AppBadge :color="statusColor(cycle.status)">{{ label(cycle.status) }}</AppBadge>
-          <AppButton as="a" :href="route('alp.cycles.package', cycle.id)" target="_blank" variant="secondary">
+          <AppButton data-help="alp-qms-package" as="a" :href="route('alp.cycles.package', cycle.id)" target="_blank" variant="secondary">
             <DocumentArrowDownIcon class="h-4 w-4" />
             QMS package
           </AppButton>
@@ -431,8 +432,8 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
         @cancel="gate.show = false"
       />
 
-      <AppTabs v-model="activeGroup" :tabs="groupTabs">
-      <AppTabs v-if="currentGroup.tabs.length > 1" v-model="activeTab" :tabs="currentGroup.tabs" variant="pills" />
+      <AppTabs v-model="activeGroup" :tabs="groupTabs" data-help="alp-club-tabs">
+      <AppTabs v-if="currentGroup.tabs.length > 1" v-model="activeTab" :tabs="currentGroup.tabs" variant="pills" data-help="alp-club-subtabs" />
       <template v-if="activeTab === 'overview'">
         <div class="space-y-5">
         <div class="grid gap-5 lg:grid-cols-3">
@@ -458,7 +459,7 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
               </div>
             </form>
           </AppCard>
-          <AppCard title="Accreditation checklist">
+          <AppCard title="Accreditation checklist" data-help="alp-club-checklist">
             <div class="space-y-3">
               <div v-for="item in checklist" :key="item.key" class="flex gap-2.5 text-sm">
                 <CheckCircleIcon v-if="item.complete" class="h-5 w-5 flex-none text-success-500" />
@@ -586,7 +587,7 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
           </div>
         </div>
         <div v-if="cycle.documents.length" class="grid gap-5 xl:grid-cols-2">
-          <AppCard v-for="doc in cycle.documents" :key="doc.id">
+          <AppCard v-for="doc in cycle.documents" :key="doc.id" data-help="alp-qms-form">
             <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
               <div><p class="text-xs font-semibold uppercase tracking-wide text-indigo-600">{{ doc.form_code }}</p><h2 class="font-heading text-sm font-semibold text-slate-900">{{ label(doc.document_type) }}</h2><p class="text-xs text-slate-500">Version {{ doc.version_no }} · Revision {{ doc.revision_no }}</p></div>
               <div class="flex flex-col items-end gap-1">
@@ -608,7 +609,7 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
 
       <template v-else-if="activeTab === 'activities'">
         <div class="space-y-5">
-        <AppCard v-if="canPlanActivities" :title="editingActivityId ? 'Edit activity plan' : 'New activity plan'" subtitle="Plan your activities now — you don't need to wait for accreditation. They print on the Calendar of Activities (PSHS-00-F-DSA-30).">
+        <AppCard v-if="canPlanActivities" data-help="alp-activity-plan" :title="editingActivityId ? 'Edit activity plan' : 'New activity plan'" subtitle="Plan your activities now — you don't need to wait for accreditation. They print on the Calendar of Activities (PSHS-00-F-DSA-30).">
           <form class="grid gap-3 md:grid-cols-2" @submit.prevent="saveActivity(false)">
             <AppInput v-model="activityForm.title" :error="activityForm.errors.title" maxlength="255" label="Activity title" required class="md:col-span-2" />
             <AppSelect v-model="activityForm.activity_type" :error="activityForm.errors.activity_type" label="Activity type" :show-blank="false"><option value="regular">Regular</option><option value="major">Major</option><option value="community_service">Community service</option></AppSelect>
@@ -644,7 +645,7 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
           <AppCard v-for="activity in cycle.activities" :key="activity.id">
             <div class="flex justify-between gap-3"><div><h2 class="font-heading text-sm font-semibold text-slate-800">{{ activity.title }}</h2><p class="text-sm text-slate-500">{{ label(activity.activity_type) }} · {{ date(activity.start_date) }} to {{ date(activity.end_date) }}</p></div><AppBadge :color="statusColor(activity.status)">{{ label(activity.status) }}</AppBadge></div>
             <p class="mt-3 text-sm text-slate-700">{{ activity.learning_outcomes }}</p><p class="mt-2 text-xs text-slate-500">{{ activity.venue }} · Risk: {{ label(activity.risk_level) }}<span v-if="activity.ams_activity_id"> · Synced to AMS #{{ activity.ams_activity_id }}</span></p>
-            <div class="mt-4 rounded-lg border border-slate-100 bg-slate-50/70 p-3">
+            <div class="mt-4 rounded-lg border border-slate-100 bg-slate-50/70 p-3" data-help="alp-activity-steps">
               <ol class="flex items-center gap-1.5" aria-label="Proposal and report progress">
                 <li v-for="(step, i) in formProgress(activity).steps" :key="step.text" class="flex min-w-0 items-center gap-1.5" :class="i < 3 ? 'flex-1' : ''">
                   <span :class="['h-2.5 w-2.5 shrink-0 rounded-full', step.state === 'done' ? 'bg-success-500' : step.state === 'current' ? 'bg-indigo-600 ring-4 ring-indigo-100' : 'bg-slate-200']" />
@@ -653,7 +654,7 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
                 </li>
               </ol>
               <p v-if="formProgress(activity).note" class="mt-2 text-xs text-slate-500">{{ formProgress(activity).note }}</p>
-              <div class="mt-2.5 flex flex-wrap items-center gap-2">
+              <div class="mt-2.5 flex flex-wrap items-center gap-2" data-help="alp-activity-forms">
                 <AppButton size="sm" :variant="formProgress(activity).highlight === 'proposal' ? 'primary' : 'secondary'" @click="openForm(activity, 'proposal')">{{ formProgress(activity).proposalLabel }}</AppButton>
                 <AppButton size="sm" :variant="formProgress(activity).highlight === 'report' ? 'primary' : 'secondary'" @click="openForm(activity, 'report')">{{ formProgress(activity).reportLabel }}</AppButton>
                 <span v-if="formProgress(activity).proposalNo" class="text-[11px] text-slate-400">AP {{ formProgress(activity).proposalNo }}</span>
@@ -725,7 +726,7 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
 
       <template v-else-if="activeTab === 'reports'">
         <div class="space-y-5">
-        <AlpReportPrepare v-if="abilities.manage" :cycle-id="cycle.id" :school-year="cycle.school_year?.name" :periods="reportPeriods" :remark-options="reportRemarks"
+        <AlpReportPrepare v-if="abilities.manage" data-help="alp-report-prepare" :cycle-id="cycle.id" :school-year="cycle.school_year?.name" :periods="reportPeriods" :remark-options="reportRemarks"
           :has-ledger="cycle.financial_entries.length > 0" :is-adviser="isAdviser" :stamp="reportStamp" @sign="e => signPost(e.label, e.url, e.data, e.done)" />
         <div v-if="cycle.reports.length" class="grid gap-4 lg:grid-cols-2"><AppCard v-for="report in cycle.reports" :key="report.id"><div class="flex justify-between gap-3"><div><h2 class="font-heading text-sm font-semibold text-slate-800">{{ label(report.report_type) }}</h2><p class="text-sm text-slate-500">{{ report.subject || report.period }}</p></div><AppBadge :color="statusColor(report.status)">{{ label(report.status) }}</AppBadge></div><ol v-if="reportSigning[report.id] && report.status !== 'draft'" class="mt-3 space-y-1.5"><li v-for="(step, i) in reportSigning[report.id].stages" :key="step.stage" class="flex items-start gap-2 text-xs"><span :class="['mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold', step.state === 'signed' ? 'bg-success-100 text-success-700' : step.state === 'next' && report.status === 'submitted' ? 'bg-warning-100 text-warning-700' : 'bg-slate-100 text-slate-500']">{{ i + 1 }}</span><span class="min-w-0 flex-1 text-slate-700">{{ step.label }} · <span class="text-slate-500">{{ step.name || 'No one assigned' }}</span></span><span class="shrink-0 text-slate-500">{{ step.state === 'signed' ? date(step.signed_at) : step.state === 'next' && report.status === 'submitted' ? 'Their turn' : 'Waiting' }}</span></li></ol><div class="mt-4 flex gap-2"><AppButton as="a" :href="route('alp.reports.pdf', [cycle.id, report.id])" target="_blank" size="sm" variant="secondary">PDF</AppButton><AppButton v-if="reportSigning[report.id]?.canSign" size="sm" variant="success" @click="signPost('Sign report', route('alp.reports.approve', [cycle.id, report.id]))">Sign</AppButton><AppButton v-else-if="!reportSigning[report.id] && (abilities.coordinate || abilities.approve) && report.status === 'submitted'" size="sm" variant="success" @click="signPost('Sign & approve', route('alp.reports.approve', [cycle.id, report.id]))">Approve</AppButton></div></AppCard></div>
         <AppCard v-else><EmptyState title="No reports prepared" /></AppCard>

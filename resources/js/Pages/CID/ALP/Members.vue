@@ -73,19 +73,19 @@ const TD = 'px-4 py-3 text-sm text-slate-600'
           <AppSelect :model-value="selectedSchoolYearId" :show-blank="false" aria-label="School year" class="min-w-40" @update:model-value="selectYear">
             <option v-for="year in schoolYears" :key="year.id" :value="year.id">{{ year.name }}</option>
           </AppSelect>
-          <AppButton as="a" :href="pdfHref" target="_blank" variant="secondary">
+          <AppButton data-help="alp-members-pdf" as="a" :href="pdfHref" target="_blank" variant="secondary">
             <DocumentArrowDownIcon class="h-4 w-4" />
             Download PDF
           </AppButton>
         </template>
       </AppPageHeader>
 
-      <AlpPillNav :items="[
+      <AlpPillNav data-help="alp-members-switch" :items="[
         { label: 'Active members', href: route('alp.members.index', { school_year_id: selectedSchoolYearId }), active: true },
         { label: 'Unassigned Grades 7–10', href: route('alp.unassigned.index', { school_year_id: selectedSchoolYearId }), active: false },
       ]" />
 
-      <AppFilterBar>
+      <AppFilterBar data-help="alp-members-filters">
         <div class="relative">
           <MagnifyingGlassIcon class="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input v-model="search" type="text" placeholder="Search name or ALP..."
@@ -105,7 +105,7 @@ const TD = 'px-4 py-3 text-sm text-slate-600'
         </select>
       </AppFilterBar>
 
-      <AppCard :padded="false">
+      <AppCard data-help="alp-members-table" :padded="false">
         <AppTable :is-empty="displayed.length === 0" :skeleton-cols="4" :card="false">
           <template #head>
             <tr>

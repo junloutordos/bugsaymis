@@ -46,7 +46,7 @@ const score = (v) => (v === null || v === undefined ? '—' : Number(v).toFixed(
       <AppPageHeader hero title="ALP Adviser Evaluation" subtitle="Student Evaluation of ALP Adviser Performance (SEAAP), once each semester."
         :breadcrumb="[{ label: 'Alternative Learning Program', href: route('alp.index') }, { label: 'Adviser evaluation' }]">
         <template v-if="canManage" #actions>
-          <AppButton :disabled="!terms.length" :title="terms.length ? null : 'Every semester of this school year already has an evaluation.'" @click="creating = true">
+          <AppButton data-help="alp-eval-new" :disabled="!terms.length" :title="terms.length ? null : 'Every semester of this school year already has an evaluation.'" @click="creating = true">
             <PlusIcon class="h-4 w-4" /> New evaluation
           </AppButton>
         </template>
@@ -54,7 +54,7 @@ const score = (v) => (v === null || v === undefined ? '—' : Number(v).toFixed(
 
       <FlashMessage :success="page.props.flash?.success" :error="page.props.flash?.error" />
 
-      <section v-if="mine.length" aria-labelledby="my-results" class="space-y-3">
+      <section v-if="mine.length" aria-labelledby="my-results" class="space-y-3" data-help="alp-eval-mine">
         <h2 id="my-results" class="font-heading text-sm font-semibold text-slate-900">My results</h2>
         <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <Link v-for="m in mine" :key="`${m.period_id}-${m.cycle_id}`" :href="route('alp.seaap.result', [m.period_id, m.cycle_id, m.adviser_id])"
@@ -67,7 +67,7 @@ const score = (v) => (v === null || v === undefined ? '—' : Number(v).toFixed(
         </div>
       </section>
 
-      <AppCard v-if="canViewAll" title="Evaluations" :padded="false">
+      <AppCard v-if="canViewAll" data-help="alp-eval-list" title="Evaluations" :padded="false">
         <ul v-if="periods.length" class="divide-y divide-slate-100">
           <li v-for="p in periods" :key="p.id">
             <Link :href="route('alp.seaap.show', p.id)" class="flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-indigo-50/40 focus:outline-none focus-visible:bg-indigo-50/40 sm:flex-row sm:items-center">
