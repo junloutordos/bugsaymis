@@ -426,7 +426,9 @@ class ApprovalInboxController extends Controller
                     $approved[] = (int) $id;
                 }
             } catch (ValidationException $e) {
-                $skipped[] = ['id' => (int) $id, 'reason' => collect($e->errors())->flatten()->first() ?: 'Could not be approved.'];
+                // "stale": edited since the approver saw it, so the screen unticks it until it has been looked at again.
+                $skipped[] = ['id' => (int) $id, 'reason' => collect($e->errors())->flatten()->first() ?: 'Could not be approved.']
+                    + (isset($e->errors()['revision']) ? ['stale' => true] : []);
             } catch (HttpResponseException|HttpException $e) {
                 $skipped[] = ['id' => (int) $id, 'reason' => ($e instanceof HttpException ? $e->getMessage() : '') ?: 'Could not be approved.'];
             } catch (\Throwable $e) {

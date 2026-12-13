@@ -456,8 +456,10 @@ async function submitBulk(pin) {
     showPinModal.value = false
     bulkMode.value = false
     data.approved.forEach(id => removeItemFromTabs(type, id))
-    // Approved rows leave the selection; anything skipped stays ticked so it can be retried or reviewed.
-    selected.value = new Set([...selected.value].filter(id => !data.approved.includes(id)))
+    // Approved rows leave the selection; anything skipped stays ticked so it can be retried or reviewed —
+    // except an edited one, which must be opened again before it can be signed.
+    const stale = data.skipped.filter(s => s.stale).map(s => s.id)
+    selected.value = new Set([...selected.value].filter(id => !data.approved.includes(id) && !stale.includes(id)))
     bulkIds.value = []
     refreshFromServer()
     if (data.skipped.length) {
@@ -518,7 +520,8 @@ function handlePinConfirm(pin) {
           title: 'Error',
           text: errors?.revision ?? errors?.message ?? 'Could not approve this request. It may have already been acted upon.',
         })
-        if (errors?.revision) refreshFromServer()
+        // The open item is the old version: close it so the edited one has to be opened.
+        if (errors?.revision) { closeModal(); refreshFromServer() }
       },
       onFinish: () => {
         isSubmitting.value = false
@@ -560,7 +563,8 @@ function submitDecline({ item, reason }) {
           title: 'Error',
           text: errors?.revision ?? errors?.message ?? errors?.reason ?? 'Could not decline this request. It may have already been acted upon.',
         })
-        if (errors?.revision) refreshFromServer()
+        // The open item is the old version: close it so the edited one has to be opened.
+        if (errors?.revision) { closeModal(); refreshFromServer() }
       },
       onFinish: () => { isSubmitting.value = false },
     }

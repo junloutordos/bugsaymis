@@ -368,7 +368,7 @@ class LeaveEditTest extends TestCase
         ])->assertOk();
 
         $this->assertSame([$plain->id], $response->json('approved'));
-        $this->assertSame([['id' => $edited->id, 'reason' => self::STALE]], $response->json('skipped'));
+        $this->assertSame([['id' => $edited->id, 'reason' => self::STALE, 'stale' => true]], $response->json('skipped'));
 
         $this->actingAs($this->hr)->postJson(route('approvals.bulk-approve'), [
             'type' => 'leave_applications', 'ids' => [$edited->id], 'revisions' => [$edited->id => 2],
