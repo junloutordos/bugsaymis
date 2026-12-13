@@ -1917,10 +1917,13 @@ class ApprovalInboxService
     {
         $dates = is_array($r->dates) ? implode(', ', array_map(fn ($d) => Carbon::parse($d)->format('M d, Y'), $r->dates)) : null;
 
+        $edited = $r->edited_at?->format('M d, Y h:i A');
+
         return [
             'id' => $r->id,
             'type' => 'leave_applications',
-            'details' => InboxDetails::rows(['Leave dates' => (is_array($r->dates) ? InboxDetails::dates($r->dates) : null) ?? InboxDetails::range($r->date_from, $r->date_to), 'Days' => $r->days_applied === null ? null : (float) $r->days_applied, 'Pay' => $r->is_without_pay ? 'Without pay' : null, 'Filing' => $r->filing_label]),
+            'revision' => (int) $r->revision,
+            'details' => InboxDetails::rows(['Leave dates' => (is_array($r->dates) ? InboxDetails::dates($r->dates) : null) ?? InboxDetails::range($r->date_from, $r->date_to), 'Days' => $r->days_applied === null ? null : (float) $r->days_applied, 'Pay' => $r->is_without_pay ? 'Without pay' : null, 'Filing' => $r->filing_label, 'Edited' => $edited]),
             'scheduled_at' => InboxDetails::ymd(is_array($r->dates) && $r->dates ? collect($r->dates)->min() : $r->date_from),
             'reference_no' => $r->control_no ?? "#{$r->id}",
             'requester_name' => $r->user?->name ?? '—',
@@ -1941,6 +1944,7 @@ class ApprovalInboxService
                         ['label' => 'Specific Dates', 'value' => $dates ?? '—', 'full' => true],
                         ['label' => 'Status',        'value' => $r->status],
                         ['label' => 'Filed At',      'value' => $r->created_at?->format('M d, Y h:i A')],
+                        ...($edited ? [['label' => 'Edited', 'value' => $edited]] : []),
                     ],
                 ],
                 [

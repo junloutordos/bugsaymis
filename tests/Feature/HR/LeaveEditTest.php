@@ -321,4 +321,57 @@ class LeaveEditTest extends TestCase
         $this->assertSame('approved', $leave->fresh()->status);
         $this->edit($leave->fresh())->assertStatus(409);
     }
+
+    // ── Task 3: Approvals Inbox ──────────────────────────────────────────────
+
+    private function inboxItem(LeaveApplication $leave): array
+    {
+        $tabs = (new \App\Services\ApprovalInboxService($this->hr))->getPendingItems();
+
+        return collect(collect($tabs)->firstWhere('type', 'leave_applications')['items'])->firstWhere('id', $leave->id);
+    }
+
+    public function test_inbox_item_shows_revision_and_edited_date(): void
+    {
+        $plain = $this->leave();
+        $edited = $this->leave(['revision' => 2, 'edited_at' => '2026-12-09 15:30:00']);
+        $labels = fn (array $item) => collect($item['sections'][0]['fields'])->pluck('value', 'label');
+
+        $this->assertSame(0, $this->inboxItem($plain)['revision']);
+        $this->assertArrayNotHasKey('Edited', $labels($this->inboxItem($plain))->all());
+        $this->assertSame(2, $this->inboxItem($edited)['revision']);
+        $this->assertSame('Dec 09, 2026 03:30 PM', $labels($this->inboxItem($edited))['Edited']);
+        $this->assertStringContainsString('Dec 09, 2026', json_encode($this->inboxItem($edited)['details']));
+    }
+
+    public function test_inbox_approve_and_decline_refuse_an_outdated_version(): void
+    {
+        $leave = $this->leave(['revision' => 1]);
+        $target = ['type' => 'leave_applications', 'id' => $leave->id];
+
+        $this->actingAs($this->hr)->post(route('approvals.approve', $target))->assertSessionHasErrors('revision');
+        $this->actingAs($this->hr)->post(route('approvals.decline', $target), ['reason' => 'Not enough detail'])
+            ->assertSessionHasErrors('revision');
+        $this->assertSame('pending', $leave->fresh()->status);
+
+        $this->actingAs($this->hr)->post(route('approvals.approve', $target), ['seen_revision' => 1])->assertSessionHasNoErrors();
+        $this->assertSame('hr_verified', $leave->fresh()->status);
+    }
+
+    public function test_bulk_approve_skips_only_the_edited_item(): void
+    {
+        $plain = $this->leave();
+        $edited = $this->leave(['revision' => 2]);
+
+        $response = $this->actingAs($this->hr)->postJson(route('approvals.bulk-approve'), [
+            'type' => 'leave_applications', 'ids' => [$plain->id, $edited->id], 'revisions' => [$edited->id => 1],
+        ])->assertOk();
+
+        $this->assertSame([$plain->id], $response->json('approved'));
+        $this->assertSame([['id' => $edited->id, 'reason' => self::STALE]], $response->json('skipped'));
+
+        $this->actingAs($this->hr)->postJson(route('approvals.bulk-approve'), [
+            'type' => 'leave_applications', 'ids' => [$edited->id], 'revisions' => [$edited->id => 2],
+        ])->assertOk()->assertJsonPath('approved', [$edited->id]);
+    }
 }
