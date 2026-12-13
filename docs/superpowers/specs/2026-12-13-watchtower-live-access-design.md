@@ -113,3 +113,17 @@ PHPUnit: parser cases; place precedence (campus, headers, neither); forged heade
 
 ## Left to the builder
 The boundary data source (must be openly licensed, simplified for small size, credited if its licence asks), marker clustering and animation detail, component split, and the parser's internals.
+
+## Handover
+
+### Draft for the privacy notice (for the privacy officer to edit and approve)
+
+> **Who is using Atlas right now.** To keep Atlas secure and running well, authorised administrators can see which staff are using it, the kind of device, operating system and browser, the module in use, whether the connection is from the campus network, and otherwise an approximate city taken from the internet connection. Students and parents appear only as totals and are never named on this screen. No GPS location, no IP address and no precise position is kept for this screen. Live entries disappear 30 minutes after the last activity. Hourly counts without names are kept for 13 months.
+
+### Turning it on, in this order
+1. The privacy officer approves and publishes the notice.
+2. In Cloudflare: Rules → Transform Rules → Managed Transforms → turn on "Add visitor location headers".
+3. After deployment, on the production server: `php artisan atlas:live-access collect on`.
+4. When ready to view: `php artisan atlas:live-access tab on`.
+
+To stop at any time: the same commands with `off`.
