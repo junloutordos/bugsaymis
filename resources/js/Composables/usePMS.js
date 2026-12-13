@@ -100,14 +100,14 @@ export default function usePMS(initialSchedules = []) {
     })
   }
 
-  const showLoadingSwal = (title) => {
-    Swal.fire({ title, allowOutsideClick: false, allowEscapeKey: false, showConfirmButton: false, didOpen: () => { Swal.showLoading() } })
-  }
+  // The layout shows the loading card; this only stops a second click from saving twice.
+  const isSaving = ref(false)
 
   const storeSchedule = (pin = null) => {
+    if (isSaving.value) return
+    isSaving.value = true
     form.schedule_dates = scheduleDates.value.map((d) => ({ date: d.date }))
     form.pin = pin
-    showLoadingSwal('Saving schedule...')
     router.post(route("ict-pms.store"), form, {
       onError: (e) => { errors.value = e; showPinModal.value = false },
       onSuccess: () => {
@@ -117,23 +117,22 @@ export default function usePMS(initialSchedules = []) {
       },
       onFinish: () => {
         pinModalLoading.value = false
-        if (Swal.isLoading()) Swal.close()
+        isSaving.value = false
       },
     })
   }
 
   const updateSchedule = (id) => {
+    if (isSaving.value) return
+    isSaving.value = true
     form.schedule_dates = scheduleDates.value.map((d) => ({ date: d.date }))
-    showLoadingSwal('Updating schedule...')
     router.put(route("ict-pms.update", id), form, {
       onError: (e) => { errors.value = e },
       onSuccess: () => {
         closeModal()
         Swal.fire({ icon: "success", title: "Schedule Updated", timer: 2000, showConfirmButton: false })
       },
-      onFinish: () => {
-        if (Swal.isLoading()) Swal.close()
-      },
+      onFinish: () => { isSaving.value = false },
     })
   }
 
@@ -280,6 +279,7 @@ export default function usePMS(initialSchedules = []) {
     totalPages,
     filteredSchedules,
     getSchedules,
+    isSaving,
     storeSchedule,
     updateSchedule,
     destroySchedule,

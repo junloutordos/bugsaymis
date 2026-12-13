@@ -74,7 +74,6 @@ const approve = async (record) => {
   if (!res.isConfirmed) return
 
   isSubmitting.value = true
-  Swal.fire({ title: 'Approving…', allowOutsideClick: false, showConfirmButton: false, didOpen: () => Swal.showLoading() })
   router.post(route('hr.leave-credits.service-credits.approve', record.id), {}, {
     onSuccess: () => Swal.fire('Approved!', 'Service credit approved.', 'success'),
     onError:   (e) => showError({ errors: e }),

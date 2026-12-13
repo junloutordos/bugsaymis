@@ -107,18 +107,10 @@ export function useJobRequests(initialRequests = []) {
     form.reset()
   }
 
-  const showLoadingSwal = (title = 'Saving...') => {
-    Swal.fire({
-      title,
-      allowOutsideClick: false,
-      allowEscapeKey: false,
-      showConfirmButton: false,
-      didOpen: () => { Swal.showLoading() },
-    })
-  }
-
   // Submit form
   const submitRequest = async () => {
+    // The layout shows the loading card; this only stops a second click from saving twice.
+    if (form.processing) return
     if (modalMode.value === "create") {
       // Layer 2: pre-submit JS guard for 2-day rule (catches manually typed dates)
       if (form.category === 'Technical Assistance on Events') {
@@ -140,7 +132,6 @@ export function useJobRequests(initialRequests = []) {
         }
       }
 
-      showLoadingSwal('Creating request...')
       form.post(route("jobrequests.store"), {
         preserveScroll: true,
         onSuccess: async () => {
@@ -155,7 +146,6 @@ export function useJobRequests(initialRequests = []) {
     }
 
     if (modalMode.value === "update" && form.id) {
-      showLoadingSwal('Updating request...')
       form.put(route("job-requests.update", form.id), {
         preserveScroll: true,
         onSuccess: async () => {

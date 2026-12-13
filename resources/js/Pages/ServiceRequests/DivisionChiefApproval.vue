@@ -226,8 +226,8 @@ const approveRequest = async (id) => {
 function handleApproveConfirm(pin) {
   showApprovePin.value = false
   isSubmitting.value = true
-  Swal.fire({ title: 'Approving…', allowOutsideClick: false, showConfirmButton: false, didOpen: () => Swal.showLoading() })
   router.post(route('service-requests.approve.inapp', pendingApproveId.value), { pin: pin || null }, {
+    onError: (errors) => Swal.fire('Not saved', Object.values(errors)[0] || 'Please try again.', 'error'),
     onSuccess: () => {
       const err = usePage().props.flash?.error
       if (err) Swal.fire('Not approved', err, 'error')

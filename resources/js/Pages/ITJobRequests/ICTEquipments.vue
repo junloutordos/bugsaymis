@@ -72,6 +72,7 @@ const {
   closeModal,
   formatDate,
   submitEquipment,
+  isSaving,
   viewEquipment,
   printPmsHistory,
   showPmsModal,
@@ -1023,7 +1024,7 @@ const showAllChecked    = computed({
           </template>
           <template v-else>
             <AppButton variant="secondary" @click="closeModal">Cancel</AppButton>
-            <AppButton @click="submitEquipment">Save</AppButton>
+            <AppButton :loading="isSaving" @click="submitEquipment">Save</AppButton>
           </template>
         </template>
       </AppModal>

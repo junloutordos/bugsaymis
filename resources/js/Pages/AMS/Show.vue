@@ -86,14 +86,6 @@ async function generateCertificates() {
   if (!confirmed) return
 
   generatingCerts.value = true
-  Swal.fire({
-    title: 'Generating Certificates…',
-    text: 'Please wait while certificates are being generated.',
-    allowOutsideClick: false,
-    allowEscapeKey: false,
-    didOpen: () => Swal.showLoading(),
-  })
-
   router.post(
     route('ams.activities.certificates.generate', props.activity.id),
     {},
@@ -101,7 +93,6 @@ async function generateCertificates() {
       preserveScroll: true,
       onFinish: () => {
         generatingCerts.value = false
-        Swal.close()
       },
     }
   )
@@ -116,14 +107,6 @@ async function sendEvaluationLinks() {
   if (!confirmed) return
 
   sendingEvalLinks.value = true
-  Swal.fire({
-    title: 'Sending Evaluation Links…',
-    text: 'Please wait while emails are being sent.',
-    allowOutsideClick: false,
-    allowEscapeKey: false,
-    didOpen: () => Swal.showLoading(),
-  })
-
   router.post(
     route('ams.activities.participants.send-evaluation-links', props.activity.id),
     {},
@@ -131,7 +114,6 @@ async function sendEvaluationLinks() {
       preserveScroll: true,
       onFinish: () => {
         sendingEvalLinks.value = false
-        Swal.close()
       },
     }
   )

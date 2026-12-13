@@ -110,8 +110,8 @@ const handleApproveConfirm = (pin) => {
   const id = pendingApproveId.value
   pendingApproveId.value = null
   isSubmitting.value = true
-  Swal.fire({ title: 'Approving request...', allowOutsideClick: false, allowEscapeKey: false, showConfirmButton: false, didOpen: () => { Swal.showLoading() } })
   router.post(route("job-requests.ocd-action", id), { action: "approve", pin }, {
+    onError: (errors) => Swal.fire('Not saved', Object.values(errors)[0] || 'Please try again.', 'error'),
     onSuccess: () => Swal.fire("Approved!", "The request has been approved.", "success"),
     onFinish: () => { isSubmitting.value = false },
   })
@@ -132,8 +132,8 @@ const rejectRequest = async (id) => {
 
   if (confirmed) {
     isSubmitting.value = true
-    Swal.fire({ title: 'Rejecting request...', allowOutsideClick: false, allowEscapeKey: false, showConfirmButton: false, didOpen: () => { Swal.showLoading() } })
     router.post(route("job-requests.ocd-action", id), { action: "reject" }, {
+      onError: (errors) => Swal.fire('Not saved', Object.values(errors)[0] || 'Please try again.', 'error'),
       onSuccess: () => Swal.fire("Rejected!", "The request has been rejected.", "error"),
       onFinish: () => { isSubmitting.value = false },
     })
