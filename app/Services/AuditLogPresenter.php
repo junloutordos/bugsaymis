@@ -35,6 +35,7 @@ class AuditLogPresenter
     public const PHRASES = [
         'watchtower.cost.viewed' => 'Viewed WatchTower AWS cost analytics',
         'watchtower.usage.viewed' => 'Viewed WatchTower usage analytics',
+        'watchtower.live_access.viewed' => 'Viewed the WatchTower live access map',
         'signature.activity.viewed' => "Viewed someone's signature activity",
         'user.suspended' => 'Suspended a user account',
         'policy.published' => 'Published a policy version',

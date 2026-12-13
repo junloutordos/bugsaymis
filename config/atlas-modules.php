@@ -162,6 +162,7 @@ return [
     'usage_excluded_routes' => [
         'atlas.watchtower.active-users',
         'atlas.watchtower.atlasgo-users',
+        'atlas.watchtower.live-access*',
         'atlas.watchtower.users.activity',
         'atlas-sentinel.remote-help.poll',
         'api.ping',
