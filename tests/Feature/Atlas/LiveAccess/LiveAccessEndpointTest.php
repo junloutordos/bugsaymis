@@ -248,6 +248,16 @@ class LiveAccessEndpointTest extends TestCase
         $this->assertNull($response->json('counts'));
     }
 
+    public function test_tab_is_offered_only_when_switched_on(): void
+    {
+        foreach ([true, false] as $on) {
+            $this->tab($on);
+            $this->actingAs($this->viewer())->withSession(['mfa_verified_at' => now()->toIso8601String()])
+                ->get(route('atlas.watchtower.index'))
+                ->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page->where('can.liveAccess', $on));
+        }
+    }
+
     public function test_viewing_is_audit_logged_once_an_hour(): void
     {
         $viewer = $this->viewer();

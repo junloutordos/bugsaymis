@@ -12,6 +12,59 @@ class LiveAccessHistory
 
     public function __construct(private readonly PresenceStore $store) {}
 
+    /** Hours with saved counts, oldest first, under the same small-group rule as the live map. */
+    public function read(string $range): array
+    {
+        $from = now()->startOfHour()->subHours($range === '7d' ? 167 : 23);
+        $rows = AtlasPresenceHourly::where('device', 'all')->where('os', 'all')
+            ->where('hour_bucket', '>=', $from)->orderBy('hour_bucket')->get();
+
+        $peak = null;
+        $top = null;
+        $hours = [];
+
+        foreach ($rows->groupBy(fn (AtlasPresenceHourly $r) => $r->hour_bucket->toIso8601String()) as $at => $inHour) {
+            $other = ['students' => 0, 'parents' => 0];
+            $places = [];
+            $people = 0;
+
+            foreach ($inHour->groupBy('place_key') as $key => $here) {
+                $count = fn (string $audience) => (int) $here->where('audience', $audience)->sum('peak_people');
+                [$staff, $students, $parents] = [$count('staff'), $count('student'), $count('parent')];
+                $people += $staff + $students + $parents;
+
+                if ($students + $parents < LiveAccessSnapshot::MIN_GROUP) {
+                    $other['students'] += $students;
+                    $other['parents'] += $parents;
+                    $students = $parents = 0;
+                }
+
+                $first = $here->first();
+                // Only places the map can draw; unknown and overseas rows still count towards the hour.
+                if ($staff + $students + $parents === 0 || $first->lat === null) {
+                    continue;
+                }
+                $places[] = [
+                    'key' => $key, 'label' => $first->place_label, 'campus' => $first->campus,
+                    'lat' => $first->lat, 'lon' => $first->lon,
+                    'staff' => $staff, 'students' => $students, 'parents' => $parents,
+                ];
+
+                $total = $staff + $students + $parents;
+                if (! $first->campus && $total > ($top['people'] ?? 0)) {
+                    $top = ['label' => $first->place_label, 'people' => $total];
+                }
+            }
+
+            if ($people > ($peak['people'] ?? 0)) {
+                $peak = ['at' => $at, 'people' => $people];
+            }
+            $hours[] = ['at' => $at, 'places' => $places, 'other' => $other];
+        }
+
+        return ['range' => $range, 'hours' => $hours, 'insights' => ['peak_hour' => $peak, 'top_place' => $top]];
+    }
+
     /** Record the current moment into this hour's peaks. Returns the number of rows touched. */
     public function capture(): int
     {

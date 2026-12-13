@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Atlas;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\Atlas\LiveAccess\LiveAccessHistory;
 use App\Services\Atlas\LiveAccess\LiveAccessSnapshot;
 use App\Services\Atlas\WatchTowerAccess;
 use App\Services\AuditLogger;
@@ -23,6 +24,14 @@ class LiveAccessController extends Controller
             'atlas.live_access.'.($withPeople ? 'people' : 'counts'), 10,
             fn () => $snapshot->build($withPeople),
         ));
+    }
+
+    public function history(Request $request, LiveAccessHistory $history)
+    {
+        abort_unless(WatchTowerAccess::liveAccessEnabled(), 404);
+        $range = $request->validate(['range' => ['sometimes', 'in:24h,7d']])['range'] ?? '24h';
+
+        return response()->json(Cache::remember("atlas.live_access.history.{$range}", 60, fn () => $history->read($range)));
     }
 
     private function auditOncePerHour(User $user): void

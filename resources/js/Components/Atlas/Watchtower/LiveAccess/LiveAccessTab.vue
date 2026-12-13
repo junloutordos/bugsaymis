@@ -7,6 +7,7 @@ import AccessMap from './AccessMap.vue'
 import Breakdowns from './Breakdowns.vue'
 import LiveFeed from './LiveFeed.vue'
 import PersonCard from './PersonCard.vue'
+import ReplayTimeline from './ReplayTimeline.vue'
 import { countryName } from './format'
 import { useWatchData } from '@/Composables/useWatchData'
 import { filterPlaces } from '@/Utils/liveAccessLayout'
@@ -20,8 +21,14 @@ const moduleName = ref(null)
 const picked = ref(null) // { personId, placeKey } — ids, so the card follows each refresh
 const showNote = ref(false)
 
+const replay = ref(null) // the hour being replayed, or null for live
+const showHour = (hour) => { replay.value = hour; picked.value = null; device.value = null; moduleName.value = null }
+
 const counts = computed(() => data.value?.counts ?? null)
-const places = computed(() => filterPlaces(data.value?.places ?? [], { device: device.value, module: moduleName.value }))
+// History is counts only: no avatars, and no device or module to filter by.
+const places = computed(() => (replay.value
+  ? filterPlaces(replay.value.places.map((p) => ({ ...p, approximate: !p.campus, people: [] })), {})
+  : filterPlaces(data.value?.places ?? [], { device: device.value, module: moduleName.value })))
 const cardPlace = computed(() => places.value.find((p) => p.key === picked.value?.placeKey) ?? null)
 const cardPerson = computed(() => cardPlace.value?.people.find((p) => p.id === picked.value?.personId) ?? null)
 const listed = computed(() => (placeKey.value ? places.value.filter((p) => p.key === placeKey.value) : places.value))
@@ -42,7 +49,8 @@ const clear = () => { placeKey.value = null; device.value = null; moduleName.val
     <div v-if="!data && loading" class="py-16 text-center text-sm text-slate-400">Loading…</div>
 
     <template v-if="data?.available">
-      <div class="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <p v-if="replay" class="rounded-lg bg-indigo-50 px-4 py-2 text-xs font-medium text-indigo-700">Replaying history on the map. The faded figures, lists and breakdowns are still live.</p>
+      <div class="grid grid-cols-2 gap-3 lg:grid-cols-5" :class="replay ? 'opacity-40' : ''">
         <WatchStatTile label="Online now" :icon="SignalIcon" :value="counts.online" caption="active in 5 min" tone="good" />
         <WatchStatTile label="On campus network" :icon="AcademicCapIcon" :value="counts.campus" />
         <WatchStatTile label="Elsewhere" :icon="GlobeAsiaAustraliaIcon" :value="counts.elsewhere" caption="not on campus network" />
@@ -74,11 +82,12 @@ const clear = () => { placeKey.value = null; device.value = null; moduleName.val
             <div class="relative">
               <AccessMap :places="listed" :view="view" :selected="placeKey" @select-place="togglePlace" @select-person="selectPerson" @open-list="openList" @show-country="view = 'ph'" />
               <PersonCard :person="cardPerson" :place="cardPlace" class="absolute inset-x-2 bottom-2 z-10 sm:left-auto sm:w-80" @close="picked = null" @select-person="selectPerson" />
-              <p v-if="!listed.length" class="pointer-events-none absolute inset-x-0 top-1/2 text-center text-sm text-slate-500">No one to show on the map right now.</p>
+              <p v-if="!listed.length" class="pointer-events-none absolute inset-x-0 top-1/2 text-center text-sm text-slate-500">{{ replay ? 'No one to show for this hour.' : 'No one to show on the map right now.' }}</p>
             </div>
+            <ReplayTimeline class="mt-3" @show="showHour" />
           </AppCard>
 
-          <div v-if="data.other.students || data.other.parents || data.unknown || data.outside_ph.length" class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div v-if="data.other.students || data.other.parents || data.unknown || data.outside_ph.length" class="grid grid-cols-1 gap-3 sm:grid-cols-3" :class="replay ? 'opacity-40' : ''">
             <AppCard title="Other places" subtitle="Small groups, not mapped" padding="sm">
               <p class="text-sm text-slate-700">{{ data.other.students }} students · {{ data.other.parents }} parents</p>
             </AppCard>
@@ -89,10 +98,10 @@ const clear = () => { placeKey.value = null; device.value = null; moduleName.val
             </AppCard>
           </div>
 
-          <LiveFeed v-if="data.feed.length" :feed="data.feed" />
+          <LiveFeed v-if="data.feed.length" :feed="data.feed" :class="replay ? 'opacity-40' : ''" />
         </div>
 
-        <Breakdowns v-model:device="device" v-model:module="moduleName" :breakdown="data.breakdown" />
+        <Breakdowns v-model:device="device" v-model:module="moduleName" :breakdown="data.breakdown" :class="replay ? 'pointer-events-none opacity-40' : ''" />
       </div>
     </template>
   </div>
