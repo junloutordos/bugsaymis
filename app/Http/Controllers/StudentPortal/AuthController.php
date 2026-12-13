@@ -182,6 +182,11 @@ class AuthController extends Controller
             StudentAuditLogger::log(['category' => 'auth', 'action' => 'auth.logout'], $request);
         }
 
+        try {
+            app(\App\Services\Atlas\LiveAccess\PresenceRecorder::class)->forget($request);
+        } catch (\Throwable) {
+        }
+
         $request->session()->forget([
             'student_pisaysystemID',
             'student_grade_level',

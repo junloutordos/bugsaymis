@@ -3799,6 +3799,10 @@ Route::middleware(['auth', 'permission:atlas.watchtower.view'])
             ->name('usage.export');
         Route::get('/active-users', [\App\Http\Controllers\Atlas\AtlasWatchTowerController::class, 'activeUsers'])
             ->name('active-users');
+        Route::get('/live-access', [\App\Http\Controllers\Atlas\LiveAccessController::class, 'show'])
+            ->name('live-access');
+        Route::get('/live-access/history', [\App\Http\Controllers\Atlas\LiveAccessController::class, 'history'])
+            ->name('live-access.history');
         Route::get('/atlasgo-users', [\App\Http\Controllers\Atlas\AtlasWatchTowerController::class, 'atlasGoUsers'])
             ->name('atlasgo-users');
         Route::get('/mfa', [\App\Http\Controllers\Atlas\AtlasWatchTowerController::class, 'mfaCoverage'])

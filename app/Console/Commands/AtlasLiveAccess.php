@@ -1,0 +1,32 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Models\SystemSetting;
+use App\Services\Atlas\WatchTowerAccess;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Cache;
+
+class AtlasLiveAccess extends Command
+{
+    protected $signature = 'atlas:live-access {feature : collect or tab} {state : on or off}';
+
+    protected $description = 'Turn WatchTower Live Access collection or its tab on or off';
+
+    public function handle(): int
+    {
+        $key = ['collect' => WatchTowerAccess::LIVE_COLLECT_KEY, 'tab' => WatchTowerAccess::LIVE_TAB_KEY][$this->argument('feature')] ?? null;
+        $state = $this->argument('state');
+        if (! $key || ! in_array($state, ['on', 'off'], true)) {
+            $this->error('Usage: atlas:live-access {collect|tab} {on|off}');
+
+            return self::FAILURE;
+        }
+
+        SystemSetting::updateOrCreate(['key' => $key], ['value' => $state === 'on', 'group' => 'atlas']);
+        Cache::forget($key);
+        $this->info("{$key} is now {$state}");
+
+        return self::SUCCESS;
+    }
+}

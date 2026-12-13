@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, defineAsyncComponent, ref } from 'vue'
 import { Head } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
@@ -13,7 +13,11 @@ import InfraTab from '@/Components/Atlas/Watchtower/InfraTab.vue'
 import AppHealthTab from '@/Components/Atlas/Watchtower/AppHealthTab.vue'
 import SecurityFleetTab from '@/Components/Atlas/Watchtower/SecurityFleetTab.vue'
 import { useWatchData } from '@/Composables/useWatchData'
+
+// The map and its boundary data load only when the tab is opened.
+const LiveAccessTab = defineAsyncComponent(() => import('@/Components/Atlas/Watchtower/LiveAccess/LiveAccessTab.vue'))
 import {
+  MapPinIcon,
   BanknotesIcon, ChartBarIcon, CommandLineIcon, ServerStackIcon, ShieldCheckIcon, SquaresPlusIcon,
 } from '@heroicons/vue/24/outline'
 
@@ -36,6 +40,7 @@ const tabs = computed(() => [
   { key: 'command', label: 'Command', icon: CommandLineIcon },
   ...(props.can.cost ? [{ key: 'cost', label: 'Cost', icon: BanknotesIcon }] : []),
   ...(props.can.usage ? [{ key: 'usage', label: 'Usage', icon: ChartBarIcon }] : []),
+  ...(props.can.liveAccess ? [{ key: 'live', label: 'Live Access', icon: MapPinIcon }] : []),
   { key: 'infra', label: 'Infrastructure', icon: ServerStackIcon },
   { key: 'app', label: 'Application', icon: SquaresPlusIcon, count: props.exceptions.length || null, countTone: 'amber' },
   { key: 'security', label: 'Security & Fleet', icon: ShieldCheckIcon, count: props.mfa?.notEnrolled || null, countTone: 'amber' },
@@ -93,6 +98,7 @@ function refreshAll() {
         <CommandTab v-if="visited.has('command')" v-show="tab === 'command'" :command="command.data.value" :can="can" :window-hours="windowHours" />
         <CostTab v-if="can.cost && visited.has('cost')" v-show="tab === 'cost'" />
         <UsageTab v-if="can.usage && visited.has('usage')" v-show="tab === 'usage'" />
+        <LiveAccessTab v-if="can.liveAccess && visited.has('live')" v-show="tab === 'live'" />
         <InfraTab v-if="visited.has('infra')" v-show="tab === 'infra'" :infra="infra" />
         <AppHealthTab
           v-if="visited.has('app')" v-show="tab === 'app'"

@@ -47,6 +47,7 @@ class AtlasWatchTowerController extends Controller
             'can' => [
                 'cost' => WatchTowerAccess::canViewCost($user),
                 'usage' => WatchTowerAccess::canViewUsage($user),
+                'liveAccess' => WatchTowerAccess::liveAccessEnabled(),
             ],
             'budgetConfigured' => WatchTowerAccess::budgetUsd() !== null,
             'enabled' => config('pulse.enabled'),

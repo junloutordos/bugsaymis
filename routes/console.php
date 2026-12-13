@@ -25,6 +25,7 @@ Schedule::command('approvals:email-pending')->everyFiveMinutes()->withoutOverlap
 Schedule::command('digests:dispatch')->everyFifteenMinutes()->withoutOverlapping(10); // Atlas Digests: creates each due edition once, queues one email per person
 Schedule::command('delegation:expire')->dailyAt('00:10')->withoutOverlapping(); // Delegation of Authority: end approved delegations whose Special Order period is over
 Schedule::command('atlas:usage-rollup')->hourlyAt(5)->withoutOverlapping(); // WatchTower: roll buffered per-user/module usage into atlas_usage_hourly
+Schedule::command('atlas:presence-snapshot')->everyFiveMinutes()->withoutOverlapping(); // WatchTower: keep Live Access hourly peaks (empty while collection is off)
 Schedule::command('atlas:cost-sync')->dailyAt('03:30')->withoutOverlapping(); // WatchTower: copy AWS Cost Explorer daily cost by service (needs ce:GetCostAndUsage on the task role)
 // DB backups (06:00, 08:00, 12:00, 17:00 PHT) are NOT scheduled here: a mysqldump launched from PHP fails silently
 // in prod, so cron runs scripts/db-backup-dump.sh directly (/etc/cron.d/db-backup, see Dockerfile).

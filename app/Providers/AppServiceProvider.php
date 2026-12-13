@@ -108,6 +108,9 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(\App\Services\Atlas\Usage\UsageBuffer::class, fn () => $this->app->runningUnitTests()
             ? new \App\Services\Atlas\Usage\ArrayUsageBuffer()
             : new \App\Services\Atlas\Usage\RedisUsageBuffer());
+        $this->app->singleton(\App\Services\Atlas\LiveAccess\PresenceStore::class, fn () => $this->app->runningUnitTests()
+            ? new \App\Services\Atlas\LiveAccess\ArrayPresenceStore()
+            : new \App\Services\Atlas\LiveAccess\RedisPresenceStore());
         // One instance per request: it carries the "this request was a signing Rehearsal" flag.
         $this->app->singleton(\App\Services\Impersonation\ImpersonationService::class);
         $this->app->singleton(\App\Services\ClassRecord\CoordinatorScopeService::class);
@@ -204,6 +207,14 @@ class AppServiceProvider extends ServiceProvider
         // Any logout (including ones that never invalidate the session) ends a "view as" session with it.
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Logout::class,
             fn () => app(\App\Services\Impersonation\ImpersonationService::class)->forgetKeys());
+
+        // Signing out takes the person off the WatchTower live map straight away.
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Logout::class, function () {
+            try {
+                app(\App\Services\Atlas\LiveAccess\PresenceRecorder::class)->forget(request());
+            } catch (\Throwable) {
+            }
+        });
 
         // Signing out ends any voice session the person left open (the microphone page is not reloaded on logout).
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Logout::class,
