@@ -105,3 +105,29 @@
   .atlas-cal .fc-dayGridMonth-view .fc-event-time { display: none; }
   .atlas-cal .fc-dayGridMonth-view .fc-daygrid-day-frame { min-height: 3.25rem; }
 }
+
+/* Dark theme (screen only: a printed calendar stays light) */
+@media screen {
+  :root.dark .atlas-cal .fc { --fc-border-color: #27344F; --fc-page-bg-color: #111A2C; --fc-today-bg-color: rgb(0 136 240 / 0.14); }
+  :root.dark .atlas-cal .fc-theme-standard td,
+  :root.dark .atlas-cal .fc-theme-standard th,
+  :root.dark .atlas-cal .fc-theme-standard .fc-scrollgrid,
+  :root.dark .atlas-cal .fc-list { border-color: #27344F; }
+  :root.dark .atlas-cal .fc-col-header-cell,
+  :root.dark .atlas-cal .fc-list-day-cushion,
+  :root.dark .atlas-cal .fc-list-event:hover td { background: #162036; }
+  :root.dark .atlas-cal .fc-list-day-cushion,
+  :root.dark .atlas-cal .fc-daygrid-dot-event .fc-event-title,
+  :root.dark .atlas-cal .fc-daygrid-dot-event .fc-event-time { color: #CBD5E6; }
+  :root.dark .atlas-cal .fc-col-header-cell-cushion { color: #93A1BA; }
+  :root.dark .atlas-cal .fc-daygrid-day-number { color: #CBD5E6; }
+  :root.dark .atlas-cal .fc-day-today .fc-daygrid-day-number { color: #fff !important; }
+  :root.dark .atlas-cal .fc-day-other .fc-daygrid-day-number { color: #4C5A76; }
+  :root.dark .atlas-cal .fc-daygrid-more-link { color: #84C8FB; }
+  :root.dark .atlas-cal .fc-timegrid-event { box-shadow: 0 0 0 1px #111A2C; }
+  :root.dark .atlas-cal .fc-list-empty { background: #111A2C; color: #93A1BA; }
+  :root.dark .atlas-cal .dash-calendar-muted { background: #27344F; }
+  :root.dark .atlas-cal .dash-calendar-muted,
+  :root.dark .atlas-cal .dash-calendar-muted .fc-event-title,
+  :root.dark .atlas-cal .dash-calendar-muted .fc-event-main { color: #93A1BA; }
+}
