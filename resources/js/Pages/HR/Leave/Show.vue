@@ -9,6 +9,9 @@
           <Link :href="route('hr.leave.index')"
                 class="text-xs text-slate-400 hover:text-slate-600 mb-1 inline-block">← Back to list</Link>
           <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">{{ application.control_no ?? 'Leave Application' }}</h1>
+          <p v-if="application.edited_at" class="mt-0.5 text-xs font-medium text-amber-700">
+            Edited on {{ new Date(application.edited_at).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' }) }}
+          </p>
         </div>
         <AppBadge :color="statusColor(application.status)" class="!text-sm !px-3 !py-1">
           {{ statusLabel(application.status) }}
@@ -22,6 +25,13 @@
       <div v-if="$page.props.flash?.error" class="bg-danger-50 border border-danger-100 text-danger-600 rounded-lg px-4 py-3 text-sm">
         {{ $page.props.flash.error }}
       </div>
+
+      <div v-for="key in ['warning', 'credit_warning', 'credit_info']" :key="key">
+        <p v-if="$page.props.flash?.[key]" class="bg-amber-50 border border-amber-200 text-amber-700 rounded-lg px-4 py-3 text-sm">{{ $page.props.flash[key] }}</p>
+      </div>
+      <p v-if="$page.props.errors?.revision" class="bg-danger-50 border border-danger-100 text-danger-600 rounded-lg px-4 py-3 text-sm" role="alert">
+        {{ $page.props.errors.revision }}
+      </p>
 
       <!-- Assign Substitute -->
       <div v-if="application.status === 'approved'" class="rounded-xl ring-1 ring-slate-200/70 bg-white p-4 space-y-3 shadow-sm">
@@ -235,6 +245,11 @@
 
       <!-- Actions -->
       <div class="flex gap-3 flex-wrap">
+        <AppButton v-if="canEdit" as="link" :href="route('hr.leave.edit', application.id)">
+          <PencilSquareIcon class="h-4 w-4" />
+          Edit
+        </AppButton>
+
         <!-- Cancel (owner) — force-cancels instantly for Administrator/HR, otherwise requests cancellation -->
         <AppButton v-if="canCancel" variant="danger" @click="cancelApp">
           {{ isForceCanceller ? 'Cancel Application' : 'Request Cancellation' }}
@@ -388,7 +403,7 @@ import AppBadge from '@/Components/AppBadge.vue'
 import AppButton from '@/Components/AppButton.vue'
 import AppModal from '@/Components/AppModal.vue'
 import AppTextarea from '@/Components/AppTextarea.vue'
-import { PrinterIcon, PaperClipIcon, ExclamationTriangleIcon } from '@heroicons/vue/24/outline'
+import { PrinterIcon, PaperClipIcon, ExclamationTriangleIcon, PencilSquareIcon } from '@heroicons/vue/24/outline'
 import { confirmAction } from '@/Composables/useConfirm'
 import { formatLeaveDates } from '@/Utils/leaveDates'
 
@@ -405,6 +420,7 @@ const props = defineProps({
   canDecideCancellation: { type: Boolean, default: false },
   // [{ date, days }] the leave's dates (days 0 = weekend) and why picking dates isn't available, if so
   cancellableDates:           { type: Array, default: () => [] },
+  canEdit:                    { type: Boolean, default: false },
   partialCancelBlockedReason: { type: String, default: null },
 })
 
@@ -516,7 +532,13 @@ function submitApprove() {
 }
 
 function postApprove() {
-  approveForm.post(route('hr.leave.approve', props.application.id), {
+  // The version on screen when the approver decides; the server refuses if the employee has edited it since.
+  approveForm.transform(data => ({ ...data, seen_revision: props.application.revision })).post(route('hr.leave.approve', props.application.id), {
+    onError: (errors) => {
+      if (!errors.revision) return
+      approveModal.value = false
+      showPinModal.value = false
+    },
     onSuccess: () => {
       // A wrong/missing PIN redirects back with a 'pin' session error but is
       // still an Inertia "success" navigation — keep the PIN modal open so

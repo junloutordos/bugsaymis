@@ -1,9 +1,10 @@
 <template>
-  <Head title="File Leave Application" />
-  <AdminLayout title="File Leave Application">
+  <Head :title="pageTitle" />
+  <AdminLayout :title="pageTitle">
     <div class="max-w-3xl mx-auto space-y-6">
 
-      <AppPageHeader title="File Leave Application" subtitle="Submit a new leave request for approval." />
+      <AppPageHeader :title="pageTitle"
+        :subtitle="application ? `${application.control_no}: you can change it until HR certifies it.` : 'Submit a new leave request for approval.'" />
 
       <!-- COS: not entitled to leave credits -->
       <div v-if="isCos && cosNotice" class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs text-slate-600">
@@ -246,6 +247,14 @@
           <!-- Supporting Document: read in the browser and sent inside the JSON body (multipart uploads are blocked) -->
           <div>
             <label class="app-label">Supporting Document <span class="font-normal text-slate-400">(PDF/JPG/PNG, max 5MB)</span></label>
+            <div v-if="application?.has_document" class="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+              <a :href="route('hr.leave.document', application.id)" target="_blank" rel="noopener" class="font-medium text-indigo-600 hover:text-indigo-800">A file is attached</a>
+              <label v-if="!form.supporting_document_base64" class="flex cursor-pointer items-center gap-1.5">
+                <input type="checkbox" v-model="form.remove_document" class="rounded border-slate-300 text-indigo-600" />
+                Remove it
+              </label>
+              <span class="text-slate-400">Choosing a new file replaces it.</span>
+            </div>
             <input ref="documentInput" @change="onPickDocument"
                    type="file" accept=".pdf,.jpg,.jpeg,.png"
                    class="w-full text-sm text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-slate-200 file:text-xs file:font-medium file:bg-slate-50 hover:file:bg-slate-100" />
@@ -255,20 +264,24 @@
             </p>
           </div>
 
+          <p v-if="form.errors.revision || form.errors.pin" class="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700" role="alert">
+            {{ form.errors.revision || form.errors.pin }}
+          </p>
+
           <!-- What is still missing -->
           <div v-if="missing.length" class="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900" role="status">
             <ExclamationTriangleIcon class="mt-0.5 h-4 w-4 shrink-0" />
             <div>
-              <p class="font-semibold">Before you can file:</p>
+              <p class="font-semibold">{{ application ? 'Before you can save:' : 'Before you can file:' }}</p>
               <ul class="mt-0.5 list-disc pl-4 space-y-0.5"><li v-for="m in missing" :key="m">{{ m }}</li></ul>
             </div>
           </div>
 
           <!-- Actions -->
           <div class="flex gap-3 justify-end pt-2">
-            <AppButton as="link" variant="secondary" :href="route('hr.leave.index')">Cancel</AppButton>
+            <AppButton as="link" variant="secondary" :href="application ? route('hr.leave.show', application.id) : route('hr.leave.index')">Cancel</AppButton>
             <AppButton type="button" @click="openPinModal" :disabled="form.processing || documentReading || missing.length > 0" :loading="form.processing">
-              {{ form.processing ? 'Filing…' : 'File Application' }}
+              {{ application ? (form.processing ? 'Saving…' : 'Save Changes') : (form.processing ? 'Filing…' : 'File Application') }}
             </AppButton>
           </div>
 
@@ -280,7 +293,7 @@
       :hasPin="hasPin"
       :signatureUri="signatureUri"
       :loading="pinLoading"
-      confirmLabel="Sign & File"
+      :confirmLabel="application ? 'Sign & Save' : 'Sign & File'"
       @confirm="handlePinConfirm"
       @cancel="handlePinCancel"
     />
@@ -313,7 +326,12 @@ const props = defineProps({
   employmentType: { type: String, default: null },
   today:          { type: String, required: true },
   holidays:       { type: Array, default: () => [] },
+  /** The pending application being edited; null when filing a new one. */
+  application:    { type: Object, default: null },
 })
+
+const editing = props.application
+const pageTitle = editing ? 'Edit Leave Application' : 'File Leave Application'
 
 const currentYear = new Date().getFullYear()
 
@@ -360,18 +378,23 @@ const isEligibleByEmploymentType = (code) => {
   return allowed.includes(props.employmentType)
 }
 
-const selectedCode     = ref('')
-const otherPurposeCode = ref('')
-const selectedDates    = ref([])
+// Initial values, not later assignments, so the watchers below do not treat the prefill as a change.
+const initialCode = editing?.leave_type_code ?? ''
+const initialIsOther = otherPurposeOptions.some((o) => o.code === initialCode)
+
+const selectedCode     = ref(initialIsOther ? '__other__' : initialCode)
+const otherPurposeCode = ref(initialIsOther ? initialCode : '')
+const selectedDates    = ref([...(editing?.dates ?? [])])
 
 const form = useForm({
-  leave_type_id:         '',
+  leave_type_id:         editing?.leave_type_id ?? '',
   dates:                 [],
-  leave_details:         '',
-  leave_details_specify: '',
-  reason:                '',
-  late_filing_ack:       false,
+  leave_details:         editing?.leave_details ?? '',
+  leave_details_specify: editing?.leave_details_specify ?? '',
+  reason:                editing?.reason ?? '',
+  late_filing_ack:       editing?.emergency_declared ?? false,
   supporting_document_base64: null,   // data URI of the attachment, or null
+  remove_document:       false,
   pin:                   null,
 })
 
@@ -439,6 +462,7 @@ const selectOtherPurpose = (code) => {
 // Opened by Dyna as ?dyna_type=VL&dyna_dates=2026-12-01,2026-12-02&dyna_reason=...
 // Prefill only: the person reviews the form, signs with their PIN and submits it themselves.
 onMounted(() => {
+  if (editing) return
   const q = new URLSearchParams(window.location.search)
   const code = q.get('dyna_type')
   if (code && typeByCode.value[code]) {
@@ -559,6 +583,11 @@ const dateNotes = computed(() => {
   return notes
 })
 
+// Editing without touching the type or dates: the rules already judged them when the leave was filed.
+const unchanged = computed(() => !!editing
+  && activeType.value?.id === editing.leave_type_id
+  && sortedDates.value.join() === editing.dates.join())
+
 const filing = ref(null)
 let filingTimer = null
 
@@ -566,7 +595,7 @@ let filingRequest = 0
 
 const checkFiling = async () => {
   const request = ++filingRequest
-  if (!activeType.value || !selectedDates.value.length) { filing.value = null; return }
+  if (unchanged.value || !activeType.value || !selectedDates.value.length) { filing.value = null; return }
   try {
     const { data } = await axios.get(route('hr.leave.filing-check'), {
       params: { leave_type_id: activeType.value.id, dates: [...selectedDates.value], ack: form.late_filing_ack ? 1 : 0 },
@@ -584,7 +613,7 @@ const scheduleCheck = () => {
 
 // The tick is a statement about these dates and this leave, so changing either clears it.
 watch([() => activeType.value?.id, () => sortedDates.value.join()], () => {
-  form.late_filing_ack = false
+  form.late_filing_ack = unchanged.value && editing.emergency_declared
   form.clearErrors('late_filing_ack', 'dates')
   scheduleCheck()
 })
@@ -611,6 +640,11 @@ function submit() {
   // Copy into form as a plain array right before posting so Inertia's
   // objectToFormData receives a normal array, not a reactive proxy.
   form.dates = [...selectedDates.value]
+  if (editing) {
+    form.transform((data) => ({ ...data, seen_revision: editing.revision }))
+      .put(route('hr.leave.update', editing.id), { preserveScroll: true })
+    return
+  }
   form.post(route('hr.leave.store'))
 }
 </script>
