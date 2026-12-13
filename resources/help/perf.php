@@ -605,4 +605,40 @@ return [
         ],
         'updated' => '2026-10-31',
     ],
+    [
+        'slug' => 'ipcr-progress-monitoring',
+        'title' => 'IPCR progress monitoring',
+        'group' => 'perf',
+        'icon' => 'ClipboardDocumentListIcon',
+        'summary' => 'See how the people you supervise are progressing on their IPCR targets.',
+        'keywords' => ['progress monitoring', 'ipcr', 'milestones', 'overdue', 'coaching', 'on track', 'supervisor'],
+        'access' => [
+            'permissions' => ['ipcr.v2.view'],
+        ],
+        'route' => 'ipcr-v2-monitoring.index',
+        'audience' => ['Supervisors', 'Division chiefs'],
+        'overview' => [
+            'For a rating period the page shows each ratee’s targets with activity, last activity, last coaching, and flags such as reports waiting for review or milestones overdue. It lists only people you supervise who have an IPCR in the period.',
+        ],
+        'tasks' => [
+            [
+                'id' => 'review',
+                'title' => 'Review progress',
+                'steps' => [
+                    'Open Progress Monitoring and pick the rating period.',
+                    'Filter by division, or search an employee.',
+                    'Open a row to see the targets and what has been logged.',
+                ],
+            ],
+            [
+                'id' => 'print',
+                'title' => 'Print the report',
+                'steps' => ['Choose Report (PDF).'],
+            ],
+        ],
+        'problems' => [],
+        'related' => ['ipcr'],
+        'routes' => ['ipcr-v2-monitoring.*'],
+        'updated' => '2026-12-13',
+    ],
 ];

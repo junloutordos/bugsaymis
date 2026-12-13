@@ -1065,4 +1065,54 @@ return [
         ],
         'updated' => '2026-11-19',
     ],
+    [
+        'slug' => 'dtr-submissions',
+        'title' => 'DTR submissions',
+        'group' => 'hr',
+        'icon' => 'ClipboardDocumentCheckIcon',
+        'summary' => 'Who has submitted their DTR for the period, and who has not.',
+        'keywords' => ['dtr submissions', 'cut-off', 'late', 'overdue', 'lock', 'unlock', 'printed dtr', 'remind', 'received'],
+        'access' => [
+            'permissions' => ['hr.dtr.view', 'hr.dtr.manage'],
+        ],
+        'route' => 'hr.dtr-submissions.index',
+        'audience' => ['HR'],
+        'overview' => [
+            'The page shows each employee’s period, how far it is covered, the due date and status, and whether HR has received the printed DTR. Only people allowed to manage DTR can change anything.',
+        ],
+        'tasks' => [
+            [
+                'id' => 'follow-up',
+                'title' => 'Follow up the ones still missing',
+                'steps' => [
+                    'Open DTR Submissions and filter by status or employee group, or search a name or division.',
+                    'Choose Remind all not submitted.',
+                ],
+            ],
+            [
+                'id' => 'lock',
+                'title' => 'Lock and unlock',
+                'steps' => [
+                    'Lock a submission once it is checked, or use Lock all.',
+                    'To unlock, give a reason of at least 5 characters.',
+                ],
+            ],
+            [
+                'id' => 'received',
+                'title' => 'Record the printed DTR',
+                'steps' => ['Record the date and time the printed copy was received. A wrong entry can be cleared.'],
+            ],
+            [
+                'id' => 'settings',
+                'title' => 'Set the due dates',
+                'steps' => [
+                    'Open Settings to set the days due after a period ends, the expected cycle, and when submissions lock automatically.',
+                ],
+            ],
+        ],
+        'problems' => [],
+        'related' => [],
+        'routes' => ['hr.dtr-submissions.*'],
+        'updated' => '2026-12-13',
+    ],
 ];
