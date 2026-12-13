@@ -3,7 +3,6 @@
 namespace Tests\Feature\SCM;
 
 use App\Models\ClassRecord\ClassRecordTeacher;
-use App\Models\ClassRecord\StanineLookup;
 use App\Models\FacultyLoading\Subject;
 use App\Models\SCM\ScmSubjectGroup;
 use App\Models\User;
@@ -25,14 +24,12 @@ class ScmClassRecordWiringTest extends TestCase
         $this->buildScmWorld(7);
     }
 
-    /** The Q1 grade SCM reports: the stanine GE, truncated (never rounded) to 2dp per STA-9. */
+    /** The Q1 grade SCM reports: the CIM 4.6 Rev 2 GE (this world is SY 2026-2027), truncated (never rounded) to 2dp per STA-9. */
     private function ge(float $pct): float
     {
         $grader = app(GradeComputationService::class);
 
-        return $grader->truncateGrade(
-            $grader->lookupGradeEquivalent($pct, StanineLookup::orderByDesc('percentage')->get())['gradeEquivalent']
-        );
+        return $grader->truncateGrade($grader->percentToGradeEquivalent($pct)['gradeEquivalent']);
     }
 
     private function subject(string $name, int $units = 3, array $extra = []): Subject
