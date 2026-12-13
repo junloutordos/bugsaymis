@@ -23,3 +23,18 @@ export function syncTheme(page) {
   const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches
   applyTheme(isDark(lastPage.props.appearance, lastPage.component, systemDark))
 }
+
+// Shows the new mode at once, then saves it; a failed save puts the old one back.
+export async function changeMode(page, mode, save, sync = syncTheme) {
+  const previous = page.props.appearance.mode
+  page.props.appearance.mode = mode
+  sync(page)
+  try {
+    await save(mode)
+    return true
+  } catch {
+    page.props.appearance.mode = previous
+    sync(page)
+    return false
+  }
+}

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { isDark, syncTheme } from '../../resources/js/Utils/theme.mjs'
+import { changeMode, isDark, syncTheme } from '../../resources/js/Utils/theme.mjs'
 
 const excluded = ['^Auth/', 'Print']
 const appearance = (mode, available = true) => ({ mode, available, excluded })
@@ -48,4 +48,22 @@ test('syncTheme follows navigation and device changes', () => {
 
   delete globalThis.document
   delete globalThis.window
+})
+
+test('changeMode keeps the new mode when the save works', async () => {
+  const page = { component: 'Dashboard', props: { appearance: appearance('light') } }
+  const seen = []
+  const ok = await changeMode(page, 'dark', async () => {}, (p) => seen.push(p.props.appearance.mode))
+  assert.equal(ok, true)
+  assert.equal(page.props.appearance.mode, 'dark')
+  assert.deepEqual(seen, ['dark'])
+})
+
+test('changeMode puts the old theme back when the save fails', async () => {
+  const page = { component: 'Dashboard', props: { appearance: appearance('light') } }
+  const seen = []
+  const ok = await changeMode(page, 'dark', async () => { throw new Error('offline') }, (p) => seen.push(p.props.appearance.mode))
+  assert.equal(ok, false)
+  assert.equal(page.props.appearance.mode, 'light')
+  assert.deepEqual(seen, ['dark', 'light'])
 })
