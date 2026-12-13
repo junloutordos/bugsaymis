@@ -462,7 +462,10 @@ class LeaveApplicationController extends Controller
             action:      $data['action'],
             remarks:     $data['remarks'] ?? '',
             approver:    $approver,
+            seenRevision: (int) $request->input('seen_revision', 0),
         );
+        // The service decided on its own locked copy.
+        $leaveApplication->refresh();
 
         // HR's certification of the Head of Agency's leave also finalised it;
         // record the Campus Director signature for the auto-approval.
@@ -991,7 +994,7 @@ class LeaveApplicationController extends Controller
         if ($user->hasAnyPermission(['hr.leave.approve', 'hr.employee.manage', 'hr.leave.cancel.force'])) {
             return true;
         }
-        if (in_array($user->id, array_filter([$application->hr_officer_id, $application->academic_unit_head_id, $application->division_chief_id]), true)) {
+        if (in_array($user->id, array_filter([$application->hr_officer_id, $application->auh_id, $application->division_chief_id]), true)) {
             return true;
         }
 
