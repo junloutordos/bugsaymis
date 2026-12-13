@@ -41,6 +41,7 @@ function logout() {
         <div class="relative bg-white rounded-xl shadow-2xl border border-slate-100 w-72 overflow-hidden z-10">
 
           <!-- Header — Atlas Action Blue -->
+          <!-- theme-ok: brand colour, same in both themes -->
           <div class="px-5 py-5 bg-[#0068D6]">
             <div class="flex items-center gap-3">
               <div class="w-14 h-14 rounded-full overflow-hidden ring-2 ring-white/40 bg-white/20 flex items-center justify-center shrink-0">

@@ -111,7 +111,7 @@
           <AppCard title="Certification & Signatures" :padded="false">
             <div class="p-5 grid grid-cols-2 gap-4">
               <div class="text-center">
-                <div class="h-16 flex items-center justify-center border border-dashed border-slate-200 rounded-lg mb-2">
+                <div class="theme-light bg-white h-16 flex items-center justify-center border border-dashed border-slate-200 rounded-lg mb-2">
                   <img v-if="nomination.nominator_signature_path" :src="signatureUrl('nominator')" class="max-h-14" alt="Nominator signature" />
                   <span v-else class="text-xs text-slate-400">No signature captured</span>
                 </div>
@@ -119,7 +119,7 @@
                 <p class="text-xs text-slate-500">Nominator</p>
               </div>
               <div class="text-center">
-                <div class="h-16 flex items-center justify-center border border-dashed border-slate-200 rounded-lg mb-2">
+                <div class="theme-light bg-white h-16 flex items-center justify-center border border-dashed border-slate-200 rounded-lg mb-2">
                   <img v-if="nomination.supervisor_signature_path" :src="signatureUrl('supervisor')" class="max-h-14" alt="Supervisor signature" />
                   <span v-else class="text-xs text-slate-400">Not yet endorsed</span>
                 </div>

@@ -414,7 +414,7 @@ const totalPages       = computed(() => props.pmsSchedules?.last_page ?? 1)
                 <div class="h-12 flex items-end">
                   <img v-if="signatories[selectedSchedule.id][slot.key].signature_uri"
                        :src="signatories[selectedSchedule.id][slot.key].signature_uri"
-                       alt="Signature" class="max-h-12 object-contain" />
+                       alt="Signature" class="theme-light bg-white max-h-12 object-contain" />
                 </div>
                 <p class="font-semibold uppercase">{{ signatories[selectedSchedule.id][slot.key].name }}</p>
                 <p class="text-xs text-slate-500">{{ signatories[selectedSchedule.id][slot.key].position }}</p>

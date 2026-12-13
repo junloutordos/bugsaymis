@@ -41,3 +41,12 @@ const when = computed(() => formatSignedAt(props.signedAt))
 .dsig-inline { border-left: 0; padding: 0; }
 .dsig-inline .dsig-label, .dsig-inline .dsig-when { display: inline; }
 </style>
+
+<style>
+/* Dark theme */
+@media screen {
+  :root.dark .dsig-stamp:not(.theme-light *) { border-left-color: #93A1BA; }
+  :root.dark .dsig-label:not(.theme-light *) { color: #CBD5E6; }
+  :root.dark .dsig-when:not(.theme-light *) { color: #93A1BA; }
+}
+</style>

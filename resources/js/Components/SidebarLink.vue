@@ -62,7 +62,7 @@ const badgeLabel = computed(() => badgeCount.value > 0 ? String(badgeCount.value
       <span
         v-if="badgeCount > 0"
         class="ml-auto inline-flex shrink-0 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none tabular-nums"
-        :class="active ? 'bg-indigo-600 text-white' : 'bg-amber-400 text-slate-900'"
+        :class="active ? 'bg-indigo-600 text-white' : 'bg-amber-400 text-ink'"
       >{{ badgeLabel }}<span class="sr-only"> pending</span></span>
     </span>
     <span v-else-if="label" class="sr-only">{{ label }}</span>

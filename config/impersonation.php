@@ -9,6 +9,7 @@ return [
         'signature.activity.lock', // locking someone's signing is theirs to do
         'password.update',
         'profile.update',
+        'profile.appearance.update',
         'profile.signature.pin',
         'profile.signature.save',
         'student-portal.link.submit',

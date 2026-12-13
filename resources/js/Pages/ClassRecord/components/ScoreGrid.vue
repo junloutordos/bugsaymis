@@ -476,7 +476,7 @@ function rowBg(studentId, isEven) {
 // them, so the striped row uses the solid equivalent of slate-50/40 over white.
 function stickyBg(studentId, isEven) {
   const bg = rowBg(studentId, isEven)
-  return bg === 'bg-slate-50/40' ? 'bg-[#fdfdfe]' : bg
+  return bg === 'bg-slate-50/40' ? 'bg-[#fdfdfe] night:bg-slate-50' : bg
 }
 
 // ── Keyboard navigation ───────────────────────────────────────────────────────

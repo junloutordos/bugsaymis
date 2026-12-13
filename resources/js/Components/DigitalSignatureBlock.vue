@@ -23,7 +23,7 @@ const when = computed(() => formatSignedAt(props.signedAt))
     <div v-if="image"
       class="flex shrink-0 items-center justify-center border-r border-slate-200 bg-slate-50"
       :class="compact ? 'w-28 px-2 py-1.5' : 'w-40 px-3 py-2'">
-      <img :src="image" alt="Signature" class="object-contain" :class="compact ? 'max-h-9' : 'max-h-12'" />
+      <img :src="image" alt="Signature" class="theme-light bg-white object-contain" :class="compact ? 'max-h-9' : 'max-h-12'" />
     </div>
     <div class="min-w-0 flex-1" :class="compact ? 'px-3 py-1.5' : 'px-4 py-2.5'">
       <p class="flex items-center gap-1 text-[11px] font-semibold tracking-wide text-slate-500">

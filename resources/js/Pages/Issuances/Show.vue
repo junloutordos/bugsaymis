@@ -550,7 +550,7 @@ function deleteDraft() {
           <div class="space-y-3">
             <!-- QR + Verification -->
             <AppCard v-if="issuance.status === 'released'" title="Verification QR">
-              <div class="flex justify-center mb-3" v-html="issuance.qr_svg"></div>
+              <div class="theme-light mx-auto mb-3 flex w-fit justify-center rounded-lg bg-white p-2" v-html="issuance.qr_svg"></div>
               <AppButton variant="secondary" size="sm" block @click="copyVerifyUrl">
                 {{ qrCopied ? '✓ Copied!' : 'Copy verification link' }}
               </AppButton>
