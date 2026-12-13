@@ -89,6 +89,7 @@ class LiveAccessHistoryEndpointTest extends TestCase
             array_column($json['hours'], 'at'),
         );
         $this->assertSame(12, $json['insights']['peak_hour']['people']);
+        $this->assertSame([3, 12], array_column($json['hours'], 'people'));
         $this->assertNull($json['insights']['top_place']); // campus is not a "top place"
         $this->assertCount(3, $this->fetch('7d')->json('hours'));
     }

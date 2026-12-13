@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { filterPlaces, ringPositions, spreadMarkers, visibleAvatars } from '../../resources/js/Utils/liveAccessLayout.js'
+import { filterFeed, filterPlaces, ringPositions, spreadMarkers, visibleAvatars } from '../../resources/js/Utils/liveAccessLayout.js'
 
 const person = (id, state, at, devices = [{ device: 'desktop', module: 'Leave' }]) =>
   ({ id, state, devices: devices.map((d) => ({ last_activity: at, ...d })) })
@@ -57,4 +57,12 @@ test('markers that would overlap are pushed apart, the first stays put', () => {
 test('a crowding marker is pushed the way it already lies', () => {
   const [, west] = spreadMarkers([{ x: 300, y: 300 }, { x: 292, y: 300 }], 100)
   assert.ok(west.x <= 201 && Math.abs(west.y - 300) < 1, JSON.stringify(west))
+})
+
+test('the live feed follows the same filters as the map', () => {
+  const feed = [{ id: 1, place_key: 'campus', device: 'desktop', module: 'Leave' }, { id: 2, place_key: 'ph:surigao', device: 'phone', module: 'DTR' }]
+  assert.deepEqual(filterFeed(feed, {}).map((r) => r.id), [1, 2])
+  assert.deepEqual(filterFeed(feed, { placeKey: 'campus' }).map((r) => r.id), [1])
+  assert.deepEqual(filterFeed(feed, { device: 'phone' }).map((r) => r.id), [2])
+  assert.deepEqual(filterFeed(feed, { module: 'Leave' }).map((r) => r.id), [1])
 })

@@ -65,6 +65,12 @@ class AtlasRequestStatsMiddleware
             $this->initSessionStart($request);
         }
 
+        // Live Access needs a lasting id in the session, written while the session can still be saved.
+        try {
+            app(\App\Services\Atlas\LiveAccess\PresenceRecorder::class)->prepare($request);
+        } catch (\Throwable) {
+        }
+
         return $next($request);
     }
 

@@ -10,6 +10,7 @@ use App\Services\Atlas\LiveAccess\PresenceRecorder;
 use App\Services\Atlas\LiveAccess\PresenceStore;
 use App\Services\Atlas\LiveAccess\RedisPresenceStore;
 use App\Services\Impersonation\ImpersonationService;
+use App\Services\Mfa\MfaPolicy;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -169,6 +170,36 @@ class PresenceRecorderTest extends TestCase
         $this->withSession(['student_pisaysystemID' => '13-2026-001'])->get('/_presence/student')->assertOk();
         $this->assertCount(1, $this->entries());
         $this->post(route('student-portal.logout'));
+        $this->assertSame([], $this->entries());
+    }
+
+    public function test_a_sign_in_still_waiting_for_two_step_is_not_recorded(): void
+    {
+        $this->mock(MfaPolicy::class, function ($m) {
+            $m->shouldReceive('mustChallenge')->andReturn(true);
+            $m->shouldReceive('mustEnroll')->andReturn(false);
+            $m->shouldReceive('mustRegisterPasskey')->andReturn(false);
+        });
+        $user = $this->staff();
+
+        app(PresenceRecorder::class)->record($this->request($user, [], 'mfa.challenge'), new Response('ok'));
+        $this->assertSame([], $this->entries());
+
+        app(PresenceRecorder::class)->record($this->request($user, ['mfa_verified_at' => now()->toIso8601String()]), new Response('ok'));
+        $this->assertCount(1, $this->entries());
+    }
+
+    public function test_a_new_session_id_keeps_one_entry_and_sign_out_removes_it(): void
+    {
+        $user = $this->staff();
+        $request = $this->request($user, []);
+        app(PresenceRecorder::class)->record($request, new Response('ok'));
+        $request->session()->regenerate(); // two-step check, view-as start and sign-in all do this
+        app(PresenceRecorder::class)->record($request, new Response('ok'));
+        $this->assertCount(1, $this->entries());
+
+        $request->session()->regenerate();
+        app(PresenceRecorder::class)->forget($request);
         $this->assertSame([], $this->entries());
     }
 

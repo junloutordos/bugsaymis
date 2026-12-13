@@ -15,7 +15,6 @@ const playing = ref(false)
 let timer = null
 
 const label = (iso) => new Date(iso).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric' })
-const total = (h) => h.places.reduce((n, p) => n + p.staff + p.students + p.parents, h.other.students + h.other.parents)
 
 function stop() {
   playing.value = false
@@ -58,7 +57,7 @@ const insights = computed(() => data.value?.insights ?? null)
     </div>
     <p class="mt-2 text-xs text-slate-500">
       <template v-if="error">{{ error }}</template>
-      <template v-else-if="index !== null && hours[index]">{{ label(hours[index].at) }} · {{ total(hours[index]) }} on Atlas at the busiest moment of the hour (counts only)</template>
+      <template v-else-if="index !== null && hours[index]">{{ label(hours[index].at) }} · {{ hours[index].people }} on Atlas at the busiest moment of the hour (counts only)</template>
       <template v-else-if="!hours.length">No history yet. Counts are saved every 5 minutes while collection is on.</template>
       <template v-else>
         <span v-if="insights?.peak_hour">Busiest: {{ label(insights.peak_hour.at) }} ({{ insights.peak_hour.people }})</span>

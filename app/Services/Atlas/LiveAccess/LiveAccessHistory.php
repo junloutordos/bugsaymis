@@ -59,7 +59,8 @@ class LiveAccessHistory
             if ($people > ($peak['people'] ?? 0)) {
                 $peak = ['at' => $at, 'people' => $people];
             }
-            $hours[] = ['at' => $at, 'places' => $places, 'other' => $other];
+            // 'people' is the same total "Busiest" compares, including those with no place to draw.
+            $hours[] = ['at' => $at, 'people' => $people, 'places' => $places, 'other' => $other];
         }
 
         return ['range' => $range, 'hours' => $hours, 'insights' => ['peak_hour' => $peak, 'top_place' => $top]];
@@ -95,8 +96,13 @@ class LiveAccessHistory
             ]);
         }
 
-        AtlasPresenceHourly::where('hour_bucket', '<', now()->subMonths(13))->delete();
+        $this->trim();
 
         return count($groups);
+    }
+
+    public function trim(): void
+    {
+        AtlasPresenceHourly::where('hour_bucket', '<', now()->subMonths(13))->delete();
     }
 }

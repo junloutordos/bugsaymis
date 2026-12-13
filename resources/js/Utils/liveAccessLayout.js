@@ -52,3 +52,8 @@ export function spreadMarkers(points, minDistance) {
   }
   return placed
 }
+
+/** The feed rows that match the same filters as the map. */
+export function filterFeed(feed, { placeKey = null, device = null, module = null } = {}) {
+  return feed.filter((row) => (!placeKey || row.place_key === placeKey) && (!device || row.device === device) && (!module || row.module === module))
+}

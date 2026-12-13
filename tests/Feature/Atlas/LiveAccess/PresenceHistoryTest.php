@@ -3,10 +3,12 @@
 namespace Tests\Feature\Atlas\LiveAccess;
 
 use App\Models\Atlas\AtlasPresenceHourly;
+use App\Models\SystemSetting;
 use App\Services\Atlas\LiveAccess\LiveAccessHistory;
 use App\Services\Atlas\LiveAccess\PresenceStore;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
@@ -18,6 +20,28 @@ class PresenceHistoryTest extends TestCase
     {
         parent::setUp();
         Carbon::setTestNow('2026-12-15 10:20:00');
+        $this->collect(true);
+    }
+
+    private function collect(bool $on): void
+    {
+        SystemSetting::updateOrCreate(['key' => 'watchtower.live_access_collect'], ['value' => $on, 'group' => 'atlas']);
+        Cache::flush();
+    }
+
+    public function test_command_does_not_touch_the_store_while_collection_is_off(): void
+    {
+        $this->collect(false);
+        $this->app->instance(PresenceStore::class, $this->mock(PresenceStore::class, fn ($m) => $m->shouldNotReceive('since')));
+
+        $this->artisan('atlas:presence-snapshot')->assertSuccessful();
+    }
+
+    public function test_command_survives_an_unreachable_store(): void
+    {
+        $this->app->instance(PresenceStore::class, $this->mock(PresenceStore::class, fn ($m) => $m->shouldReceive('since')->andThrow(new \RuntimeException('redis down'))));
+
+        $this->artisan('atlas:presence-snapshot')->expectsOutputToContain('unavailable')->assertSuccessful();
     }
 
     private function seen(string $member, string $subject, array $over = []): void

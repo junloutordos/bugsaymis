@@ -10,7 +10,7 @@ import PersonCard from './PersonCard.vue'
 import ReplayTimeline from './ReplayTimeline.vue'
 import { countryName } from './format'
 import { useWatchData } from '@/Composables/useWatchData'
-import { filterPlaces } from '@/Utils/liveAccessLayout'
+import { filterFeed, filterPlaces } from '@/Utils/liveAccessLayout'
 
 const { data, loading, error } = useWatchData(() => route('atlas.watchtower.live-access'), () => ({}), { every: 15000 })
 
@@ -38,6 +38,17 @@ const togglePlace = (key) => { placeKey.value = placeKey.value === key ? null : 
 const selectPerson = ({ person, place }) => { picked.value = { personId: person.id, placeKey: place.key } }
 const openList = (place) => { picked.value = { personId: null, placeKey: place.key } }
 const clear = () => { placeKey.value = null; device.value = null; moduleName.value = null }
+
+// One of device or module at a time: the server has no counts for the two together.
+const setDevice = (value) => { device.value = value; if (value) moduleName.value = null }
+const setModule = (value) => { moduleName.value = value; if (value) device.value = null }
+
+const feed = computed(() => filterFeed(data.value?.feed ?? [], { placeKey: placeKey.value, device: device.value, module: moduleName.value }))
+// With a place picked, devices and modules are that place's; OS and browser are only known overall.
+const breakdown = computed(() => {
+  const place = placeKey.value ? places.value.find((p) => p.key === placeKey.value) : null
+  return place ? { ...data.value.breakdown, devices: place.devices, modules: place.modules } : data.value?.breakdown
+})
 </script>
 
 <template>
@@ -48,7 +59,7 @@ const clear = () => { placeKey.value = null; device.value = null; moduleName.val
     </div>
     <div v-if="!data && loading" class="py-16 text-center text-sm text-slate-400">Loading…</div>
 
-    <template v-if="data?.available">
+    <template v-if="!error && data?.available">
       <p v-if="replay" class="rounded-lg bg-indigo-50 px-4 py-2 text-xs font-medium text-indigo-700">Replaying history on the map. The faded figures, lists and breakdowns are still live.</p>
       <div class="grid grid-cols-2 gap-3 lg:grid-cols-5" :class="replay ? 'opacity-40' : ''">
         <WatchStatTile label="Online now" :icon="SignalIcon" :value="counts.online" caption="active in 5 min" tone="good" />
@@ -98,10 +109,10 @@ const clear = () => { placeKey.value = null; device.value = null; moduleName.val
             </AppCard>
           </div>
 
-          <LiveFeed v-if="data.feed.length" :feed="data.feed" :class="replay ? 'opacity-40' : ''" />
+          <LiveFeed v-if="data.feed.length" :feed="feed" :class="replay ? 'opacity-40' : ''" />
         </div>
 
-        <Breakdowns v-model:device="device" v-model:module="moduleName" :breakdown="data.breakdown" :class="replay ? 'pointer-events-none opacity-40' : ''" />
+        <Breakdowns :device="device" :module="moduleName" :breakdown="breakdown" @update:device="setDevice" @update:module="setModule" :class="replay ? 'pointer-events-none opacity-40' : ''" />
       </div>
     </template>
   </div>

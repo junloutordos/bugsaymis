@@ -14,7 +14,19 @@ class AtlasPresenceSnapshot extends Command
 
     public function handle(LiveAccessHistory $history): int
     {
-        $this->info($history->capture().' rows updated');
+        if (! WatchTowerAccess::liveAccessCollecting()) {
+            $history->trim(); // retention still applies while collection is off
+            $this->info('Collection is off');
+
+            return self::SUCCESS;
+        }
+
+        try {
+            $this->info($history->capture().' rows updated');
+        } catch (\Throwable $e) {
+            // Redis down is shown on the tab itself; it must not raise an error every five minutes.
+            $this->warn('Live data unavailable: '.$e->getMessage());
+        }
 
         return self::SUCCESS;
     }

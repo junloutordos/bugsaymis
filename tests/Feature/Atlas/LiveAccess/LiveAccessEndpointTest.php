@@ -228,6 +228,25 @@ class LiveAccessEndpointTest extends TestCase
         $this->assertSame(2, $json['counts']['elsewhere']);
     }
 
+    public function test_small_groups_abroad_are_counted_in_other_places(): void
+    {
+        $abroad = ['audience' => 'student', 'place_key' => 'intl:SG', 'place_label' => 'SG', 'country' => 'SG', 'campus' => false, 'lat' => null, 'lon' => null];
+        $this->seen('s:a', $abroad);
+        $this->seen('s:b', $abroad);
+
+        $json = $this->fetch()->json();
+
+        $this->assertSame([], $json['outside_ph']);
+        $this->assertSame(['students' => 2, 'parents' => 0], $json['other']);
+    }
+
+    public function test_feed_rows_name_their_place_for_filtering(): void
+    {
+        $this->seen('u:'.$this->staff()->id);
+
+        $this->assertSame('campus', $this->fetch()->json('feed.0.place_key'));
+    }
+
     public function test_store_failure_reports_unavailable_not_zero(): void
     {
         $this->app->instance(PresenceStore::class, new class implements PresenceStore

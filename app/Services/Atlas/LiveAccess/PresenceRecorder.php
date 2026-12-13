@@ -2,12 +2,14 @@
 
 namespace App\Services\Atlas\LiveAccess;
 
+use App\Http\Middleware\EnsureMfa;
 use App\Models\Student;
 use App\Models\StudentAttendance\ParentContact;
 use App\Models\User;
 use App\Services\Atlas\AtlasModuleResolver;
 use App\Services\Atlas\WatchTowerAccess;
 use App\Services\Impersonation\ImpersonationService;
+use App\Services\Mfa\MfaPolicy;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\PersonalAccessToken;
@@ -19,13 +21,27 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class PresenceRecorder
 {
+    private const SESSION_ID = 'live_access_id';
+
     public function __construct(
         private readonly PresenceStore $store,
         private readonly DeviceParser $devices,
         private readonly PlaceResolver $places,
         private readonly AtlasModuleResolver $modules,
         private readonly ImpersonationService $impersonation,
+        private readonly MfaPolicy $mfa,
     ) {}
+
+    /**
+     * Give the session a lasting id before it is saved. The session id itself changes at sign-in,
+     * two-step check and view-as, which would leave a second entry behind that sign-out could not reach.
+     */
+    public function prepare(Request $request): void
+    {
+        if ($request->hasSession() && WatchTowerAccess::liveAccessCollecting()) {
+            $this->member($request);
+        }
+    }
 
     public function record(Request $request, Response $response): void
     {
@@ -110,7 +126,12 @@ class PresenceRecorder
 
     private function member(Request $request): string
     {
-        return hash('sha256', $request->session()->getId());
+        $session = $request->session();
+        if (! $session->has(self::SESSION_ID)) {
+            $session->put(self::SESSION_ID, Str::random(40));
+        }
+
+        return hash('sha256', $session->get(self::SESSION_ID));
     }
 
     /** Page visits and actions count; background polling, errors and pictures do not. */
@@ -146,7 +167,19 @@ class PresenceRecorder
             return ['subject' => 's:'.$student, 'user_id' => null, 'audience' => 'student'];
         }
 
-        return $user instanceof User ? $this->userIdentity($user) : null;
+        if (! $user instanceof User || (! $realId && $this->awaitingSecondStep($request, $user))) {
+            return null;
+        }
+
+        return $this->userIdentity($user);
+    }
+
+    /** Google alone is not signed in: until the two-step check passes, this is not yet that person on Atlas. */
+    private function awaitingSecondStep(Request $request, User $user): bool
+    {
+        return $user->isEmployeeAccount()
+            && ! $request->session()->has(EnsureMfa::SESSION_VERIFIED)
+            && ($this->mfa->mustChallenge($user) || $this->mfa->mustEnroll($user));
     }
 
     /** @return array{subject:string, user_id:?int, audience:string} */

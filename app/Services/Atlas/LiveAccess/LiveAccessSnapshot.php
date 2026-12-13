@@ -75,6 +75,8 @@ class LiveAccessSnapshot
             ];
         }
 
+        // Before the return below: this adds small overseas groups to $other.
+        $outside = $this->outside($rows, $other);
         $online = $rows->where('active', true)->unique('subject')->count();
         $campus = $rows->where('active', true)->where('campus', true)->unique('subject')->count();
 
@@ -90,7 +92,7 @@ class LiveAccessSnapshot
             ],
             'places' => collect($places)->sortByDesc(fn (array $p) => $p['staff'] + $p['students'] + $p['parents'])->values()->all(),
             'other' => $other,
-            'outside_ph' => $this->outside($rows, $other),
+            'outside_ph' => $outside,
             'unknown' => $rows->reject(fn (array $e) => $e['campus'] || ($e['country'] === 'PH' && $e['lat'] !== null) || ($e['country'] !== null && $e['country'] !== 'PH'))->unique('subject')->count(),
             'breakdown' => [
                 'devices' => $this->tally($rows, 'device'),
@@ -159,6 +161,7 @@ class LiveAccessSnapshot
                 'name' => $users->get((int) $e['user_id'])->name,
                 'device' => $e['device'],
                 'place' => $e['place_label'],
+                'place_key' => $e['place_key'],
                 'module' => $e['module_name'],
                 'at' => $e['at'],
             ])->values()->all();
