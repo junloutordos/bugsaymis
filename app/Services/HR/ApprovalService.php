@@ -50,8 +50,15 @@ class ApprovalService
         string           $action,
         string           $remarks,
         User             $approver,
+        int              $seenRevision = 0,
     ): void {
-        DB::transaction(function () use ($application, $stage, $action, $remarks, $approver) {
+        DB::transaction(function () use ($application, $stage, $action, $remarks, $approver, $seenRevision) {
+            // Lock the row so an edit and a decision cannot overlap, and decide on what is stored now.
+            $application = LeaveApplication::lockForUpdate()->findOrFail($application->id);
+            if ((int) $application->revision !== $seenRevision) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['revision' => LeaveApplication::STALE_MESSAGE]);
+            }
+
             $requiresAuh = $application->user
                 ? $this->ipcrWorkflow->requiresLeaveAuhRecommendation($application->user)
                 : false;

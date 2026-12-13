@@ -389,6 +389,9 @@ class ApprovalInboxController extends Controller
             'ids' => 'required|array|min:1|max:50',
             'ids.*' => 'integer',
             'pin' => 'nullable|string',
+            // The version of each leave application the approver saw, keyed by id.
+            'revisions' => 'nullable|array',
+            'revisions.*' => 'integer',
         ]);
 
         $user = $request->user();
@@ -404,7 +407,10 @@ class ApprovalInboxController extends Controller
             $session->forget(['errors', 'error']);
             try {
                 // A fresh request per item: handlers merge() stage/action into theirs.
-                $sub = Request::create($request->path(), 'POST', ['pin' => $validated['pin'] ?? null]);
+                $sub = Request::create($request->path(), 'POST', [
+                    'pin' => $validated['pin'] ?? null,
+                    'seen_revision' => $validated['revisions'][$id] ?? 0,
+                ]);
                 $sub->setUserResolver(fn () => $user);
                 $sub->setLaravelSession($session);
 
@@ -420,7 +426,9 @@ class ApprovalInboxController extends Controller
                     $approved[] = (int) $id;
                 }
             } catch (ValidationException $e) {
-                $skipped[] = ['id' => (int) $id, 'reason' => collect($e->errors())->flatten()->first() ?: 'Could not be approved.'];
+                // "stale": edited since the approver saw it, so the screen unticks it until it has been looked at again.
+                $skipped[] = ['id' => (int) $id, 'reason' => collect($e->errors())->flatten()->first() ?: 'Could not be approved.']
+                    + (isset($e->errors()['revision']) ? ['stale' => true] : []);
             } catch (HttpResponseException|HttpException $e) {
                 $skipped[] = ['id' => (int) $id, 'reason' => ($e instanceof HttpException ? $e->getMessage() : '') ?: 'Could not be approved.'];
             } catch (\Throwable $e) {

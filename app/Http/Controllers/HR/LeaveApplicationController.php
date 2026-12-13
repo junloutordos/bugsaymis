@@ -31,6 +31,8 @@ class LeaveApplicationController extends Controller
 {
     use SignsDocuments;
 
+    private const NOT_EDITABLE = 'This leave application can no longer be edited.';
+
     public function __construct(
         private LeaveCreditService      $credits,
         private ApprovalService         $approvals,
@@ -85,12 +87,18 @@ class LeaveApplicationController extends Controller
     {
         $this->authorize('hr.leave.file');
 
+        return Inertia::render('HR/Leave/Create', $this->formProps());
+    }
+
+    /** What the filing form needs, whether filing or editing. */
+    private function formProps(): array
+    {
         $balances = $this->credits->getEmployeeLeaveBalance(Auth::id(), now()->year);
 
         $authUser = Auth::user();
         $isCos    = $this->credits->isCos($authUser);
 
-        return Inertia::render('HR/Leave/Create', [
+        return [
             'leaveTypes'     => LeaveType::where('is_active', true)->orderBy('sort_order')->get()
                 ->map(fn (LeaveType $t) => array_merge($t->toArray(), [
                     'filing_rule'    => app(LeaveFilingRules::class)->describe($t),
@@ -114,7 +122,100 @@ class LeaveApplicationController extends Controller
             // file, is used by the frontend to grey out (never hide/block) leave types that
             // don't list the employee's type in applicable_employment_types.
             'employmentType' => $authUser->employeeProfile?->employment_type,
+        ];
+    }
+
+    public function edit(LeaveApplication $leaveApplication)
+    {
+        $this->authorizeEdit($leaveApplication);
+
+        return Inertia::render('HR/Leave/Create', array_merge($this->formProps(), [
+            'application' => [
+                'id'                    => $leaveApplication->id,
+                'control_no'            => $leaveApplication->control_no,
+                'revision'              => $leaveApplication->revision,
+                'leave_type_id'         => $leaveApplication->leave_type_id,
+                'leave_type_code'       => $leaveApplication->leaveType?->code,
+                'dates'                 => $leaveApplication->leaveDates(),
+                'leave_details'         => $leaveApplication->leave_details,
+                'leave_details_specify' => $leaveApplication->leave_details_specify,
+                'reason'                => $leaveApplication->reason,
+                'emergency_declared'    => (bool) $leaveApplication->emergency_declared,
+                'has_document'          => (bool) $leaveApplication->supporting_document,
+            ],
+        ]));
+    }
+
+    private function authorizeEdit(LeaveApplication $leaveApplication): void
+    {
+        $this->authorize('hr.leave.file');
+        abort_unless((int) $leaveApplication->user_id === (int) Auth::id(), 403, 'You can only edit your own leave application.');
+        abort_unless($leaveApplication->isEditableBy(Auth::user()), 409, self::NOT_EDITABLE);
+    }
+
+    public function update(Request $request, LeaveApplication $leaveApplication)
+    {
+        $this->authorizeEdit($leaveApplication);
+
+        $data = $request->validate($this->filingValidation() + [
+            'remove_document' => 'nullable|boolean',
+            'seen_revision'   => 'nullable|integer',
         ]);
+        $seenRevision = (int) ($data['seen_revision'] ?? 0);
+
+        $dates     = collect($data['dates'])->map(fn ($d) => \Carbon\Carbon::parse($d)->toDateString())->sort()->values()->all();
+        $leaveType = LeaveType::findOrFail($data['leave_type_id']);
+        $user      = Auth::user();
+
+        $changes = [
+            'leave_type_id'         => $leaveType->id,
+            'dates'                 => $dates,
+            'date_from'             => $dates[0],
+            'date_to'               => $dates[count($dates) - 1],
+            'days_applied'          => app(LeaveDayCounter::class)->count($dates, $leaveType),
+            'leave_details'         => $data['leave_details'] ?? null,
+            'leave_details_specify' => $data['leave_details_specify'] ?? null,
+            'reason'                => $data['reason'],
+        ];
+
+        // The filing rules judge the type and dates. Leave both alone and the original flag stands.
+        if ($leaveType->id !== (int) $leaveApplication->leave_type_id || $dates !== $leaveApplication->leaveDates()) {
+            $changes = array_merge($changes, $this->applyFilingRules($leaveType, $dates, (bool) ($data['late_filing_ack'] ?? false)));
+        }
+
+        $this->flashBalanceWarnings($user, $leaveType, $changes['days_applied']);
+        $this->requirePin($request);
+
+        // A bad file fails the request here, before anything changes.
+        if (! empty($data['supporting_document_base64'])) {
+            $changes['supporting_document'] = app(LeaveDocumentStore::class)->store($data['supporting_document_base64'], $user->id);
+        } elseif (! empty($data['remove_document'])) {
+            $changes['supporting_document'] = null;
+        }
+
+        $revision = DB::transaction(function () use ($leaveApplication, $user, $changes, $seenRevision) {
+            $locked = LeaveApplication::lockForUpdate()->findOrFail($leaveApplication->id);
+            abort_unless($locked->isEditableBy($user), 409, self::NOT_EDITABLE);
+            if ($locked->revision !== $seenRevision) {
+                throw ValidationException::withMessages(['revision' => LeaveApplication::STALE_MESSAGE]);
+            }
+            $locked->update($changes + ['revision' => $locked->revision + 1, 'edited_at' => now()]);
+
+            return $locked->revision;
+        });
+
+        $signed = $this->performSign($request, LeaveApplication::class, $leaveApplication->id,
+            'submission',
+            "Leave Application #{$leaveApplication->id}",
+            LeaveApplication::class . $leaveApplication->id . 'submission' . $revision,
+            ['revision' => $revision],
+        );
+
+        $redirect = redirect()->route('hr.leave.show', $leaveApplication);
+
+        return $signed
+            ? $redirect->with('success', 'Leave application updated.')
+            : $redirect->with('warning', 'Changes saved, but your digital signature could not be saved. Please tell HR.');
     }
 
     /** Non-working holidays that apply to this employee, from last year to two years ahead. */
@@ -166,19 +267,7 @@ class LeaveApplicationController extends Controller
     {
         $this->authorize('hr.leave.file');
 
-        $data = $request->validate([
-            'leave_type_id'         => 'required|exists:leave_types,id',
-            'dates'                 => 'required|array|min:1',
-            'dates.*'               => 'required|date',
-            'leave_details'         => 'nullable|string',
-            'leave_details_specify' => 'nullable|string|max:255',
-            'reason'                => 'required|string|min:10|max:1000',
-            // The emergency box: see LeaveFilingRules for when it is shown and required.
-            'late_filing_ack'       => 'nullable|boolean',
-            // Base64 data URI in the JSON body — multipart uploads are refused by nginx and Cloudflare.
-            // 5 MB of file is about 7 MB of base64.
-            'supporting_document_base64' => 'nullable|string|max:7500000',
-        ]);
+        $data = $request->validate($this->filingValidation());
 
         // Sort dates and derive date_from / date_to for range queries
         $sortedDates       = collect($data['dates'])->map(fn($d) => \Carbon\Carbon::parse($d)->toDateString())->sort()->values();
@@ -190,19 +279,78 @@ class LeaveApplicationController extends Controller
         $days       = app(LeaveDayCounter::class)->count($data['dates'], $leaveType);
         $user       = Auth::user();
 
-        // ── Date-of-filing rules (notice period, how far back, emergency tick) ─────────────────
-        $filing = app(LeaveFilingRules::class)->evaluate($leaveType, $data['dates'], null, (bool) ($data['late_filing_ack'] ?? false));
+        $data = array_merge($data, $this->applyFilingRules($leaveType, $data['dates'], (bool) ($data['late_filing_ack'] ?? false)));
+        unset($data['late_filing_ack']);
+
+        $this->flashBalanceWarnings($user, $leaveType, $days);
+
+        $data['user_id']      = $user->id;
+        $data['days_applied'] = $days;
+        $data['status']       = 'pending';
+
+        // A bad file fails the request here, before anything is filed.
+        $documentDataUri = $data['supporting_document_base64'] ?? null;
+        unset($data['supporting_document_base64']);
+        if ($documentDataUri) {
+            $data['supporting_document'] = app(LeaveDocumentStore::class)->store($documentDataUri, $user->id);
+        }
+
+        $this->requirePin($request);
+
+        $leaveApplication = LeaveApplication::create($data);
+
+        $this->performSign($request, LeaveApplication::class, $leaveApplication->id,
+            'submission',
+            "Leave Application #{$leaveApplication->id}",
+            LeaveApplication::class . $leaveApplication->id . 'submission'
+        );
+
+        // Head of Agency (OCD): HR still certifies her leave credits first, and the
+        // leave is approved automatically on that certification. Tell HR it is waiting.
+        if ($this->approvals->isHeadOfAgency($user)) {
+            $this->notifyHrOfHeadOfAgencyFiling($leaveApplication);
+
+            return redirect()->route('hr.leave.index')
+                ->with('success', 'Leave application filed. It will be approved automatically once HR certifies your leave credits.');
+        }
+
+        return redirect()->route('hr.leave.index')->with('success', 'Leave application filed.');
+    }
+
+    private function filingValidation(): array
+    {
+        return [
+            'leave_type_id'         => 'required|exists:leave_types,id',
+            'dates'                 => 'required|array|min:1',
+            'dates.*'               => 'required|date',
+            'leave_details'         => 'nullable|string',
+            'leave_details_specify' => 'nullable|string|max:255',
+            'reason'                => 'required|string|min:10|max:1000',
+            // The emergency box: see LeaveFilingRules for when it is shown and required.
+            'late_filing_ack'       => 'nullable|boolean',
+            // Base64 data URI in the JSON body — multipart uploads are refused by nginx and Cloudflare.
+            // 5 MB of file is about 7 MB of base64.
+            'supporting_document_base64' => 'nullable|string|max:7500000',
+        ];
+    }
+
+    /** @return array{filing_flag: ?string, emergency_declared: bool} or a validation error on the dates or the tick. */
+    private function applyFilingRules(LeaveType $leaveType, array $dates, bool $acknowledged): array
+    {
+        $filing = app(LeaveFilingRules::class)->evaluate($leaveType, $dates, null, $acknowledged);
         if ($filing['blocked']) {
             throw ValidationException::withMessages(['dates' => $filing['message']]);
         }
         if ($filing['needs_ack']) {
             throw ValidationException::withMessages(['late_filing_ack' => $filing['message']]);
         }
-        $data['filing_flag'] = $filing['flag'];
-        // A tick only counts where the box was actually asked for.
-        $data['emergency_declared'] = $filing['show_emergency'] && ! empty($data['late_filing_ack']);
-        unset($data['late_filing_ack']);
 
+        // A tick only counts where the box was actually asked for.
+        return ['filing_flag' => $filing['flag'], 'emergency_declared' => $filing['show_emergency'] && $acknowledged];
+    }
+
+    private function flashBalanceWarnings(\App\Models\User $user, LeaveType $leaveType, float $days): void
+    {
         // ── Balance validation before filing ──────────────────────────────────
         // Only validate for deductible leave types with a tracked credit balance
         if ($this->credits->isCos($user)) {
@@ -240,38 +388,6 @@ class LeaveApplicationController extends Controller
                 }
             }
         }
-
-        $data['user_id']      = $user->id;
-        $data['days_applied'] = $days;
-        $data['status']       = 'pending';
-
-        // A bad file fails the request here, before anything is filed.
-        $documentDataUri = $data['supporting_document_base64'] ?? null;
-        unset($data['supporting_document_base64']);
-        if ($documentDataUri) {
-            $data['supporting_document'] = app(LeaveDocumentStore::class)->store($documentDataUri, $user->id);
-        }
-
-        $this->requirePin($request);
-
-        $leaveApplication = LeaveApplication::create($data);
-
-        $this->performSign($request, LeaveApplication::class, $leaveApplication->id,
-            'submission',
-            "Leave Application #{$leaveApplication->id}",
-            LeaveApplication::class . $leaveApplication->id . 'submission'
-        );
-
-        // Head of Agency (OCD): HR still certifies her leave credits first, and the
-        // leave is approved automatically on that certification. Tell HR it is waiting.
-        if ($this->approvals->isHeadOfAgency($user)) {
-            $this->notifyHrOfHeadOfAgencyFiling($leaveApplication);
-
-            return redirect()->route('hr.leave.index')
-                ->with('success', 'Leave application filed. It will be approved automatically once HR certifies your leave credits.');
-        }
-
-        return redirect()->route('hr.leave.index')->with('success', 'Leave application filed.');
     }
 
     /** Bell-notify HR (holders of hr.leave.cancel.force, the same HR audience cancellation requests use). */
@@ -319,6 +435,7 @@ class LeaveApplicationController extends Controller
                 'cancellationDecidedBy',
                 'partialCancellations.decidedBy:id,name',
             ]),
+            'canEdit' => $leaveApplication->isEditableBy($authUser) && $authUser->hasPermission('hr.leave.file'),
             // Dates the employee can pick from when cancelling only part of a multi-date leave
             // (weekends carry no leave day), and why that isn't available, if it isn't.
             'cancellableDates' => collect($leaveApplication->leaveDates())
@@ -462,7 +579,10 @@ class LeaveApplicationController extends Controller
             action:      $data['action'],
             remarks:     $data['remarks'] ?? '',
             approver:    $approver,
+            seenRevision: (int) $request->input('seen_revision', 0),
         );
+        // The service decided on its own locked copy.
+        $leaveApplication->refresh();
 
         // HR's certification of the Head of Agency's leave also finalised it;
         // record the Campus Director signature for the auto-approval.
@@ -991,7 +1111,7 @@ class LeaveApplicationController extends Controller
         if ($user->hasAnyPermission(['hr.leave.approve', 'hr.employee.manage', 'hr.leave.cancel.force'])) {
             return true;
         }
-        if (in_array($user->id, array_filter([$application->hr_officer_id, $application->academic_unit_head_id, $application->division_chief_id]), true)) {
+        if (in_array($user->id, array_filter([$application->hr_officer_id, $application->auh_id, $application->division_chief_id]), true)) {
             return true;
         }
 

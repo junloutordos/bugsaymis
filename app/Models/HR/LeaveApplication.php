@@ -18,6 +18,8 @@ class LeaveApplication extends Model
 
     protected $table = 'leave_applications';
 
+    public const STALE_MESSAGE = 'This application was edited, please review it again.';
+
     protected $fillable = [
         'control_no',
         'user_id',
@@ -35,6 +37,8 @@ class LeaveApplication extends Model
         'status',
         'filing_flag',
         'emergency_declared',
+        'revision',
+        'edited_at',
         // Stage 1 — HR Officer (certifies leave credits)
         'hr_officer_id',
         'hr_officer_action',
@@ -86,6 +90,8 @@ class LeaveApplication extends Model
         'division_chief_at'         => 'datetime',
         'approved_at'               => 'datetime',
         'emergency_declared'        => 'boolean',
+        'revision'                  => 'integer',
+        'edited_at'                 => 'datetime',
         'cancellation_requested_at' => 'datetime',
         'cancellation_decided_at'   => 'datetime',
     ];
@@ -179,6 +185,15 @@ class LeaveApplication extends Model
     public function isPending(): bool
     {
         return $this->status === 'pending';
+    }
+
+    /** The owner may correct a filing until HR certifies it. Permission is checked by the controller. */
+    public function isEditableBy(User $user): bool
+    {
+        return (int) $this->user_id === (int) $user->id
+            && $this->status === 'pending'
+            && $this->hr_officer_id === null
+            && $this->cancellation_status !== 'pending';
     }
 
     public function isApproved(): bool

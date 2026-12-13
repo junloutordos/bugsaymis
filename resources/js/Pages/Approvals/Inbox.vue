@@ -446,16 +446,20 @@ function confirmBulk() {
 async function submitBulk(pin) {
   const type = activeTab.value
   const ids = bulkIds.value
+  // The version of each row as the approver saw it (only leave applications carry one).
+  const revisions = Object.fromEntries(selectedItems.value.filter(i => ids.includes(i.id) && i.revision !== undefined).map(i => [i.id, i.revision]))
   if (ids.length === 0) { handlePinCancel(); return }
   pinModalError.value = ''
   pinModalLoading.value = true
   try {
-    const { data } = await axios.post(route('approvals.bulk-approve'), { type, ids, pin })
+    const { data } = await axios.post(route('approvals.bulk-approve'), { type, ids, pin, revisions })
     showPinModal.value = false
     bulkMode.value = false
     data.approved.forEach(id => removeItemFromTabs(type, id))
-    // Approved rows leave the selection; anything skipped stays ticked so it can be retried or reviewed.
-    selected.value = new Set([...selected.value].filter(id => !data.approved.includes(id)))
+    // Approved rows leave the selection; anything skipped stays ticked so it can be retried or reviewed —
+    // except an edited one, which must be opened again before it can be signed.
+    const stale = data.skipped.filter(s => s.stale).map(s => s.id)
+    selected.value = new Set([...selected.value].filter(id => !data.approved.includes(id) && !stale.includes(id)))
     bulkIds.value = []
     refreshFromServer()
     if (data.skipped.length) {
@@ -486,6 +490,7 @@ function handlePinConfirm(pin) {
 
   const payload = {}
   if (pin) payload.pin = pin
+  if (item.revision !== undefined) payload.seen_revision = item.revision
   if (CANCELLATION_TYPES.includes(item.type) || item.takes_remarks) payload.remarks = pendingRemarks.value
 
   router.post(
@@ -513,8 +518,10 @@ function handlePinConfirm(pin) {
         Swal.fire({
           icon: 'error',
           title: 'Error',
-          text: errors?.message ?? 'Could not approve this request. It may have already been acted upon.',
+          text: errors?.revision ?? errors?.message ?? 'Could not approve this request. It may have already been acted upon.',
         })
+        // The open item is the old version: close it so the edited one has to be opened.
+        if (errors?.revision) { closeModal(); refreshFromServer() }
       },
       onFinish: () => {
         isSubmitting.value = false
@@ -544,7 +551,7 @@ function submitDecline({ item, reason }) {
 
   router.post(
     route('approvals.decline', { type: item.type, id: item.id }),
-    { reason },
+    { reason, ...(item.revision !== undefined ? { seen_revision: item.revision } : {}) },
     {
       onSuccess: () => {
         advanceFrom(item)
@@ -554,8 +561,10 @@ function submitDecline({ item, reason }) {
         Swal.fire({
           icon: 'error',
           title: 'Error',
-          text: errors?.message ?? errors?.reason ?? 'Could not decline this request. It may have already been acted upon.',
+          text: errors?.revision ?? errors?.message ?? errors?.reason ?? 'Could not decline this request. It may have already been acted upon.',
         })
+        // The open item is the old version: close it so the edited one has to be opened.
+        if (errors?.revision) { closeModal(); refreshFromServer() }
       },
       onFinish: () => { isSubmitting.value = false },
     }
