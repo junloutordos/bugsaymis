@@ -102,11 +102,11 @@ class AlpMembersListTest extends TestCase
         $response->assertInertia(fn ($page) => $page
             ->component('CID/ALP/Members')
             ->has('members', 2)
-            ->where('members.0.name', 'Cruz, Ana')
+            ->where('members.0.name', 'CRUZ, ANA')
             ->where('members.0.grade_level', 8)
             ->where('members.0.section', 'Newton')
             ->where('members.0.alp', 'Reading Recovery Program')
-            ->where('members.1.name', 'Reyes, Ben')
+            ->where('members.1.name', 'REYES, BEN')
             ->where('members.1.alp', 'Numeracy Bridge Program'));
     }
 }

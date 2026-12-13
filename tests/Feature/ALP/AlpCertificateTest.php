@@ -7,12 +7,13 @@ use App\Services\ALP\AlpCertificateService;
 use App\Services\ApprovalInboxService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Feature\ALP\Concerns\MakesAlpSigners;
+use Tests\Support\AssumesSignatureImage;
 use Tests\TestCase;
 
 /** SWR-2026-0062: adviser issues, coordinator then CID Chief approve, only then can a certificate be downloaded. */
 class AlpCertificateTest extends TestCase
 {
-    use MakesAlpSigners, RefreshDatabase;
+    use MakesAlpSigners, RefreshDatabase, AssumesSignatureImage;
 
     protected function setUp(): void
     {

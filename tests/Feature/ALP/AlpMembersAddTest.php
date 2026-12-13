@@ -81,9 +81,9 @@ class AlpMembersAddTest extends TestCase
 
         $response->assertOk();
         $names = collect($response->json())->pluck('name');
-        $this->assertTrue($names->contains('Dela Cruz Alpha, Ana'));
-        $this->assertFalse($names->contains('Dela Cruz Bravo, Ben'));
-        $this->assertFalse($names->contains('Dela Cruz Charlie, Cara'));
+        $this->assertTrue($names->contains('DELA CRUZ ALPHA, ANA'));
+        $this->assertFalse($names->contains('DELA CRUZ BRAVO, BEN'));
+        $this->assertFalse($names->contains('DELA CRUZ CHARLIE, CARA'));
     }
 
     public function test_store_members_rejects_grade_11_student(): void

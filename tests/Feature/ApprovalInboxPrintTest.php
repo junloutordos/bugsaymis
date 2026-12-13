@@ -220,7 +220,7 @@ class ApprovalInboxPrintTest extends TestCase
         $this->pendingLeave(User::factory()->create(), 'pending');   // still waiting for HR verification
 
         $inbox = collect((new ApprovalInboxService($ocd))->getPendingItems())->firstWhere('type', 'leave_applications');
-        $this->assertNotNull($inbox, 'Precondition: the inbox screen still lists the HR-stage leave for this person.');
+        $this->assertNull($inbox, 'A Division Chief is not offered leave still waiting for HR, on screen or on the print (ERR-2026-0198).');
 
         $this->actingAs($ocd)->get(route('approvals.print'))->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('totalCount', 0)->has('tabs', 0));
