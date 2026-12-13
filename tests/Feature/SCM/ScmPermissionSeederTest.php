@@ -17,6 +17,9 @@ class ScmPermissionSeederTest extends TestCase
             Role::create(['name' => $name]);
         }
 
+        // Residence Hall migrations create an SSD Chief role; remove it so only this seeder's own work is checked.
+        Role::where('name', 'SSD Chief')->delete();
+
         (new SCMPermissionSeeder())->run();
 
         // SSD Chief and the grade coordinators are designations: no role is seeded for them and Faculty gets neither power.

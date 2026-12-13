@@ -84,7 +84,7 @@ class SubstitutionRevocationTest extends TestCase
 
         // Owner-initiated cancellation only requests it — nothing reverses yet.
         $this->actingAs($original)
-            ->post(route('hr.leave.cancel.request', $leave))
+            ->post(route('hr.leave.cancel.request', $leave), ['reason' => 'Plans have changed'])
             ->assertRedirect();
 
         $this->assertSame('approved', $leave->fresh()->status);
@@ -93,7 +93,7 @@ class SubstitutionRevocationTest extends TestCase
 
         // Division Chief approves the cancellation request — this is what cascades.
         $this->actingAs($chief)
-            ->post(route('hr.leave.cancel.decide', $leave), ['action' => 'approve'])
+            ->post(route('hr.leave.cancel.decide', $leave), ['action' => 'approve', 'remarks' => 'Approved after review'])
             ->assertRedirect();
 
         $this->assertSame('cancelled', $leave->fresh()->status);
@@ -108,7 +108,7 @@ class SubstitutionRevocationTest extends TestCase
         $admin->roles()->attach($adminRole->id);
 
         $this->actingAs($admin)
-            ->post(route('hr.leave.cancel.request', $leave))
+            ->post(route('hr.leave.cancel.request', $leave), ['reason' => 'Plans have changed'])
             ->assertRedirect();
 
         $this->assertSame('cancelled', $leave->fresh()->status);
