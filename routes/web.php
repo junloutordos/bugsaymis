@@ -2765,6 +2765,10 @@ Route::middleware(['auth', 'verified'])->prefix('hr')->name('hr.')->group(functi
     });
     Route::get('/leave/{leaveApplication}', [\App\Http\Controllers\HR\LeaveApplicationController::class, 'show'])
         ->name('leave.show');
+    Route::get('/leave/{leaveApplication}/edit', [\App\Http\Controllers\HR\LeaveApplicationController::class, 'edit'])
+        ->name('leave.edit');
+    Route::put('/leave/{leaveApplication}', [\App\Http\Controllers\HR\LeaveApplicationController::class, 'update'])
+        ->name('leave.update');
     Route::post('/leave/{leaveApplication}/approve', [\App\Http\Controllers\HR\LeaveApplicationController::class, 'approve'])
         ->name('leave.approve');
     Route::post('/leave/{leaveApplication}/resign', [\App\Http\Controllers\HR\LeaveApplicationController::class, 'resign'])

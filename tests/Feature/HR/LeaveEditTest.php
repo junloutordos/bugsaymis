@@ -135,4 +135,190 @@ class LeaveEditTest extends TestCase
 
         $this->actingAs($auh)->get(route('hr.leave.document', $leave))->assertOk();
     }
+
+    // ── Task 2: edit and update ──────────────────────────────────────────────
+
+    private function payload(LeaveApplication $leave, array $over = []): array
+    {
+        return array_merge([
+            'leave_type_id' => $leave->leave_type_id,
+            'dates' => $leave->leaveDates(),
+            'reason' => $leave->reason,
+            'seen_revision' => $leave->revision,
+        ], $over);
+    }
+
+    private function edit(LeaveApplication $leave, array $over = [], ?User $as = null)
+    {
+        return $this->actingAs($as ?? $this->employee)->put(route('hr.leave.update', $leave), $this->payload($leave, $over));
+    }
+
+    private function pdf(): string
+    {
+        return 'data:application/pdf;base64,'.base64_encode("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF");
+    }
+
+    public function test_owner_updates_type_dates_reason(): void
+    {
+        $leave = $this->leave(['filed_at' => '2026-12-01 08:00:00']);
+        $vl = $this->type('VL');
+
+        $this->edit($leave, ['leave_type_id' => $vl->id, 'dates' => ['2026-12-23', '2026-12-22'], 'reason' => 'Moved the trip by a day'])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('hr.leave.show', $leave));
+
+        $fresh = $leave->fresh();
+        $this->assertSame($vl->id, $fresh->leave_type_id);
+        $this->assertSame(['2026-12-22', '2026-12-23'], $fresh->leaveDates());
+        $this->assertSame('2026-12-22', $fresh->date_from->toDateString());
+        $this->assertSame('2026-12-23', $fresh->date_to->toDateString());
+        $this->assertSame(2.0, (float) $fresh->days_applied);
+        $this->assertSame('Moved the trip by a day', $fresh->reason);
+        $this->assertSame(1, $fresh->revision);
+        $this->assertNotNull($fresh->edited_at);
+        $this->assertSame($leave->control_no, $fresh->control_no);
+        $this->assertEquals($leave->filed_at, $fresh->filed_at);
+
+        $signature = DigitalSignature::sole();
+        $this->assertSame('submission', $signature->metadata['stage']);
+        $this->assertSame(1, $signature->metadata['revision']);
+    }
+
+    public function test_the_edit_form_is_prefilled(): void
+    {
+        $leave = $this->leave(['supporting_document' => 'hr/leave_documents/1/a.pdf']);
+
+        $this->actingAs($this->employee)->get(route('hr.leave.edit', $leave))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('HR/Leave/Create')
+                ->where('application.id', $leave->id)
+                ->where('application.revision', 0)
+                ->where('application.leave_type_code', $leave->leaveType->code)
+                ->where('application.dates', ['2026-12-21'])
+                ->where('application.has_document', true));
+        $this->actingAs($this->employee)->get(route('hr.leave.show', $leave))
+            ->assertInertia(fn ($page) => $page->where('canEdit', true));
+        $this->actingAs($this->hr)->get(route('hr.leave.show', $leave))
+            ->assertInertia(fn ($page) => $page->where('canEdit', false));
+    }
+
+    public function test_only_owner_with_permission_can_edit(): void
+    {
+        $leave = $this->leave();
+        $other = $this->userWith(['hr.leave.file', 'hr.leave.approve']);
+
+        $this->actingAs($other)->get(route('hr.leave.edit', $leave))->assertForbidden();
+        $this->edit($leave, [], $other)->assertForbidden();
+
+        $noPermission = $this->leave(['user_id' => $this->hr->id]);
+        $this->actingAs($this->hr)->get(route('hr.leave.edit', $noPermission))->assertForbidden();
+        $this->edit($noPermission, [], $this->hr)->assertForbidden();
+    }
+
+    public function test_cannot_edit_once_certified_or_cancellation_pending(): void
+    {
+        foreach ([['status' => 'hr_verified', 'hr_officer_id' => $this->hr->id], ['cancellation_status' => 'pending']] as $state) {
+            $leave = $this->leave($state);
+
+            $this->actingAs($this->employee)->get(route('hr.leave.edit', $leave))->assertStatus(409);
+            $this->edit($leave, ['reason' => 'A different reason entirely'])->assertStatus(409);
+            $this->assertSame('Family matter that needs my attention', $leave->fresh()->reason);
+        }
+    }
+
+    public function test_changed_dates_are_checked_as_of_today(): void
+    {
+        $vl = $this->type('VL', ['min_days_notice' => 5, 'max_days_after' => 3]);
+        $leave = $this->leave(['leave_type_id' => $vl->id]);
+
+        $this->edit($leave, ['dates' => ['2026-12-12']])->assertSessionHasErrors('late_filing_ack');
+        $this->edit($leave, ['dates' => ['2026-12-01']])->assertSessionHasErrors('dates');
+        $this->assertSame(0, $leave->fresh()->revision);
+
+        $this->edit($leave, ['dates' => ['2026-12-12'], 'late_filing_ack' => true])->assertSessionHasNoErrors();
+        $this->assertSame('short_notice', $leave->fresh()->filing_flag);
+        $this->assertTrue($leave->fresh()->emergency_declared);
+    }
+
+    public function test_unchanged_dates_keep_the_flag_after_the_window_closes(): void
+    {
+        $sl = $this->type('SL');
+        $leave = $this->leave(['leave_type_id' => $sl->id, 'dates' => ['2026-12-07'], 'filing_flag' => 'late', 'emergency_declared' => true]);
+        Carbon::setTestNow(Carbon::parse('2027-02-10 09:00', 'Asia/Manila'));
+
+        $this->edit($leave, ['reason' => 'Corrected spelling of the reason'])->assertSessionHasNoErrors();
+
+        $fresh = $leave->fresh();
+        $this->assertSame('Corrected spelling of the reason', $fresh->reason);
+        $this->assertSame('late', $fresh->filing_flag);
+        $this->assertTrue($fresh->emergency_declared);
+    }
+
+    public function test_type_change_recounts_days(): void
+    {
+        $ml = $this->type('ML', ['counts_calendar_days' => true]);
+        $leave = $this->leave(['leave_type_id' => $ml->id, 'dates' => ['2026-12-18', '2026-12-19', '2026-12-20', '2026-12-21']]);
+
+        $this->edit($leave, ['leave_type_id' => $this->type('VL')->id])->assertSessionHasNoErrors();
+
+        $this->assertSame(2.0, (float) $leave->fresh()->days_applied);
+    }
+
+    public function test_stale_edit_is_refused(): void
+    {
+        $leave = $this->leave(['revision' => 1]);
+
+        $this->edit($leave, ['seen_revision' => 0, 'reason' => 'From an old browser tab'])
+            ->assertSessionHasErrors(['revision' => self::STALE]);
+        $this->assertSame('Family matter that needs my attention', $leave->fresh()->reason);
+    }
+
+    public function test_wrong_pin_changes_nothing(): void
+    {
+        Storage::fake('s3');
+        $this->employee->update(['signature_pin' => bcrypt('123456')]);
+        $leave = $this->leave();
+
+        $this->edit($leave, ['pin' => '999999', 'reason' => 'A different reason entirely', 'supporting_document_base64' => $this->pdf()])
+            ->assertSessionHasErrors('pin');
+
+        $this->assertSame(0, $leave->fresh()->revision);
+        $this->assertSame('Family matter that needs my attention', $leave->fresh()->reason);
+        $this->assertSame([], Storage::disk('s3')->allFiles());
+        $this->assertSame(0, DigitalSignature::count());
+    }
+
+    public function test_document_keep_replace_remove(): void
+    {
+        Storage::fake('s3');
+        $old = 'hr/leave_documents/1/a.pdf';
+        Storage::disk('s3')->put($old, '%PDF-1.4 old');
+        $leave = $this->leave(['supporting_document' => $old]);
+
+        $this->edit($leave)->assertSessionHasNoErrors();
+        $this->assertSame($old, $leave->fresh()->supporting_document);
+
+        $this->edit($leave->fresh(), ['supporting_document_base64' => $this->pdf()])->assertSessionHasNoErrors();
+        $new = $leave->fresh()->supporting_document;
+        $this->assertNotSame($old, $new);
+        Storage::disk('s3')->assertExists($new);
+
+        $this->edit($leave->fresh(), ['remove_document' => true])->assertSessionHasNoErrors();
+        $this->assertNull($leave->fresh()->supporting_document);
+        Storage::disk('s3')->assertExists($old);
+        Storage::disk('s3')->assertExists($new);
+    }
+
+    public function test_head_of_agency_can_edit_until_hr_certifies(): void
+    {
+        $this->employee->roles()->attach(Role::firstOrCreate(['name' => 'OCD']));
+        $leave = $this->leave();
+
+        $this->edit($leave, ['reason' => 'Updated before certification'])->assertSessionHasNoErrors();
+        $this->certify($leave, ['seen_revision' => 1])->assertSessionHasNoErrors();
+
+        $this->assertSame('approved', $leave->fresh()->status);
+        $this->edit($leave->fresh())->assertStatus(409);
+    }
 }
