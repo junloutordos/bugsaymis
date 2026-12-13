@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import postcss from 'postcss'
 import tailwindcss from 'tailwindcss'
@@ -68,4 +69,18 @@ test('a border with no colour class follows the theme', async () => {
   const css = await compile('<i class="border"></i>')
   assert.match(css, /border-color: rgb\(var\(--bd-gray-200\)\)/)
   assert.doesNotMatch(css, /border-color: #e5e7eb/)
+})
+
+test('theme-light changes nothing while the page is already light', () => {
+  postcss.parse(readFileSync('resources/css/app.css', 'utf8')).walkRules((r) => {
+    if (r.selector.includes('.theme-light') && r.nodes.some((n) => n.prop === 'color')) assert.match(r.selector, /:root\.dark/, r.selector)
+  })
+})
+
+test('text on surfaces that are dark in both themes keeps light ink', () => {
+  for (const file of ['Pages/Hazard/Report.vue', 'Components/Access/MatrixTab.vue', 'Pages/HomeroomAttendance/AdmissionSlips/components/EditSlipSlideOver.vue']) {
+    const lines = readFileSync(`resources/js/${file}`, 'utf8').split('\n')
+    const dim = lines.filter((l) => /rows\.length|@click="discard"|emit\('close'\)"|Correct Class Admission Slip/.test(l) && /text-slate-300/.test(l))
+    assert.deepEqual(dim, [], file)
+  }
 })

@@ -373,7 +373,7 @@ const equipmentHistoryMap = computed(() => {
                 <td class="border border-black px-2 py-2 align-top w-1/4">
                   <p class="mb-2">Prepared By:</p>
                   <div class="h-10 flex items-end justify-center">
-                    <img v-if="prepared_by?.signature_uri" :src="prepared_by.signature_uri" alt="Signature" class="max-h-10 object-contain" />
+                    <img v-if="prepared_by?.signature_uri" :src="prepared_by.signature_uri" alt="Signature" class="theme-light max-h-10 object-contain" />
                   </div>
                   <p class="font-semibold underline text-center uppercase">
                     {{ prepared_by?.name || "________________" }}
@@ -388,7 +388,7 @@ const equipmentHistoryMap = computed(() => {
                 <td class="border border-black px-2 py-2 align-top w-1/4">
                   <p class="mb-2">Noted By:</p>
                   <div class="h-10 flex items-end justify-center">
-                    <img v-if="noted_by?.signature_uri" :src="noted_by.signature_uri" alt="Signature" class="max-h-10 object-contain" />
+                    <img v-if="noted_by?.signature_uri" :src="noted_by.signature_uri" alt="Signature" class="theme-light max-h-10 object-contain" />
                   </div>
                   <template v-if="noted_by">
                     <p class="font-semibold underline text-center uppercase">{{ noted_by.name }}</p>

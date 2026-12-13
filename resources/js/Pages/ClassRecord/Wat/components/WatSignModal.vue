@@ -101,7 +101,7 @@ function confirm() {
             </p>
 
             <!-- Signature preview -->
-            <div v-if="signatureUri" class="relative flex min-h-[72px] items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white px-4 py-3">
+            <div v-if="signatureUri" class="theme-light relative flex min-h-[72px] items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white px-4 py-3">
               <img :src="signatureUri" alt="Your signature" class="max-h-14 max-w-[220px] object-contain" />
               <span class="absolute bottom-1.5 right-2.5 text-[11px] font-medium uppercase tracking-wider text-slate-300">Your signature</span>
             </div>

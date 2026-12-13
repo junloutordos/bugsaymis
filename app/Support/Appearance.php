@@ -20,6 +20,7 @@ class Appearance
         return [
             'mode' => ($available ? $user->appearance : null) ?? 'light',
             'available' => $available,
+            'at' => now()->getTimestampMs(), // lets the browser ignore props replayed from history
             'excluded' => config('appearance.excluded'),
         ];
     }

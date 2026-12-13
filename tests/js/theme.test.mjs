@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { changeMode, isDark, syncTheme } from '../../resources/js/Utils/theme.mjs'
+import { changeMode, isDark, syncTheme, watchDevice } from '../../resources/js/Utils/theme.mjs'
 
 const excluded = ['^Auth/', 'Print']
 const appearance = (mode, available = true) => ({ mode, available, excluded })
@@ -66,4 +66,54 @@ test('changeMode puts the old theme back when the save fails', async () => {
   assert.equal(ok, false)
   assert.equal(page.props.appearance.mode, 'light')
   assert.deepEqual(seen, ['dark', 'light'])
+})
+
+// Just enough of a browser for syncTheme and watchDevice.
+function fakeBrowser(device) {
+  const classes = new Set()
+  const listeners = {}
+  globalThis.document = {
+    documentElement: { classList: { toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)) } },
+    querySelector: () => null,
+  }
+  globalThis.window = { matchMedia: () => device, dispatchEvent: () => {}, addEventListener: (name, fn) => { listeners[name] = fn } }
+  return { classes, listeners }
+}
+const visit = (mode, at, available = true) => ({ component: 'Dashboard', props: { appearance: { mode, at, available, excluded } } })
+
+test('Back and Forward keep the mode chosen since that page was first opened', async () => {
+  const { classes } = fakeBrowser({ matches: false })
+  const first = visit('light', 1000)
+  syncTheme(first)
+  const second = visit('light', 2000)
+  syncTheme(second)
+  await changeMode(second, 'dark', async () => {})
+
+  const restored = visit('light', 1000) // Inertia replays the props held in history
+  syncTheme(restored)
+  assert.ok(classes.has('dark'))
+  assert.equal(restored.props.appearance.mode, 'dark')
+
+  syncTheme(visit('light', 3000)) // a newer answer from the server wins
+  assert.ok(!classes.has('dark'))
+
+  syncTheme(visit('light', 4000, false)) // signed out: nothing is remembered for the next person
+  const next = visit('system', 500)
+  syncTheme(next)
+  assert.equal(next.props.appearance.mode, 'system')
+})
+
+test('printing is light, and the theme returns afterwards', () => {
+  const { classes, listeners } = fakeBrowser({ matches: false })
+  watchDevice()
+  syncTheme(visit('dark', 9000))
+  listeners.beforeprint()
+  assert.ok(!classes.has('dark'))
+  listeners.afterprint()
+  assert.ok(classes.has('dark'))
+})
+
+test('watching the device does not crash a browser without media query events', () => {
+  fakeBrowser({ matches: false }) // Safari 13: MediaQueryList has no addEventListener
+  assert.doesNotThrow(() => watchDevice())
 })

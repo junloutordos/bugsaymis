@@ -67,7 +67,7 @@ const iconButton = 'relative inline-flex h-9 w-9 items-center justify-center rou
           <ChatBubbleLeftRightIcon class="h-5 w-5" />
           <span
             v-if="chatUnreadCount > 0"
-            class="absolute -right-0.5 -top-0.5 flex min-w-4 items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-bold leading-4 text-slate-900 ring-2 ring-white"
+            class="absolute -right-0.5 -top-0.5 flex min-w-4 items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-bold leading-4 text-ink ring-2 ring-white"
           >
             {{ chatUnreadCount > 99 ? '99+' : chatUnreadCount }}<span class="sr-only"> unread messages</span>
           </span>

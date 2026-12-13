@@ -98,7 +98,7 @@ class AppearanceTest extends TestCase
 
     public function test_excluded_pages(): void
     {
-        foreach (['Auth/Login', 'HR/Leave/PrintForm', 'StudentPortal/Signature'] as $component) {
+        foreach (['Auth/Login', 'HR/Leave/PrintForm', 'StudentPortal/Signature', 'Health/Statistics/Index'] as $component) {
             $this->assertTrue(Appearance::excludes($component), $component);
         }
         foreach (['Dashboard', 'HR/Leave/Index'] as $component) {

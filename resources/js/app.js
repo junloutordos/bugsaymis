@@ -9,7 +9,7 @@ import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createApp, h, Fragment } from 'vue';
 import { vStackTable } from '@/Utils/stackTable';
 import { vTip } from '@/Utils/tooltip';
-import { syncTheme } from '@/Utils/theme.mjs';
+import { syncTheme, watchDevice } from '@/Utils/theme.mjs';
 import { ZiggyVue } from '../../vendor/tightenco/ziggy';
 import PaginationControl from './Components/PaginationControl.vue';
 
@@ -78,9 +78,9 @@ router.on('success', (event) => {
     if (startedAsGuest && event.detail.page.props.auth?.user) window.location.reload();
 });
 
-// Night mode: re-check on every page and whenever the device switches theme.
+// Night mode: re-check on every page, when the device switches theme and around printing.
 router.on('navigate', (event) => syncTheme(event.detail.page));
-window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => syncTheme());
+watchDevice();
 
 createInertiaApp({
     title: (title) => `${title} - ${appName}`,

@@ -274,7 +274,7 @@ function submitNote () {
       <div v-for="section in visibleSections" :key="section.key" class="bg-white rounded-xl border border-slate-200 overflow-hidden">
         <div class="flex items-center justify-between px-4 py-2.5 bg-slate-800 text-white">
           <span class="text-xs font-semibold uppercase tracking-wide">{{ section.label }}</span>
-          <span class="text-xs text-slate-300 tabular-nums">{{ section.rows.length }}</span>
+          <span class="text-xs text-mist tabular-nums">{{ section.rows.length }}</span>
         </div>
         <div class="overflow-x-auto">
           <table class="min-w-full text-sm">

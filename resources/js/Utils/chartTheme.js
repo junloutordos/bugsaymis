@@ -137,6 +137,7 @@ applyChartTheme()
 if (typeof window !== 'undefined') {
   window.addEventListener('atlas:theme', () => {
     applyChartTheme()
-    Object.values(Chart.instances).forEach((chart) => chart.update())
+    // No animation: a print is taken as soon as this returns.
+    Object.values(Chart.instances).forEach((chart) => chart.update('none'))
   })
 }

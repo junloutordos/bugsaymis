@@ -9,6 +9,7 @@ return [
         '^Auth/',
         '^StudentPortal/',
         'Print',
+        '^Health/Statistics/', // opened to be printed
         'IdCard|DigitalId',
         'Kiosk',
         'Public',

@@ -77,7 +77,8 @@ export function buildTheme(custom = {}) {
     extend: {
       backgroundColor: background,
       gradientColorStops: background,
-      textColor: maps.tx,
+      // ink and mist are the same in both themes: dark on a bright badge, light on an always-dark bar.
+      textColor: { ...maps.tx, ink: '#0f172a', mist: '#cbd5e1' },
       placeholderColor: maps.tx,
       // DEFAULT is what preflight puts on every element, used by `border` and `divide-*` with no colour.
       borderColor: { ...maps.bd, DEFAULT: 'rgb(var(--bd-gray-200))' },
