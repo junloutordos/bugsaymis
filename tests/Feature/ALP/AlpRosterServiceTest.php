@@ -60,7 +60,7 @@ class AlpRosterServiceTest extends TestCase
         $rows = (new AlpRosterService)->unassignedGrades7To10($sy->id);
 
         $this->assertCount(1, $rows);
-        $this->assertSame('Dela Cruz, Diego', $rows->first()['name']);
+        $this->assertSame('DELA CRUZ, DIEGO', $rows->first()['name']);
     }
 
     public function test_active_members_excludes_memberships_with_a_deleted_student(): void
@@ -92,15 +92,15 @@ class AlpRosterServiceTest extends TestCase
         $rows = (new AlpRosterService)->activeMembers($sy->id, $user);
 
         $this->assertCount(1, $rows);
-        $this->assertSame('Cruz, Ana', $rows->first()['name']);
+        $this->assertSame('CRUZ, ANA', $rows->first()['name']);
     }
 
     public function test_filter_rows_by_grade_section_and_search(): void
     {
         $rows = new Collection([
-            ['name' => 'Cruz, Ana', 'grade_level' => 7, 'section' => 'Curie', 'alp' => 'Reading Recovery Program'],
-            ['name' => 'Reyes, Ben', 'grade_level' => 8, 'section' => 'Newton', 'alp' => 'Numeracy Bridge Program'],
-            ['name' => 'Santos, Cara', 'grade_level' => 7, 'section' => 'Newton', 'alp' => 'Reading Recovery Program'],
+            ['name' => 'CRUZ, ANA', 'grade_level' => 7, 'section' => 'Curie', 'alp' => 'Reading Recovery Program'],
+            ['name' => 'REYES, BEN', 'grade_level' => 8, 'section' => 'Newton', 'alp' => 'Numeracy Bridge Program'],
+            ['name' => 'SANTOS, CARA', 'grade_level' => 7, 'section' => 'Newton', 'alp' => 'Reading Recovery Program'],
         ]);
         $service = new AlpRosterService;
 
@@ -112,14 +112,14 @@ class AlpRosterServiceTest extends TestCase
 
         $bySearch = $service->filterRows($rows, 'ana', null, null, ['name', 'alp']);
         $this->assertCount(1, $bySearch);
-        $this->assertSame('Cruz, Ana', $bySearch->first()['name']);
+        $this->assertSame('CRUZ, ANA', $bySearch->first()['name']);
 
         $byAlpSearch = $service->filterRows($rows, 'numeracy', null, null, ['name', 'alp']);
         $this->assertCount(1, $byAlpSearch);
-        $this->assertSame('Reyes, Ben', $byAlpSearch->first()['name']);
+        $this->assertSame('REYES, BEN', $byAlpSearch->first()['name']);
 
         $combined = $service->filterRows($rows, null, '7', 'Newton', ['name', 'alp']);
         $this->assertCount(1, $combined);
-        $this->assertSame('Santos, Cara', $combined->first()['name']);
+        $this->assertSame('SANTOS, CARA', $combined->first()['name']);
     }
 }

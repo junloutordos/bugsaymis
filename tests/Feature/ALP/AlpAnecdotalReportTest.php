@@ -10,12 +10,13 @@ use App\Services\ApprovalInboxService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Tests\Feature\ALP\Concerns\MakesAlpSigners;
+use Tests\Support\AssumesSignatureImage;
 use Tests\TestCase;
 
 /** SWR-2026-0067: PSHS-00-F-CID-16, signed by the adviser, then the parent by secure link, then noted by the CID Chief. */
 class AlpAnecdotalReportTest extends TestCase
 {
-    use MakesAlpSigners, RefreshDatabase;
+    use MakesAlpSigners, RefreshDatabase, AssumesSignatureImage;
 
     private AlpMembership $member;
 

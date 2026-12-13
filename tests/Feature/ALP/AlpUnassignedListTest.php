@@ -84,7 +84,7 @@ class AlpUnassignedListTest extends TestCase
         $response->assertInertia(fn ($page) => $page
             ->component('CID/ALP/Unassigned')
             ->has('students', 1)
-            ->where('students.0.name', 'Dela Cruz, Diego')
+            ->where('students.0.name', 'DELA CRUZ, DIEGO')
             ->where('students.0.grade_level', 7)
             ->where('students.0.section', 'Curie'));
     }

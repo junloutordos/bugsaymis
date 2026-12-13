@@ -162,9 +162,9 @@ class GuardDirectoryTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Reports/AuditLogs/Index')
-                ->has('auditLogs.data', 1)
-                ->where('auditLogs.data.0.action', 'guard.kiosk.unlocked')
-                ->where('auditLogs.data.0.user_id', $guard->id));
+                ->has('entries', 1)
+                ->where('entries.0.technical.code', 'guard.kiosk.unlocked')
+                ->where('entries.0.actor', $guard->name));
     }
 
     private function academicRecords(): array

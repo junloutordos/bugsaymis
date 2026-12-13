@@ -88,8 +88,8 @@ class AlpAttendanceTest extends TestCase
         $response->assertOk();
         $response->assertJsonCount(2, 'members');
         $response->assertJson(['dates' => [], 'records' => []]);
-        $response->assertJsonFragment(['name' => 'Cruz, Ana']);
-        $response->assertJsonFragment(['name' => 'Reyes, Ben']);
+        $response->assertJsonFragment(['name' => 'CRUZ, ANA']);
+        $response->assertJsonFragment(['name' => 'REYES, BEN']);
     }
 
     public function test_store_date_creates_a_session_and_backfills_present_for_every_active_member(): void

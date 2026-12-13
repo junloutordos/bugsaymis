@@ -16,6 +16,11 @@ class SigningChokePointGuardTest extends TestCase
 {
     private const ALLOWED = ['app/Services/DigitalSignatureService.php'];
 
+    /** Hash checks in a file that handles the PIN but compare something else: ignored line by line, never the whole file. */
+    private const NOT_A_PIN_CHECK = [
+        'app/Services/SignatureCredentialService.php' => 'Hash::check($code, $entry[\'hash\'])', // the emailed proof code
+    ];
+
     /** @return array<string,string> relative path => contents */
     private function appFiles(): array
     {
@@ -54,7 +59,8 @@ class SigningChokePointGuardTest extends TestCase
     {
         $hits = [];
         foreach ($this->appFiles() as $path => $src) {
-            if (str_contains($src, 'Hash::check(') && str_contains($src, 'signature_pin')) {
+            $checked = str_replace(self::NOT_A_PIN_CHECK[$path] ?? '', '', $src);
+            if (str_contains($checked, 'Hash::check(') && str_contains($src, 'signature_pin')) {
                 $hits[] = $path;
             }
         }
