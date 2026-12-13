@@ -133,7 +133,7 @@ class AlpFormsRevisionsTest extends TestCase
         $this->assertSame('MARIFE D. MALLONGA', $this->signatories($cycle)['registrar']);
     }
 
-    public function test_certifying_registrar_takes_precedence_over_the_pinned_one(): void
+    public function test_the_pinned_campus_registrar_is_printed_even_when_someone_else_certified(): void
     {
         $cycle = $this->makeCycle();
         $officer = $this->addOfficer($cycle, 'Gilbero', 'EDITOR-IN-CHIEF');
@@ -142,7 +142,7 @@ class AlpFormsRevisionsTest extends TestCase
         config(['alp.registrar_email' => 'registrar@example.test']);
         $officer->update(['registrar_status' => 'certified', 'certified_by' => $certifier->id, 'certified_at' => now()]);
 
-        $this->assertSame('APRIL MAE B. OTERO', $this->signatories($cycle)['registrar']);
+        $this->assertSame('MARIFE D. MALLONGA', $this->signatories($cycle)['registrar']);
     }
 
     public function test_store_officer_keeps_a_single_president_per_cycle(): void

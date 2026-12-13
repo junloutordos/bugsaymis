@@ -829,4 +829,53 @@ return [
         'related' => ['facility-requests', 'learning-and-development'],
         'updated' => '2026-10-24',
     ],
+    [
+        'slug' => 'letters-to-parents',
+        'title' => 'Letters to parents',
+        'group' => 'ops',
+        'icon' => 'ClipboardDocumentListIcon',
+        'summary' => 'File a signed letter for the Records Management Unit to release to parents or guardians.',
+        'keywords' => [
+            'letters to parents',
+            'guardian',
+            'correspondence',
+            'records management unit',
+            'rmu',
+            'academic status',
+            'behavioral status',
+            'release',
+        ],
+        'access' => [
+            'permissions' => ['rmu.correspondences.create', 'rmu.correspondences.view', 'rmu.correspondences.send'],
+        ],
+        'route' => 'correspondences.index',
+        'audience' => ['Staff who write to parents', 'Records Management Unit'],
+        'overview' => [
+            'You attach the signed letter as a PDF. The Records Management Unit reviews it and releases it: parents get an email with a personal secure link, without the letter’s content, and verify with the scholar’s birthday to open it.',
+        ],
+        'tasks' => [
+            [
+                'id' => 'file',
+                'title' => 'File a letter',
+                'steps' => [
+                    'Open Letters to Parents and choose New letter.',
+                    'Pick the scholar, what the letter is about and the subject, and attach the signed PDF (up to 10 MB).',
+                    'Choose Submit to RMU. If it is returned, correct it and save to send it back. You can withdraw it before release.',
+                ],
+            ],
+            [
+                'id' => 'release',
+                'title' => 'Review and release (Records Management Unit)',
+                'steps' => [
+                    'Open the letter and check the signed PDF. Use Return to requester if something needs correcting.',
+                    'Check each parent’s email address and fix missing or outdated ones, then choose Release to parent/guardian.',
+                    'Delivery and access shows whether it was sent, opened and acknowledged. You can resend or revoke a link.',
+                ],
+            ],
+        ],
+        'problems' => [],
+        'related' => ['document-tracking'],
+        'routes' => ['correspondences.*'],
+        'updated' => '2026-12-13',
+    ],
 ];
