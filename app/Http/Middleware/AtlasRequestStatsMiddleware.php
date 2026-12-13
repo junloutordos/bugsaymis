@@ -73,6 +73,12 @@ class AtlasRequestStatsMiddleware
         // Disable capturing before any of our own DB work
         self::$capturing = false;
 
+        // Live Access: before the signed-in check, because student portal sessions have no auth user.
+        try {
+            app(\App\Services\Atlas\LiveAccess\PresenceRecorder::class)->record($request, $response);
+        } catch (\Throwable) {
+        }
+
         $routeName = $request->route()?->getName();
         if (! $routeName || ! $request->user()) {
             return;
