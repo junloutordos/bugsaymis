@@ -269,3 +269,13 @@ function onError(i) { failed.value[i] = true; syncHeight() }
   .hc-img, .hc-dot::after, .hc-arrow { transition: none; }
 }
 </style>
+
+<style>
+/* Dark theme */
+@media screen {
+  :root.dark .hc-frame { background: #162036; border-bottom-color: #27344F; }
+  :root.dark .hc-skeleton { background-image: linear-gradient(100deg, #162036 30%, #1C2740 50%, #162036 70%); }
+  :root.dark .hc-arrow { background: rgba(28, 39, 64, .94); color: #E2E9F4; }
+  :root.dark .hc-dot:not(.hc-dot-on)::after { background: #34446A; }
+}
+</style>

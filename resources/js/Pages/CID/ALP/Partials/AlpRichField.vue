@@ -57,7 +57,7 @@ const buttons = [
 <template>
   <div
     :class="[
-      'overflow-hidden rounded-lg border bg-white transition-colors focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/25',
+      'theme-light overflow-hidden rounded-lg border bg-white transition-colors focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/25',
       invalid ? 'border-red-400' : 'border-slate-200 hover:border-slate-300',
       disabled ? 'bg-slate-50' : '',
     ]"

@@ -304,7 +304,7 @@ const toggleQrSurvey = () => {
 
           <div class="flex flex-col items-center gap-3 py-4 bg-indigo-50/60 rounded-xl border border-indigo-100">
             <img :src="route('offices.qr-survey.preview', qrOffice.id)" alt="QR Survey Code"
-              class="w-40 h-40 bg-white rounded-lg border border-slate-200 p-2" />
+              class="theme-light w-40 h-40 bg-white rounded-lg border border-slate-200 p-2" />
             <span class="text-[11px] font-medium text-indigo-600 uppercase tracking-wide">Scan to give feedback</span>
             <span :class="[
                 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium',

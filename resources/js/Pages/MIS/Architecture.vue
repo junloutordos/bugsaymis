@@ -25,7 +25,7 @@ function printDiagram() {
     </AppPageHeader>
 
     <!-- Diagram container -->
-    <div class="arch-wrap">
+    <div class="arch-wrap theme-light">
       <div class="arch-scroll">
 <svg width="1366" height="880" viewBox="0 0 1366 880"
      xmlns="http://www.w3.org/2000/svg"

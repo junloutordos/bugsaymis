@@ -347,7 +347,7 @@ async function disablePasskeySigning() {
             <!-- Current Signature Preview -->
             <AppCard v-if="signatureUri">
                 <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-3">Current Signature</p>
-                <div class="bg-slate-50 rounded-lg border border-slate-200 p-4 flex items-center justify-center min-h-[80px]">
+                <div class="theme-light bg-slate-50 rounded-lg border border-slate-200 p-4 flex items-center justify-center min-h-[80px]">
                     <img :src="signatureUri" alt="Your signature" class="max-h-20 max-w-xs object-contain" />
                 </div>
                 <div v-if="!hasPin" class="mt-3 rounded-lg bg-indigo-50 border border-indigo-200 px-4 py-3 text-sm text-indigo-800">
@@ -429,7 +429,7 @@ async function disablePasskeySigning() {
                 <div class="pt-4">
                     <div v-if="activeTab === 'draw'">
                         <p class="text-xs text-slate-500 mb-2">Draw your signature in the box below using your mouse or finger.</p>
-                        <div class="border-2 border-dashed border-slate-300 rounded-lg bg-slate-50 relative">
+                        <div class="theme-light border-2 border-dashed border-slate-300 rounded-lg bg-slate-50 relative">
                             <canvas ref="canvasRef" width="560" height="160" class="w-full touch-none cursor-crosshair rounded-lg"
                                     @mousedown="startDraw" @mousemove="draw" @mouseup="stopDraw" @mouseleave="stopDraw"
                                     @touchstart="startDraw" @touchmove="draw" @touchend="stopDraw" />

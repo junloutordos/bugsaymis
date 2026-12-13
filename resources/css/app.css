@@ -2,6 +2,24 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ============================= */
+/* Dark theme: what the colour variables cannot reach */
+/* ============================= */
+@media screen {
+  :root.dark .theme-light { color-scheme: light; color: #1e293b; }
+  :root.dark { color-scheme: dark; }
+  :root.dark body { background-color: #0B1220; color: #E2E9F4; }
+  /* @tailwindcss/forms paints controls white by element selector. */
+  :root.dark input:not([type=checkbox], [type=radio], [type=range], [type=color], .theme-light *),
+  :root.dark select:not(.theme-light *),
+  :root.dark textarea:not(.theme-light *) { background-color: #0D1526; color: #E2E9F4; border-color: #2B3957; }
+  :root.dark input[type=checkbox]:not(:checked, :indeterminate, .theme-light *),
+  :root.dark input[type=radio]:not(:checked, .theme-light *) { background-color: #0D1526; border-color: #52628A; }
+  :root.dark input::placeholder:not(.theme-light *),
+  :root.dark textarea::placeholder:not(.theme-light *) { color: #73839F; }
+  :root.dark .shadow-sm { --tw-shadow: 0 0 #0000; --tw-shadow-colored: 0 0 #0000; }
+}
+
 /* Inter at heading sizes reads best slightly tightened. */
 .font-heading { letter-spacing: -0.011em; }
 
@@ -491,4 +509,62 @@ body {
 @media (max-width: 639px) {
   .table-stack tbody td:has(> .aac)::before { display: none; }
   .table-stack tbody td:has(> .aac) { display: block; padding-top: 0.5rem !important; }
+}
+
+/* ============================= */
+/* Dark theme: hand-written styles above and third-party widgets */
+/* ============================= */
+/* Last in the file so these follow the light rules they replace. Screen only: printing stays light. */
+@media screen {
+  /* FullCalendar */
+  :root.dark .fc { background: #111A2C; border-color: #27344F; --fc-border-color: #27344F; --fc-page-bg-color: #111A2C; --fc-neutral-bg-color: #162036; --fc-today-bg-color: rgb(0 136 240 / 0.14); --fc-list-event-hover-bg-color: #1C2740; }
+  :root.dark .fc .fc-toolbar { color: #E2E9F4; }
+  :root.dark .fc .fc-button { color: #93A1BA !important; }
+  :root.dark .fc .fc-button:hover { color: #EEF3FA !important; }
+  :root.dark .fc .fc-col-header-cell { background: #162036; color: #93A1BA; }
+  :root.dark .fc .fc-daygrid-day-number { color: #CBD5E6; }
+  :root.dark .fc .fc-day-today .fc-daygrid-day-number { color: #3FA8F6 !important; }
+
+  /* SweetAlert2 */
+  :root.dark {
+    --swal2-background: #17223A;
+    --swal2-color: #AEBBD1;
+    --swal2-backdrop: rgba(2, 6, 15, 0.7);
+    --swal2-cancel-button-background-color: #1C2740;
+    --swal2-cancel-button-color: #E2E9F4;
+    --swal2-cancel-button-box-shadow: inset 0 0 0 1px #34446A;
+    --swal2-input-border: 1px solid #2B3957;
+    --swal2-input-background: #0D1526;
+    --swal2-validation-message-background: #2A1C2B;
+    --swal2-validation-message-color: #FCA5A5;
+  }
+  :root.dark .swal2-popup { box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.5), 0 0 0 1px #27344F; }
+  :root.dark .swal2-title { color: #EEF3FA; }
+
+  /* vue-multiselect (performance management pages) */
+  :root.dark .multiselect__tags,
+  :root.dark .multiselect__input,
+  :root.dark .multiselect__single,
+  :root.dark .multiselect__spinner { background: #0D1526; border-color: #2B3957; color: #E2E9F4; }
+  :root.dark .multiselect__content-wrapper { background: #17223A; border-color: #34446A; color: #E2E9F4; }
+  :root.dark .multiselect__option--selected { background: #27344F; color: #EEF3FA; }
+
+  /* Guided tour popover and tooltips */
+  :root.dark .driver-popover.atlas-tour { background: #17223A; border-color: #34446A; color: #E2E9F4; }
+  :root.dark .driver-popover.atlas-tour .driver-popover-title { color: #EEF3FA; }
+  :root.dark .driver-popover.atlas-tour .driver-popover-description { color: #AEBBD1; }
+  :root.dark .driver-popover.atlas-tour .driver-popover-progress-text { color: #93A1BA; }
+  :root.dark .driver-popover.atlas-tour .driver-popover-footer button:not(.driver-popover-next-btn) { background: #1C2740; border-color: #34446A; color: #E2E9F4; }
+  :root.dark .atlas-tip { background: #2A3752; box-shadow: 0 6px 16px -4px rgb(0 0 0 / 0.6); }
+}
+
+/* Phone-only rules above that paint white */
+@media screen and (max-width: 639px) {
+  :root.dark .table-sticky-first td:first-child,
+  :root.dark .table-sticky-first th:first-child { background-color: #111A2C; box-shadow: 1px 0 0 #27344F; }
+  :root.dark .table-sticky-first thead th:first-child { background-color: #162036; }
+  :root.dark .table-stack tbody tr:active { background-color: #162036; }
+  :root.dark .table-stack tbody td[data-title] { color: #EEF3FA; }
+  :root.dark .table-stack td .aib,
+  :root.dark .mobile-card-actions .aib { background: #1C2740; border-color: #34446A; color: #CBD5E6 !important; }
 }

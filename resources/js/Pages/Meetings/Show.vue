@@ -54,7 +54,7 @@ onBeforeUnmount(() => { if (subscribed) window.Echo.leave(`meeting.${props.meeti
 
       <header>
         <div class="flex flex-wrap items-center gap-2.5">
-          <h1 class="font-heading text-xl sm:text-2xl font-semibold text-[#0b1f4d] text-slate-900 tracking-tight">{{ meeting.title }}</h1>
+          <h1 class="font-heading text-xl sm:text-2xl font-semibold text-[#0b1f4d] night:text-slate-900 text-slate-900 tracking-tight">{{ meeting.title }}</h1>
           <span class="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-amber-800 ring-1 ring-inset ring-amber-300" title="Meetings is in pilot testing">Preview</span>
           <span v-if="meeting.source === 'upload'" class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">Uploaded recording</span>
           <button v-if="canDelete" type="button" class="ml-auto inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:border-red-200 hover:text-red-700" @click="showDelete = true"><TrashIcon class="h-4 w-4" /> Delete</button>

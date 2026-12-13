@@ -65,7 +65,7 @@ function priorityBadgeColor(priority) {
 }
 
 const POSITION_COLORS = [
-  'bg-yellow-400 text-yellow-900',
+  'bg-yellow-400 text-[#713f12]', // theme-ok: dark ink on yellow in both themes
   'bg-slate-300 text-slate-800',
   'bg-amber-600 text-white',
 ]

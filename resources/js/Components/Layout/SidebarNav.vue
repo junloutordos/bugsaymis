@@ -232,7 +232,7 @@ defineExpose({ rememberScroll })
           <span v-else class="sr-only">{{ item.label }}</span>
           <span
             v-if="!collapsed && !isGroupOpen(item) && getGroupBadge(item) > 0"
-            class="ml-1 inline-flex shrink-0 items-center justify-center rounded-full bg-amber-400 px-1.5 py-0.5 text-[11px] font-bold leading-none tabular-nums text-slate-900"
+            class="ml-1 inline-flex shrink-0 items-center justify-center rounded-full bg-amber-400 px-1.5 py-0.5 text-[11px] font-bold leading-none tabular-nums text-ink"
           >{{ getGroupBadge(item) }}<span class="sr-only"> pending</span></span>
           <span
             v-else-if="collapsed && getGroupBadge(item) > 0"
@@ -369,5 +369,12 @@ defineExpose({ rememberScroll })
   .sidebar-group {
     transition: none;
   }
+}
+</style>
+
+<style>
+/* Dark theme */
+@media screen {
+  :root.dark .sidebar-nav:hover::-webkit-scrollbar-thumb { background: #34446A; }
 }
 </style>

@@ -296,7 +296,7 @@ const focusRoleName = computed(() => roles.value.find((r) => r.id === props.focu
     <Transition enter-active-class="transition duration-200" enter-from-class="translate-y-4 opacity-0" leave-active-class="transition duration-150" leave-to-class="translate-y-4 opacity-0">
       <div v-if="changeCount" class="sticky bottom-4 z-30 mx-auto flex w-fit max-w-full items-center gap-4 rounded-2xl bg-slate-900 px-5 py-3 text-white shadow-2xl" role="status">
         <p class="text-sm"><strong>{{ changeCount }}</strong> unsaved change{{ changeCount === 1 ? '' : 's' }} across <strong>{{ changes.length }}</strong> role{{ changes.length === 1 ? '' : 's' }}</p>
-        <button type="button" class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm text-slate-300 hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white" @click="discard"><ArrowUturnLeftIcon class="h-4 w-4" /> Discard</button>
+        <button type="button" class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm text-mist hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white" @click="discard"><ArrowUturnLeftIcon class="h-4 w-4" /> Discard</button>
         <button type="button" class="rounded-lg bg-indigo-500 px-4 py-1.5 text-sm font-semibold text-white hover:bg-indigo-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-white" @click="showReview = true">Review &amp; save</button>
       </div>
     </Transition>

@@ -145,10 +145,10 @@ async function submit() {
         >
           <!-- Header -->
           <header class="relative shrink-0 overflow-hidden border-b border-slate-100 bg-gradient-to-br from-slate-800 to-slate-700 px-6 py-5 text-white">
-            <button type="button" class="absolute right-4 top-4 rounded-lg p-1.5 text-slate-300 hover:bg-white/15 hover:text-white" aria-label="Close" @click="emit('close')">
+            <button type="button" class="absolute right-4 top-4 rounded-lg p-1.5 text-mist hover:bg-white/15 hover:text-white" aria-label="Close" @click="emit('close')">
               <XMarkIcon class="h-5 w-5" />
             </button>
-            <p class="text-xs font-medium uppercase tracking-wider text-slate-300">Correct Class Admission Slip #{{ slip.id }}</p>
+            <p class="text-xs font-medium uppercase tracking-wider text-mist">Correct Class Admission Slip #{{ slip.id }}</p>
             <div class="mt-3 flex items-center gap-3">
               <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/15 text-sm font-bold">{{ initials(slip.student_name) }}</span>
               <div class="min-w-0">

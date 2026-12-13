@@ -2158,6 +2158,7 @@ Route::middleware('auth')->get('/library/statistics/report', [\App\Http\Controll
 
     Route::get('/profile',   [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::put('/profile/appearance', [\App\Http\Controllers\AppearanceController::class, 'update'])->name('profile.appearance.update');
     Route::get('/profile/notifications',  [\App\Http\Controllers\NotificationSettingsController::class, 'show'])->name('profile.notifications');
     Route::put('/profile/notifications',  [\App\Http\Controllers\NotificationSettingsController::class, 'update'])->name('profile.notifications.update');
     Route::post('/profile/notifications/pause', [\App\Http\Controllers\NotificationSettingsController::class, 'pause'])->name('profile.notifications.pause');
