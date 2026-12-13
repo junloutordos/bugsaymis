@@ -209,8 +209,8 @@ const approveRequest = async (id) => {
 function handleApproveConfirm(pin) {
   showApprovePin.value = false
   isSubmitting.value = true
-  Swal.fire({ title: 'Approving…', allowOutsideClick: false, showConfirmButton: false, didOpen: () => Swal.showLoading() })
   router.post(route('service-requests.fad-action', pendingApproveId.value), { action: 'approve', pin: pin || null }, {
+    onError: (errors) => Swal.fire('Not saved', Object.values(errors)[0] || 'Please try again.', 'error'),
     onSuccess: () => {
       const err = usePage().props.flash?.error
       if (err) Swal.fire('Not approved', err, 'error')
@@ -228,8 +228,8 @@ const rejectRequest = async (id) => {
   })
   if (!result.isConfirmed) return
   isSubmitting.value = true
-  Swal.fire({ title: 'Declining…', allowOutsideClick: false, showConfirmButton: false, didOpen: () => Swal.showLoading() })
   router.post(route('service-requests.fad-action', id), { action: 'reject' }, {
+    onError: (errors) => Swal.fire('Not saved', Object.values(errors)[0] || 'Please try again.', 'error'),
     onSuccess: () => Swal.fire('Declined', 'Service request declined.', 'error'),
     onFinish:  () => { isSubmitting.value = false },
   })

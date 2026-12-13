@@ -61,6 +61,7 @@ const {
   openModal,
   closeModal,
   submitSchedule,
+  isSaving,
   showPinModal,
   pinModalLoading,
   confirmPinAndStore,
@@ -175,13 +176,6 @@ function closeAssignEquipmentModal() {
 
 function assignEquipment() {
   if (!selectedIds.value.size || !selectedPMS.value) return
-  Swal.fire({
-    title: 'Assigning equipment…',
-    allowOutsideClick: false,
-    allowEscapeKey: false,
-    showConfirmButton: false,
-    didOpen: () => Swal.showLoading(),
-  })
   submit.post(
     route("ict-pms.assign-equipments", selectedPMS.value.id),
     { equipment_ids: [...selectedIds.value] },
@@ -484,7 +478,7 @@ const totalPages       = computed(() => props.pmsSchedules?.last_page ?? 1)
 
         <template v-if="modalMode !== 'view'" #footer>
           <AppButton variant="secondary" @click="closeModal">Cancel</AppButton>
-          <AppButton @click="submitSchedule">Save</AppButton>
+          <AppButton :loading="isSaving" @click="submitSchedule">Save</AppButton>
         </template>
       </AppModal>
 

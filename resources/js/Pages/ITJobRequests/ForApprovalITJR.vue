@@ -96,8 +96,8 @@ const handleApproveConfirm = (pin) => {
   sigLoading.value = false
   const id = pendingApproveId.value
   pendingApproveId.value = null
-  Swal.fire({ title: 'Approving request...', allowOutsideClick: false, allowEscapeKey: false, showConfirmButton: false, didOpen: () => { Swal.showLoading() } })
   router.post(route("job-requests.division-chief-action", id), { action: "approve", pin }, {
+    onError: (errors) => Swal.fire('Not saved', Object.values(errors)[0] || 'Please try again.', 'error'),
     onSuccess: () => Swal.fire("Approved!", "The request has been approved.", "success"),
   })
 }
@@ -116,8 +116,8 @@ const rejectRequest = async (id) => {
   })
 
   if (confirmed) {
-    Swal.fire({ title: 'Rejecting request...', allowOutsideClick: false, allowEscapeKey: false, showConfirmButton: false, didOpen: () => { Swal.showLoading() } })
     router.post(route("job-requests.division-chief-action", id), { action: "reject" }, {
+      onError: (errors) => Swal.fire('Not saved', Object.values(errors)[0] || 'Please try again.', 'error'),
       onSuccess: () => Swal.fire("Rejected!", "The request has been rejected.", "error"),
     })
   }

@@ -107,8 +107,8 @@ const handleApproveConfirm = (pin) => {
   const id = pendingApproveId.value
   pendingApproveId.value = null
   isSubmitting.value = true
-  Swal.fire({ title: 'Approving...', allowOutsideClick: false, allowEscapeKey: false, showConfirmButton: false, didOpen: () => { Swal.showLoading() } })
   router.post(route('messengerial.division-chief-action', id), { action: 'approve', pin }, {
+    onError: (errors) => Swal.fire('Not saved', Object.values(errors)[0] || 'Please try again.', 'error'),
     onSuccess: () => Swal.fire('Approved!', 'The request has been approved.', 'success'),
     onFinish:  () => { isSubmitting.value = false },
   })
@@ -142,8 +142,8 @@ const rejectRequest = async (id) => {
 
   if (result.isConfirmed) {
     isSubmitting.value = true
-    Swal.fire({ title: 'Rejecting...', allowOutsideClick: false, allowEscapeKey: false, showConfirmButton: false, didOpen: () => { Swal.showLoading() } })
     router.post(route('messengerial.division-chief-action', id), { action: 'reject', reason: result.value }, {
+      onError: (errors) => Swal.fire('Not saved', Object.values(errors)[0] || 'Please try again.', 'error'),
       onSuccess: () => Swal.fire("Rejected!", "The request has been rejected.", "error"),
       onFinish: () => { isSubmitting.value = false },
     })

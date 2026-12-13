@@ -101,8 +101,8 @@ function handleApproveConfirm(pin) {
   showApprovePin.value = false
   isSubmitting.value = true
   pinLoading.value = false
-  Swal.fire({ title: 'Approving…', allowOutsideClick: false, showConfirmButton: false, didOpen: () => Swal.showLoading() })
   router.post(route('vehicle-requests.approve.inapp', pendingApproveId.value), { pin: pin || null }, {
+    onError: (errors) => Swal.fire('Not saved', Object.values(errors)[0] || 'Please try again.', 'error'),
     onSuccess: () => Swal.fire('Approved!', 'Vehicle request approved.', 'success'),
     onFinish:  () => { isSubmitting.value = false },
   })

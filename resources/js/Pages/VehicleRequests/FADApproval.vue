@@ -96,8 +96,8 @@ const approveRequest = async (id) => {
 function handleApproveConfirm(pin) {
   showApprovePin.value = false
   isSubmitting.value = true
-  Swal.fire({ title: 'Processing…', allowOutsideClick: false, showConfirmButton: false, didOpen: () => Swal.showLoading() })
   router.post(route('vehicle-requests.fad-action', pendingApproveId.value), { action: 'approve', pin: pin || null }, {
+    onError: (errors) => Swal.fire('Not saved', Object.values(errors)[0] || 'Please try again.', 'error'),
     onSuccess: () => Swal.fire('Forwarded!', 'Vehicle request forwarded to OCD for final approval.', 'success'),
     onFinish:  () => { isSubmitting.value = false },
   })
@@ -111,8 +111,8 @@ const rejectRequest = async (id) => {
   })
   if (!result.isConfirmed) return
   isSubmitting.value = true
-  Swal.fire({ title: 'Declining…', allowOutsideClick: false, showConfirmButton: false, didOpen: () => Swal.showLoading() })
   router.post(route('vehicle-requests.fad-action', id), { action: 'reject' }, {
+    onError: (errors) => Swal.fire('Not saved', Object.values(errors)[0] || 'Please try again.', 'error'),
     onSuccess: () => Swal.fire('Declined', 'Vehicle request declined.', 'error'),
     onFinish:  () => { isSubmitting.value = false },
   })

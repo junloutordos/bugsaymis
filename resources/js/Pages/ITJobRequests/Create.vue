@@ -19,7 +19,7 @@ const form = useForm({
 
 // Submit handler
 const submit = () => {
-  Swal.fire({ title: 'Submitting request...', allowOutsideClick: false, allowEscapeKey: false, showConfirmButton: false, didOpen: () => { Swal.showLoading() } })
+  if (form.processing) return
   form.post(route('jobrequests.store'), {
     preserveScroll: true,
     onSuccess: () => {

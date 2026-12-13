@@ -131,14 +131,15 @@ export default function useEquipments(initialEquipments = [], users = []) {
     })
   }
 
-  const showLoadingSwal = (title) => {
-    Swal.fire({ title, allowOutsideClick: false, allowEscapeKey: false, showConfirmButton: false, didOpen: () => { Swal.showLoading() } })
-  }
+  // The layout shows the loading card; this only stops a second click from saving twice.
+  const isSaving = ref(false)
 
   const storeEquipment = async () => {
+    if (isSaving.value) return
+    isSaving.value = true
     errors.value = {}
-    showLoadingSwal('Saving equipment...')
     router.post(route("ict-equipments.store"), form.value, {
+      onFinish: () => { isSaving.value = false },
       onError: e => {
         errors.value = e
         Swal.fire({ icon: "error", title: "Not saved", text: "Please review the highlighted fields and try again." })
@@ -151,9 +152,11 @@ export default function useEquipments(initialEquipments = [], users = []) {
   }
 
   const updateEquipment = async (id) => {
+    if (isSaving.value) return
+    isSaving.value = true
     errors.value = {}
-    showLoadingSwal('Updating equipment...')
     router.put(route("ict-equipments.update", id), form.value, {
+      onFinish: () => { isSaving.value = false },
       onError: e => {
         errors.value = e
         Swal.fire({ icon: "error", title: "Not saved", text: "Please review the highlighted fields and try again." })
@@ -305,26 +308,12 @@ export default function useEquipments(initialEquipments = [], users = []) {
     pmsFormErrors.value = {}
     isSubmittingPms.value = true
 
-    // Show loading SweetAlert
-    Swal.fire({
-      title: 'Adding PMS History...',
-      text: 'Please wait while we save the information.',
-      allowOutsideClick: false,
-      allowEscapeKey: false,
-      showConfirmButton: false,
-      didOpen: () => {
-        Swal.showLoading()
-      }
-    })
-
     router.post(route('ict-pms-history.store'), {
       equipment_id: selectedEquipment.value.id,
       ...pmsForm.value,
     }, {
       onSuccess: () => {
         isSubmittingPms.value = false
-        // Close loading alert and show success
-        Swal.close()
         showAddPmsModal.value = false
         Swal.fire({
           icon: 'success',
@@ -337,8 +326,6 @@ export default function useEquipments(initialEquipments = [], users = []) {
       },
       onError: (errors) => {
         isSubmittingPms.value = false
-        // Close loading alert and show error
-        Swal.close()
         pmsFormErrors.value = errors
         Swal.fire({
           icon: 'error',
@@ -532,6 +519,7 @@ export default function useEquipments(initialEquipments = [], users = []) {
     // CRUD
     getEquipments,
     getEquipment,
+    isSaving,
     storeEquipment,
     updateEquipment,
     destroyEquipment,
