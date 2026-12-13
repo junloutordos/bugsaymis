@@ -149,7 +149,7 @@ function pickScan(e) {
       </ul>
     </details>
 
-    <DigitalSignaturePin :show="!!signing" :has-pin="true" :loading="pinBusy" :server-error="pinError" confirm-label="Sign payroll" @confirm="onPin" @cancel="signing = null" />
+    <DigitalSignaturePin :show="!!signing" :has-pin="true" :signature-uri="$page.props.auth.user.electronic_signature" :loading="pinBusy" :server-error="pinError" confirm-label="Sign payroll" @confirm="onPin" @cancel="signing = null" />
 
     <AppModal :show="reopening" title="Reopen this payroll" size="md" @close="reopening = false">
       <form class="space-y-3 text-sm" @submit.prevent="doReopen">

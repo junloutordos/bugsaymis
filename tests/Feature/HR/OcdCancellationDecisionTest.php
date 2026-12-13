@@ -89,8 +89,9 @@ class OcdCancellationDecisionTest extends TestCase
 
     public function test_the_ocd_approves_a_partial_leave_cancellation_through_the_leave_page(): void
     {
-        $d1 = now()->addDays(5)->toDateString();
-        $d2 = now()->addDays(6)->toDateString();
+        // Two weekdays: a weekend date carries no leave day, so dropping the only weekday cancels the whole leave.
+        $d1 = now()->addWeek()->startOfWeek()->toDateString();
+        $d2 = now()->addWeek()->startOfWeek()->addDay()->toDateString();
         $leave = $this->leave('approved', ['dates' => [$d1, $d2], 'date_to' => $d2, 'days_applied' => 2, 'cancellation_dates' => [$d1]]);
 
         $this->actingAs($this->ocd)
