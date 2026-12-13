@@ -29,7 +29,7 @@ async function choose(mode, close) {
 </script>
 
 <template>
-  <TopbarMenu v-if="appearance?.available" width-class="w-52">
+  <TopbarMenu v-if="appearance?.available" data-help="theme-menu" width-class="w-52">
     <template #trigger="{ open, toggle }">
       <button
         type="button"
