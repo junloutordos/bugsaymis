@@ -62,3 +62,10 @@ test('night variant leaves dark: alone', async () => {
   assert.match(css, /@media \(prefers-color-scheme: dark\)\s*\{\s*\.dark\\:bg-black/)
   assert.match(css, /@media screen\s*\{[^@]*:root\.dark \.night\\:hidden/)
 })
+
+test('a border with no colour class follows the theme', async () => {
+  // Preflight gives every element this colour, so `border` and `divide-y` alone rely on it.
+  const css = await compile('<i class="border"></i>')
+  assert.match(css, /border-color: rgb\(var\(--bd-gray-200\)\)/)
+  assert.doesNotMatch(css, /border-color: #e5e7eb/)
+})

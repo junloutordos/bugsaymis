@@ -79,7 +79,8 @@ export function buildTheme(custom = {}) {
       gradientColorStops: background,
       textColor: maps.tx,
       placeholderColor: maps.tx,
-      borderColor: maps.bd,
+      // DEFAULT is what preflight puts on every element, used by `border` and `divide-*` with no colour.
+      borderColor: { ...maps.bd, DEFAULT: 'rgb(var(--bd-gray-200))' },
       ringColor: maps.bd,
     },
     plugin: plugin(({ addBase, addVariant }) => {

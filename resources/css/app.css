@@ -542,6 +542,14 @@ body {
   :root.dark .swal2-popup { box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.5), 0 0 0 1px #27344F; }
   :root.dark .swal2-title { color: #EEF3FA; }
 
+  /* vue-multiselect (performance management pages) */
+  :root.dark .multiselect__tags,
+  :root.dark .multiselect__input,
+  :root.dark .multiselect__single,
+  :root.dark .multiselect__spinner { background: #0D1526; border-color: #2B3957; color: #E2E9F4; }
+  :root.dark .multiselect__content-wrapper { background: #17223A; border-color: #34446A; color: #E2E9F4; }
+  :root.dark .multiselect__option--selected { background: #27344F; color: #EEF3FA; }
+
   /* Guided tour popover and tooltips */
   :root.dark .driver-popover.atlas-tour { background: #17223A; border-color: #34446A; color: #E2E9F4; }
   :root.dark .driver-popover.atlas-tour .driver-popover-title { color: #EEF3FA; }
