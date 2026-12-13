@@ -23,6 +23,8 @@ class DeviceParserTest extends TestCase
             'android tablet' => ["Mozilla/5.0 (Linux; Android 14; SM-X710) {$wk} Chrome/131.0 Safari/537.36", 'tablet', 'Android', 'Chrome'],
             'samsung' => ["Mozilla/5.0 (Linux; Android 14; SM-S918B) {$wk} SamsungBrowser/25.0 Chrome/121.0 Mobile Safari/537.36", 'phone', 'Android', 'Samsung Internet'],
             'linux firefox' => ['Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0', 'desktop', 'Linux', 'Firefox'],
+            'app on android' => ['okhttp/4.12.0', 'phone', 'Android', 'Other'],
+            'app on ios' => ['AtlasGo/15 CFNetwork/1568.100.1 Darwin/24.0.0', 'phone', 'iOS', 'Other'],
             'null' => [null, 'unknown', 'Unknown', 'Other'],
             'empty' => ['', 'unknown', 'Unknown', 'Other'],
         ];

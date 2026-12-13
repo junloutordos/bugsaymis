@@ -67,6 +67,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->api(prepend: [
             \App\Http\Middleware\EnforceMaintenance::class,
         ]);
+        $middleware->api(append: [
+            \App\Http\Middleware\RecordApiPresence::class,
+        ]);
 
         // EnforceMaintenance must run after StartSession (it reads the signed-in user) but before route-level
         // `auth` / `auth:sanctum` (AuthenticatesRequests), so guests get the 503 page / JSON rather than a

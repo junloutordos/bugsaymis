@@ -9,10 +9,12 @@ class DeviceParser
     private const OS = [
         'iPadOS' => '/iPad/',
         'iOS' => '/iPhone|iPod/',
-        'Android' => '/Android/',
+        // The mobile app's network libraries name no device: okhttp is Android, CFNetwork is iOS.
+        'Android' => '/Android|okhttp/i',
         'Windows' => '/Windows/',
         'ChromeOS' => '/CrOS/',
         'macOS' => '/Macintosh|Mac OS X/',
+        'iOS ' => '/CFNetwork|Darwin/',
         'Linux' => '/Linux/',
     ];
 
@@ -29,12 +31,12 @@ class DeviceParser
     public function parse(?string $userAgent): array
     {
         $ua = (string) $userAgent;
-        $os = $this->first(self::OS, $ua) ?? 'Unknown';
+        $os = trim($this->first(self::OS, $ua) ?? 'Unknown'); // 'iOS ' is the second iOS rule
 
         $device = match (true) {
             $os === 'iPadOS' => 'tablet',
             $os === 'iOS' => 'phone',
-            $os === 'Android' => str_contains($ua, 'Mobile') ? 'phone' : 'tablet',
+            $os === 'Android' => str_contains($ua, 'Mobile') || stripos($ua, 'okhttp') !== false ? 'phone' : 'tablet',
             $os !== 'Unknown' => 'desktop',
             default => 'unknown',
         };

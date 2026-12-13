@@ -2,12 +2,15 @@
 
 namespace App\Services\Atlas\LiveAccess;
 
+use App\Models\Student;
+use App\Models\StudentAttendance\ParentContact;
 use App\Models\User;
 use App\Services\Atlas\AtlasModuleResolver;
 use App\Services\Atlas\WatchTowerAccess;
 use App\Services\Impersonation\ImpersonationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Laravel\Sanctum\PersonalAccessToken;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -45,6 +48,55 @@ class PresenceRecorder
                 'module_key' => $module['key'] ?? null,
                 'module_name' => $module['name'] ?? null,
                 'app' => 'web',
+                'at' => now()->timestamp,
+            ]);
+    }
+
+    /**
+     * AtlasGo (the mobile app). Only its `mobile` tokens count: Dyna apps and ICT agents
+     * also use Sanctum but are not people moving around in Atlas.
+     */
+    public function recordApi(Request $request, Response $response): void
+    {
+        $principal = $request->user();
+        if (! ($principal instanceof User || $principal instanceof Student || $principal instanceof ParentContact)) {
+            return;
+        }
+
+        $token = $principal->currentAccessToken();
+        if (! $token instanceof PersonalAccessToken || ! in_array('mobile', (array) $token->abilities, true)) {
+            return;
+        }
+
+        $member = hash('sha256', 'token:'.$token->getKey());
+        $routeName = (string) $request->route()?->getName();
+
+        if (str_ends_with($routeName, 'logout')) {
+            $this->store->forget($member);
+
+            return;
+        }
+
+        if ($response->getStatusCode() >= 400 || ! WatchTowerAccess::liveAccessCollecting()
+            || ($routeName !== '' && Str::is((array) config('atlas-modules.usage_excluded_routes', []), $routeName))) {
+            return;
+        }
+
+        $identity = match (true) {
+            // Same subject as the web portal, so a student on both counts once.
+            $principal instanceof Student => ['subject' => 's:'.$principal->pisaysystemID, 'user_id' => null, 'audience' => 'student'],
+            $principal instanceof ParentContact => ['subject' => 'p:'.$principal->id, 'user_id' => null, 'audience' => 'parent'],
+            default => $this->userIdentity($principal),
+        };
+        $module = $this->modules->resolve($routeName ?: null);
+
+        $this->store->put($member, $identity
+            + ['device' => 'phone', 'os' => $this->devices->parse($request->userAgent())['os'], 'browser' => 'AtlasGo']
+            + $this->places->resolve($request)
+            + [
+                'module_key' => $module['key'] ?? null,
+                'module_name' => $module['name'] ?? null,
+                'app' => 'atlasgo',
                 'at' => now()->timestamp,
             ]);
     }
@@ -94,10 +146,12 @@ class PresenceRecorder
             return ['subject' => 's:'.$student, 'user_id' => null, 'audience' => 'student'];
         }
 
-        if (! $user instanceof User) {
-            return null;
-        }
+        return $user instanceof User ? $this->userIdentity($user) : null;
+    }
 
+    /** @return array{subject:string, user_id:?int, audience:string} */
+    private function userIdentity(User $user): array
+    {
         $staff = $user->isEmployeeAccount();
 
         return [
