@@ -187,6 +187,7 @@ function onWinnerRevealed() {
 <template>
   <Head :title="session.quiz.title" />
 
+  <!-- theme-ok: brand colour, same in both themes -->
   <div class="min-h-screen bg-gradient-to-br from-[#0A2A5E] to-[#073E85] text-white flex flex-col overflow-hidden">
     <QuizConfetti :active="confetti" />
 

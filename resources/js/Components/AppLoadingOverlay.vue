@@ -89,3 +89,10 @@ onBeforeUnmount(() => {
 .app-loading-fade-enter-from,
 .app-loading-fade-leave-to { opacity: 0; }
 </style>
+
+<style>
+/* Dark theme */
+@media screen {
+  :root.dark .app-loading-card { background: #17223A; }
+}
+</style>

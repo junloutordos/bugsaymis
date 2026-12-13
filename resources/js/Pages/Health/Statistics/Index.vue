@@ -1,7 +1,7 @@
 <template>
   <Head title="Health Statistics — Print" />
 
-  <table class="report-page report-page--landscape">
+  <table class="theme-light bg-white report-page report-page--landscape">
     <thead>
       <tr>
         <td class="report-letterhead">
@@ -38,7 +38,7 @@
     </tbody>
   </table>
 
-  <table class="report-page report-page--portrait">
+  <table class="theme-light bg-white report-page report-page--portrait">
     <thead>
       <tr>
         <td class="report-letterhead">

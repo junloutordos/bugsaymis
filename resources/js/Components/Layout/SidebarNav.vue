@@ -371,3 +371,10 @@ defineExpose({ rememberScroll })
   }
 }
 </style>
+
+<style>
+/* Dark theme */
+@media screen {
+  :root.dark .sidebar-nav:hover::-webkit-scrollbar-thumb { background: #34446A; }
+}
+</style>

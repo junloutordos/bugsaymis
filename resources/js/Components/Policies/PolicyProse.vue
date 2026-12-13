@@ -25,3 +25,15 @@ defineProps({ html: { type: String, required: true } })
 .policy-prose :deep(th), .policy-prose :deep(td) { border: 1px solid #e2e8f0; padding: 0.5rem 0.75rem; text-align: left; vertical-align: top; min-width: 9rem; overflow-wrap: normal; }
 .policy-prose :deep(th) { background: #f8fafc; font-weight: 600; color: #475569; }
 </style>
+
+<style>
+/* Dark theme */
+@media screen {
+  :root.dark .policy-prose { color: #CBD5E6; }
+  :root.dark .policy-prose :is(h2, h3, strong) { color: #EEF3FA; }
+  :root.dark .policy-prose a { color: #84C8FB; }
+  :root.dark .policy-prose mark { background: #4A3512; color: #FDE68A; }
+  :root.dark .policy-prose :is(th, td) { border-color: #27344F; }
+  :root.dark .policy-prose th { background: #162036; color: #AEBBD1; }
+}
+</style>

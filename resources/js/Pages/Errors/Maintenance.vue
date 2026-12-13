@@ -50,7 +50,7 @@ const pad = (n) => String(n).padStart(2, '0')
           <WrenchScrewdriverIcon class="h-5 w-5 shrink-0" aria-hidden="true" />
           Scheduled maintenance
         </div>
-        <h1 class="mt-2 text-2xl font-semibold text-[#0f1f3d]">We'll be right back</h1>
+        <h1 class="mt-2 text-2xl font-semibold text-[#0f1f3d] night:text-slate-900">We'll be right back</h1>
         <p class="mt-2 whitespace-pre-line break-words text-sm leading-relaxed text-slate-500">
           {{ message || 'The system is undergoing maintenance. Please check back shortly.' }}
         </p>
@@ -60,17 +60,17 @@ const pad = (n) => String(n).padStart(2, '0')
             <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Expected back in</p>
             <div class="mt-3 flex gap-2" role="timer" aria-live="off">
               <div v-for="p in parts" :key="p.label" class="min-w-0 flex-1 rounded-md bg-slate-50 px-1 py-2 text-center">
-                <div class="text-xl font-semibold tabular-nums text-[#0f1f3d] sm:text-2xl">{{ pad(p.value) }}</div>
+                <div class="text-xl font-semibold tabular-nums text-[#0f1f3d] night:text-slate-900 sm:text-2xl">{{ pad(p.value) }}</div>
                 <div class="mt-0.5 text-[11px] text-slate-500">{{ p.label }}</div>
               </div>
             </div>
             <p class="mt-3 text-sm text-slate-600">
-              Around <span class="font-medium text-[#0f1f3d]">{{ endsLabel }}</span>
+              Around <span class="font-medium text-[#0f1f3d] night:text-slate-900">{{ endsLabel }}</span>
             </p>
           </template>
           <template v-else>
             <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Status</p>
-            <p class="mt-1 text-sm text-[#0f1f3d]">Back soon. Try again in a few minutes.</p>
+            <p class="mt-1 text-sm text-[#0f1f3d] night:text-slate-900">Back soon. Try again in a few minutes.</p>
           </template>
         </div>
 

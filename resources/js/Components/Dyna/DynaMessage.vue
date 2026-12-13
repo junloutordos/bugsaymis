@@ -109,3 +109,16 @@ const iconBtn = 'inline-flex h-9 w-9 items-center justify-center rounded-md text
 .dyna-prose :deep(td) { padding: 0.4rem 0.7rem; border-bottom: 1px solid #f1f5f9; }
 .dyna-prose :deep(tr:last-child td) { border-bottom: 0; }
 </style>
+
+<style>
+/* Dark theme */
+@media screen {
+  :root.dark .dyna-prose a { color: #84C8FB; }
+  :root.dark .dyna-prose :is(strong, h1, h2, h3) { color: #EEF3FA; }
+  :root.dark .dyna-prose code { background: #1C2740; }
+  :root.dark .dyna-prose pre { background: #0D1526; border-color: #27344F; }
+  :root.dark .dyna-prose .dyna-table { border-color: #27344F; }
+  :root.dark .dyna-prose th { background: #162036; color: #AEBBD1; border-bottom-color: #27344F; }
+  :root.dark .dyna-prose td { border-bottom-color: #202C46; }
+}
+</style>

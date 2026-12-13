@@ -74,7 +74,7 @@ function onKey(e, idx) {
 <template>
   <div class="relative border-b border-slate-200">
     <button v-if="canLeft" type="button" tabindex="-1" aria-label="Scroll tabs left"
-      class="absolute bottom-px left-0 top-0 z-10 flex w-9 items-center justify-start bg-[#F4F8FC] text-slate-500 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+      class="absolute bottom-px left-0 top-0 z-10 flex w-9 items-center justify-start bg-canvas text-slate-500 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
       @click="scrollPage(-1)">
       <ChevronLeftIcon class="h-5 w-5" />
     </button>
@@ -91,7 +91,7 @@ function onKey(e, idx) {
       </button>
     </div>
     <button v-if="canRight" type="button" tabindex="-1" aria-label="Scroll tabs right"
-      class="absolute bottom-px right-0 top-0 z-10 flex w-9 items-center justify-end bg-[#F4F8FC] text-slate-500 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+      class="absolute bottom-px right-0 top-0 z-10 flex w-9 items-center justify-end bg-canvas text-slate-500 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
       @click="scrollPage(1)">
       <ChevronRightIcon class="h-5 w-5" />
     </button>
