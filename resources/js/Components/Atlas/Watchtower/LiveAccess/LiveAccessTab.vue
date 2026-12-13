@@ -1,0 +1,99 @@
+<script setup>
+import { computed, ref } from 'vue'
+import { AcademicCapIcon, ComputerDesktopIcon, GlobeAsiaAustraliaIcon, InformationCircleIcon, MapPinIcon, SignalIcon } from '@heroicons/vue/24/outline'
+import AppCard from '@/Components/AppCard.vue'
+import WatchStatTile from '@/Components/Atlas/WatchStatTile.vue'
+import AccessMap from './AccessMap.vue'
+import Breakdowns from './Breakdowns.vue'
+import LiveFeed from './LiveFeed.vue'
+import PersonCard from './PersonCard.vue'
+import { countryName } from './format'
+import { useWatchData } from '@/Composables/useWatchData'
+import { filterPlaces } from '@/Utils/liveAccessLayout'
+
+const { data, loading, error } = useWatchData(() => route('atlas.watchtower.live-access'), () => ({}), { every: 15000 })
+
+const view = ref('caraga')
+const placeKey = ref(null)
+const device = ref(null)
+const moduleName = ref(null)
+const picked = ref(null) // { personId, placeKey } — ids, so the card follows each refresh
+const showNote = ref(false)
+
+const counts = computed(() => data.value?.counts ?? null)
+const places = computed(() => filterPlaces(data.value?.places ?? [], { device: device.value, module: moduleName.value }))
+const cardPlace = computed(() => places.value.find((p) => p.key === picked.value?.placeKey) ?? null)
+const cardPerson = computed(() => cardPlace.value?.people.find((p) => p.id === picked.value?.personId) ?? null)
+const listed = computed(() => (placeKey.value ? places.value.filter((p) => p.key === placeKey.value) : places.value))
+const filtered = computed(() => placeKey.value || device.value || moduleName.value)
+
+const togglePlace = (key) => { placeKey.value = placeKey.value === key ? null : key }
+const selectPerson = ({ person, place }) => { picked.value = { personId: person.id, placeKey: place.key } }
+const openList = (place) => { picked.value = { personId: null, placeKey: place.key } }
+const clear = () => { placeKey.value = null; device.value = null; moduleName.value = null }
+</script>
+
+<template>
+  <div class="space-y-4">
+    <div v-if="error" class="rounded-lg border border-warning-100 bg-warning-50 px-4 py-3 text-sm text-warning-700">{{ error }}</div>
+    <div v-else-if="data && !data.available" class="rounded-lg border border-warning-100 bg-warning-50 px-4 py-3 text-sm text-warning-700">
+      Live data is unavailable right now. This does not mean nobody is on Atlas.
+    </div>
+    <div v-if="!data && loading" class="py-16 text-center text-sm text-slate-400">Loading…</div>
+
+    <template v-if="data?.available">
+      <div class="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <WatchStatTile label="Online now" :icon="SignalIcon" :value="counts.online" caption="active in 5 min" tone="good" />
+        <WatchStatTile label="On campus network" :icon="AcademicCapIcon" :value="counts.campus" />
+        <WatchStatTile label="Elsewhere" :icon="GlobeAsiaAustraliaIcon" :value="counts.elsewhere" caption="not on campus network" />
+        <WatchStatTile label="Devices" :icon="ComputerDesktopIcon" :value="counts.devices" />
+        <WatchStatTile label="Places" :icon="MapPinIcon" :value="counts.places" />
+      </div>
+
+      <div class="grid grid-cols-1 gap-4 xl:grid-cols-4">
+        <div class="space-y-4 xl:col-span-3">
+          <AppCard title="Where Atlas is being used" subtitle="Updates every 15 seconds" padding="sm">
+            <template #header>
+              <div class="flex items-center gap-2">
+                <div class="flex rounded-lg bg-slate-100 p-0.5 text-xs font-medium">
+                  <button v-for="v in [['caraga', 'Caraga'], ['ph', 'Philippines']]" :key="v[0]" type="button" class="rounded-md px-2.5 py-1" :class="view === v[0] ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'" :aria-pressed="view === v[0]" @click="view = v[0]">{{ v[1] }}</button>
+                </div>
+                <button type="button" class="rounded p-1 text-slate-400 hover:text-slate-700" aria-label="About locations" :aria-expanded="showNote" @click="showNote = !showNote"><InformationCircleIcon class="h-5 w-5" /></button>
+              </div>
+            </template>
+            <p v-if="showNote" class="mb-3 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
+              Places are approximate, to about a city. Mobile data often shows as Manila or Cebu even in Caraga, and “not on campus network” does not prove someone is away. Avatars are arranged around a marker; they are not anyone’s position.
+            </p>
+            <div v-if="filtered" class="mb-3 flex flex-wrap items-center gap-2 text-xs">
+              <span class="text-slate-500">Filtered:</span>
+              <span v-if="placeKey" class="rounded-full bg-indigo-50 px-2 py-0.5 text-indigo-700">{{ listed[0]?.label ?? 'place' }}</span>
+              <span v-if="device" class="rounded-full bg-indigo-50 px-2 py-0.5 capitalize text-indigo-700">{{ device }}</span>
+              <span v-if="moduleName" class="rounded-full bg-indigo-50 px-2 py-0.5 text-indigo-700">{{ moduleName }}</span>
+              <button type="button" class="font-medium text-indigo-600 hover:underline" @click="clear">Clear</button>
+            </div>
+            <div class="relative">
+              <AccessMap :places="listed" :view="view" :selected="placeKey" @select-place="togglePlace" @select-person="selectPerson" @open-list="openList" @show-country="view = 'ph'" />
+              <PersonCard :person="cardPerson" :place="cardPlace" class="absolute inset-x-2 bottom-2 z-10 sm:left-auto sm:w-80" @close="picked = null" @select-person="selectPerson" />
+              <p v-if="!listed.length" class="pointer-events-none absolute inset-x-0 top-1/2 text-center text-sm text-slate-500">No one to show on the map right now.</p>
+            </div>
+          </AppCard>
+
+          <div v-if="data.other.students || data.other.parents || data.unknown || data.outside_ph.length" class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <AppCard title="Other places" subtitle="Small groups, not mapped" padding="sm">
+              <p class="text-sm text-slate-700">{{ data.other.students }} students · {{ data.other.parents }} parents</p>
+            </AppCard>
+            <AppCard title="Location unavailable" padding="sm"><p class="text-sm text-slate-700">{{ data.unknown }}</p></AppCard>
+            <AppCard title="Outside the Philippines" padding="sm">
+              <p v-if="!data.outside_ph.length" class="text-sm text-slate-400">None</p>
+              <p v-for="c in data.outside_ph" :key="c.country" class="flex justify-between text-sm text-slate-700"><span>{{ countryName(c.country) }}</span><span class="tabular-nums">{{ c.count }}</span></p>
+            </AppCard>
+          </div>
+
+          <LiveFeed v-if="data.feed.length" :feed="data.feed" />
+        </div>
+
+        <Breakdowns v-model:device="device" v-model:module="moduleName" :breakdown="data.breakdown" />
+      </div>
+    </template>
+  </div>
+</template>

@@ -53,6 +53,7 @@
     "@zxing/browser": "0.1.5",
     "chart.js": "^4.5.1",
     "cropperjs": "^2.1.0",
+    "d3-geo": "^3.1.2",
     "dompurify": "^3.4.13",
     "driver.js": "1.10.2",
     "heic2any": "^0.0.4",
