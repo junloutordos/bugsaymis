@@ -16,7 +16,7 @@ defineProps({
 
 <template>
   <span v-if="src || signedAt" class="dsig-image-row" :class="{ 'dsig-image-center': center }">
-    <img v-if="src" :src="src" alt="" class="dsig-image" :style="imgStyle" />
+    <img v-if="src" :src="src" alt="" class="dsig-image theme-light bg-white" :style="imgStyle" />
     <DigitalSignatureStamp v-if="signedAt" :signed-at="signedAt" :historical="historical" small />
   </span>
 </template>

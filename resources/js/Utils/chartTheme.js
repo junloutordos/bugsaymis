@@ -56,28 +56,36 @@ export function gradientFill(color, from = 0.18, to = 0.01) {
 
 const FONT_FAMILY = "'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif"
 
+// Quiet chrome per theme; series colours stay the same in both.
+const INK = {
+  light: { text: '#64748b', tick: '#94a3b8', grid: '#f1f5f9', radar: '#e2e8f0', surface: '#ffffff', tooltip: '#0f172a' },
+  dark: { text: '#93a1ba', tick: '#7d8daa', grid: '#202c46', radar: '#27344f', surface: '#111a2c', tooltip: '#2a3752' },
+}
+
 export function applyChartTheme() {
   const d = Chart.defaults
+  const dark = typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
+  const ink = INK[dark ? 'dark' : 'light']
 
   d.responsive = true
   d.maintainAspectRatio = false
   d.font.family = FONT_FAMILY
   d.font.size = 11
-  d.color = '#64748b' // slate-500 default ink
+  d.color = ink.text
 
   d.animation.duration = 400
   d.animation.easing = 'easeOutQuart'
 
   // Recessive grid & axes
-  d.scale.grid.color = '#f1f5f9' // slate-100 hairline
+  d.scale.grid.color = ink.grid
   d.scale.border.display = false
-  d.scale.ticks.color = '#94a3b8' // slate-400
+  d.scale.ticks.color = ink.tick
   // no gridlines along the category axis; quiet radar chrome
   d.set('scales.category', { grid: { display: false } })
   d.set('scales.radialLinear', {
-    grid: { color: '#e2e8f0' },
-    angleLines: { color: '#e2e8f0' },
-    pointLabels: { color: '#64748b' },
+    grid: { color: ink.radar },
+    angleLines: { color: ink.radar },
+    pointLabels: { color: ink.text },
   })
 
   // Legend: small circular chips, quiet labels
@@ -87,11 +95,11 @@ export function applyChartTheme() {
   legendLabels.boxWidth = 8
   legendLabels.boxHeight = 8
   legendLabels.padding = 14
-  legendLabels.color = '#64748b'
+  legendLabels.color = ink.text
 
   // Premium tooltip
   Object.assign(d.plugins.tooltip, {
-    backgroundColor: '#0f172a', // slate-900
+    backgroundColor: ink.tooltip,
     titleColor: '#f8fafc',
     bodyColor: '#cbd5e1',
     padding: { x: 12, y: 10 },
@@ -115,12 +123,20 @@ export function applyChartTheme() {
   d.elements.point.radius = 0
   d.elements.point.hoverRadius = 4
   d.elements.point.hoverBorderWidth = 2
-  d.elements.point.hoverBorderColor = '#ffffff'
+  d.elements.point.hoverBorderColor = ink.surface
   d.elements.point.hitRadius = 8
   d.elements.arc.borderWidth = 2
-  d.elements.arc.borderColor = '#ffffff' // spacer gap between slices
+  d.elements.arc.borderColor = ink.surface // spacer gap between slices
   d.elements.arc.hoverOffset = 4
   d.datasets.doughnut.cutout = '68%'
 }
 
 applyChartTheme()
+
+// Redraw what is already on screen when the theme changes.
+if (typeof window !== 'undefined') {
+  window.addEventListener('atlas:theme', () => {
+    applyChartTheme()
+    Object.values(Chart.instances).forEach((chart) => chart.update())
+  })
+}

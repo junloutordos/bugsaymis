@@ -74,7 +74,7 @@
               <p class="text-sm text-slate-600">I certify to the correctness of the information provided herewith.</p>
 
               <div v-if="signatureUri" class="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 flex items-center gap-4">
-                <img :src="signatureUri" alt="Your signature on file" class="max-h-14 max-w-[180px] object-contain" />
+                <img :src="signatureUri" alt="Your signature on file" class="theme-light bg-white max-h-14 max-w-[180px] object-contain" />
                 <p class="text-xs text-slate-500">Your Digital Signature on file will be applied to this nomination.</p>
               </div>
               <div v-else class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">

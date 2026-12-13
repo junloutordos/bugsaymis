@@ -80,7 +80,7 @@ defineExpose({ clear, getDataUrl, isEmpty })
       <label class="block text-xs font-medium text-slate-600">{{ label }}</label>
       <button type="button" @click="clear" class="text-xs text-indigo-600 hover:text-indigo-800">Clear</button>
     </div>
-    <div class="rounded-xl ring-1 ring-slate-200/70 bg-white overflow-hidden shadow-sm">
+    <div class="theme-light rounded-xl ring-1 ring-slate-200/70 bg-white overflow-hidden shadow-sm">
       <canvas
         ref="canvasEl"
         :style="{ height: height + 'px', width: '100%', touchAction: 'none', cursor: 'crosshair' }"

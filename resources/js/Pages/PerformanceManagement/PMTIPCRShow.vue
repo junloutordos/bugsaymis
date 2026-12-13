@@ -264,7 +264,7 @@ const returnForRevision = () => {
           </AppButton>
           <div v-if="ipcr.status === 'Director Signed' && ipcr.director_signature"
             class="flex items-center gap-2 text-sm text-success-700 bg-success-50 border border-success-100 px-3 py-2 rounded-lg">
-            <img :src="ipcr.director_signature" alt="Director Signature" class="h-10 object-contain" />
+            <img :src="ipcr.director_signature" alt="Director Signature" class="theme-light bg-white h-10 object-contain" />
             <span>Signed by Director</span>
           </div>
           <AppButton as="a" :href="route('employee-ipcr.pdf', ipcr.id)" target="_blank" variant="secondary">

@@ -374,7 +374,7 @@ const sidebarSearchResultCount = computed(() =>
     Skip to main content
   </a>
 
-  <div class="flex min-h-screen flex-col bg-[#F4F8FC]">
+  <div class="flex min-h-screen flex-col bg-canvas">
     <ImpersonationBanner />
     <ActingAsBanner />
     <SystemBanner v-if="page.props.systemBanner" :text="page.props.systemBanner.text" :level="page.props.systemBanner.level" />
@@ -416,8 +416,14 @@ const sidebarSearchResultCount = computed(() =>
           class="flex h-14 shrink-0 items-center gap-3 border-b border-slate-200/70 px-4"
           title="Atlas — Centralized Management Information System"
         >
-          <img v-if="railCollapsed" src="/images/atlas-mark.png?v=2" alt="Atlas" class="mx-auto h-8 w-8 shrink-0 object-contain" />
-          <img v-else src="/images/atlas-logo-compact.png?v=2" alt="Atlas" class="mx-auto h-8 w-auto min-w-0 object-contain" />
+          <template v-if="railCollapsed">
+            <img src="/images/atlas-mark.png?v=2" alt="Atlas" class="mx-auto h-8 w-8 shrink-0 object-contain night:hidden" />
+            <img src="/images/atlas-mark-white.png?v=2" alt="Atlas" class="mx-auto hidden h-8 w-8 shrink-0 object-contain night:block" />
+          </template>
+          <template v-else>
+            <img src="/images/atlas-logo-compact.png?v=2" alt="Atlas" class="mx-auto h-8 w-auto min-w-0 object-contain night:hidden" />
+            <img src="/images/atlas-logo-white.png?v=2" alt="Atlas" class="mx-auto hidden h-8 w-auto min-w-0 object-contain night:block" />
+          </template>
           <!-- Close button (mobile only) -->
           <button
             ref="closeDrawerButton"

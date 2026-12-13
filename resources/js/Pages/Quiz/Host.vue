@@ -222,7 +222,7 @@ function onWinnerRevealed() {
         <div v-if="status === 'lobby'" key="lobby" class="text-center w-full max-w-2xl">
           <QuizPinDisplay :pin="session.game_pin" class="mb-6" />
           <div class="flex flex-col sm:flex-row items-center justify-center gap-8 mb-8">
-            <div class="bg-white rounded-xl p-3" v-html="qr_svg" />
+            <div class="theme-light bg-white rounded-xl p-3" v-html="qr_svg" />
             <div class="text-left">
               <p class="text-white/70 text-sm">Scan the QR code or go to</p>
               <p class="font-heading text-xl font-semibold break-all">{{ join_url }}</p>

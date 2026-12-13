@@ -99,7 +99,7 @@ function cancel() {
 
                 <!-- Signature preview -->
                 <div v-if="props.signatureUri"
-                     class="bg-slate-50 border border-slate-200 rounded-lg py-3 flex items-center justify-center min-h-[60px]">
+                     class="theme-light bg-slate-50 border border-slate-200 rounded-lg py-3 flex items-center justify-center min-h-[60px]">
                     <img :src="props.signatureUri" alt="Your signature"
                          class="max-h-14 max-w-[200px] object-contain" />
                 </div>

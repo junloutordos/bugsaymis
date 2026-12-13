@@ -293,7 +293,7 @@ const equipmentHistoryMap = computed(() => {
 
     <!-- Card Display -->
     <AppCard>
-      <div id="pdfContent">
+      <div id="pdfContent" class="theme-light bg-white">
         <!-- Header -->
         <div class="text-center mb-4">
           <h2 class="text-sm font-semibold">PHILIPPINE SCIENCE HIGH SCHOOL SYSTEM</h2>
