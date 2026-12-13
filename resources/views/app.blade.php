@@ -1,5 +1,10 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+@php
+    // Night mode on first paint, so a dark page never flashes white. resources/js/Utils/theme.mjs takes over from here.
+    $appearance = $page['props']['appearance'] ?? null;
+    $themed = ($appearance['available'] ?? false) && ! \App\Support\Appearance::excludes($page['component'] ?? '');
+@endphp
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="{{ $themed && $appearance['mode'] === 'dark' ? 'dark' : '' }}">
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -14,6 +19,10 @@
         @unless(request()->is('student-portal', 'student-portal/*'))
             <link rel="manifest" href="/manifest.json">
         @endunless
+
+        @if($themed && $appearance['mode'] === 'system')
+            <script data-cfasync="false">if (matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.classList.add('dark')</script>
+        @endif
 
         <!-- Fonts -->
         <link rel="preconnect" href="https://fonts.bunny.net">

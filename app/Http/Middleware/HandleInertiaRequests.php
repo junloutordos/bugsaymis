@@ -122,6 +122,8 @@ class HandleInertiaRequests extends Middleware
                     'suggested' => app(\App\Services\Atlas\Dyna\DynaSuggestions::class)->for($authUser),
                 ];
             },
+            // Night mode: the saved choice and where it may apply.
+            'appearance' => fn () => \App\Support\Appearance::for($authUser, $request),
             // Rows per page the controller just used (null when the page isn't server-paginated)
             'perPage' => fn () => \App\Support\PerPage::last(),
             'auth' => [
