@@ -107,6 +107,33 @@ class StudentGoogleLinkTest extends TestCase
         $this->assertNull(session('student_pisaysystemID'));
     }
 
+    public function test_email_on_the_record_replaces_a_link_held_by_another_account(): void
+    {
+        $studentId = $this->student('13-2026-400', 'jcanedo2032@crc.pshs.edu.ph', 'Cañedo', 'Javi');
+        DB::table('student_google_links')->insert(['google_email' => 'jcaedo2032@crc.pshs.edu.ph', 'pisaysystemID' => '13-2026-400', 'linked_at' => now()]);
+        \App\Models\Student::find($studentId)->createToken('old phone');
+
+        $this->withSession(['student_portal_google_email' => 'jcanedo2032@crc.pshs.edu.ph'])
+            ->post(route('student-portal.link.submit'), ['pisaysystemID' => '13-2026-400'])
+            ->assertRedirect(route('student-portal.dashboard'));
+
+        $this->assertDatabaseHas('student_google_links', ['google_email' => 'jcanedo2032@crc.pshs.edu.ph', 'pisaysystemID' => '13-2026-400']);
+        $this->assertDatabaseMissing('student_google_links', ['google_email' => 'jcaedo2032@crc.pshs.edu.ph']);
+        $this->assertDatabaseMissing('personal_access_tokens', ['tokenable_id' => $studentId, 'name' => 'old phone']);
+    }
+
+    public function test_a_lookalike_account_cannot_take_over_a_link_when_no_email_is_on_record(): void
+    {
+        $this->student('13-2026-401', null, 'Montero', 'Luis');
+        DB::table('student_google_links')->insert(['google_email' => 'lmontero2029@crc.pshs.edu.ph', 'pisaysystemID' => '13-2026-401', 'linked_at' => now()]);
+
+        $this->withSession(['student_portal_google_email' => 'lmontero2030@crc.pshs.edu.ph'])
+            ->post(route('student-portal.link.submit'), ['pisaysystemID' => '13-2026-401'])
+            ->assertSessionHasErrors('pisaysystemID');
+
+        $this->assertDatabaseHas('student_google_links', ['google_email' => 'lmontero2029@crc.pshs.edu.ph']);
+    }
+
     private function student(string $pisaysystemID, ?string $studentEmail, string $lastname = 'Dela Cruz', string $firstname = 'Juan'): int
     {
         return DB::table('students')->insertGetId([

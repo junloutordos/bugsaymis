@@ -126,6 +126,8 @@ class GoogleAuthController extends Controller
             return response()->json(['message' => $mismatch], 422);
         }
 
+        StudentGoogleLinkGuard::releaseOutdatedLinks($student, $email);
+
         // One PISAY ID per Google account (matches the web portal rule)
         $takenByOther = DB::table('student_google_links')
             ->where('pisaysystemID', $pisayID)

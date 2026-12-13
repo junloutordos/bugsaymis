@@ -135,6 +135,8 @@ class AuthController extends Controller
             return back()->withErrors(['pisaysystemID' => $mismatch]);
         }
 
+        $replaced = StudentGoogleLinkGuard::releaseOutdatedLinks($student, $googleEmail);
+
         // Prevent one pisaysystemID from being linked to multiple Google accounts
         $existingLink = DB::table('student_google_links')
             ->where('pisaysystemID', $pisayID)
@@ -161,7 +163,7 @@ class AuthController extends Controller
         session()->forget(['student_portal_google_email', 'student_portal_google_name']);
 
         $this->startSession($student, $googleEmail);
-        $this->audit('auth.link', $student, $googleEmail);
+        $this->audit('auth.link', $student, $googleEmail, 'success', $replaced ? ['replaced' => $replaced] : []);
 
         return redirect()->route('student-portal.dashboard');
     }

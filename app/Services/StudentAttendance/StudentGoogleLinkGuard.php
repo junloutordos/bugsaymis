@@ -2,6 +2,7 @@
 
 namespace App\Services\StudentAttendance;
 
+use App\Models\Student;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 
@@ -37,6 +38,35 @@ class StudentGoogleLinkGuard
         }
 
         return null;
+    }
+
+    /**
+     * Frees a PISAY ID held by another Google account, but only for the account whose address is
+     * on the student's record (a corrected or renamed school email). The old account's app tokens
+     * go with it. Returns the addresses that were unlinked.
+     *
+     * @return array<int,string>
+     */
+    public static function releaseOutdatedLinks(object $student, string $googleEmail): array
+    {
+        $incoming = strtolower(trim($googleEmail));
+
+        if (strtolower(trim((string) ($student->student_email ?? ''))) !== $incoming) {
+            return [];
+        }
+
+        $outdated = DB::table('student_google_links')
+            ->where('pisaysystemID', $student->pisaysystemID)
+            ->where('google_email', '!=', $incoming);
+
+        $emails = $outdated->pluck('google_email')->all();
+
+        if ($emails !== []) {
+            $outdated->delete();
+            Student::find($student->id)?->tokens()->delete();
+        }
+
+        return $emails;
     }
 
     /** First-name initial + surname (letters only, accents folded) appear in the email's local part. */

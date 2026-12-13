@@ -103,6 +103,21 @@ class MobileStudentGoogleLoginTest extends TestCase
         $this->assertDatabaseMissing('users', ['email' => $email]);
     }
 
+    public function test_email_on_the_record_replaces_a_link_held_by_another_account(): void
+    {
+        $this->makeStudent();
+        $email = 'naguilera2029@crc.pshs.edu.ph';
+        DB::table('student_google_links')->insert(['google_email' => 'naguilra2029@crc.pshs.edu.ph', 'pisaysystemID' => '13-2023-031', 'linked_at' => now()]);
+        $this->mockGoogleClient(['email' => $email, 'email_verified' => true, 'name' => 'Nicole Aguilera']);
+
+        $this->postJson(route('mobile.student.google-link'), [
+            'id_token' => 'fake-token', 'pisaysystemID' => '13-2023-031', 'device_name' => 'AtlasGo on Pixel 8',
+        ])->assertOk();
+
+        $this->assertDatabaseHas('student_google_links', ['google_email' => $email]);
+        $this->assertDatabaseMissing('student_google_links', ['google_email' => 'naguilra2029@crc.pshs.edu.ph']);
+    }
+
     public function test_google_login_rejects_non_pshs_domain(): void
     {
         $this->mockGoogleClient([
