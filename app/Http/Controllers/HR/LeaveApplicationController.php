@@ -14,6 +14,7 @@ use App\Services\HR\ApprovalService;
 use App\Services\HR\LeaveCreditService;
 use App\Services\HR\LeaveDayCounter;
 use App\Services\HR\LeaveFilingRules;
+use App\Services\HR\LeaveReasonOptions;
 use App\Services\HR\LeaveDocumentStore;
 use App\Services\NotificationService;
 use App\Services\SnapshotService;
@@ -105,6 +106,7 @@ class LeaveApplicationController extends Controller
                     'emergency_mode' => $t->emergencyMode(),
                 ]))->values(),
             // The date picker marks holidays and greys out dates the type no longer accepts.
+            'reasonOptions'  => ['urgent' => LeaveReasonOptions::URGENT, 'planned' => LeaveReasonOptions::PLANNED],
             'today'          => now()->toDateString(),
             'holidays'       => $this->holidaysFor($authUser),
             'credits'        => $isCos ? [] : LeaveCredit::where('user_id', Auth::id())
@@ -140,6 +142,8 @@ class LeaveApplicationController extends Controller
                 'leave_details'         => $leaveApplication->leave_details,
                 'leave_details_specify' => $leaveApplication->leave_details_specify,
                 'reason'                => $leaveApplication->reason,
+                'reason_codes'          => $leaveApplication->reason_codes ?? [],
+                'urgent_reason'         => app(LeaveReasonOptions::class)->isUrgentAsFiled($leaveApplication),
                 'emergency_declared'    => (bool) $leaveApplication->emergency_declared,
                 'has_document'          => (bool) $leaveApplication->supporting_document,
             ],
@@ -175,13 +179,16 @@ class LeaveApplicationController extends Controller
             'days_applied'          => app(LeaveDayCounter::class)->count($dates, $leaveType),
             'leave_details'         => $data['leave_details'] ?? null,
             'leave_details_specify' => $data['leave_details_specify'] ?? null,
-            'reason'                => $data['reason'],
         ];
 
         // The filing rules judge the type and dates. Leave both alone and the original flag stands.
         if ($leaveType->id !== (int) $leaveApplication->leave_type_id || $dates !== $leaveApplication->leaveDates()) {
             $changes = array_merge($changes, $this->applyFilingRules($leaveType, $dates, (bool) ($data['late_filing_ack'] ?? false)));
+            $urgent  = $changes['emergency_declared'];
+        } else {
+            $urgent = app(LeaveReasonOptions::class)->isUrgentAsFiled($leaveApplication);
         }
+        $changes = array_merge($changes, app(LeaveReasonOptions::class)->resolve($leaveType, $urgent, $data));
 
         $this->flashBalanceWarnings($user, $leaveType, $changes['days_applied']);
         $this->requirePin($request);
@@ -281,6 +288,7 @@ class LeaveApplicationController extends Controller
 
         $data = array_merge($data, $this->applyFilingRules($leaveType, $data['dates'], (bool) ($data['late_filing_ack'] ?? false)));
         unset($data['late_filing_ack']);
+        $data = array_merge($data, app(LeaveReasonOptions::class)->resolve($leaveType, $data['emergency_declared'], $data));
 
         $this->flashBalanceWarnings($user, $leaveType, $days);
 
@@ -325,7 +333,10 @@ class LeaveApplicationController extends Controller
             'dates.*'               => 'required|date',
             'leave_details'         => 'nullable|string',
             'leave_details_specify' => 'nullable|string|max:255',
-            'reason'                => 'required|string|min:10|max:1000',
+            // Typed or ticked, depending on the filing: see LeaveReasonOptions.
+            'reason'                => 'nullable|string|max:1000',
+            'reason_codes'          => 'nullable|array',
+            'reason_codes.*'        => 'string',
             // The emergency box: see LeaveFilingRules for when it is shown and required.
             'late_filing_ack'       => 'nullable|boolean',
             // Base64 data URI in the JSON body — multipart uploads are refused by nginx and Cloudflare.
