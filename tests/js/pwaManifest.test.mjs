@@ -31,12 +31,12 @@ test('every icon exists at its declared size', () => {
   }
 })
 
-test('page shell links the manifest with Atlas blue, except on the student portal', () => {
+test('page shell links the manifest with Atlas blue, except on the student portal and queue tickets', () => {
   const blade = text('resources/views/app.blade.php')
   assert.ok(blade.includes('<meta name="theme-color" content="#0088F0">'))
   assert.match(
     blade,
-    /@unless\(request\(\)->is\('student-portal', 'student-portal\/\*'\)\)\s*<link rel="manifest" href="\/manifest\.json">\s*@endunless/,
+    /@unless\(request\(\)->is\('student-portal', 'student-portal\/\*', 'requests\/queue\/\*'\)\)\s*<link rel="manifest" href="\/manifest\.json">\s*@endunless/,
   )
   assert.ok(blade.includes('apple-touch-icon.png?v=3'))
   assert.ok(!blade.includes('#0A2A5E'))
