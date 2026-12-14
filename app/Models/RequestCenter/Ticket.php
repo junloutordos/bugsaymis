@@ -10,13 +10,20 @@ class Ticket extends Model
 
     protected $guarded = ['id'];
 
-    protected $casts = ['priority' => 'boolean', 'called_at' => 'datetime', 'done_at' => 'datetime'];
+    protected $casts = ['priority' => 'boolean', 'notified_near' => 'boolean', 'called_at' => 'datetime', 'acknowledged_at' => 'datetime', 'done_at' => 'datetime', 'push_subscription' => 'array', 'day' => 'date'];
+
+    protected $hidden = ['token', 'push_subscription'];
 
     protected $appends = ['code'];
 
     public function getCodeAttribute(): string
     {
         return sprintf('%s-%03d', $this->prefix, $this->seq);
+    }
+
+    public function line()
+    {
+        return $this->belongsTo(Line::class);
     }
 
     public function window()
