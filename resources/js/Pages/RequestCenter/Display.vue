@@ -1,4 +1,4 @@
-<!-- Waiting-room screen. Dark panel with large numbers, readable across the room. -->
+<!-- Waiting-room screen: large numbers readable across the room, and the QR that joins the line. -->
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { Head } from '@inertiajs/vue3'
@@ -10,7 +10,6 @@ const data = ref(props.initial)
 const sound = ref(null)
 const clock = ref(new Date())
 const current = computed(() => data.value.serving[0])
-const others = computed(() => data.value.serving.slice(1))
 let timers = []
 const misses = ref(0)
 let lastCall = current.value?.called_at
@@ -64,21 +63,34 @@ onUnmounted(() => timers.forEach(clearInterval))
       </div>
     </header>
     <p v-if="misses >= 3" class="bg-warning-50 px-6 py-3 text-center text-lg font-semibold text-warning-700">Reconnecting. The numbers shown may be old. If this stays, reload the page or ask for the new screen address.</p>
-    <main class="grid flex-1 lg:grid-cols-[minmax(0,1fr)_26rem]">
-      <section class="flex flex-col items-center justify-center bg-[#0A2A5E] p-6 text-center text-white" aria-live="polite">
-        <template v-if="current">
-          <p class="text-2xl text-blue-200">Now serving</p>
-          <p class="text-[22vw] font-bold leading-none tabular-nums lg:text-[14vw]">{{ current.code }}</p>
-          <p class="text-3xl font-semibold">Please go to {{ current.window }}</p>
-          <p v-if="others.length" class="mt-8 text-2xl text-blue-200">{{ others.map((s) => `${s.code} at ${s.window}`).join('   ') }}</p>
-        </template>
-        <p v-else class="text-4xl font-semibold text-blue-200">Please wait for your number</p>
-      </section>
-      <aside class="p-8">
-        <h2 class="mb-3 text-2xl font-bold">Waiting</h2>
-        <p v-if="!data.waiting.length" class="text-slate-500">No one is waiting.</p>
-        <p v-for="code in data.waiting" :key="code" class="border-b border-slate-200 py-4 text-5xl font-bold tabular-nums">{{ code }}</p>
+    <main :class="['grid flex-1 gap-5 bg-canvas p-5', data.join ? 'lg:grid-cols-[minmax(0,1fr)_25rem]' : '']">
+      <div class="flex flex-col gap-5">
+        <section :class="['grid flex-1 gap-5', data.serving.length > 1 ? 'sm:grid-cols-2' : '']" aria-live="polite">
+          <p v-if="!current" class="flex items-center justify-center rounded-3xl border border-slate-200 bg-white p-10 text-4xl font-semibold text-slate-500">Please wait for your number</p>
+          <div v-for="(s, i) in data.serving" :key="s.code" :class="['flex flex-col items-center justify-center rounded-3xl p-6 text-center', i === 0 ? 'rc-new text-white' : 'border border-slate-200 bg-white']">
+            <p class="text-2xl">{{ i === 0 ? 'Now calling' : 'Now serving' }}</p>
+            <p :class="['font-extrabold leading-none tabular-nums', data.serving.length > 1 ? 'text-[9vw] lg:text-[7vw]' : 'text-[20vw] lg:text-[13vw]']">{{ s.code }}</p>
+            <p class="text-4xl font-bold">{{ s.window }}</p>
+          </div>
+        </section>
+        <section class="grid gap-5 sm:grid-cols-2">
+          <div v-for="l in data.lines" :key="l.name" class="rounded-3xl border border-slate-200 bg-white p-5">
+            <p class="text-slate-500">Next for {{ l.name }}</p>
+            <p v-if="!l.waiting.length" class="mt-2 text-2xl text-slate-400">No one is waiting</p>
+            <p v-else class="mt-2 flex flex-wrap gap-x-6 text-4xl font-bold tabular-nums"><span v-for="code in l.waiting" :key="code">{{ code }}</span></p>
+          </div>
+        </section>
+      </div>
+      <aside v-if="data.join" class="flex flex-col items-center justify-center gap-4 rounded-3xl border border-slate-200 bg-white p-6 text-center">
+        <p class="text-3xl font-bold">Get your number on your phone</p>
+        <img :src="data.join" alt="QR code to get a queue number" class="w-72 max-w-full rounded-2xl border border-slate-200 bg-[#fff] p-3" />
+        <p class="text-lg text-slate-500">Point your camera at the code</p>
+        <p class="text-sm text-slate-400">The code changes every few minutes</p>
       </aside>
     </main>
   </div>
 </template>
+
+<style scoped>
+.rc-new { background: radial-gradient(120% 90% at 50% 25%, #10b981, #047857 62%, #065f46); box-shadow: 0 0 50px rgba(16, 185, 129, 0.4); }
+</style>

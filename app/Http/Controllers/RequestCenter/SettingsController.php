@@ -5,6 +5,7 @@ namespace App\Http\Controllers\RequestCenter;
 use App\Http\Controllers\Controller;
 use App\Models\RequestCenter\DocumentType;
 use App\Models\RequestCenter\RecordRequest;
+use App\Models\RequestCenter\Line;
 use App\Models\RequestCenter\Setting;
 use App\Models\RequestCenter\Window;
 use App\Models\Role;
@@ -33,7 +34,8 @@ class SettingsController extends Controller
                 'claim_location' => Setting::get('claim_location'),
             ],
             'sequences' => DB::table('rc_sequences')->pluck('next_seq', 'series'),
-            'windows' => Window::orderBy('id')->get(['id', 'name', 'prefix', 'role_name', 'is_active']),
+            'lines' => Line::orderBy('id')->get(['id', 'name', 'prefix', 'description', 'is_active']),
+            'windows' => Window::orderBy('id')->get(['id', 'line_id', 'name', 'role_name', 'is_active']),
             'displayUrl' => route('request-center.display', Setting::get('display_key')),
         ]);
     }
@@ -89,15 +91,28 @@ class SettingsController extends Controller
     public function window(Request $request, ?Window $window = null)
     {
         $data = $request->validate([
+            'line_id' => ['required', 'exists:rc_lines,id'],
             'name' => ['required', 'string', 'max:60'],
-            'prefix' => ['required', 'alpha', 'max:3', Rule::unique('rc_windows', 'prefix')->ignore($window?->id)],
             'role_name' => ['required', 'string', 'exists:roles,name'],
             'is_active' => ['required', 'boolean'],
         ]);
-        $data['prefix'] = strtoupper($data['prefix']);
         $window ? $window->update($data) : Window::create($data);
 
         return back()->with('success', 'Window saved.');
+    }
+
+    public function line(Request $request, ?Line $line = null)
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:60'],
+            'prefix' => ['required', 'alpha', 'max:3', Rule::unique('rc_lines', 'prefix')->ignore($line?->id)],
+            'description' => ['nullable', 'string', 'max:120'],
+            'is_active' => ['required', 'boolean'],
+        ]);
+        $data['prefix'] = strtoupper($data['prefix']);
+        $line ? $line->update($data) : Line::create($data);
+
+        return back()->with('success', 'Line saved.');
     }
 
     public function newDisplayKey()

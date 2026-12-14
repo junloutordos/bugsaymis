@@ -3,13 +3,19 @@
 namespace App\Http\Controllers\RequestCenter;
 
 use App\Http\Controllers\Controller;
+use App\Models\RequestCenter\Line;
 use App\Models\RequestCenter\Setting;
 use App\Models\RequestCenter\Ticket;
+use App\Services\RequestCenter\JoinCode;
+use App\Services\RequestCenter\Qr;
+use App\Services\RequestCenter\QueueDesk;
 use Inertia\Inertia;
 
 /** The public "Now serving" screen: numbers and window names only. */
 class DisplayController extends Controller
 {
+    public function __construct(private QueueDesk $desk, private JoinCode $codes) {}
+
     public function show(string $key)
     {
         $this->check($key);
@@ -32,12 +38,13 @@ class DisplayController extends Controller
     private function payload(): array
     {
         $today = now('Asia/Manila')->toDateString();
+        $lines = Line::where('is_active', true)->orderBy('id')->get();
 
         return [
-            'serving' => Ticket::with('window')->where('day', $today)->where('status', 'serving')->orderByDesc('called_at')->get()
-                ->map(fn (Ticket $t) => ['code' => $t->code, 'window' => $t->window->name, 'called_at' => $t->called_at->toIso8601String()])->all(),
-            'waiting' => Ticket::where('day', $today)->where('status', 'waiting')->orderByDesc('priority')->orderBy('created_at')->orderBy('id')
-                ->limit(8)->get()->map->code->all(),
+            'serving' => Ticket::with('window')->where('day', $today)->where('status', 'serving')->orderByDesc('called_at')->limit(4)->get()
+                ->map(fn (Ticket $t) => ['code' => $t->code, 'window' => $t->window?->name, 'called_at' => $t->called_at->toIso8601String()])->all(),
+            'lines' => $lines->map(fn (Line $l) => ['name' => $l->name, 'waiting' => $this->desk->waiting($l)->take(4)->map->code->values()->all()])->all(),
+            'join' => $lines->contains('is_open', true) ? Qr::dataUri($this->codes->url()) : null,
         ];
     }
 }

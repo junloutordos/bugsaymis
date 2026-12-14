@@ -15,8 +15,9 @@
         <link rel="icon" type="image/png" href="/favicon.png?v=2">
         <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
         <meta name="theme-color" content="#0088F0">
-        {{-- Installable desktop app (employees). Student portal pages get no manifest. --}}
-        @unless(request()->is('student-portal', 'student-portal/*'))
+        {{-- Installable desktop app (employees). Student portal pages get no manifest, nor do queue tickets,
+             so "Add to Home Screen" reopens the ticket itself. --}}
+        @unless(request()->is('student-portal', 'student-portal/*', 'requests/queue/*'))
             <link rel="manifest" href="/manifest.json">
         @endunless
 

@@ -3,7 +3,7 @@
 namespace Tests\Feature\RequestCenter;
 
 use App\Models\RequestCenter\PaymentOrder;
-use App\Models\RequestCenter\Window;
+use App\Models\RequestCenter\Line;
 use App\Services\RequestCenter\ArtaReport;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -70,10 +70,10 @@ class SecondReviewTest extends TestCase
 
     public function test_a_closed_window_takes_no_tickets_and_order_numbers_are_seeded(): void
     {
-        $window = Window::where('prefix', 'R')->first();
-        $window->update(['is_active' => false]);
-        $this->actingAs($this->staff('Registrar'))->post(route('request-center.counter.issue'), ['window_id' => $window->id, 'priority' => false])
-            ->assertSessionHasErrors('window_id');
+        $line = Line::where('prefix', 'R')->first();
+        $line->update(['is_active' => false]);
+        $this->actingAs($this->staff('Registrar'))->post(route('request-center.counter.issue'), ['line_id' => $line->id, 'priority' => false])
+            ->assertSessionHasErrors('line_id');
         $this->assertDatabaseHas('rc_sequences', ['series' => 'O']);
     }
 }

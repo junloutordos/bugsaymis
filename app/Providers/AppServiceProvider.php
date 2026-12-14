@@ -280,6 +280,9 @@ class AppServiceProvider extends ServiceProvider
         // Named on purpose: numeric throttles share one counter per address, biometric push included.
         RateLimiter::for('rc-view', fn (Request $request) => Limit::perMinute(120)->by('rc-view|'.$request->ip()));
         RateLimiter::for('rc-display', fn (Request $request) => Limit::perMinute(120)->by('rc-display|'.$request->route('key').'|'.$request->ip()));
+        // Many phones on the campus Wi-Fi share one address, so a ticket is limited by itself.
+        RateLimiter::for('rc-join', fn (Request $request) => Limit::perMinute(120)->by('rc-join|'.$request->ip()));
+        RateLimiter::for('rc-ticket', fn (Request $request) => Limit::perMinute(60)->by('rc-ticket|'.$request->route('token').'|'.$request->ip()));
         RateLimiter::for('rc-code', fn (Request $request) => Limit::perMinute(5)->by('rc-code|'.$request->ip()));
         RateLimiter::for('rc-submit', fn (Request $request) => Limit::perMinute(10)->by('rc-submit|'.$request->ip()));
         RateLimiter::for('student-signature', fn (Request $request) => Limit::perMinute(12)->by('student-signature|'.($request->session()->get('student_pisaysystemID') ?: $request->ip())));

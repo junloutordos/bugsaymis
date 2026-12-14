@@ -6,7 +6,7 @@ import AppPageHeader from '@/Components/AppPageHeader.vue'
 import AppButton from '@/Components/AppButton.vue'
 import { input, label, peso } from '../Components/format'
 
-const props = defineProps({ types: Array, roles: Array, general: Object, sequences: Object, windows: Array, displayUrl: String })
+const props = defineProps({ types: Array, roles: Array, general: Object, sequences: Object, lines: Array, windows: Array, displayUrl: String })
 
 const KINDS = [['review', 'Review and approve'], ['order_of_payment', 'Order of payment'], ['payment', 'Payment'], ['task', 'Task'], ['prepare', 'Prepare'], ['release', 'Release']]
 const AUDIENCES = [['alumni', 'Alumni'], ['student', 'Current students'], ['personnel', 'Personnel']]
@@ -48,7 +48,13 @@ const numbers = useForm({ A: props.sequences.A, S: props.sequences.S, I: props.s
 
 const desks = ref([])
 watch(() => props.windows, (list) => { desks.value = (list ?? []).map((w) => reactive({ ...w })) }, { immediate: true })
-const addDesk = () => desks.value.push(reactive({ id: null, name: '', prefix: '', role_name: 'Registrar', is_active: true }))
+const addDesk = () => desks.value.push(reactive({ id: null, line_id: props.lines[0]?.id, name: '', role_name: 'Registrar', is_active: true }))
+const queues = ref([])
+watch(() => props.lines, (list) => { queues.value = (list ?? []).map((l) => reactive({ ...l })) }, { immediate: true })
+const addLine = () => queues.value.push(reactive({ id: null, name: '', prefix: '', description: '', is_active: true }))
+const saveLine = (l) => l.id
+  ? router.put(route('request-center.settings.lines.update', l.id), l, { preserveScroll: true })
+  : router.post(route('request-center.settings.lines.store'), l, { preserveScroll: true })
 const saveDesk = (w) => w.id
   ? router.put(route('request-center.settings.windows.update', w.id), w, { preserveScroll: true })
   : router.post(route('request-center.settings.windows.store'), w, { preserveScroll: true })
@@ -129,10 +135,22 @@ const newKey = () => router.post(route('request-center.settings.display-key'), {
         </section>
 
         <section data-help="rc-set-windows" class="space-y-3 rounded-2xl border border-slate-200 bg-white p-5">
-          <h2 class="text-sm font-semibold text-slate-900">Queue windows</h2>
-          <div v-for="(w, i) in desks" :key="w.id ?? `new-${i}`" class="grid items-center gap-2 sm:grid-cols-[1fr_6rem_12rem_auto_auto]">
+          <h2 class="text-sm font-semibold text-slate-900">Queue lines</h2>
+          <p class="text-xs text-slate-500">One line per service. The letter starts its ticket numbers. All windows of a line call from it.</p>
+          <p v-for="e in Object.values($page.props.errors ?? {})" :key="e" class="text-sm text-danger-600">{{ e }}</p>
+          <div v-for="(l, i) in queues" :key="l.id ?? `new-${i}`" class="grid items-center gap-2 sm:grid-cols-[10rem_5rem_1fr_auto_auto]">
+            <input v-model="l.name" :class="input" aria-label="Line name" placeholder="Line name" />
+            <input v-model="l.prefix" :class="input" aria-label="Ticket letter" placeholder="Letter" maxlength="3" />
+            <input v-model="l.description" :class="input" aria-label="What it is for" placeholder="What it is for" />
+            <label class="inline-flex items-center gap-1 text-xs"><input v-model="l.is_active" type="checkbox" class="rounded border-slate-300 text-indigo-600" />In use</label>
+            <AppButton size="sm" variant="secondary" @click="saveLine(l)">Save</AppButton>
+          </div>
+          <AppButton size="sm" variant="secondary" @click="addLine">Add line</AppButton>
+
+          <h2 class="pt-3 text-sm font-semibold text-slate-900">Queue windows</h2>
+          <div v-for="(w, i) in desks" :key="w.id ?? `new-${i}`" class="grid items-center gap-2 sm:grid-cols-[1fr_10rem_12rem_auto_auto]">
             <input v-model="w.name" :class="input" aria-label="Window name" placeholder="Window name" />
-            <input v-model="w.prefix" :class="input" aria-label="Ticket letter" placeholder="Letter" maxlength="3" />
+            <select v-model="w.line_id" :class="input" aria-label="Line"><option v-for="l in lines" :key="l.id" :value="l.id">{{ l.name }}</option></select>
             <select v-model="w.role_name" :class="input" aria-label="Served by"><option v-for="r in roles" :key="r" :value="r">{{ r }}</option></select>
             <label class="inline-flex items-center gap-1 text-xs"><input v-model="w.is_active" type="checkbox" class="rounded border-slate-300 text-indigo-600" />Open</label>
             <AppButton size="sm" variant="secondary" @click="saveDesk(w)">Save</AppButton>

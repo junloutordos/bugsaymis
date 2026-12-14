@@ -20,10 +20,21 @@ return new class extends Migration
             $t->timestamps();
         });
 
-        Schema::create('rc_windows', function (Blueprint $t) {
+        // A line holds the walk-in tickets; any of its windows calls the next one.
+        Schema::create('rc_lines', function (Blueprint $t) {
             $t->id();
             $t->string('name', 60);
-            $t->string('prefix', 3);
+            $t->string('prefix', 3)->unique();
+            $t->string('description', 120)->nullable();
+            $t->boolean('is_open')->default(true);
+            $t->boolean('is_active')->default(true);
+            $t->timestamps();
+        });
+
+        Schema::create('rc_windows', function (Blueprint $t) {
+            $t->id();
+            $t->foreignId('line_id')->constrained('rc_lines')->cascadeOnDelete();
+            $t->string('name', 60);
             $t->string('role_name', 60);
             $t->boolean('is_active')->default(true);
             $t->timestamps();
@@ -31,18 +42,26 @@ return new class extends Migration
 
         Schema::create('rc_tickets', function (Blueprint $t) {
             $t->id();
-            $t->foreignId('window_id')->constrained('rc_windows')->cascadeOnDelete();
+            $t->foreignId('line_id')->constrained('rc_lines')->cascadeOnDelete();
+            $t->foreignId('window_id')->nullable()->constrained('rc_windows')->nullOnDelete(); // set when called
+            $t->string('token', 64)->unique();
+            $t->string('source', 10)->default('counter'); // counter | phone
             $t->date('day');
             $t->string('prefix', 3);
             $t->unsignedInteger('seq');
             $t->boolean('priority')->default(false);
+            $t->boolean('priority_requested')->default(false); // asked from a phone, not yet confirmed by staff
             $t->string('status', 10)->default('waiting');
             $t->foreignId('request_id')->nullable()->constrained('rc_requests')->nullOnDelete();
             $t->timestamp('called_at')->nullable();
+            $t->timestamp('acknowledged_at')->nullable(); // "I am on my way"
             $t->timestamp('done_at')->nullable();
+            $t->text('push_subscription')->nullable();
+            $t->boolean('notified_near')->default(false);
             $t->foreignId('served_by')->nullable()->constrained('users')->nullOnDelete();
             $t->timestamps();
             $t->unique(['day', 'prefix', 'seq']);
+            $t->index(['day', 'line_id', 'status']);
             $t->index(['day', 'window_id', 'status']);
         });
 
@@ -59,8 +78,9 @@ return new class extends Migration
 
         DB::table('rc_sequences')->insertOrIgnore(['series' => 'O', 'next_seq' => 1, 'created_at' => now(), 'updated_at' => now()]);
 
-        foreach ([['Window 1', 'R', 'Registrar'], ['Cashier', 'C', 'Cashier']] as [$name, $prefix, $role]) {
-            DB::table('rc_windows')->insert(['name' => $name, 'prefix' => $prefix, 'role_name' => $role, 'created_at' => now(), 'updated_at' => now()]);
+        foreach ([['Registrar', 'R', 'Records and certificates', 'Window 1', 'Registrar'], ['Cashier', 'C', 'Payments', 'Cashier window', 'Cashier']] as [$line, $prefix, $about, $window, $role]) {
+            $id = DB::table('rc_lines')->insertGetId(['name' => $line, 'prefix' => $prefix, 'description' => $about, 'created_at' => now(), 'updated_at' => now()]);
+            DB::table('rc_windows')->insert(['line_id' => $id, 'name' => $window, 'role_name' => $role, 'created_at' => now(), 'updated_at' => now()]);
         }
         DB::table('rc_settings')->insertOrIgnore(['key' => 'display_key', 'value' => Str::random(32), 'created_at' => now(), 'updated_at' => now()]);
     }
@@ -68,7 +88,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('rc_items', fn (Blueprint $t) => $t->dropColumn(['paused_days', 'ready_at']));
-        foreach (['rc_tickets', 'rc_windows', 'rc_payment_orders'] as $table) {
+        foreach (['rc_tickets', 'rc_windows', 'rc_lines', 'rc_payment_orders'] as $table) {
             Schema::dropIfExists($table);
         }
     }
