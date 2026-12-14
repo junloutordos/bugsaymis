@@ -33,10 +33,7 @@
              data-cfasync=false: keep Cloudflare Rocket Loader away from the Ziggy script --}}
         {!! str_replace('<script ', '<script data-cfasync="false" ', app(\Tighten\Ziggy\BladeRouteGenerator::class)->generate(auth()->check() ? null : 'guest')) !!}
         @php
-            $viteEntries = ['resources/js/app.js'];
-            if (!empty($page['component'] ?? null)) {
-                $viteEntries[] = "resources/js/Pages/{$page['component']}.vue";
-            }
+            $viteEntries = array_values(array_filter(['resources/js/app.js', \App\Support\PageViteEntry::for($page['component'] ?? null)]));
         @endphp
         @vite($viteEntries)
         @inertiaHead
