@@ -178,8 +178,7 @@ class ITJobRequestPdfService
     private function buildPdfBytes(ITJobRequest $jobRequest): string
     {
         // Signature images are large base64 blobs; raise memory limit for this PDF build only
-        $prevMemory = ini_get('memory_limit');
-        ini_set('memory_limit', '256M');
+        \App\Support\MemoryLimit::atLeast('256M');
 
         $jobRequest->loadMissing(['user.division', 'divisionChief', 'assignedTo', 'attendedByUser']);
 
@@ -267,7 +266,6 @@ class ITJobRequestPdfService
         ini_set('pcre.backtrack_limit', (string) $prevBacktrack);
 
         $pdfBytes = $mpdf->Output('', 'S');
-        ini_set('memory_limit', $prevMemory);
 
         // Fingerprint the exact file handed out so the QR verification page can check a copy byte for byte.
         return app(\App\Services\Signature\SignedPdfRegistry::class)->issued($pdfBytes, ITJobRequest::class, $jobRequest->id);

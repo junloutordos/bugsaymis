@@ -65,8 +65,7 @@ class DisciplineCasePdfService
 
     private function buildPdfBytes(DisciplineCase $case): string
     {
-        $prevMemory = ini_get('memory_limit');
-        ini_set('memory_limit', '256M');
+        \App\Support\MemoryLimit::atLeast('256M');
 
         $case->loadMissing(['offense', 'filer', 'receiver', 'resolver', 'canceller', 'interventions', 'signatorySnapshots']);
 
@@ -126,7 +125,6 @@ class DisciplineCasePdfService
         ini_set('pcre.backtrack_limit', (string) $prevBacktrack);
 
         $pdfBytes = $mpdf->Output('', 'S');
-        ini_set('memory_limit', $prevMemory);
 
         return $pdfBytes;
     }

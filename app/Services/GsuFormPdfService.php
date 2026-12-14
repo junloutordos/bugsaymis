@@ -27,8 +27,7 @@ class GsuFormPdfService
 
     public function render(string $view, array $data, string $title, string $format = 'A4'): string
     {
-        $prevMemory = ini_get('memory_limit');
-        ini_set('memory_limit', '256M');
+        \App\Support\MemoryLimit::atLeast('256M');
 
         $html = view($view, $data)->render();
 
@@ -50,7 +49,6 @@ class GsuFormPdfService
         ini_set('pcre.backtrack_limit', (string) $prevBacktrack);
 
         $bytes = $mpdf->Output('', 'S');
-        ini_set('memory_limit', $prevMemory);
 
         return $bytes;
     }

@@ -436,7 +436,7 @@ class IssuanceService
 
     public function generatePdf(Issuance $issuance): string
     {
-        ini_set('memory_limit', '256M');
+        \App\Support\MemoryLimit::atLeast('256M');
 
         $mode = $issuance->attachment_path ? 'scan' : 'editor';
         logger()->info('Issuance generatePdf start', [
