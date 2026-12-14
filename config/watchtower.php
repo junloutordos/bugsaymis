@@ -1,6 +1,7 @@
 <?php
 
 return [
-    // Where the campus marker sits on the Live Access map. City-level on purpose.
-    'campus' => ['label' => 'PSHS-CRC Campus', 'lat' => 8.9, 'lon' => 125.6],
+    // The school itself, as OpenStreetMap maps it (way 909499082). Only the campus is this precise:
+    // everywhere else on the Live Access map is city level.
+    'campus' => ['label' => 'PSHS-CRC Campus', 'lat' => 8.96917, 'lon' => 125.59471],
 ];

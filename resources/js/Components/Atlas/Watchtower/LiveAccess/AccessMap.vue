@@ -34,7 +34,7 @@ const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matche
 const goTo = (point, level) => (still() ? map.value.setView(point, level) : map.value.flyTo(point, level, { duration: 0.9 }))
 function show(preset) {
   view.value = preset
-  if (preset === 'campus') return goTo(pointFor({ campus: true, lat: 8.9, lon: 125.6 }, props.campus), zoomForPlace({ campus: true }))
+  if (preset === 'campus') return goTo([props.campus.lat, props.campus.lon], zoomForPlace({ campus: true }))
   const bounds = L.geoJSON(preset === 'caraga' ? caraga : boundaries).getBounds()
   return still() ? map.value.fitBounds(bounds, { padding: [32, 32] }) : map.value.flyToBounds(bounds, { padding: [32, 32], duration: 0.9 })
 }

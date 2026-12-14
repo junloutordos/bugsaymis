@@ -31,6 +31,34 @@ class AtlasWatchTowerInfraService
         });
     }
 
+    /**
+     * The last quarter hour, minute by minute, for the Cloud flow view. CloudWatch is a minute or two behind.
+     *
+     * @return array<string, array<int, array{timestamp:int, value:float}>>|null  null when AWS could not be asked
+     */
+    public function liveMetrics(): ?array
+    {
+        return Cache::remember('atlas.watchtower.live_metrics', self::CACHE_TTL, fn () => $this->rescue(function () {
+            $alb = [['Name' => 'LoadBalancer', 'Value' => self::LOAD_BALANCER]];
+            $app = [['Name' => 'ServiceName', 'Value' => 'crcmis-prod-service'], ['Name' => 'ClusterName', 'Value' => 'crcmis-prod']];
+            $db = [['Name' => 'DBInstanceIdentifier', 'Value' => self::RDS_INSTANCE]];
+            $minute = fn (string $id, string $metric, string $space, array $dims, string $stat) => $this->query($id, $metric, $space, $dims, $stat, 60);
+
+            return $this->shapeTimeSeries($this->cloudWatch()->getMetricData([
+                'StartTime' => now()->subMinutes(15),
+                'EndTime' => now(),
+                'MetricDataQueries' => [
+                    $minute('requests', 'RequestCount', 'AWS/ApplicationELB', $alb, 'Sum'),
+                    $minute('errors5xx', 'HTTPCode_Target_5XX_Count', 'AWS/ApplicationELB', $alb, 'Sum'),
+                    $minute('latencyP99', 'TargetResponseTime', 'AWS/ApplicationELB', $alb, 'p99'),
+                    $minute('appCpu', 'CPUUtilization', 'AWS/ECS', $app, 'Average'),
+                    $minute('dbCpu', 'CPUUtilization', 'AWS/RDS', $db, 'Average'),
+                    $minute('dbConnections', 'DatabaseConnections', 'AWS/RDS', $db, 'Average'),
+                ],
+            ]));
+        }));
+    }
+
     private function cloudWatch(): CloudWatchClient
     {
         return new CloudWatchClient([
@@ -145,7 +173,7 @@ class AtlasWatchTowerInfraService
         ];
     }
 
-    private function query(string $id, string $metricName, string $namespace, array $dimensions, string $stat): array
+    private function query(string $id, string $metricName, string $namespace, array $dimensions, string $stat, int $period = 3600): array
     {
         return [
             'Id' => $id,
@@ -155,7 +183,7 @@ class AtlasWatchTowerInfraService
                     'MetricName' => $metricName,
                     'Dimensions' => $dimensions,
                 ],
-                'Period' => 3600,
+                'Period' => $period,
                 'Stat' => $stat,
             ],
             'ReturnData' => true,
