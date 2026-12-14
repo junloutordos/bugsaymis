@@ -22,6 +22,8 @@ class StudentIndexTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // `students` is a MyISAM table, so rows from earlier tests are not rolled back.
+        DB::table('students')->delete();
 
         $this->currentSY = SchoolYear::create([
             'name' => '2026-2027',

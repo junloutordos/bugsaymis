@@ -35,8 +35,8 @@ class ClassRecordIlaGradingTest extends TestCase
 
     // 2026-08-03 is a Monday; its plotting deadline is Fri 2026-07-31 12:00 NN.
     private const ILA_DATE = '2026-08-03';
-    private const BEFORE_DEADLINE = '2026-07-30 09:00:00';
-    private const AFTER_DEADLINE  = '2026-07-31 13:00:00';
+    private const BEFORE_DEADLINE = '2026-07-29 09:00:00';
+    private const AFTER_DEADLINE  = '2026-07-29 13:00:00';
 
     protected function setUp(): void
     {

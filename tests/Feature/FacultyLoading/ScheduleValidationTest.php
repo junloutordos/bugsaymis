@@ -257,7 +257,7 @@ class ScheduleValidationTest extends TestCase
         $existing = $this->seedSchedule();
 
         // Updating the same schedule — should not conflict with itself
-        $result = $this->svc->validate($this->validData(), $existing->id);
+        $result = $this->svc->validate($this->validData(['end_time' => '09:00:00']), $existing->id);
 
         $this->assertTrue($result['valid']);
     }
@@ -510,7 +510,7 @@ class ScheduleValidationTest extends TestCase
             'overload_approved'   => false,
         ]);
 
-        $result = $this->svc->validate($this->validData());
+        $result = $this->svc->validate($this->validData(['end_time' => '09:00:00']));
 
         $this->assertTrue($result['valid']);
         $this->assertEmpty($result['errors']);

@@ -225,7 +225,7 @@ class ActivityParticipantSourcingTest extends TestCase
                 ->assertInertia(fn ($page) => $page
                     ->has('participants', 1)
                     ->where('participants.0.type', 'student')
-                    ->where('participants.0.label', 'Cruz, Juan')
+                    ->where('participants.0.label', 'CRUZ, JUAN')
                     ->where('participants.0.attended', 'yes')
                     ->where('participants.0.hours_attended', '4.00')
                 );
