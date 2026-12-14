@@ -82,26 +82,15 @@ class LiveAccessEndpointTest extends TestCase
         return collect($json['places'])->firstWhere('key', $key);
     }
 
-    public function test_the_campus_marker_uses_the_nearby_geofence_zone(): void
+    public function test_the_campus_marker_is_the_school_itself_and_no_geofence_moves_it(): void
     {
-        OnlinePunchGeofenceZone::query()->delete();
         $this->seen('u:'.$this->staff()->id);
-        $zone = fn (float $lat, float $lon, bool $active = true) => OnlinePunchGeofenceZone::create([
-            'label' => 'Zone', 'latitude' => $lat, 'longitude' => $lon, 'radius_meters' => 300, 'is_active' => $active,
+        // The punch geofence was centred about 900 m from the school.
+        OnlinePunchGeofenceZone::create([
+            'label' => 'Zone', 'latitude' => 8.97612, 'longitude' => 125.59924, 'radius_meters' => 1500, 'is_active' => true,
         ]);
-        $zone(14.5995, 120.9842);          // far away: not the campus
-        $zone(8.9500, 125.6000, false);    // switched off
-        $zone(8.9761200, 125.5992400);
 
-        $this->assertSame(['lat' => 8.97612, 'lon' => 125.59924], $this->fetch()->json('campus'));
-    }
-
-    public function test_without_a_zone_the_campus_marker_uses_the_configured_point(): void
-    {
-        OnlinePunchGeofenceZone::query()->delete();
-        $this->seen('u:'.$this->staff()->id);
-
-        $this->assertSame(['lat' => 8.9, 'lon' => 125.6], $this->fetch()->json('campus'));
+        $this->assertSame(['lat' => 8.96917, 'lon' => 125.59471], $this->fetch()->json('campus'));
     }
 
     public function test_requires_view_permission(): void
