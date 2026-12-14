@@ -1,0 +1,312 @@
+<?php
+
+namespace App\Services\RequestCenter;
+
+use App\Models\RequestCenter\Attachment;
+use App\Models\RequestCenter\DocumentType;
+use App\Models\RequestCenter\Item;
+use App\Models\RequestCenter\ItemStep;
+use App\Models\RequestCenter\RecordRequest;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+/** The only place a request changes state. */
+class RequestService
+{
+    private const PAYMENT_KINDS = ['order_of_payment', 'payment'];
+
+    private const OPEN = ['submitted', 'received', 'processing', 'returned', 'ready'];
+
+    public function __construct(
+        private RequestNumber $numbers,
+        private WorkingDays $days,
+        private AttachmentStore $files,
+        private Notifier $notifier,
+    ) {}
+
+    /**
+     * @return array{0:RecordRequest,1:string} the request and its tracking token (only the hash is kept)
+     */
+    public function file(array $data, array $typeIds, array $attachments, ?User $user): array
+    {
+        $types = DocumentType::with('steps')->where('is_active', true)->whereIn('id', array_unique($typeIds))->get();
+        if ($types->isEmpty() || $types->count() !== count(array_unique($typeIds))) {
+            throw ValidationException::withMessages(['documents' => 'Choose documents that are currently offered.']);
+        }
+        $audience = ['A' => 'alumni', 'S' => 'student', 'I' => 'personnel'][$data['series']];
+        if ($types->contains(fn ($t) => ! in_array($audience, $t->audiences, true))) {
+            throw ValidationException::withMessages(['documents' => 'One of these documents is not offered to you.']);
+        }
+
+        $files = $this->files->decode($attachments);
+        $walkIn = (bool) ($data['walk_in'] ?? false);
+        if (! $walkIn && $data['series'] !== 'I') {
+            $required = $types->flatMap(fn ($t) => collect($t->requirements)->where('required', true)->pluck('label', 'key'))->all();
+            if (in_array($data['requester_kind'] ?? 'self', ['representative', 'parent_guardian'], true)) {
+                $required += ['requester_id' => 'Your own valid ID', 'authorization_letter' => 'Authorization letter'];
+            }
+            $missing = array_diff_key($required, array_flip(array_column($files, 'key')));
+            if ($missing) {
+                throw ValidationException::withMessages(['attachments' => 'Attach: '.implode(', ', $missing).'.']);
+            }
+        }
+
+        $token = Str::random(48);
+
+        $request = DB::transaction(function () use ($data, $types, $files, $user, $token, $walkIn) {
+            $request = RecordRequest::create([
+                'number' => $this->numbers->next($data['series']),
+                'series' => $data['series'],
+                'requester_kind' => $data['requester_kind'] ?? 'self',
+                'requester_name' => $data['requester_name'],
+                'scholar_name' => $data['scholar_name'],
+                'batch_year' => $data['batch_year'] ?? null,
+                'pisaysystem_id' => $data['pisaysystem_id'] ?? null,
+                'user_id' => $data['series'] === 'I' && ! $walkIn ? $user?->id : null,
+                'email' => $data['email'] ?? null,
+                'contact' => $data['contact'] ?? null,
+                'purpose' => $data['purpose'],
+                'status' => 'submitted',
+                'token_hash' => hash('sha256', $token),
+                'submitted_at' => now(),
+                'privacy_consent_at' => empty($data['consent']) ? null : now(),
+            ]);
+
+            foreach ($types as $type) {
+                $item = $request->items()->create([
+                    'document_type_id' => $type->id, 'name' => $type->name, 'fee' => $type->fee, 'fee_unit' => $type->fee_unit,
+                    'pages' => max(1, (int) ($data['pages'][$type->id] ?? 1)), 'arta_class' => $type->arta_class,
+                    'processing_days' => $type->processing_days, 'release_mode' => $type->release_mode,
+                ]);
+                foreach ($type->steps as $step) {
+                    $free = (float) $type->fee === 0.0 && in_array($step->kind, self::PAYMENT_KINDS, true);
+                    $item->steps()->create($step->only(['position', 'name', 'kind', 'role_name', 'user_id']) + ['status' => $free ? 'skipped' : 'pending']);
+                }
+            }
+
+            $this->files->store($request, $files);
+            $this->event($request, $user, $walkIn ? 'walk_in' : 'submitted', null, 'submitted');
+
+            return $request;
+        });
+
+        $this->notifier->requester($request, 'submitted', $token);
+        $this->notifier->staff($request);
+
+        return [$request->load('items.steps', 'attachments'), $token];
+    }
+
+    public function canAct(ItemStep $step, User $user): bool
+    {
+        if ($user->isSuperAdmin()) {
+            return true;
+        }
+
+        return ($step->user_id && $step->user_id === $user->id) || ($step->role_name && $user->hasRole($step->role_name));
+    }
+
+    public function verify(Attachment $attachment, User $user): void
+    {
+        $attachment->update(['verified_by' => $user->id, 'verified_at' => now()]);
+        $this->event($attachment->request, $user, 'requirement_verified', remarks: $attachment->original_filename);
+    }
+
+    public function receive(RecordRequest $request, User $user): void
+    {
+        $this->locked($request, function (RecordRequest $r) use ($user) {
+            $this->mustBe($r, ['submitted']);
+            $items = $this->activeItems($r);
+            abort_unless($items->contains(fn (Item $i) => ($first = $i->steps->firstWhere('status', 'pending')) && $this->canAct($first, $user)), 403);
+            if ($r->attachments()->whereNull('verified_at')->exists()) {
+                throw ValidationException::withMessages(['attachments' => 'Verify every attached requirement before receiving the request.']);
+            }
+
+            $r->update(['received_at' => now()]);
+            foreach ($items as $item) {
+                $item->update(['due_date' => $this->days->add(now('Asia/Manila'), $item->processing_days)->toDateString()]);
+                $this->startNext($item);
+            }
+            $this->settle($r, $user, 'received');
+        });
+    }
+
+    public function completeStep(ItemStep $step, User $user, array $input = []): void
+    {
+        $this->locked($step->item->request, function (RecordRequest $r) use ($step, $user, $input) {
+            $this->mustBe($r, ['received', 'processing']);
+            $items = $this->activeItems($r);
+            $current = $items->firstWhere('id', $step->item_id)?->currentStep();
+            abort_unless($current && $current->id === $step->id && $current->kind !== 'release', 409, 'This step is not waiting to be done.');
+            abort_unless($this->canAct($current, $user), 403);
+
+            $targets = collect([$current]);
+            if (in_array($current->kind, self::PAYMENT_KINDS, true)) {
+                // Payment is asked once per request, so every paid document must have reached it.
+                $waiting = $items->filter(fn (Item $i) => $i->steps->where('kind', $current->kind)->where('status', 'pending')->isNotEmpty());
+                abort_if($waiting->isNotEmpty(), 409, 'Review the other documents on this request first.');
+                $targets = $items->map(fn (Item $i) => $i->currentStep())->filter(fn (?ItemStep $s) => $s?->kind === $current->kind)->values();
+            }
+            if ($current->kind === 'payment') {
+                if (blank($input['or_number'] ?? null) || ! is_numeric($input['amount_paid'] ?? null)) {
+                    throw ValidationException::withMessages(['or_number' => 'Enter the official receipt number and the amount paid.']);
+                }
+                $r->update(['or_number' => $input['or_number'], 'amount_paid' => $input['amount_paid'], 'or_date' => $input['or_date'] ?? now('Asia/Manila')->toDateString()]);
+            }
+
+            foreach ($targets as $target) {
+                $target->update(['status' => 'done', 'completed_by' => $user->id, 'completed_at' => now(), 'remarks' => $input['remarks'] ?? null]);
+                $this->startNext($items->firstWhere('id', $target->item_id)->load('steps'));
+            }
+            $this->settle($r, $user, 'step_done', $current->name);
+        });
+    }
+
+    public function returnToRequester(RecordRequest $request, User $user, string $reason): void
+    {
+        $this->locked($request, function (RecordRequest $r) use ($user, $reason) {
+            $this->mustBe($r, ['submitted', 'received', 'processing']);
+            $items = $this->activeItems($r);
+            abort_unless($items->contains(fn (Item $i) => $this->canAct($i->currentStep() ?? $i->steps->firstWhere('status', 'pending'), $user)), 403);
+            foreach ($items as $item) {
+                if ($r->received_at && ! $item->paused_at) {
+                    $item->update(['paused_at' => now()]);
+                }
+            }
+            $from = $r->status;
+            $r->update(['status' => 'returned', 'status_reason' => $reason]);
+            $this->event($r, $user, 'returned', $from, 'returned', $reason);
+        });
+        $this->notifier->requester($request->refresh(), 'returned');
+    }
+
+    public function resubmit(RecordRequest $request, array $attachments): void
+    {
+        $files = $this->files->decode($attachments);
+        $this->locked($request, function (RecordRequest $r) use ($files) {
+            $this->mustBe($r, ['returned']);
+            $this->files->store($r, $files);
+            $r->update(['status' => $r->received_at ? 'received' : 'submitted', 'status_reason' => null]);
+            foreach ($this->activeItems($r) as $item) {
+                if (! in_array($item->currentStep()?->kind, self::PAYMENT_KINDS, true)) {
+                    $this->resume($item);
+                }
+            }
+            $this->settle($r, null, 'resubmitted');
+        });
+        $this->notifier->staff($request->refresh());
+    }
+
+    public function disapprove(Item $item, User $user, string $reason): void
+    {
+        $this->locked($item->request, function (RecordRequest $r) use ($item, $user, $reason) {
+            $this->mustBe($r, ['submitted', 'received', 'processing', 'returned']);
+            $target = $this->activeItems($r)->firstWhere('id', $item->id);
+            abort_unless($target, 409, 'This document is already disapproved.');
+            abort_unless($this->canAct($target->currentStep() ?? $target->steps->firstWhere('status', 'pending'), $user), 403);
+            $target->update(['disapproved_at' => now(), 'paused_at' => null]);
+            $target->steps()->whereIn('status', ['pending', 'current'])->update(['status' => 'skipped']);
+            $r->update(['status_reason' => $reason]);
+            $this->event($r, $user, 'disapproved', remarks: "{$target->name}: {$reason}", itemId: $target->id);
+            $this->settle($r, $user, 'disapproved_item');
+        });
+        $this->notifier->requester($item->request->refresh(), 'disapproved');
+    }
+
+    public function cancel(RecordRequest $request, string $reason): void
+    {
+        $this->locked($request, function (RecordRequest $r) use ($reason) {
+            $this->mustBe($r, ['submitted', 'returned']);
+            $from = $r->status;
+            $r->update(['status' => 'cancelled', 'status_reason' => $reason]);
+            $this->event($r, null, 'cancelled', $from, 'cancelled', $reason);
+        });
+    }
+
+    public function release(RecordRequest $request, User $user, string $claimedBy, string $idPresented): void
+    {
+        $this->locked($request, function (RecordRequest $r) use ($user, $claimedBy, $idPresented) {
+            $this->mustBe($r, ['ready']);
+            $steps = $this->activeItems($r)->map(fn (Item $i) => $i->currentStep())->filter();
+            abort_unless($steps->contains(fn (ItemStep $s) => $this->canAct($s, $user)), 403);
+            foreach ($steps as $step) {
+                $step->update(['status' => 'done', 'completed_by' => $user->id, 'completed_at' => now()]);
+            }
+            $r->update(['status' => 'released', 'released_at' => now(), 'released_by' => $user->id, 'claimed_by_name' => $claimedBy, 'id_presented' => $idPresented]);
+            $this->event($r, $user, 'released', 'ready', 'released', "Claimed by {$claimedBy}");
+        });
+        $this->notifier->requester($request->refresh(), 'released');
+    }
+
+    private function locked(RecordRequest $request, callable $work): void
+    {
+        DB::transaction(fn () => $work(RecordRequest::whereKey($request->id)->lockForUpdate()->firstOrFail()));
+        $request->refresh();
+    }
+
+    private function mustBe(RecordRequest $request, array $statuses): void
+    {
+        abort_unless(in_array($request->status, $statuses, true), 409, 'The request is '.$request->status.'. This cannot be done now.');
+    }
+
+    private function activeItems(RecordRequest $request)
+    {
+        return $request->items()->with('steps')->whereNull('disapproved_at')->orderBy('id')->get();
+    }
+
+    private function startNext(Item $item): void
+    {
+        $next = $item->steps->firstWhere('status', 'pending');
+        if (! $next) {
+            return;
+        }
+        $next->update(['status' => 'current']);
+        if (in_array($next->kind, self::PAYMENT_KINDS, true)) {
+            $item->paused_at ?: $item->update(['paused_at' => now()]);
+        } else {
+            $this->resume($item);
+        }
+    }
+
+    /** Gives back the working days spent paused (returned to the requester, or waiting for payment). */
+    private function resume(Item $item): void
+    {
+        if ($item->paused_at && $item->due_date) {
+            $lost = $this->days->between($item->paused_at->copy()->timezone('Asia/Manila'), now('Asia/Manila'));
+            $item->update(['due_date' => $this->days->add($item->due_date, $lost)->toDateString(), 'paused_at' => null]);
+        }
+    }
+
+    /** Works out the request status from its documents and records what happened. */
+    private function settle(RecordRequest $request, ?User $user, string $action, ?string $remarks = null): void
+    {
+        $from = $request->getOriginal('status');
+        $items = $this->activeItems($request);
+
+        $status = match (true) {
+            $items->isEmpty() => 'disapproved',
+            $request->status === 'returned' => 'returned',
+            ! $request->received_at => 'submitted',
+            $items->every(fn (Item $i) => $i->currentStep()?->kind === 'release') => 'ready',
+            $items->contains(fn (Item $i) => $i->steps->contains('status', 'done')) => 'processing',
+            default => 'received',
+        };
+
+        $becameReady = $status === 'ready' && $from !== 'ready';
+        $request->update(['status' => $status] + ($becameReady ? ['ready_at' => now()] : []));
+        $this->event($request, $user, $action, $from, $status, $remarks);
+
+        if ($becameReady) {
+            DB::afterCommit(fn () => $this->notifier->requester($request, 'ready'));
+        }
+        if (in_array($status, self::OPEN, true)) {
+            DB::afterCommit(fn () => $this->notifier->staff($request));
+        }
+    }
+
+    private function event(RecordRequest $request, ?User $user, string $action, ?string $from = null, ?string $to = null, ?string $remarks = null, ?int $itemId = null): void
+    {
+        $request->events()->create(['user_id' => $user?->id, 'item_id' => $itemId, 'action' => $action, 'from_status' => $from, 'to_status' => $to, 'remarks' => $remarks]);
+    }
+}
