@@ -54,6 +54,7 @@ const secondary = computed(() => [
     { name: 'student-portal.praise-surveys.index', label: 'PRAISE Surveys', icon: ChatBubbleBottomCenterTextIcon },
     { name: 'student-portal.rh-application.show', label: 'Residence Hall', icon: HomeModernIcon },
     { name: 'student-portal.admission-slips.index', label: 'Admission Slips', icon: DocumentTextIcon },
+    { name: 'student-portal.requests.index', label: 'Record Requests', icon: DocumentTextIcon },
     { name: 'student-portal.lost-found', label: 'Lost & Found', icon: MagnifyingGlassIcon },
     { name: 'student-portal.alp', label: 'My ALP', icon: UserGroupIcon },
     { name: 'student-portal.signature', label: 'Digital Signature', icon: PencilSquareIcon },
