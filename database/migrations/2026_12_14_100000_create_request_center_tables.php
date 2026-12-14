@@ -103,6 +103,7 @@ return new class extends Migration
             $t->string('status', 10)->default('pending')->index();
             $t->unsignedBigInteger('completed_by')->nullable();
             $t->timestamp('completed_at')->nullable();
+            $t->timestamp('notified_at')->nullable();
             $t->string('remarks', 1000)->nullable();
             $t->timestamps();
         });

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\RequestCenter;
 
+use App\Models\Permission;
 use App\Models\Role;
 use App\Models\RequestCenter\DocumentType;
 use App\Models\RequestCenter\RecordRequest;
@@ -14,7 +15,17 @@ trait MakesRequests
 
     private function staff(string $role): User
     {
-        return $this->staff[$role] ??= tap(User::factory()->create(), fn (User $u) => $u->roles()->attach(Role::firstOrCreate(['name' => $role])->id));
+        return $this->staff[$role] ??= tap(User::factory()->create(), function (User $u) use ($role) {
+            // Mirrors the seed migration, which only reaches roles that already exist when it runs.
+            $record = Role::firstOrCreate(['name' => $role]);
+            $names = array_merge(
+                ['request-center.file'],
+                in_array($role, ['Registrar', 'Guidance', 'Records', 'Accountant', 'Cashier'], true) ? ['request-center.process'] : [],
+                $role === 'Registrar' ? ['request-center.manage'] : [],
+            );
+            $record->permissions()->syncWithoutDetaching(Permission::whereIn('name', $names)->pluck('id'));
+            $u->roles()->attach($record->id);
+        });
     }
 
     private function service(): RequestService

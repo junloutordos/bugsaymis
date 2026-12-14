@@ -431,6 +431,34 @@ export const menuItems = [
   
   
     {
+      label: "Request Center",
+      icon: QueueListIcon,
+      permissions: ["request-center.file", "request-center.process", "request-center.manage"],
+      children: [
+      {
+        label: "My Record Requests",
+        routeName: "request-center.my.index",
+        href: route('request-center.my.index'),
+        icon: DocumentTextIcon,
+        permissions: ["request-center.file"],
+      },
+      {
+        label: "Request Queue",
+        routeName: "request-center.queue.index",
+        href: route('request-center.queue.index'),
+        icon: QueueListIcon,
+        permissions: ["request-center.process"],
+      },
+      {
+        label: "Request Settings",
+        routeName: "request-center.settings.index",
+        href: route('request-center.settings.index'),
+        icon: DocumentTextIcon,
+        permissions: ["request-center.manage"],
+      },
+      ],
+    },
+    {
       label: "Human Resource",
       icon: UserGroupIcon,
       roles: ["Administrator", "HR", "Faculty", "Staff", "DivisionChief", "OCD", "HazardMember", "HazardStatement"],

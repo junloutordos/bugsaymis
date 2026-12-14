@@ -168,4 +168,33 @@ class LifecycleTest extends TestCase
             }
         }
     }
+
+    public function test_only_the_office_holding_the_request_can_verify_its_files(): void
+    {
+        [$request] = $this->fileRequest(['GMC']);
+        $this->assertHttp(403, fn () => $this->service()->verify($request->attachments->first(), $this->staff('Cashier')));
+        $this->assertNull($request->attachments()->first()->verified_at);
+    }
+
+    public function test_a_resubmitted_file_must_be_verified_before_work_continues(): void
+    {
+        $request = $this->received(['GMC']);
+        $this->service()->returnToRequester($request, $this->staff('Guidance'), 'Blurred');
+        $this->service()->resubmit($request->fresh(), [$this->pdf('valid_id'), $this->pdf('anything_else')]);
+
+        $this->assertSame(['valid_id'], $request->attachments()->pluck('requirement_key')->all());
+        $this->assertHttp(409, fn () => $this->complete($request->fresh(), 'GMC', 'Guidance'));
+
+        $this->service()->verify($request->attachments()->where('requirement_key', 'valid_id')->first(), $this->staff('Guidance'));
+        $this->complete($request->fresh(), 'GMC', 'Guidance');
+        $this->assertSame('processing', $request->fresh()->status);
+    }
+
+    public function test_internal_and_walk_in_filing_cannot_be_claimed_by_an_anonymous_caller(): void
+    {
+        $data = ['requester_kind' => 'self', 'requester_name' => 'X', 'scholar_name' => 'X', 'purpose' => 'x'];
+        $this->assertHttp(403, fn () => $this->service()->file($data + ['series' => 'I'], [$this->typeId('GMC')], [], null));
+        $this->assertHttp(403, fn () => $this->service()->file($data + ['series' => 'A', 'walk_in' => true], [$this->typeId('GMC')], [], null));
+        $this->assertHttp(403, fn () => $this->service()->file($data + ['series' => 'A', 'walk_in' => true], [$this->typeId('GMC')], [], $this->staff('Faculty')));
+    }
 }

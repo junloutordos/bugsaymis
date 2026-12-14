@@ -11,7 +11,7 @@ class ItemStep extends Model
 
     protected $guarded = ['id'];
 
-    protected $casts = ['completed_at' => 'datetime'];
+    protected $casts = ['notified_at' => 'datetime', 'completed_at' => 'datetime'];
 
     public function item(): BelongsTo
     {

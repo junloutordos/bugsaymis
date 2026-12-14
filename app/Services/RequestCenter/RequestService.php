@@ -31,6 +31,11 @@ class RequestService
      */
     public function file(array $data, array $typeIds, array $attachments, ?User $user): array
     {
+        // Neither claim is taken on the caller's word: internal requests need a signed-in employee,
+        // and only counter staff may skip the online requirements.
+        $walkIn = (bool) ($data['walk_in'] ?? false);
+        abort_if($data['series'] === 'I' && ! $user, 403);
+        abort_if($walkIn && ! $user?->hasPermission('request-center.process'), 403);
         $types = DocumentType::with('steps')->where('is_active', true)->whereIn('id', array_unique($typeIds))->get();
         if ($types->isEmpty() || $types->count() !== count(array_unique($typeIds))) {
             throw ValidationException::withMessages(['documents' => 'Choose documents that are currently offered.']);
@@ -40,8 +45,7 @@ class RequestService
             throw ValidationException::withMessages(['documents' => 'One of these documents is not offered to you.']);
         }
 
-        $files = $this->files->decode($attachments);
-        $walkIn = (bool) ($data['walk_in'] ?? false);
+        $files = $this->only($this->files->decode($attachments), $types);
         if (! $walkIn && $data['series'] !== 'I') {
             $required = $types->flatMap(fn ($t) => collect($t->requirements)->where('required', true)->pluck('label', 'key'))->all();
             if (in_array($data['requester_kind'] ?? 'self', ['representative', 'parent_guardian'], true)) {
@@ -109,8 +113,36 @@ class RequestService
 
     public function verify(Attachment $attachment, User $user): void
     {
-        $attachment->update(['verified_by' => $user->id, 'verified_at' => now()]);
-        $this->event($attachment->request, $user, 'requirement_verified', remarks: $attachment->original_filename);
+        $this->locked($attachment->request, function (RecordRequest $r) use ($attachment, $user) {
+            $this->mustBe($r, ['submitted', 'received', 'processing', 'ready']);
+            abort_unless($this->holds($this->activeItems($r), $user), 403);
+            if (! $attachment->verified_at) {
+                $attachment->update(['verified_by' => $user->id, 'verified_at' => now()]);
+                $this->event($r, $user, 'requirement_verified', remarks: $attachment->original_filename);
+            }
+        });
+    }
+
+    /** True when the user can act on where one of the documents is now (or will start). */
+    public function holds($items, User $user): bool
+    {
+        return $items->contains(function (Item $i) use ($user) {
+            $step = $i->currentStep() ?? $i->steps->firstWhere('status', 'pending');
+
+            return $step && $this->canAct($step, $user);
+        });
+    }
+
+    private function only(array $files, $types): array
+    {
+        $allowed = $types->flatMap(fn ($t) => array_column($t->requirements, 'key'))->push('requester_id', 'authorization_letter')->all();
+
+        return array_values(array_filter($files, fn ($f) => in_array($f['key'], $allowed, true)));
+    }
+
+    private function mustHaveVerifiedFiles(RecordRequest $request): void
+    {
+        abort_if($request->attachments()->whereNull('verified_at')->exists(), 409, 'Verify the new attachments first.');
     }
 
     public function receive(RecordRequest $request, User $user): void
@@ -136,6 +168,7 @@ class RequestService
     {
         $this->locked($step->item->request, function (RecordRequest $r) use ($step, $user, $input) {
             $this->mustBe($r, ['received', 'processing']);
+            $this->mustHaveVerifiedFiles($r);
             $items = $this->activeItems($r);
             $current = $items->firstWhere('id', $step->item_id)?->currentStep();
             abort_unless($current && $current->id === $step->id && $current->kind !== 'release', 409, 'This step is not waiting to be done.');
@@ -186,9 +219,10 @@ class RequestService
         $files = $this->files->decode($attachments);
         $this->locked($request, function (RecordRequest $r) use ($files) {
             $this->mustBe($r, ['returned']);
-            $this->files->store($r, $files);
+            $this->files->store($r, $this->only($files, DocumentType::whereIn('id', $r->items()->pluck('document_type_id'))->get()));
             $r->update(['status' => $r->received_at ? 'received' : 'submitted', 'status_reason' => null]);
             foreach ($this->activeItems($r) as $item) {
+                $item->steps->whereIn('status', ['current', 'pending'])->each->update(['notified_at' => null]);
                 if (! in_array($item->currentStep()?->kind, self::PAYMENT_KINDS, true)) {
                     $this->resume($item);
                 }
@@ -228,6 +262,7 @@ class RequestService
     {
         $this->locked($request, function (RecordRequest $r) use ($user, $claimedBy, $idPresented) {
             $this->mustBe($r, ['ready']);
+            $this->mustHaveVerifiedFiles($r);
             $steps = $this->activeItems($r)->map(fn (Item $i) => $i->currentStep())->filter();
             abort_unless($steps->contains(fn (ItemStep $s) => $this->canAct($s, $user)), 403);
             foreach ($steps as $step) {
