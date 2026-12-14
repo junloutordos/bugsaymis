@@ -72,6 +72,7 @@ class RequestService
                 'purpose' => $data['purpose'],
                 'status' => 'submitted',
                 'token_hash' => hash('sha256', Str::random(48)), // replaced below, once the id exists
+                'token_nonce' => Str::random(40),
                 'submitted_at' => now(),
                 'privacy_consent_at' => empty($data['consent']) ? null : now(),
             ]);
@@ -108,7 +109,20 @@ class RequestService
      */
     public function trackingToken(RecordRequest $request): string
     {
-        return substr(hash_hmac('sha256', "rc-track|{$request->id}|{$request->number}", config('app.key')), 0, 48);
+        return substr(hash_hmac('sha256', "rc-track|{$request->id}|{$request->token_nonce}", config('app.key')), 0, 48);
+    }
+
+    /** Withdraws the current private link (say, one that was forwarded) and emails the new one. */
+    public function replaceLink(RecordRequest $request, User $user): void
+    {
+        abort_unless($user->hasPermission('request-center.manage') || $this->holds($this->activeItems($request), $user), 403);
+        abort_if(blank($request->email), 409, 'This request has no email address to send a link to.');
+
+        $request->update(['token_nonce' => Str::random(40)]);
+        $token = $this->trackingToken($request);
+        $request->update(['token_hash' => hash('sha256', $token)]);
+        $this->event($request, $user, 'link_replaced');
+        $this->notifier->links($request->email, [['number' => $request->number, 'url' => route('request-center.public.track', $token)]]);
     }
 
     public function canAct(ItemStep $step, User $user): bool

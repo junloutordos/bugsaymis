@@ -71,6 +71,13 @@ class QueueController extends Controller
         return $pdf->response($rcRequest);
     }
 
+    public function newLink(Request $request, RecordRequest $rcRequest)
+    {
+        $this->service->replaceLink($rcRequest, $request->user());
+
+        return back()->with('success', 'New link sent. The old one no longer works.');
+    }
+
     public function receive(Request $request, RecordRequest $rcRequest)
     {
         $this->service->receive($rcRequest, $request->user());

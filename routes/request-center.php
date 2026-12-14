@@ -50,6 +50,7 @@ Route::middleware('auth')->prefix('request-center')->name('request-center.')->gr
         Route::get('/attachments/{attachment}', 'attachment')->name('attachment');
         Route::get('/{rcRequest}', 'show')->whereNumber('rcRequest')->name('show');
         Route::get('/{rcRequest}/slip', 'slip')->name('slip');
+        Route::post('/{rcRequest}/new-link', 'newLink')->name('new-link');
         Route::post('/{rcRequest}/receive', 'receive')->name('receive');
         Route::post('/{rcRequest}/return', 'returnRequest')->name('return');
         Route::post('/{rcRequest}/release', 'release')->name('release');

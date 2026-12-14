@@ -60,6 +60,7 @@ return new class extends Migration
             $t->string('purpose', 500);
             $t->string('status', 20)->default('submitted')->index();
             $t->char('token_hash', 64)->unique();
+            $t->string('token_nonce', 40)->default('');
             $t->timestamp('submitted_at');
             $t->timestamp('received_at')->nullable();
             $t->timestamp('ready_at')->nullable();

@@ -133,6 +133,8 @@ const addWalkIn = () => walkForm.post(route('request-center.queue.walk-in'), { o
 
         <AppButton v-if="selected.holds && ['submitted', 'received', 'processing'].includes(selected.status)" variant="secondary" block @click="asking = { type: 'return', id: selected.id }">Return to requester</AppButton>
 
+        <AppButton v-if="selected.email && selected.series !== 'I' && selected.holds" variant="ghost" size="sm" @click="post('new-link', selected.id)">Cancel the old tracking link and email a new one</AppButton>
+
         <details class="text-xs text-slate-500">
           <summary class="cursor-pointer font-semibold">History</summary>
           <p v-for="(e, i) in selected.events" :key="i" class="mt-1">{{ stamp(e.at) }} {{ e.action }}<template v-if="e.remarks">: {{ e.remarks }}</template></p>

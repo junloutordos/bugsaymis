@@ -11,7 +11,7 @@ class RecordRequest extends Model
 
     protected $guarded = ['id'];
 
-    protected $hidden = ['token_hash'];
+    protected $hidden = ['token_hash', 'token_nonce'];
 
     protected $casts = [
         'submitted_at' => 'datetime', 'received_at' => 'datetime', 'ready_at' => 'datetime', 'released_at' => 'datetime',

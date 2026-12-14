@@ -100,4 +100,16 @@ class PublicFlowTest extends TestCase
         $this->get(route('request-center.public.track', $token))->assertOk();
         Mail::assertSent(\App\Mail\RequestCenter\LinksMail::class, fn ($m) => str_ends_with($m->links[0]['url'], $token));
     }
+
+    public function test_the_office_can_withdraw_a_leaked_link_and_send_a_new_one(): void
+    {
+        [$request, $old] = $this->fileRequest(['GMC']);
+        $this->actingAs($this->staff('Faculty'))->post(route('request-center.queue.new-link', $request))->assertForbidden();
+        $this->actingAs($this->staff('Guidance'))->post(route('request-center.queue.new-link', $request))->assertSessionHasNoErrors();
+
+        $this->get(route('request-center.public.track', $old))->assertNotFound();
+        Mail::assertSent(\App\Mail\RequestCenter\LinksMail::class, function ($m) use ($old) {
+            return ! str_ends_with($m->links[0]['url'], $old) && $this->get($m->links[0]['url'])->isOk();
+        });
+    }
 }
