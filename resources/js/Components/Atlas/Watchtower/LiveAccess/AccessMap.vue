@@ -1,45 +1,128 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { geoMercator, geoPath } from 'd3-geo'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
+import { ArrowsPointingInIcon, ArrowsPointingOutIcon, MinusIcon, PlusIcon } from '@heroicons/vue/24/outline'
 import boundaries from '@/data/ph-provinces.json'
 import PlaceMarker from './PlaceMarker.vue'
 import { spreadMarkers } from '@/Utils/liveAccessLayout'
+import { AREA_RADIUS_M, TILE_MIN_ZOOM, pointFor, provinceFill, zoomForPlace } from '@/Utils/liveAccessMap'
 
 const props = defineProps({
   places: { type: Array, default: () => [] }, // already filtered; each has `shown`
-  view: { type: String, default: 'caraga' }, // ph | caraga
+  campus: { type: Object, default: null }, // { lat, lon } of the campus itself
   selected: { type: String, default: null },
 })
-const emit = defineEmits(['select-place', 'select-person', 'open-list', 'show-country'])
+const emit = defineEmits(['select-place', 'select-person', 'open-list'])
 
-// The map redraws at the box's own size, so avatars keep their pixel size on phones and wide screens.
-const box = ref(null)
-const width = ref(640)
+const el = ref(null)
+const map = shallowRef(null)
+const size = ref({ x: 640, y: 480 })
+const tick = ref(0) // bumps on every map move, so marker positions are worked out again
+const zoom = ref(8)
+const zooming = ref(false)
+const full = ref(false)
+const view = ref('caraga') // the preset last chosen; null once the user moves the map
+const tileError = ref(false)
+let provinces = null
+let areas = null
 let observer = null
+
+const caraga = { type: 'FeatureCollection', features: boundaries.features.filter((f) => f.properties.caraga) }
+const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+const goTo = (point, level) => (still() ? map.value.setView(point, level) : map.value.flyTo(point, level, { duration: 0.9 }))
+function show(preset) {
+  view.value = preset
+  if (preset === 'campus') return goTo(pointFor({ campus: true, lat: 8.9, lon: 125.6 }, props.campus), zoomForPlace({ campus: true }))
+  const bounds = L.geoJSON(preset === 'caraga' ? caraga : boundaries).getBounds()
+  return still() ? map.value.fitBounds(bounds, { padding: [32, 32] }) : map.value.flyToBounds(bounds, { padding: [32, 32], duration: 0.9 })
+}
+
+function styleProvinces() {
+  const fill = provinceFill(map.value.getZoom())
+  provinces.eachLayer((layer) => {
+    const home = layer.feature.properties.caraga
+    layer.setStyle({ fillOpacity: fill, weight: home ? 1.2 : 0.8, opacity: 0.35 + 0.65 * fill })
+  })
+}
+
+function drawAreas() {
+  areas.clearLayers()
+  for (const place of props.places) {
+    if (place.campus) continue
+    L.circle(pointFor(place, props.campus), { radius: AREA_RADIUS_M, className: 'approx-area', interactive: false }).addTo(areas)
+  }
+}
+
 onMounted(() => {
-  observer = new ResizeObserver(([entry]) => { width.value = Math.max(280, Math.round(entry.contentRect.width)) })
-  observer.observe(box.value)
-})
-onBeforeUnmount(() => observer?.disconnect())
-const height = computed(() => Math.round(Math.min(640, Math.max(420, width.value * 0.9))))
-const narrow = computed(() => width.value < 520)
+  const m = L.map(el.value, { zoomControl: false, scrollWheelZoom: false, zoomSnap: 0.25, zoomDelta: 1, minZoom: 4.5, maxZoom: 18, worldCopyJump: false })
+  map.value = m
+  m.fitBounds(L.geoJSON(caraga).getBounds(), { padding: [32, 32] })
+  m.attributionControl.setPrefix(false)
+  L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(m)
 
-const projection = computed(() => {
-  const features = props.view === 'caraga' ? boundaries.features.filter((f) => f.properties.caraga) : boundaries.features
-  const pad = narrow.value ? 40 : 56
-  return geoMercator().fitExtent([[pad, pad], [width.value - pad, height.value - pad]], { type: 'FeatureCollection', features })
-})
-const shapes = computed(() => {
-  const path = geoPath(projection.value)
-  return boundaries.features.map((f) => ({ name: f.properties.name, caraga: f.properties.caraga, d: path(f) }))
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    minZoom: TILE_MIN_ZOOM,
+    maxZoom: 19,
+    attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors · Boundaries: NAMRIA, PSA, OCHA via geoBoundaries (CC BY 3.0 IGO)',
+  }).on('tileerror', () => { tileError.value = true }).on('tileload', () => { tileError.value = false }).addTo(m)
+
+  // Their own pane: above the street tiles, below the area circles.
+  m.createPane('provinces').style.zIndex = 300
+  provinces = L.geoJSON(boundaries, {
+    pane: 'provinces',
+    interactive: false,
+    // Leaflet reads className only when the shape is made.
+    style: (f) => ({ className: f.properties.caraga ? 'province province-home' : 'province' }),
+  }).addTo(m)
+  areas = L.layerGroup().addTo(m)
+  styleProvinces()
+  drawAreas()
+
+  const moved = () => { tick.value++; zoom.value = m.getZoom() }
+  m.on('move zoom viewreset resize', moved)
+  m.on('zoomanim', () => { zooming.value = true }) // markers hide for the CSS zoom, then land in place
+  m.on('zoomend', () => { zooming.value = false; styleProvinces(); moved() })
+  m.on('dragstart', () => { view.value = null })
+  // The wheel scrolls the page until the map is clicked.
+  m.on('click focus', () => m.scrollWheelZoom.enable())
+  m.on('mouseout blur', () => m.scrollWheelZoom.disable())
+
+  observer = new ResizeObserver(() => { m.invalidateSize(); size.value = m.getSize(); moved() })
+  observer.observe(el.value)
+  size.value = m.getSize()
+  moved()
 })
 
+const escape = (event) => { if (event.key === 'Escape') full.value = false }
+watch(full, (on) => window[on ? 'addEventListener' : 'removeEventListener']('keydown', escape))
+
+onBeforeUnmount(() => {
+  observer?.disconnect()
+  window.removeEventListener('keydown', escape)
+  map.value?.remove()
+})
+
+// Refreshes redraw what is on the map but never move it.
+watch(() => [props.places, props.campus], () => map.value && drawAreas())
+watch(() => props.selected, (key) => {
+  const place = props.places.find((p) => p.key === key)
+  if (place && map.value) {
+    view.value = null
+    goTo(pointFor(place, props.campus), zoomForPlace(place))
+  }
+})
+
+const narrow = computed(() => size.value.x < 520)
 const located = computed(() => {
+  tick.value // eslint-disable-line no-unused-expressions
+  if (!map.value) return { markers: [], outside: 0 }
   const points = props.places.map((place) => {
-    const [x, y] = projection.value([place.lon, place.lat]) ?? [null, null]
+    const { x, y } = map.value.latLngToContainerPoint(pointFor(place, props.campus))
     return { place, x, y }
   })
-  const inside = points.filter((p) => p.x > 0 && p.x < width.value && p.y > 0 && p.y < height.value)
+  const inside = points.filter((p) => p.x > 0 && p.x < size.value.x && p.y > 0 && p.y < size.value.y)
   inside.sort((a, b) => Number(b.place.campus) - Number(a.place.campus))
   const spread = spreadMarkers(inside, narrow.value ? 100 : 130)
   return {
@@ -47,40 +130,63 @@ const located = computed(() => {
     outside: points.length - inside.length,
   }
 })
-const hub = computed(() => located.value.markers.find((m) => m.place.campus) ?? null)
 const lines = computed(() => {
-  if (!hub.value) return []
+  const hub = located.value.markers.find((m) => m.place.campus)
+  if (!hub || zoom.value >= 10.5) return []
   return located.value.markers.filter((m) => !m.place.campus).map((m) => {
-    const mx = (m.x + hub.value.x) / 2
-    const my = (m.y + hub.value.y) / 2 - Math.hypot(m.x - hub.value.x, m.y - hub.value.y) * 0.18
-    return { key: m.place.key, d: `M ${m.x} ${m.y} Q ${mx} ${my} ${hub.value.x} ${hub.value.y}` }
+    const mx = (m.x + hub.x) / 2
+    const my = (m.y + hub.y) / 2 - Math.hypot(m.x - hub.x, m.y - hub.y) * 0.18
+    return { key: m.place.key, d: `M ${m.x} ${m.y} Q ${mx} ${my} ${hub.x} ${hub.y}` }
   })
 })
+
+const step = (by) => { view.value = null; map.value.setZoom(map.value.getZoom() + by) }
 </script>
 
 <template>
-  <div>
-  <div ref="box" class="relative w-full overflow-hidden rounded-lg bg-slate-50" :style="{ height: `${height}px` }">
-    <svg :width="width" :height="height" class="absolute inset-0" role="img" aria-label="Map of where Atlas is being used">
-      <path v-for="s in shapes" :key="s.name" :d="s.d" :class="s.caraga ? 'fill-indigo-100 stroke-indigo-300 night:fill-indigo-900 night:stroke-indigo-600' : 'fill-slate-200 stroke-slate-300 night:fill-slate-700 night:stroke-slate-600'" stroke-width="0.8">
-        <title>{{ s.name }}</title>
-      </path>
-      <path v-for="l in lines" :key="l.key" :d="l.d" class="flow fill-none stroke-indigo-500" stroke-width="1.5" stroke-dasharray="4 6" />
-      <line v-for="m in located.markers" :key="`t-${m.place.key}`" :x1="m.x" :y1="m.y" :x2="m.trueX" :y2="m.trueY" class="stroke-slate-400" stroke-width="1" />
-    </svg>
+  <Teleport to="body" :disabled="!full">
+    <div class="isolate overflow-hidden" :class="full ? 'fixed inset-0 z-[9000] bg-white p-2' : 'relative rounded-xl ring-1 ring-slate-200'">
+      <div class="relative" :class="full ? 'h-full overflow-hidden rounded-xl' : 'h-[26rem] sm:h-[32rem] xl:h-[38rem]'">
+        <!-- Leaflet owns this element's classes: never bind :class on it. -->
+        <div ref="el" class="access-map absolute inset-0" role="region" aria-label="Map of where Atlas is being used" />
 
-    <PlaceMarker
-      v-for="m in located.markers" :key="m.place.key" class="!absolute" :style="{ left: `${m.x}px`, top: `${m.y}px` }"
-      :place="m.place" :selected="selected === m.place.key" :max-avatars="narrow || view === 'ph' ? 2 : 4"
-      @select-place="emit('select-place', $event)" @select-person="emit('select-person', $event)" @open-list="emit('open-list', $event)"
-    />
+        <div v-show="!zooming" class="pointer-events-none absolute inset-0 z-[650] overflow-hidden">
+          <svg class="absolute inset-0 h-full w-full">
+            <path v-for="l in lines" :key="l.key" :d="l.d" class="flow fill-none stroke-indigo-500" stroke-width="1.5" stroke-dasharray="4 6" />
+            <line v-for="m in located.markers" :key="`t-${m.place.key}`" :x1="m.x" :y1="m.y" :x2="m.trueX" :y2="m.trueY" class="stroke-slate-400" stroke-width="1" />
+          </svg>
+          <PlaceMarker
+            v-for="m in located.markers" :key="m.place.key" class="pointer-events-auto !absolute" :style="{ left: `${m.x}px`, top: `${m.y}px` }"
+            :place="m.place" :selected="selected === m.place.key" :max-avatars="narrow || zoom < 8 ? 2 : 4"
+            @select-place="emit('select-place', $event)" @select-person="emit('select-person', $event)" @open-list="emit('open-list', $event)"
+          />
+        </div>
 
-    <button v-if="located.outside" type="button" class="absolute left-2 top-2 rounded-full bg-white px-3 py-1 text-xs font-medium text-indigo-700 shadow ring-1 ring-slate-200" @click="emit('show-country')">
-      {{ located.outside }} {{ located.outside === 1 ? 'place' : 'places' }} beyond this view
-    </button>
-  </div>
-  <p class="mt-1 text-right text-[10px] text-slate-400">Boundaries: NAMRIA, PSA, OCHA via geoBoundaries (CC BY 3.0 IGO)</p>
-  </div>
+        <div class="absolute left-3 top-3 z-[700] flex flex-col overflow-hidden rounded-lg bg-white/95 shadow-md ring-1 ring-slate-200 backdrop-blur">
+          <button type="button" class="flex h-9 w-9 items-center justify-center text-slate-700 hover:bg-indigo-50" aria-label="Zoom in" @click="step(1)"><PlusIcon class="h-4 w-4" /></button>
+          <button type="button" class="flex h-9 w-9 items-center justify-center border-t border-slate-200 text-slate-700 hover:bg-indigo-50" aria-label="Zoom out" @click="step(-1)"><MinusIcon class="h-4 w-4" /></button>
+        </div>
+
+        <div class="absolute right-3 top-3 z-[700] flex items-center gap-2">
+          <div class="flex rounded-lg bg-white/95 p-0.5 text-xs font-medium shadow-md ring-1 ring-slate-200 backdrop-blur">
+            <button v-for="v in [['campus', 'Campus'], ['caraga', 'Caraga'], ['ph', 'Philippines']]" :key="v[0]" type="button" class="rounded-md px-2.5 py-1.5" :class="view === v[0] ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:text-slate-900'" :aria-pressed="view === v[0]" @click="show(v[0])">{{ v[1] }}</button>
+          </div>
+          <button type="button" class="flex h-9 w-9 items-center justify-center rounded-lg bg-white/95 text-slate-700 shadow-md ring-1 ring-slate-200 backdrop-blur hover:bg-indigo-50" :aria-label="full ? 'Leave full screen' : 'Full screen'" @click="full = !full">
+            <component :is="full ? ArrowsPointingInIcon : ArrowsPointingOutIcon" class="h-4 w-4" />
+          </button>
+        </div>
+
+        <div class="pointer-events-none absolute inset-x-0 top-14 z-[700] flex flex-col items-center gap-1">
+          <button v-if="located.outside" type="button" class="pointer-events-auto rounded-full bg-white px-3 py-1 text-xs font-medium text-indigo-700 shadow ring-1 ring-slate-200" @click="show('ph')">
+            {{ located.outside }} {{ located.outside === 1 ? 'place' : 'places' }} beyond this view
+          </button>
+          <p v-if="tileError && zoom >= TILE_MIN_ZOOM" class="rounded-full bg-warning-50 px-3 py-1 text-xs text-warning-700 shadow">Street map could not load.</p>
+        </div>
+
+        <div class="absolute inset-0 z-[800] pointer-events-none [&>*]:pointer-events-auto [&>p]:pointer-events-none"><slot /></div>
+      </div>
+    </div>
+  </Teleport>
 </template>
 
 <style scoped>
@@ -88,4 +194,27 @@ const lines = computed(() => {
   .flow { animation: flow 1.4s linear infinite; }
 }
 @keyframes flow { to { stroke-dashoffset: -20; } }
+
+.access-map { background: #f8fafc; font-family: inherit; }
+/* Streets in one Atlas-blue tint: OpenStreetMap's own purple borders and ferry lines go with the colour,
+   and the markers stay the loudest thing on the map. Colours below are the brand scale (tailwind.config.js). */
+.access-map :deep(.leaflet-tile-pane) { filter: grayscale(1) sepia(0.25) saturate(1.6) hue-rotate(170deg) brightness(1.03); }
+.access-map :deep(.province) { fill: #e2e8f0; stroke: #cbd5e1; }
+.access-map :deep(.province-home) { fill: #D9EEFF; stroke: #3FA8F6; }
+.access-map :deep(.approx-area) { fill: #0088F0; fill-opacity: 0.1; stroke: #0068D6; stroke-opacity: 0.6; stroke-width: 1.5; stroke-dasharray: 5 5; }
+.access-map :deep(.leaflet-control-attribution) { font-size: 10px; }
+/* On a phone the credit line takes the whole bottom edge. */
+@media (max-width: 639px) {
+  .access-map :deep(.leaflet-control-scale) { display: none; }
+}
+</style>
+
+<style>
+.dark .access-map { background: #0f172a; }
+.dark .access-map .leaflet-tile-pane { filter: grayscale(1) invert(1) sepia(0.35) saturate(1.8) hue-rotate(170deg) brightness(0.9) contrast(0.9); }
+.dark .access-map .province { fill: #334155; stroke: #475569; }
+.dark .access-map .province-home { fill: #0A2A5E; stroke: #0088F0; }
+.dark .access-map .leaflet-control-attribution,
+.dark .access-map .leaflet-control-scale-line { background: rgba(15, 23, 42, 0.8); color: #cbd5e1; }
+.dark .access-map .leaflet-control-attribution a { color: #84C8FB; }
 </style>

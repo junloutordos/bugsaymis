@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Atlas\LiveAccess;
 
+use App\Models\HR\OnlinePunchGeofenceZone;
 use App\Models\AuditLog;
 use App\Models\Permission;
 use App\Models\Role;
@@ -79,6 +80,28 @@ class LiveAccessEndpointTest extends TestCase
     private function place(array $json, string $key): ?array
     {
         return collect($json['places'])->firstWhere('key', $key);
+    }
+
+    public function test_the_campus_marker_uses_the_nearby_geofence_zone(): void
+    {
+        OnlinePunchGeofenceZone::query()->delete();
+        $this->seen('u:'.$this->staff()->id);
+        $zone = fn (float $lat, float $lon, bool $active = true) => OnlinePunchGeofenceZone::create([
+            'label' => 'Zone', 'latitude' => $lat, 'longitude' => $lon, 'radius_meters' => 300, 'is_active' => $active,
+        ]);
+        $zone(14.5995, 120.9842);          // far away: not the campus
+        $zone(8.9500, 125.6000, false);    // switched off
+        $zone(8.9761200, 125.5992400);
+
+        $this->assertSame(['lat' => 8.97612, 'lon' => 125.59924], $this->fetch()->json('campus'));
+    }
+
+    public function test_without_a_zone_the_campus_marker_uses_the_configured_point(): void
+    {
+        OnlinePunchGeofenceZone::query()->delete();
+        $this->seen('u:'.$this->staff()->id);
+
+        $this->assertSame(['lat' => 8.9, 'lon' => 125.6], $this->fetch()->json('campus'));
     }
 
     public function test_requires_view_permission(): void
