@@ -91,4 +91,13 @@ class PublicFlowTest extends TestCase
         $this->assertSame([$known->getStatusCode(), session('success')], [$unknown->getStatusCode(), session('success')]);
         $this->get('/requests/track/'.str_repeat('a', 48))->assertNotFound();
     }
+
+    public function test_asking_for_links_again_does_not_break_the_links_already_sent(): void
+    {
+        [, $token] = $this->fileRequest(['GMC']);
+        $this->post(route('request-center.public.find.send'), ['email' => 'maria@example.com']);
+
+        $this->get(route('request-center.public.track', $token))->assertOk();
+        Mail::assertSent(\App\Mail\RequestCenter\LinksMail::class, fn ($m) => str_ends_with($m->links[0]['url'], $token));
+    }
 }

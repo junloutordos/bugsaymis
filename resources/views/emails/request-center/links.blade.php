@@ -5,7 +5,7 @@
 @section('header-subtitle', 'Registrar Request Center')
 
 @section('content')
-<p>Keep these links private. Older links no longer work.</p>
+<p>Keep these links private.</p>
 @foreach ($links as $link)
 <p><a href="{{ $link['url'] }}">{{ $link['number'] }}</a></p>
 @endforeach

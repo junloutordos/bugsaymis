@@ -149,10 +149,16 @@ class RequestPresenter
         $steps[] = ['label' => 'Ready for Release', 'at' => $stamp($r->ready_at), 'order' => 4];
         $steps[] = ['label' => 'Released', 'at' => $stamp($r->released_at), 'order' => 5];
 
+        // Work cannot be "processing" past a payment that has not been made.
+        $unpaid = $paid->isNotEmpty() && ! $paid->every(fn ($s) => $s->status === 'done');
+        if ($unpaid && $reached === 3) {
+            $reached = 2;
+        }
+
         return array_map(fn ($s) => [
             'label' => $s['label'],
             'at' => $s['at'],
-            'state' => ($s['done'] ?? false) || $s['order'] < $reached || ($r->status === 'released')
+            'state' => ($s['done'] ?? false) || ($s['order'] < $reached && ($s['done'] ?? null) !== false) || ($r->status === 'released')
                 ? 'done'
                 : ($s['order'] === $reached ? 'now' : 'next'),
         ], $steps);

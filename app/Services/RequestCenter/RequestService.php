@@ -57,9 +57,7 @@ class RequestService
             }
         }
 
-        $token = Str::random(48);
-
-        $request = DB::transaction(function () use ($data, $types, $files, $user, $token, $walkIn) {
+        $request = DB::transaction(function () use ($data, $types, $files, $user, $walkIn) {
             $request = RecordRequest::create([
                 'number' => $this->numbers->next($data['series']),
                 'series' => $data['series'],
@@ -73,7 +71,7 @@ class RequestService
                 'contact' => $data['contact'] ?? null,
                 'purpose' => $data['purpose'],
                 'status' => 'submitted',
-                'token_hash' => hash('sha256', $token),
+                'token_hash' => hash('sha256', Str::random(48)), // replaced below, once the id exists
                 'submitted_at' => now(),
                 'privacy_consent_at' => empty($data['consent']) ? null : now(),
             ]);
@@ -90,16 +88,27 @@ class RequestService
                 }
             }
 
+            $request->update(['token_hash' => hash('sha256', $this->trackingToken($request))]);
             $this->files->store($request, $files);
             $this->event($request, $user, $walkIn ? 'walk_in' : 'submitted', null, 'submitted');
 
             return $request;
         });
 
-        $this->notifier->requester($request, 'submitted', $token);
+        $token = $this->trackingToken($request);
+        $this->notifier->requester($request, 'submitted');
         $this->notifier->staff($request);
 
         return [$request->load('items.steps', 'attachments'), $token];
+    }
+
+    /**
+     * The private link of a request. Signed from the server key, so it is unguessable and can be
+     * emailed again without cancelling the copy the requester already has.
+     */
+    public function trackingToken(RecordRequest $request): string
+    {
+        return substr(hash_hmac('sha256', "rc-track|{$request->id}|{$request->number}", config('app.key')), 0, 48);
     }
 
     public function canAct(ItemStep $step, User $user): bool

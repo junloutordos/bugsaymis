@@ -13,17 +13,15 @@ use Illuminate\Support\Facades\Mail;
 /** Tells requesters (email) and staff (in-app) about changes. A mail fault never undoes a change. */
 class Notifier
 {
-    public function requester(RecordRequest $request, string $event, ?string $token = null): void
+    public function requester(RecordRequest $request, string $event): void
     {
         if (blank($request->email)) {
             return;
         }
-        // Only the hash of the tracking token is kept, so later mails point to "Find my requests".
         $link = match (true) {
             $request->series === 'I' => route('request-center.my.index'),
             $request->series === 'S' && $request->pisaysystem_id !== null => route('student-portal.requests.index'),
-            $token !== null => route('request-center.public.track', $token),
-            default => route('request-center.public.find'),
+            default => route('request-center.public.track', app(RequestService::class)->trackingToken($request)),
         };
 
         rescue(fn () => Mail::to($request->email)->send(

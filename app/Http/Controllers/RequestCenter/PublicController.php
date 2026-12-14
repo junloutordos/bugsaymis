@@ -12,7 +12,6 @@ use App\Services\RequestCenter\RequestService;
 use App\Services\RequestCenter\RequestSlipPdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
@@ -107,8 +106,8 @@ class PublicController extends Controller
 
         RateLimiter::attempt('rc-find|'.$email, 3, function () use ($email, $notifier) {
             $links = RecordRequest::where('email', $email)->latest('id')->limit(20)->get()->map(function (RecordRequest $r) {
-                $token = Str::random(48);
-                $r->update(['token_hash' => hash('sha256', $token)]);
+                $token = $this->service->trackingToken($r);
+                $r->update(['token_hash' => hash('sha256', $token)]); // unchanged unless the server key changed
 
                 return ['number' => $r->number, 'url' => route('request-center.public.track', $token)];
             });

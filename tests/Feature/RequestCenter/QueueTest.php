@@ -53,4 +53,13 @@ class QueueTest extends TestCase
         $request = RecordRequest::firstOrFail();
         $this->assertSame(['Juan Cruz', null, 'submitted'], [$request->requester_name, $request->email, $request->status]);
     }
+
+    public function test_timeline_does_not_show_payment_done_before_it_is_paid(): void
+    {
+        $request = $this->received(['TOR']);
+        $this->complete($request, 'TOR', 'Registrar');
+
+        $states = collect(app(\App\Services\RequestCenter\RequestPresenter::class)->forRequester($request->fresh())['timeline'])->pluck('state', 'label');
+        $this->assertSame(['done', 'now', 'next'], [$states['Received'], $states['Payment'], $states['Under Processing']]);
+    }
 }
