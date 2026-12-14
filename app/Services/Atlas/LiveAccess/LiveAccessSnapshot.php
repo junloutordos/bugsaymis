@@ -2,6 +2,7 @@
 
 namespace App\Services\Atlas\LiveAccess;
 
+use App\Models\HR\OnlinePunchGeofenceZone;
 use App\Models\User;
 use Illuminate\Support\Collection;
 
@@ -17,6 +18,9 @@ class LiveAccessSnapshot
     private const ACTIVE_SECONDS = 300;
 
     private const FEED_LIMIT = 30;
+
+    /** A geofence zone this close to the configured campus point (degrees, about 20 km) is the campus. */
+    private const CAMPUS_WITHIN = 0.18;
 
     public function __construct(private readonly PresenceStore $store) {}
 
@@ -90,6 +94,7 @@ class LiveAccessSnapshot
                 'devices' => $rows->where('active', true)->count(),
                 'places' => count($places),
             ],
+            'campus' => $this->campusPoint(),
             'places' => collect($places)->sortByDesc(fn (array $p) => $p['staff'] + $p['students'] + $p['parents'])->values()->all(),
             'other' => $other,
             'outside_ph' => $outside,
@@ -102,6 +107,25 @@ class LiveAccessSnapshot
             ],
             'feed' => $withPeople ? $this->feed($rows, $users) : [],
         ];
+    }
+
+    /**
+     * Where the map draws the campus. The configured point is rounded to about a city, which is kilometres
+     * off once streets are visible; the geofence used for online punching is the campus itself.
+     *
+     * @return array{lat: float, lon: float}
+     */
+    private function campusPoint(): array
+    {
+        $at = config('watchtower.campus');
+        $distance = fn (OnlinePunchGeofenceZone $z) => hypot($z->latitude - $at['lat'], $z->longitude - $at['lon']);
+        $zone = OnlinePunchGeofenceZone::where('is_active', true)->get()
+            ->filter(fn (OnlinePunchGeofenceZone $z) => $distance($z) <= self::CAMPUS_WITHIN)
+            ->sortBy($distance)->first();
+
+        return $zone
+            ? ['lat' => round((float) $zone->latitude, 5), 'lon' => round((float) $zone->longitude, 5)]
+            : ['lat' => (float) $at['lat'], 'lon' => (float) $at['lon']];
     }
 
     /** Drop entries of accounts that are gone, inactive or suspended. @return array{Collection, Collection} */
