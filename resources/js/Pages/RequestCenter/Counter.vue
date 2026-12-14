@@ -37,11 +37,11 @@ onUnmounted(() => clearInterval(timer))
 
     <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div class="space-y-4">
-        <nav class="flex gap-2 overflow-x-auto">
+        <nav data-help="rc-counter-windows" class="flex gap-2 overflow-x-auto">
           <AppButton v-for="w in windows.filter((x) => mine.includes(x.id))" :key="w.id" :variant="w.id === windowId ? 'primary' : 'secondary'" @click="open(w.id)">{{ w.name }}</AppButton>
         </nav>
 
-        <section v-if="windowId" class="rounded-2xl border border-slate-200 bg-white p-6 text-center">
+        <section data-help="rc-counter-serving" v-if="windowId" class="rounded-2xl border border-slate-200 bg-white p-6 text-center">
           <p class="text-sm text-slate-500">Now serving</p>
           <p class="my-2 text-6xl font-bold tabular-nums text-slate-900">{{ serving?.code ?? '—' }}</p>
           <p v-if="serving?.priority"><AppBadge color="amber">Priority</AppBadge></p>
@@ -66,14 +66,14 @@ onUnmounted(() => clearInterval(timer))
       </div>
 
       <aside class="space-y-4">
-        <section class="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
+        <section data-help="rc-counter-issue" class="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
           <h2 class="text-sm font-semibold text-slate-900">Issue a ticket</h2>
           <label class="block"><span :class="label">For</span><select v-model="form.window_id" :class="input"><option v-for="w in windows" :key="w.id" :value="w.id">{{ w.name }}</option></select></label>
           <label class="block"><span :class="label">Request number (optional)</span><input v-model="form.request_number" :class="input" placeholder="A-2026-12-001" /></label>
           <label class="flex items-start gap-2 text-sm"><input v-model="form.priority" type="checkbox" class="mt-0.5 rounded border-slate-300 text-indigo-600" />Priority: senior citizen, person with disability or pregnant</label>
           <AppButton block :loading="form.processing" @click="issue">Issue ticket</AppButton>
         </section>
-        <section class="rounded-2xl border border-slate-200 bg-white p-4">
+        <section data-help="rc-counter-waiting" class="rounded-2xl border border-slate-200 bg-white p-4">
           <h2 class="mb-2 text-sm font-semibold text-slate-900">Waiting {{ waiting.length }}</h2>
           <p v-if="!waiting.length" class="text-sm text-slate-500">No one is waiting.</p>
           <div v-for="t in waiting" :key="t.id" class="flex items-center justify-between border-b border-slate-100 py-2 text-sm last:border-0">

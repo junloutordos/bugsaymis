@@ -64,7 +64,7 @@ const newKey = () => router.post(route('request-center.settings.display-key'), {
     <div v-if="$page.props.flash?.success" class="mb-3 rounded-lg border border-success-100 bg-success-50 px-4 py-3 text-sm text-success-700">{{ $page.props.flash.success }}</div>
 
     <div class="grid items-start gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
-      <nav class="rounded-2xl border border-slate-200 bg-white p-2">
+      <nav data-help="rc-set-list" class="rounded-2xl border border-slate-200 bg-white p-2">
         <button v-for="t in types" :key="t.id" type="button" :class="['flex w-full justify-between gap-2 rounded-lg p-3 text-left', editing === t.id ? 'bg-indigo-50' : 'hover:bg-slate-50']" @click="edit(t)">
           <span class="min-w-0">
             <span :class="['block text-sm font-semibold', editing === t.id ? 'text-indigo-600' : 'text-slate-800']">{{ t.name }}</span>
@@ -75,7 +75,7 @@ const newKey = () => router.post(route('request-center.settings.display-key'), {
       </nav>
 
       <div class="space-y-4">
-        <section class="rounded-2xl border border-slate-200 bg-white p-5">
+        <section data-help="rc-set-details" class="rounded-2xl border border-slate-200 bg-white p-5">
           <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             <label class="sm:col-span-2"><span :class="label">Document name</span><input v-model="form.name" :class="input" /></label>
             <label><span :class="label">Short code</span><input v-model="form.code" :class="input" maxlength="20" /></label>
@@ -101,7 +101,7 @@ const newKey = () => router.post(route('request-center.settings.display-key'), {
           <label class="mt-3 flex items-center gap-2 text-sm"><input v-model="form.is_active" type="checkbox" class="rounded border-slate-300 text-indigo-600" />Offered to requesters</label>
         </section>
 
-        <section class="rounded-2xl border border-slate-200 bg-white p-5">
+        <section data-help="rc-set-workflow" class="rounded-2xl border border-slate-200 bg-white p-5">
           <h2 class="mb-3 text-sm font-semibold text-slate-900">Workflow</h2>
           <div v-for="(s, i) in form.steps" :key="i" draggable="true" class="mb-2 grid items-center gap-2 rounded-xl border border-slate-200 p-3 sm:grid-cols-[1.5rem_1fr_11rem_10rem_auto]" @dragstart="dragged = i" @dragover.prevent @drop="drop(i)">
             <span class="text-sm font-bold text-indigo-600">{{ i + 1 }}</span>
@@ -128,7 +128,7 @@ const newKey = () => router.post(route('request-center.settings.display-key'), {
           <AppButton :loading="general.processing" @click="general.put(route('request-center.settings.general'), { preserveScroll: true })">Save</AppButton>
         </section>
 
-        <section class="space-y-3 rounded-2xl border border-slate-200 bg-white p-5">
+        <section data-help="rc-set-windows" class="space-y-3 rounded-2xl border border-slate-200 bg-white p-5">
           <h2 class="text-sm font-semibold text-slate-900">Queue windows</h2>
           <div v-for="(w, i) in desks" :key="w.id ?? `new-${i}`" class="grid items-center gap-2 sm:grid-cols-[1fr_6rem_12rem_auto_auto]">
             <input v-model="w.name" :class="input" aria-label="Window name" placeholder="Window name" />
@@ -142,7 +142,7 @@ const newKey = () => router.post(route('request-center.settings.display-key'), {
           <AppButton size="sm" variant="ghost" @click="newKey">Make a new screen address</AppButton>
         </section>
 
-        <section class="rounded-2xl border border-slate-200 bg-white p-5">
+        <section data-help="rc-set-numbers" class="rounded-2xl border border-slate-200 bg-white p-5">
           <h2 class="text-sm font-semibold text-slate-900">Next request numbers</h2>
           <p class="mb-3 text-xs text-slate-500">Set these to continue from the spreadsheet. The number never resets.</p>
           <div class="grid gap-3 sm:grid-cols-3">

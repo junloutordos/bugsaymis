@@ -33,9 +33,10 @@ const submit = () => form.post(route(`${props.routes}.store`), { preserveScroll:
 <template>
   <div class="space-y-4">
     <div v-if="usePage().props.flash?.success" class="rounded-lg border border-success-100 bg-success-50 px-4 py-3 text-sm text-success-700">{{ usePage().props.flash.success }}</div>
-    <AppButton v-if="documents.length" @click="open = true">New request</AppButton>
-    <p v-else class="text-sm text-slate-500">No documents are offered to you here yet.</p>
+    <div data-help="rc-mine-new"><AppButton v-if="documents.length" @click="open = true">New request</AppButton>
+    <p v-else class="text-sm text-slate-500">No documents are offered to you here yet.</p></div>
 
+    <div data-help="rc-mine-list" class="space-y-4">
     <div v-if="!requests.length" class="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">{{ emptyText }}</div>
     <button
       v-for="r in requests"
@@ -51,6 +52,7 @@ const submit = () => form.post(route(`${props.routes}.store`), { preserveScroll:
       </span>
       <span class="text-sm font-semibold text-indigo-600">{{ r.status_label }}</span>
     </button>
+    </div>
 
     <AppModal :show="open" title="New request" size="xl" @close="open = false">
       <div class="space-y-4">

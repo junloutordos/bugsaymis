@@ -11,7 +11,7 @@ import { Link, usePage } from '@inertiajs/vue3'
           <p class="text-sm font-bold text-slate-900">Registrar Request Center</p>
           <p class="text-xs text-slate-500">PSHS Caraga Region Campus</p>
         </div>
-        <Link :href="route('request-center.public.find')" class="text-sm font-medium text-indigo-600 hover:text-indigo-800">Find my requests</Link>
+        <Link data-help="rc-find-link" :href="route('request-center.public.find')" class="text-sm font-medium text-indigo-600 hover:text-indigo-800">Find my requests</Link>
       </div>
     </header>
     <main class="mx-auto max-w-6xl px-4 py-6">
