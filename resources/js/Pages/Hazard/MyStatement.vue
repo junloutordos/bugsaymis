@@ -79,7 +79,7 @@ const HIGH = [['Below 8 days', '15%'], ['8 to 14.5 days', '23%'], ['15 days or m
   <Head title="My Hazard Pay" />
   <AdminLayout title="My Hazard Pay">
     <div class="mx-auto max-w-4xl space-y-6 pb-28 sm:pb-6">
-      <AppPageHeader title="My Hazard Pay" :subtitle="statement ? `Your computation for ${periodLabel}` : 'Your monthly hazard pay computation'">
+      <AppPageHeader title="My Hazard Pay" :subtitle="statement ? `Your ${statement.basis === 'advance' ? 'advance ' : ''}computation for ${periodLabel}` : 'Your monthly hazard pay computation'">
         <template v-if="statement" #actions><AppBadge :color="status.color">{{ status.label }}</AppBadge></template>
       </AppPageHeader>
 
@@ -96,7 +96,7 @@ const HIGH = [['Below 8 days', '15%'], ['8 to 14.5 days', '23%'], ['15 days or m
           <Link v-for="h in history" :key="h.id" :href="route('my-hazard.show', h.id)"
             class="shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
             :class="h.id === statement.id ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'">
-            {{ monthOf(h) }}
+            {{ monthOf(h) }}{{ h.basis === 'advance' ? ' · Advance' : '' }}
           </Link>
         </nav>
 
@@ -114,6 +114,10 @@ const HIGH = [['Below 8 days', '15%'], ['8 to 14.5 days', '23%'], ['15 days or m
         </div>
         <div v-else-if="!open" class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
           The feedback window for this period is closed. You can still read your statement and the conversation below.
+        </div>
+
+        <div v-if="statement.basis === 'advance'" class="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-900">
+          This is an advance computation made before the month ended<template v-if="statement.cut_off">, using your DTR up to {{ dayText(statement.cut_off) }}</template>. Approved leaves are already left out; your other working days are counted as present. The actual figures are computed afterwards.
         </div>
 
         <div data-help="hazard-summary"><StatementHero :row="statement.row" :deadline="statement.deadline" :open="open" /></div>

@@ -4,6 +4,8 @@ namespace App\Services\HR;
 
 use App\Models\HR\DtrRecord;
 use App\Models\HR\EmployeeSchedule;
+use App\Models\HR\HazardPeriodReview;
+use App\Models\HR\LeaveApplication;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -17,9 +19,9 @@ class HazardOverviewService
         private HazardReportService $report,
     ) {}
 
-    public function build(string $from, string $to): array
+    public function build(string $from, string $to, string $basis = HazardPeriodReview::ACTUAL, ?string $cutOff = null): array
     {
-        $sections = $this->reviews->sections($from, $to);
+        $sections = $this->reviews->sections($from, $to, false, $basis, $cutOff);
         $rows     = $sections['non_teaching']->merge($sections['teaching'])->values();
 
         $exposure = fn (array $r) => (float) ($r['low_days'] ?? $r['high_days'] ?? 0);
@@ -45,7 +47,38 @@ class HazardOverviewService
                 'not_certified'    => $rows->whereNull('risk_level')->count(),
             ],
             'tiers'     => $tiers,
-            'readiness' => $this->readiness($rows, $from, $to),
+            'readiness' => array_merge(
+                $this->readiness($rows, $from, $to),
+                $basis === HazardPeriodReview::ADVANCE ? $this->advanceChecks($rows, $from, $to) : [],
+            ),
+        ];
+    }
+
+    /** What can still move an advance computation: unapproved leaves, missing DTR, late changes. */
+    private function advanceChecks($rows, string $from, string $to): array
+    {
+        $users    = $this->report->rosterQuery()->get(['id', 'name']);
+        $nameById = $users->pluck('name', 'id');
+        $leaves   = LeaveApplication::whereIn('user_id', $users->pluck('id'))
+            ->where('date_from', '<=', $to)->where('date_to', '>=', $from)->get();
+        $inPeriod = $leaves->filter(fn (LeaveApplication $l) => collect($l->leaveDates())->contains(fn ($d) => $d >= $from && $d <= $to));
+        $names    = fn ($list) => $list->take(8)->values()->all();
+        $label    = fn (LeaveApplication $l) => ($nameById[$l->user_id] ?? '—').' · '.$l->date_from->format('M j');
+
+        $pending = $inPeriod->whereIn('status', ['pending', 'forwarded']);
+        $missing = $rows->filter(fn ($r) => ($r['missing_dtr_days'] ?? 0) > 0);
+
+        $since   = HazardPeriodReview::forPeriod($from, $to, HazardPeriodReview::ADVANCE)->value('snapshot_at');
+        $changed = $since ? $inPeriod->filter(fn (LeaveApplication $l) => ($l->status === 'approved' && $l->approved_at?->gt($since))
+            || $l->cancellation_decided_at?->gt($since)) : collect();
+
+        return [
+            ['key' => 'leave_pending', 'label' => 'Leaves in this period still awaiting approval', 'hint' => 'They are projected as present until approved.',
+                'severity' => 'warning', 'count' => $pending->count(), 'items' => $names($pending->map($label)), 'link' => null],
+            ['key' => 'missing_dtr', 'label' => 'Past working days with no DTR', 'hint' => 'They earn nothing. Generate the DTR up to the cut-off.',
+                'severity' => 'blocker', 'count' => $missing->sum('missing_dtr_days'), 'items' => $names($missing->map(fn ($r) => $r['name']." ({$r['missing_dtr_days']})")), 'link' => null],
+            ['key' => 'leave_changed', 'label' => 'Leaves approved or cancelled after submission', 'hint' => 'Reopen the period to include them.',
+                'severity' => 'warning', 'count' => $changed->count(), 'items' => $names($changed->map($label)), 'link' => null],
         ];
     }
 

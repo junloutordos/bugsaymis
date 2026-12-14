@@ -20,9 +20,12 @@ const props = defineProps({
   committee: Object,
   can_manage: Boolean,
   can_reopen: Boolean,
+  basis: { type: String, default: 'actual' },
+  cut_off: { type: String, default: null },
 })
 
 const month = computed(() => props.date_from.slice(0, 7))
+const basisQuery = computed(() => (props.basis === 'advance' ? { basis: 'advance', cut_off: props.cut_off } : {}))
 const periodLabel = computed(() => {
   const a = new Date(`${props.date_from}T00:00:00`)
   const b = new Date(`${props.date_to}T00:00:00`)
@@ -31,7 +34,7 @@ const periodLabel = computed(() => {
     ? a.toLocaleDateString('en-PH', { month: 'long', year: 'numeric' })
     : `${a.toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })} – ${b.toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })}`
 })
-const setMonth = (e) => e.target.value && router.get(route('hazard.review'), { month: e.target.value }, { preserveScroll: true })
+const setMonth = (e) => e.target.value && router.get(route('hazard.review'), { month: e.target.value, ...(props.basis === 'advance' ? { basis: 'advance' } : {}) }, { preserveScroll: true })
 
 const STATUS = {
   draft:        { label: 'Draft',                   color: 'slate' },
@@ -44,7 +47,7 @@ const status = computed(() => STATUS[props.review.status] ?? STATUS.draft)
 const windowDone = computed(() => !!props.review.feedback && !props.review.window_open)
 const stepIndex = computed(() => ({ draft: windowDone.value ? 1 : 0, returned: windowDone.value ? 1 : 0, employee_review: 1, under_review: 2, endorsed: 3 }[props.review.status] ?? 0))
 const steps = ['Prepared', 'Employee review', 'Committee review', 'Endorsed']
-const feedbackHref = computed(() => route('hazard.feedback', { month: month.value }))
+const feedbackHref = computed(() => route('hazard.feedback', { month: month.value, ...basisQuery.value }))
 const deadlineText = computed(() => props.review.deadline ? short(props.review.deadline) : '')
 
 const stamp = (v) => (v ? new Date(v).toLocaleString('en-PH', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : null)
@@ -65,7 +68,7 @@ const decideForm = useForm({ decision: 'endorsed', remarks: '' })
 const reopenForm = useForm({ reason: '' })
 
 function submitReview () {
-  submitForm.transform(() => ({ period_from: props.date_from, period_to: props.date_to }))
+  submitForm.transform(() => ({ period_from: props.date_from, period_to: props.date_to, ...basisQuery.value }))
     .post(route('hazard.review.submit'), { preserveScroll: true, onSuccess: close })
 }
 function decide (decision) {
@@ -76,12 +79,12 @@ function reopen () {
   reopenForm.post(route('hazard.review.reopen', props.review.id), { preserveScroll: true, onSuccess: () => { reopenForm.reset(); close() } })
 }
 
-const pdfHref = computed(() => route('hazard.report.pdf', { date_from: props.date_from, date_to: props.date_to }))
-const reportHref = computed(() => route('hazard.report', { date_from: props.date_from, date_to: props.date_to }))
+const pdfHref = computed(() => route('hazard.report.pdf', { date_from: props.date_from, date_to: props.date_to, ...basisQuery.value }))
+const reportHref = computed(() => route('hazard.report', { date_from: props.date_from, date_to: props.date_to, ...basisQuery.value }))
 </script>
 
 <template>
-  <HazardShell title="Review & Endorsement" :subtitle="`Committee sign-off for ${periodLabel}.`" active="review" :query="{ month }">
+  <HazardShell title="Review & Endorsement" :subtitle="`Committee sign-off for ${periodLabel}.`" active="review" :query="{ month }" :basis="basis" :cut-off="cut_off">
     <template #actions>
       <input type="month" :value="month" aria-label="Period" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" @change="setMonth" />
       <AppButton as="a" :href="reportHref" variant="secondary"><DocumentChartBarIcon class="h-4 w-4" /> Report</AppButton>
@@ -178,11 +181,11 @@ const reportHref = computed(() => route('hazard.report', { date_from: props.date
           </thead>
           <tbody class="divide-y divide-slate-100">
             <tr v-for="h in history" :key="h.id" class="hover:bg-slate-50">
-              <td class="px-5 py-2.5 text-slate-800">{{ short(h.period_from) }} – {{ short(h.period_to) }}</td>
+              <td class="px-5 py-2.5 text-slate-800">{{ short(h.period_from) }} – {{ short(h.period_to) }} <AppBadge v-if="h.basis === 'advance'" color="blue">Advance</AppBadge></td>
               <td class="px-3 py-2.5"><AppBadge :color="(STATUS[h.status] ?? STATUS.draft).color">{{ (STATUS[h.status] ?? STATUS.draft).label }}</AppBadge></td>
               <td class="px-3 py-2.5 text-center tabular-nums text-slate-600">{{ h.total ? `${h.endorsed} / ${h.total}` : '—' }}</td>
               <td class="px-3 py-2.5 text-slate-600">{{ h.prepared_by ?? '—' }}</td>
-              <td class="px-3 py-2.5"><AppActionCell><AppIconButton intent="open" :href="route('hazard.review', { date_from: h.period_from, date_to: h.period_to })" /></AppActionCell></td>
+              <td class="px-3 py-2.5"><AppActionCell><AppIconButton intent="open" :href="route('hazard.review', { date_from: h.period_from, date_to: h.period_to, ...(h.basis === 'advance' ? { basis: 'advance' } : {}) })" /></AppActionCell></td>
             </tr>
           </tbody>
         </table>
@@ -191,7 +194,7 @@ const reportHref = computed(() => route('hazard.report', { date_from: props.date
 
     <!-- Submit -->
     <AppModal :show="dialog.kind === 'submit'" title="Submit for committee review" size="md" @close="close">
-      <p class="text-sm text-slate-600">The report for <span class="font-medium text-slate-900">{{ periodLabel }}</span> will be frozen at its current figures and sent to the {{ committee.members }} committee members for endorsement. Remarks and DTR changes will not appear until it is reopened or returned.</p>
+      <p class="text-sm text-slate-600">The report for <span class="font-medium text-slate-900">{{ periodLabel }}</span> <template v-if="basis === 'advance'">(advance computation, actual DTR up to {{ short(cut_off) }}) </template>will be frozen at its current figures and sent to the {{ committee.members }} committee members for endorsement. Remarks and DTR changes will not appear until it is reopened or returned.</p>
       <template #footer>
         <AppButton variant="secondary" @click="close">Cancel</AppButton>
         <AppButton :loading="submitForm.processing" @click="submitReview">Submit</AppButton>

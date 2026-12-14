@@ -27,6 +27,7 @@ const cells = computed(() => {
 function tone(c) {
   const r = c.rec
   if (!r) return c.weekend ? 'bg-slate-50 text-slate-300' : 'bg-white text-slate-300 border border-dashed border-slate-200'
+  if (r.kind === 'projected') return 'bg-indigo-50 text-indigo-700 border border-dashed border-indigo-400'
   if (r.credit >= 1) return 'bg-indigo-600 text-white'
   if (r.credit > 0) return 'bg-indigo-200 text-indigo-900'
   if (['wfh', 'leave', 'travel'].includes(r.kind)) return 'bg-slate-200 text-slate-700'
@@ -45,6 +46,7 @@ const legend = [
   { cls: 'bg-indigo-200', text: 'Half day' },
   { cls: 'bg-red-50 ring-1 ring-inset ring-red-200', text: 'Not counted' },
   { cls: 'bg-slate-200', text: 'WFH / leave / travel' },
+  { cls: 'bg-indigo-50 border border-dashed border-indigo-400', text: 'Projected' },
 ]
 </script>
 
@@ -69,7 +71,7 @@ const legend = [
       </template>
     </div>
     <ul class="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-slate-500">
-      <li v-for="l in legend" :key="l.text" class="flex items-center gap-1.5">
+      <li v-for="l in legend.filter((x) => x.text !== 'Projected' || daily.some((d) => d.kind === 'projected'))" :key="l.text" class="flex items-center gap-1.5">
         <span class="h-3 w-3 rounded" :class="l.cls" />{{ l.text }}
       </li>
     </ul>

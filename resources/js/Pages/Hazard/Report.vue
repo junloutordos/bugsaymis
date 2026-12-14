@@ -17,6 +17,9 @@ const props = defineProps({
   date_to:    String,
   review:     Object,
   can_manage: Boolean,
+  basis:       { type: String, default: 'actual' },
+  cut_off:     { type: String, default: null },
+  differences: { type: Array, default: null },
 })
 
 const canManage = props.can_manage
@@ -24,23 +27,32 @@ const frozen = computed(() => !!props.review?.frozen)
 
 const filterDateFrom = ref(props.date_from)
 const filterDateTo   = ref(props.date_to)
+const filterCutOff   = ref(props.cut_off)
+watch(() => props.cut_off, (v) => { filterCutOff.value = v })
+
+const advance = computed(() => props.basis === 'advance')
+const basisQuery = computed(() => (advance.value ? { basis: 'advance', cut_off: filterCutOff.value } : {}))
+const differenceByUser = computed(() => Object.fromEntries((props.differences ?? []).map((d) => [d.user_id, d])))
 
 function applyRange () {
   if (!filterDateFrom.value || !filterDateTo.value) return
   router.get(route('hazard.report'), {
     date_from: filterDateFrom.value,
     date_to:   filterDateTo.value,
+    ...basisQuery.value,
   }, { preserveState: true, preserveScroll: true, replace: true })
 }
 
 const pdfHref = computed(() => route('hazard.report.pdf', {
   date_from: filterDateFrom.value,
   date_to:   filterDateTo.value,
+  ...basisQuery.value,
 }))
 
 const excelHref = computed(() => route('hazard.report.excel', {
   date_from: filterDateFrom.value,
   date_to:   filterDateTo.value,
+  ...basisQuery.value,
 }))
 
 const filterRisk = ref('')
@@ -94,7 +106,7 @@ async function toggleDaily (row) {
   daily[row.user_id] = { loading: true, error: false, days: null }
   try {
     const { data } = await axios.get(route('hazard.report.daily', row.user_id), {
-      params: { date_from: props.date_from, date_to: props.date_to },
+      params: { date_from: props.date_from, date_to: props.date_to, ...basisQuery.value },
     })
     daily[row.user_id] = { loading: false, error: false, days: data }
   } catch {
@@ -103,7 +115,7 @@ async function toggleDaily (row) {
 }
 
 // The breakdown is per period — drop what was loaded when the range changes.
-watch(() => [props.date_from, props.date_to], () => {
+watch(() => [props.date_from, props.date_to, props.basis, props.cut_off], () => {
   Object.keys(expanded).forEach((k) => delete expanded[k])
   Object.keys(daily).forEach((k) => delete daily[k])
 })
@@ -171,6 +183,7 @@ const noteForm = useForm({
   period_to: props.date_to,
   note: '',
   is_reclassification_pending: false,
+  basis: props.basis,
 })
 
 function openNoteModal (row) {
@@ -180,6 +193,7 @@ function openNoteModal (row) {
   noteForm.clearErrors()
   noteForm.period_from = props.date_from
   noteForm.period_to = props.date_to
+  noteForm.basis = props.basis
   noteForm.note = row.note ?? ''
   noteForm.is_reclassification_pending = row.is_reclassification_pending ?? false
 }
@@ -198,6 +212,8 @@ function submitNote () {
     subtitle="List of Personnel by Exposure Risk Level and Actual Exposure — Plantilla employees."
     active="report"
     :query="{ date_from, date_to }"
+    :basis="basis"
+    :cut-off="cut_off"
   >
     <template #actions>
       <AppButton as="a" :href="pdfHref" target="_blank" variant="secondary">
@@ -217,7 +233,7 @@ function submitNote () {
         <span class="font-semibold">{{ status.label }}.</span>
         <template v-if="frozen"> This is the report exactly as submitted to the committee; it will not change until the period is reopened.</template>
         <template v-else> Live figures — the committee returned this period. Correct it, then submit again.</template>
-        <Link :href="route('hazard.review', { date_from, date_to })" class="ml-1 font-medium underline underline-offset-2">Open review</Link>
+        <Link :href="route('hazard.review', { date_from, date_to, ...basisQuery })" class="ml-1 font-medium underline underline-offset-2">Open review</Link>
       </p>
     </div>
 
@@ -247,6 +263,17 @@ function submitNote () {
             class="border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 bg-white"
           />
         </div>
+        <div v-if="advance">
+          <label class="app-label" for="cutoff">Actual DTR up to</label>
+          <input
+            id="cutoff"
+            v-model="filterCutOff"
+            type="date"
+            :disabled="frozen || !!review?.feedback"
+            @change="applyRange"
+            class="border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 bg-white disabled:bg-slate-50 disabled:text-slate-400"
+          />
+        </div>
         <div>
           <label class="app-label">Risk Level</label>
           <select v-model="filterRisk" class="border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 bg-white">
@@ -270,6 +297,32 @@ function submitNote () {
           </div>
         </div>
       </AppFilterBar>
+
+ <section v-if="differences" class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <header class="border-b border-slate-100 px-4 py-3">
+          <h2 class="text-sm font-semibold text-slate-900">Changes from the endorsed advance computation</h2>
+          <p class="text-xs text-slate-500">{{ differences.length ? `${differences.length} employee(s) differ in exposure days or rate.` : 'Everyone matches the advance computation.' }}</p>
+        </header>
+        <div v-if="differences.length" class="overflow-x-auto">
+          <table class="min-w-full text-sm">
+            <thead>
+              <tr class="border-b border-slate-100 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <th class="px-4 py-2 text-left">Name</th><th class="px-3 py-2 text-center">Advance</th><th class="px-3 py-2 text-center">Actual</th><th class="px-3 py-2 text-center">Rate</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              <tr v-for="d in differences" :key="d.user_id">
+                <td class="whitespace-nowrap px-4 py-2 text-slate-800">{{ d.name }}</td>
+                <td class="px-3 py-2 text-center tabular-nums">{{ formatDays(d.advance_days) }}</td>
+                <td class="px-3 py-2 text-center tabular-nums font-medium">{{ formatDays(d.actual_days) }}</td>
+                <td class="whitespace-nowrap px-3 py-2 text-center tabular-nums" :class="d.advance_rate !== d.actual_rate ? 'font-semibold text-orange-700' : 'text-slate-500'">
+                  {{ formatRate(d.advance_rate) }} → {{ formatRate(d.actual_rate) }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
 
       <div v-for="section in visibleSections" :key="section.key" class="bg-white rounded-xl border border-slate-200 overflow-hidden">
         <div class="flex items-center justify-between px-4 py-2.5 bg-slate-800 text-white">
@@ -323,6 +376,8 @@ function submitNote () {
                   <td class="px-3 py-2.5 text-center tabular-nums font-medium text-slate-900">{{ formatDays(row.high_days) }}</td>
                   <td class="px-3 py-2.5 text-center">
                     <span class="inline-block rounded-md bg-indigo-50 px-2 py-0.5 text-sm font-semibold text-indigo-700 tabular-nums">{{ formatRate(row.rate) }}</span>
+                    <p v-if="advance && row.projected_days > 0" class="mt-1 whitespace-nowrap text-[11px] text-slate-500">{{ formatDays(row.projected_days) }} projected</p>
+                    <p v-if="differenceByUser[row.user_id]" class="mt-1 whitespace-nowrap text-[11px] text-orange-700">advance {{ formatDays(differenceByUser[row.user_id].advance_days) }}</p>
                   </td>
                   <td class="px-3 py-2.5 text-slate-600 min-w-[20rem]">
                     <div class="flex items-start justify-between gap-2">
@@ -343,7 +398,7 @@ function submitNote () {
                   <td colspan="9" class="px-3 pb-4 pt-1">
                     <p v-if="daily[row.user_id]?.loading" class="text-sm text-slate-400">Loading…</p>
                     <p v-else-if="daily[row.user_id]?.error" class="text-sm text-red-600">Could not load the daily breakdown. Collapse and expand to try again.</p>
-                    <p v-else-if="!daily[row.user_id]?.days.length" class="text-sm text-slate-400">No DTR records in this period.</p>
+                    <p v-else-if="!daily[row.user_id]?.days.length" class="text-sm text-slate-400">No days to show for this period.</p>
                     <table v-else class="w-full max-w-4xl text-xs bg-white border border-slate-200 rounded-lg overflow-hidden">
                       <thead>
                         <tr class="text-left font-semibold text-slate-500 uppercase tracking-wide bg-slate-50 border-b border-slate-200">

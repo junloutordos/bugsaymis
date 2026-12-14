@@ -17,15 +17,18 @@ const props = defineProps({
   committee: Object,
   can_manage: Boolean,
   can_link: Boolean,
+  basis:   { type: String, default: 'actual' },
+  cut_off: { type: String, default: null },
 })
 
 const month = computed(() => props.date_from.slice(0, 7))
+const basisQuery = computed(() => (props.basis === 'advance' ? { basis: 'advance', cut_off: props.cut_off } : {}))
 const periodLabel = computed(() =>
   new Date(`${props.date_from}T00:00:00`).toLocaleDateString('en-PH', { month: 'long', year: 'numeric' })
 )
 
 function setMonth (e) {
-  if (e.target.value) router.get(route('hazard.overview'), { month: e.target.value }, { preserveScroll: true })
+  if (e.target.value) router.get(route('hazard.overview'), { month: e.target.value, ...(props.basis === 'advance' ? { basis: 'advance' } : {}) }, { preserveScroll: true })
 }
 
 const days = (v) => (Number(v) % 1 === 0 ? String(Number(v)) : Number(v).toFixed(1))
@@ -67,6 +70,8 @@ const tierMax = computed(() => Math.max(1, ...props.overview.tiers.map((x) => x.
     :subtitle="`Actual Exposure and hazard allowance for ${periodLabel}.`"
     active="overview"
     :query="{ month }"
+    :basis="basis"
+    :cut-off="cut_off"
   >
     <template #actions>
       <input
@@ -76,7 +81,7 @@ const tierMax = computed(() => Math.max(1, ...props.overview.tiers.map((x) => x.
         aria-label="Period"
         @change="setMonth"
       />
-      <AppButton as="a" :href="route('hazard.report', { month })" variant="secondary">
+      <AppButton as="a" :href="route('hazard.report', { month, ...basisQuery })" variant="secondary">
         <DocumentChartBarIcon class="h-4 w-4" />
         Open report
       </AppButton>
@@ -146,7 +151,7 @@ const tierMax = computed(() => Math.max(1, ...props.overview.tiers.map((x) => x.
             <p class="mt-2 text-xs text-slate-500"><span class="font-semibold tabular-nums text-slate-800">{{ endorsed }}</span> of {{ total }} members have endorsed.</p>
           </template>
           <p v-else class="mt-3 text-xs text-slate-500">Not yet submitted to the committee.</p>
-          <Link :href="route('hazard.review', { month })" class="mt-4 inline-flex items-center gap-1 text-sm font-medium text-indigo-600 hover:text-indigo-800">
+          <Link :href="route('hazard.review', { month, ...basisQuery })" class="mt-4 inline-flex items-center gap-1 text-sm font-medium text-indigo-600 hover:text-indigo-800">
             {{ can_manage ? 'Manage review' : 'Open review' }} <ArrowRightIcon class="h-3.5 w-3.5" />
           </Link>
         </section>

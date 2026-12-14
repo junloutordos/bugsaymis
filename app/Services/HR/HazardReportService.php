@@ -59,9 +59,11 @@ class HazardReportService
 
     /**
      * @param  bool  $withDaily  include each row's day-by-day breakdown (Excel "Daily Breakdown" sheet)
+     * @param  ?string  $cutOff  set for an advance computation: DTR is used up to this date and
+     *                           the working days after it are projected (see advanceDays())
      * @return array{non_teaching: Collection, teaching: Collection}
      */
-    public function generate(string $dateFrom, string $dateTo, bool $withDaily = false): array
+    public function generate(string $dateFrom, string $dateTo, bool $withDaily = false, ?string $cutOff = null): array
     {
         $users = $this->rosterQuery()->orderBy('name')->get(['id', 'name', 'position', 'emp_category', 'badge_id']);
 
@@ -93,10 +95,12 @@ class HazardReportService
             ->groupBy('user_id')
             ->map(fn (Collection $rows) => $rows->sortByDesc('effective_date')->first());
 
-        $rows = $users->map(function (User $user) use ($recordsByUser, $passesByBadge, $notesByUser, $riskLevelsByUser, $dateFrom, $dateTo, $withDaily) {
-            $days = $this->classifyDays(
-                $recordsByUser->get($user->id, collect()),
-                $passesByBadge[(string) $user->badge_id] ?? []
+        $calendar = (new HazardDayCalendar())->load($users, $dateFrom, $dateTo);
+
+        $rows = $users->map(function (User $user) use ($recordsByUser, $passesByBadge, $notesByUser, $riskLevelsByUser, $dateFrom, $dateTo, $withDaily, $cutOff, $calendar) {
+            $days = $this->daysFor(
+                $user, $recordsByUser->get($user->id, collect()),
+                $passesByBadge[(string) $user->badge_id] ?? [], $calendar, $dateFrom, $dateTo, $cutOff
             );
 
             $riskLevel    = $riskLevelsByUser->get($user->id)?->risk_level;
@@ -118,6 +122,10 @@ class HazardReportService
                 'rate'                        => $this->tierRate($isHigh ? self::HIGH_RATE_TIERS : self::LOW_RATE_TIERS, $exposureDays),
                 'gatepass_days'               => collect($days)->filter(fn ($d) => $d['gatepasses'])->count(),
                 'incomplete_days'             => collect($days)->where('incomplete', true)->count(),
+                'basis'                       => $cutOff === null ? 'actual' : 'advance',
+                'cut_off'                     => $cutOff,
+                'projected_days'              => (float) collect($days)->where('kind', 'projected')->sum('credit'),
+                'missing_dtr_days'            => collect($days)->where('kind', 'missing')->count(),
                 'remarks'                     => $this->buildRemarks($days, $dateFrom, $dateTo, $note),
                 'note'                        => $note?->note,
                 'is_reclassification_pending' => (bool) $note?->is_reclassification_pending,
@@ -140,7 +148,7 @@ class HazardReportService
      * One employee's day-by-day basis for the period — what the report page
      * shows when a row is expanded.
      */
-    public function dailyBreakdown(User $user, string $dateFrom, string $dateTo): array
+    public function dailyBreakdown(User $user, string $dateFrom, string $dateTo, ?string $cutOff = null): array
     {
         $records = DtrRecord::with(['leaveApplication.leaveType', 'schedule'])
             ->where('user_id', $user->id)
@@ -150,7 +158,79 @@ class HazardReportService
 
         $passes = $this->dtrService->gatepassPassesForBadges([(string) $user->badge_id], $dateFrom, $dateTo);
 
-        return $this->presentDays($this->classifyDays($records, $passes[(string) $user->badge_id] ?? []));
+        $calendar = (new HazardDayCalendar())->load(collect([$user]), $dateFrom, $dateTo);
+
+        return $this->presentDays($this->daysFor(
+            $user, $records, $passes[(string) $user->badge_id] ?? [], $calendar, $dateFrom, $dateTo, $cutOff
+        ));
+    }
+
+    /** Default cut-off of an advance computation: yesterday, kept within [day before the period, period end]. */
+    public function defaultCutOff(string $dateFrom, string $dateTo): string
+    {
+        return $this->clampCutOff(Carbon::yesterday()->toDateString(), $dateFrom, $dateTo);
+    }
+
+    public function clampCutOff(string $cutOff, string $dateFrom, string $dateTo): string
+    {
+        $earliest = Carbon::parse($dateFrom)->subDay()->toDateString();
+
+        return max($earliest, min(Carbon::parse($cutOff)->toDateString(), Carbon::parse($dateTo)->toDateString()));
+    }
+
+    /**
+     * Every counted day of the period. Actual basis: the DTR records, plus approved leave on working
+     * days that have no record yet. Advance basis: DTR up to the cut-off; after it an approved
+     * absence earns nothing and every other working day is projected as present. A working day up to
+     * the cut-off with no record is never presumed.
+     */
+    private function daysFor(User $user, Collection $records, array $passes, HazardDayCalendar $calendar, string $dateFrom, string $dateTo, ?string $cutOff): array
+    {
+        $byDate = collect($this->classifyDays($records, $passes))->keyBy(fn ($d) => $d['date']->toDateString());
+        $days   = [];
+
+        for ($date = Carbon::parse($dateFrom); $date->lte(Carbon::parse($dateTo)); $date->addDay()) {
+            $key    = $date->toDateString();
+            $record = $byDate->get($key);
+
+            if ($record && ($cutOff === null || $key <= $cutOff)) {
+                $days[] = $record;
+                continue;
+            }
+            if (! $calendar->isWorkingDay($user, $key)) {
+                continue;
+            }
+
+            $absence = $calendar->absence($user, $key);
+            if ($cutOff === null) {
+                if (($absence['kind'] ?? null) === 'leave' && $absence['label'] !== 'Study Leave') {
+                    $days[] = $this->unrecordedDay($date, 'leave', $absence['label']);
+                }
+                continue;
+            }
+
+            if ($absence) {
+                $days[] = $this->unrecordedDay($date, $absence['kind'], $absence['label']);
+            } elseif ($key <= $cutOff) {
+                $days[] = $this->unrecordedDay($date, 'missing');
+            } elseif (in_array($record['kind'] ?? null, ['wfh', 'travel'], true)) {
+                $days[] = $record;
+            } else {
+                $days[] = $this->unrecordedDay($date, 'projected', null, 1.0);
+            }
+        }
+
+        return $days;
+    }
+
+    /** A day that comes from the calendar rather than from a DTR record. */
+    private function unrecordedDay(Carbon $date, string $kind, ?string $label = null, float $credit = 0.0): array
+    {
+        return [
+            'date' => $date->copy(), 'day_type' => 'regular', 'kind' => $kind, 'label' => $label, 'status' => null,
+            'official' => null, 'time_in' => null, 'time_out' => null, 'gatepasses' => [], 'minutes' => 0,
+            'credit' => $credit, 'pending_penned' => false, 'incomplete' => false,
+        ];
     }
 
     /** Active Plantilla employees on the hazard roster (the people the module can show). */
@@ -258,6 +338,8 @@ class HazardReportService
                 'leave'  => $d['label'],
                 'travel' => $d['label'],
                 'absent'  => 'Absent',
+                'projected' => 'Projected (not yet rendered)',
+                'missing' => 'No DTR yet',
                 'holiday' => 'Holiday',
                 default   => in_array($d['day_type'], ['regular', null], true) ? 'In campus' : 'In campus (non-working day)',
             },
@@ -314,6 +396,8 @@ class HazardReportService
         $halfDays     = [];
         $shortDays    = [];
         $gatepassLines = [];
+        $projected     = [];
+        $missing       = [];
 
         foreach ($days as $day) {
             $date = $day['date'];
@@ -323,6 +407,8 @@ class HazardReportService
                 'leave'  => $leaveGroups[$day['label']][] = $date,
                 'travel' => $travelGroups[$day['label']][] = $date,
                 'absent' => $absentDates[] = $date,
+                'projected' => $projected[] = $date,
+                'missing' => $missing[] = $date,
                 default  => null,
             };
 
@@ -370,6 +456,12 @@ class HazardReportService
             $lines[] = 'Less than 4 hours in campus: '.implode(', ', $shortDays);
         }
         array_push($lines, ...$gatepassLines);
+        if ($missing) {
+            $lines[] = 'No DTR yet: '.$this->formatDateList($missing);
+        }
+        if ($projected) {
+            $lines[] = 'Projected as present: '.$this->formatDateList($projected);
+        }
 
         if (! $lines) {
             $lines[] = 'Complete Attendance for '.$this->periodLabel($dateFrom, $dateTo);

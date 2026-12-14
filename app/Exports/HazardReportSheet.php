@@ -22,6 +22,7 @@ class HazardReportSheet implements FromArray, WithColumnWidths, WithEvents, With
         private $rows,
         private string $dateFrom,
         private string $dateTo,
+        private ?string $cutOff = null,
     ) {}
 
     public function title(): string
@@ -33,7 +34,8 @@ class HazardReportSheet implements FromArray, WithColumnWidths, WithEvents, With
     {
         return [
             ['List of PSHS-CRC Personnel by Exposure Risk Level and Actual Exposure'],
-            [$this->title.' Personnel — '.Carbon::parse($this->dateFrom)->format('F j, Y').' to '.Carbon::parse($this->dateTo)->format('F j, Y')],
+            [$this->title.' Personnel — '.Carbon::parse($this->dateFrom)->format('F j, Y').' to '.Carbon::parse($this->dateTo)->format('F j, Y')
+                .($this->cutOff ? ' — Advance Computation, actual DTR up to '.Carbon::parse($this->cutOff)->format('F j, Y') : '')],
             [],
             [
                 '#',
@@ -47,6 +49,7 @@ class HazardReportSheet implements FromArray, WithColumnWidths, WithEvents, With
                 'Rate',
                 'Remarks',
                 'Reclassification Pending',
+                ...($this->cutOff ? ['Actual Days', 'Projected Days'] : []),
             ],
         ];
     }
@@ -67,6 +70,10 @@ class HazardReportSheet implements FromArray, WithColumnWidths, WithEvents, With
             $row['rate'],
             $row['remarks'],
             $row['is_reclassification_pending'] ? 'Yes' : '',
+            ...($this->cutOff ? [
+                (float) ($row['low_days'] ?? $row['high_days'] ?? 0) - (float) ($row['projected_days'] ?? 0),
+                (float) ($row['projected_days'] ?? 0),
+            ] : []),
         ])->all();
     }
 
@@ -82,6 +89,12 @@ class HazardReportSheet implements FromArray, WithColumnWidths, WithEvents, With
                 $sheet   = $event->sheet->getDelegate();
                 $header  = self::HEADER_ROW;
                 $lastRow = max($header, $header + count($this->rows));
+
+                if ($this->cutOff) {
+                    $sheet->getStyle("L{$header}:M{$header}")->getFont()->setBold(true);
+                    $sheet->getColumnDimension('L')->setWidth(12);
+                    $sheet->getColumnDimension('M')->setWidth(14);
+                }
 
                 $sheet->mergeCells('A1:K1');
                 $sheet->mergeCells('A2:K2');

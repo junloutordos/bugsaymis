@@ -24,16 +24,37 @@ class HazardReviewService
         private HazardCommitteeService $committee,
     ) {}
 
-    public function find(string $from, string $to): ?HazardPeriodReview
+    public function find(string $from, string $to, string $basis = HazardPeriodReview::ACTUAL): ?HazardPeriodReview
     {
         return HazardPeriodReview::with(['signoffs.user:id,name,position', 'preparer:id,name'])
-            ->where('period_from', $from)->where('period_to', $to)->first();
+            ->forPeriod($from, $to, $basis)->first();
+    }
+
+    /**
+     * Cut-off of an advance computation (null for actual). Once statements went out or the
+     * committee holds the period, the stored date wins over the requested one.
+     */
+    public function cutOffFor(string $from, string $to, string $basis, ?string $requested = null): ?string
+    {
+        if ($basis !== HazardPeriodReview::ADVANCE) {
+            return null;
+        }
+
+        $review = HazardPeriodReview::forPeriod($from, $to, $basis)->first();
+        $stored = $review?->cut_off_date?->toDateString();
+        if ($stored && ($review->isFrozen() || $review->statements()->exists())) {
+            return $stored;
+        }
+
+        return $requested && preg_match('/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/', $requested)
+            ? $this->report->clampCutOff($requested, $from, $to)
+            : ($stored ?? $this->report->defaultCutOff($from, $to));
     }
 
     /** Frozen while the committee is reviewing it or has endorsed it. */
-    public function isPeriodFrozen(string $from, string $to): bool
+    public function isPeriodFrozen(string $from, string $to, string $basis = HazardPeriodReview::ACTUAL): bool
     {
-        return HazardPeriodReview::where('period_from', $from)->where('period_to', $to)
+        return HazardPeriodReview::forPeriod($from, $to, $basis)
             ->whereIn('status', [HazardPeriodReview::UNDER_REVIEW, HazardPeriodReview::ENDORSED])->exists();
     }
 
@@ -43,9 +64,9 @@ class HazardReviewService
      *
      * @return array{non_teaching: Collection, teaching: Collection}
      */
-    public function sections(string $from, string $to, bool $withDaily = false): array
+    public function sections(string $from, string $to, bool $withDaily = false, string $basis = HazardPeriodReview::ACTUAL, ?string $cutOff = null): array
     {
-        $review = HazardPeriodReview::where('period_from', $from)->where('period_to', $to)->first();
+        $review = HazardPeriodReview::forPeriod($from, $to, $basis)->first();
 
         if ($review?->isFrozen() && isset($review->snapshot['sections'])) {
             return [
@@ -54,13 +75,13 @@ class HazardReviewService
             ];
         }
 
-        return $this->report->generate($from, $to, $withDaily);
+        return $this->report->generate($from, $to, $withDaily, $this->cutOffFor($from, $to, $basis, $cutOff));
     }
 
     /** Signatories printed on the PDF: as endorsed when frozen, otherwise live. */
-    public function signatories(string $from, string $to): Collection
+    public function signatories(string $from, string $to, string $basis = HazardPeriodReview::ACTUAL): Collection
     {
-        $review = HazardPeriodReview::where('period_from', $from)->where('period_to', $to)->first();
+        $review = HazardPeriodReview::forPeriod($from, $to, $basis)->first();
 
         if ($review?->isFrozen() && isset($review->snapshot['signatories'])) {
             return collect($review->snapshot['signatories']);
@@ -69,9 +90,9 @@ class HazardReviewService
         return $this->committee->signatories();
     }
 
-    public function submit(User $by, string $from, string $to): HazardPeriodReview
+    public function submit(User $by, string $from, string $to, string $basis = HazardPeriodReview::ACTUAL, ?string $cutOff = null): HazardPeriodReview
     {
-        $open = HazardPeriodReview::where('period_from', $from)->where('period_to', $to)
+        $open = HazardPeriodReview::forPeriod($from, $to, $basis)
             ->where('status', HazardPeriodReview::EMPLOYEE_REVIEW)->first();
         if ($open) {
             throw new DomainException('Close the employee review window before submitting to the committee.');
@@ -85,17 +106,19 @@ class HazardReviewService
             throw new DomainException('The linked committee has no active members to review the report.');
         }
 
-        $existing = HazardPeriodReview::where('period_from', $from)->where('period_to', $to)->first();
+        $existing = HazardPeriodReview::forPeriod($from, $to, $basis)->first();
         if ($existing && in_array($existing->status, [HazardPeriodReview::UNDER_REVIEW, HazardPeriodReview::ENDORSED], true)) {
             throw new DomainException('This period is already '.str_replace('_', ' ', $existing->status).'.');
         }
 
-        $sections = $this->report->generate($from, $to, withDaily: true);
+        $cutOff   = $this->cutOffFor($from, $to, $basis, $cutOff);
+        $sections = $this->report->generate($from, $to, withDaily: true, cutOff: $cutOff);
         $feedback = $existing && $existing->statements()->exists() ? app(HazardStatementService::class)->summary($existing) : null;
 
-        $review = DB::transaction(function () use ($existing, $by, $from, $to, $sections, $roster, $feedback) {
-            $review = $existing ?? new HazardPeriodReview(['period_from' => $from, 'period_to' => $to]);
+        $review = DB::transaction(function () use ($existing, $by, $from, $to, $sections, $roster, $feedback, $basis, $cutOff) {
+            $review = $existing ?? new HazardPeriodReview(['period_from' => $from, 'period_to' => $to, 'basis' => $basis]);
             $review->fill([
+                'cut_off_date' => $cutOff,
                 'status'       => HazardPeriodReview::UNDER_REVIEW,
                 'prepared_by'  => $by->id,
                 'submitted_at' => now(),
@@ -118,7 +141,7 @@ class HazardReviewService
 
         AuditLogger::log([
             'action' => 'hazard_review_submitted', 'auditable_type' => HazardPeriodReview::class, 'auditable_id' => $review->id,
-            'new_values' => ['period' => "$from to $to", 'members' => $roster->pluck('name')->all()],
+            'new_values' => ['period' => "$from to $to", 'basis' => $basis, 'cut_off' => $cutOff, 'members' => $roster->pluck('name')->all()],
         ]);
 
         $this->notify($roster->pluck('user_id')->reject(fn ($id) => $id === $by->id), $review, 'For your endorsement');
@@ -214,6 +237,7 @@ class HazardReviewService
                 'id'          => $r->id,
                 'period_from' => $r->period_from->toDateString(),
                 'period_to'   => $r->period_to->toDateString(),
+                'basis'       => $r->basis,
                 'status'      => $r->status,
                 'prepared_by' => $r->preparer?->name,
                 'submitted_at' => $r->submitted_at?->toIso8601String(),
@@ -225,12 +249,12 @@ class HazardReviewService
 
     private function notify(iterable $userIds, HazardPeriodReview $review, string $message): void
     {
-        $reference = 'Hazard Pay '.$review->period_from->format('M j').' – '.$review->period_to->format('M j, Y');
+        $reference = $review->reference();
 
         foreach (User::whereIn('id', collect($userIds)->all())->get() as $user) {
             NotificationService::notifyUser(
                 $user, 'Hazard Pay', $reference, $message,
-                route('hazard.review', ['date_from' => $review->period_from->toDateString(), 'date_to' => $review->period_to->toDateString()])
+                route('hazard.review', $review->routeQuery())
             );
         }
     }
