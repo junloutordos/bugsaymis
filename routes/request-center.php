@@ -61,6 +61,7 @@ Route::middleware('auth')->prefix('request-center')->name('request-center.')->gr
         Route::get('/{rcRequest}', 'show')->whereNumber('rcRequest')->name('show');
         Route::get('/{rcRequest}/slip', 'slip')->name('slip');
         Route::get('/{rcRequest}/order-of-payment', 'order')->name('order');
+        Route::post('/{rcRequest}/resubmit', 'resubmit')->name('resubmit');
         Route::post('/{rcRequest}/new-link', 'newLink')->name('new-link');
         Route::post('/{rcRequest}/receive', 'receive')->name('receive');
         Route::post('/{rcRequest}/return', 'returnRequest')->name('return');

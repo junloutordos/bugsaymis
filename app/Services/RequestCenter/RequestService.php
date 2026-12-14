@@ -60,7 +60,7 @@ class RequestService
 
         $request = DB::transaction(function () use ($data, $types, $files, $user, $walkIn) {
             $request = RecordRequest::create([
-                'number' => $this->numbers->next($data['series']),
+                'number' => Str::random(24), // the real number is taken after the uploads
                 'series' => $data['series'],
                 'requester_kind' => $data['requester_kind'] ?? 'self',
                 'requester_name' => $data['requester_name'],
@@ -92,6 +92,7 @@ class RequestService
 
             $request->update(['token_hash' => hash('sha256', $this->trackingToken($request))]);
             $this->files->store($request, $files);
+            $request->update(['number' => $this->numbers->next($data['series'])]);
             $this->event($request, $user, $walkIn ? 'walk_in' : 'submitted', null, 'submitted');
 
             return $request;
@@ -157,6 +158,18 @@ class RequestService
         });
     }
 
+    /** What this request may be asked for: its documents' requirements, plus a representative's own papers. */
+    public function requirements(RecordRequest $request): array
+    {
+        $all = DocumentType::whereIn('id', $request->items()->pluck('document_type_id'))->get()
+            ->flatMap(fn (DocumentType $t) => $t->requirements);
+        if (in_array($request->requester_kind, ['representative', 'parent_guardian'], true)) {
+            $all = $all->concat([['key' => 'requester_id', 'label' => 'Your own valid ID'], ['key' => 'authorization_letter', 'label' => 'Authorization letter']]);
+        }
+
+        return $all->unique('key')->map(fn ($r) => ['key' => $r['key'], 'label' => $r['label']])->values()->all();
+    }
+
     private function only(array $files, $types): array
     {
         $allowed = $types->flatMap(fn ($t) => array_column($t->requirements, 'key'))->push('requester_id', 'authorization_letter')->all();
@@ -201,7 +214,7 @@ class RequestService
             $targets = collect([$current]);
             if (in_array($current->kind, self::PAYMENT_KINDS, true)) {
                 // Payment is asked once per request, so every paid document must have reached it.
-                $waiting = $items->filter(fn (Item $i) => $i->steps->where('kind', $current->kind)->where('status', 'pending')->isNotEmpty());
+                $waiting = $items->filter(fn (Item $i) => $i->id !== $current->item_id && $i->steps->where('kind', $current->kind)->where('status', 'pending')->isNotEmpty());
                 abort_if($waiting->isNotEmpty(), 409, 'Review the other documents on this request first.');
                 $targets = $items->map(fn (Item $i) => $i->currentStep())->filter(fn (?ItemStep $s) => $s?->kind === $current->kind)->values();
             }
@@ -247,7 +260,10 @@ class RequestService
         $files = $this->files->decode($attachments);
         $this->locked($request, function (RecordRequest $r) use ($files) {
             $this->mustBe($r, ['returned']);
-            $this->files->store($r, $this->only($files, DocumentType::whereIn('id', $r->items()->pluck('document_type_id'))->get()));
+            if (array_diff(array_column($files, 'key'), array_column($this->requirements($r), 'key'))) {
+                throw ValidationException::withMessages(['attachments' => 'One of these files is not a requirement of this request.']);
+            }
+            $this->files->store($r, $files);
             $r->update(['status' => $r->received_at ? 'received' : 'submitted', 'status_reason' => null]);
             foreach ($this->activeItems($r) as $item) {
                 $item->steps->whereIn('status', ['current', 'pending'])->each->update(['notified_at' => null]);

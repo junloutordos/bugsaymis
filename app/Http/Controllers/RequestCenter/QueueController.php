@@ -72,6 +72,17 @@ class QueueController extends Controller
         return $pdf->response($rcRequest);
     }
 
+    /** The requester's reply, taken at the counter (a walk-in may have no email or link). */
+    public function resubmit(Request $request, RecordRequest $rcRequest)
+    {
+        $data = $request->validate(array_intersect_key($this->filingRules(), array_flip(['attachments', 'attachments.*.key', 'attachments.*.name', 'attachments.*.data_uri'])));
+        $user = $request->user();
+        abort_unless($user->hasPermission('request-center.manage') || $this->service->holds($rcRequest->items()->with('steps')->whereNull('disapproved_at')->get(), $user), 403);
+        $this->service->resubmit($rcRequest, $data['attachments'] ?? []);
+
+        return back()->with('success', 'Back in the queue.');
+    }
+
     public function newLink(Request $request, RecordRequest $rcRequest)
     {
         $this->service->replaceLink($rcRequest, $request->user());

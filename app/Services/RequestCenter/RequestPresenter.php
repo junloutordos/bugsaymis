@@ -43,6 +43,7 @@ class RequestPresenter
 
         return $this->summary($r) + [
             'purpose' => $r->purpose,
+            'requirements' => $r->status === 'returned' ? $this->service->requirements($r) : [],
             'reason' => in_array($r->status, ['returned', 'disapproved', 'cancelled'], true) ? $r->status_reason : null,
             'or_number' => $r->or_number,
             'order_number' => $r->paymentOrder?->number,
@@ -73,6 +74,7 @@ class RequestPresenter
             'id_presented' => $r->id_presented,
             'reason' => $r->status_reason,
             'arta' => $this->arta($r),
+            'requirements' => $r->status === 'returned' ? $this->service->requirements($r) : [],
             'holds' => $this->service->holds($r->items->whereNull('disapproved_at'), $user),
             'attachments' => $r->attachments->map(fn ($a) => [
                 'id' => $a->id, 'key' => $a->requirement_key, 'name' => $a->original_filename, 'verified' => (bool) $a->verified_at,
@@ -135,8 +137,8 @@ class RequestPresenter
     private function timeline(RecordRequest $r): array
     {
         $paid = $r->items->flatMap->steps->where('kind', 'payment')->where('status', '!=', 'skipped');
-        $order = ['submitted' => 0, 'returned' => 0, 'received' => 1, 'processing' => 3, 'ready' => 4, 'released' => 5];
-        $reached = $order[$r->status] ?? ($r->received_at ? 1 : 0);
+        $order = ['submitted' => 0, 'received' => 1, 'processing' => 3, 'ready' => 4, 'released' => 5];
+        $reached = $order[$r->status] ?? ($r->received_at ? 1 : 0); // returned falls back to where it was
         $stamp = fn ($at) => $at?->toIso8601String();
 
         $steps = [

@@ -8,6 +8,7 @@ use App\Models\RequestCenter\RecordRequest;
 use App\Models\RequestCenter\Setting;
 use App\Models\RequestCenter\Window;
 use App\Models\Role;
+use App\Services\Policy\PolicyService;
 use App\Services\RequestCenter\CatalogueService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -58,8 +59,8 @@ class SettingsController extends Controller
             'privacy_notice' => ['nullable', 'string', 'max:8000'],
             'claim_location' => ['required', 'string', 'max:255'],
         ]);
-        if ($data['public_enabled'] && blank($data['privacy_notice'] ?? null)) {
-            throw ValidationException::withMessages(['privacy_notice' => 'Enter the privacy notice before opening the public form.']);
+        if ($data['public_enabled'] && blank($data['privacy_notice'] ?? null) && ! app(PolicyService::class)->latest('privacy_notice')) {
+            throw ValidationException::withMessages(['privacy_notice' => 'Publish the Atlas Privacy Notice, or enter a notice here, before opening the public form.']);
         }
         Setting::put('public_enabled', $data['public_enabled'] ? '1' : '0');
         Setting::put('privacy_notice', $data['privacy_notice'] ?? '');

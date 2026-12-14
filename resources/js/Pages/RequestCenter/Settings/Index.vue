@@ -121,7 +121,7 @@ const newKey = () => router.post(route('request-center.settings.display-key'), {
         <section class="space-y-3 rounded-2xl border border-slate-200 bg-white p-5">
           <h2 class="text-sm font-semibold text-slate-900">Public form</h2>
           <label class="flex items-center gap-2 text-sm"><input v-model="general.public_enabled" type="checkbox" class="rounded border-slate-300 text-indigo-600" />Open the public request form</label>
-          <label class="block"><span :class="label">Privacy notice (approved by the privacy officer)</span><textarea v-model="general.privacy_notice" rows="5" :class="input" /></label>
+          <label class="block"><span :class="label">Extra notice for this form (leave empty to use the published Atlas Privacy Notice)</span><textarea v-model="general.privacy_notice" rows="5" :class="input" /></label>
           <label class="block"><span :class="label">Where and when to claim</span><input v-model="general.claim_location" :class="input" /></label>
           <p v-for="e in Object.values(general.errors)" :key="e" class="text-sm text-danger-600">{{ e }}</p>
           <p class="break-all text-xs text-slate-500">Public address: {{ route('request-center.public.create') }}</p>

@@ -7,6 +7,7 @@ import AppButton from '@/Components/AppButton.vue'
 import AppBadge from '@/Components/AppBadge.vue'
 import AppModal from '@/Components/AppModal.vue'
 import DocumentPicker from '../Components/DocumentPicker.vue'
+import Requirements from '../Components/Requirements.vue'
 import { input, label, peso, day, stamp, statusColor } from '../Components/format'
 
 const props = defineProps({ rows: Object, tab: String, q: String, counts: Object, selected: Object, documents: Array })
@@ -22,6 +23,7 @@ const post = (name, id, data = {}, done) => router.post(route(`request-center.qu
 const payment = reactive({ or_number: '', amount_paid: '' })
 const releaseForm = useForm({ claimed_by_name: '', id_presented: '' })
 const reason = ref('')
+const reply = useForm({ attachments: [] })
 const asking = ref(null) // {type:'return'|'disapprove', id}
 const errors = computed(() => [...new Set(Object.values(usePage().props.errors ?? {}))])
 
@@ -29,6 +31,7 @@ watch(() => props.selected?.id, () => {
   payment.or_number = ''
   payment.amount_paid = props.selected?.total_fee ?? ''
   releaseForm.reset()
+  reply.reset()
   asking.value = null
 })
 
@@ -131,6 +134,12 @@ const addWalkIn = () => walkForm.post(route('request-center.queue.walk-in'), { o
           <AppButton block :loading="releaseForm.processing" :disabled="!releaseForm.claimed_by_name || !releaseForm.id_presented" @click="releaseForm.post(route('request-center.queue.release', selected.id), { preserveScroll: true })">Mark as released</AppButton>
         </section>
         <p v-if="selected.status === 'released'" class="text-sm text-slate-600">Claimed by {{ selected.claimed_by_name }} ({{ selected.id_presented }}) on {{ day(selected.released_at) }}.</p>
+
+        <section v-if="selected.status === 'returned' && selected.holds" class="space-y-2 rounded-xl border border-slate-200 p-3">
+          <h3 class="text-sm font-semibold text-slate-900">Reply received at the counter</h3>
+          <Requirements v-model="reply.attachments" :items="selected.requirements" />
+          <AppButton block :loading="reply.processing" @click="reply.post(route('request-center.queue.resubmit', selected.id), { preserveScroll: true })">Put back in the queue</AppButton>
+        </section>
 
         <AppButton v-if="selected.holds && ['submitted', 'received', 'processing'].includes(selected.status)" variant="secondary" block @click="asking = { type: 'return', id: selected.id }">Return to requester</AppButton>
 

@@ -30,6 +30,13 @@ class CatalogueService
             $this->refuse('steps', 'The workflow must end with one Release step.');
         }
 
+        // Payment is asked once per request, so a flow holds one of each step, order first.
+        $order = array_keys($kinds, 'order_of_payment', true);
+        $pay = array_keys($kinds, 'payment', true);
+        if (count($order) > 1 || count($pay) > 1 || ($order && $pay && $order[0] > $pay[0])) {
+            $this->refuse('steps', 'Use at most one Order of payment and one Payment step, with the order first.');
+        }
+
         return DB::transaction(function () use ($type, $data, $steps, $user) {
             $old = $type?->load('steps')->toArray();
             $type ? $type->update($data) : $type = DocumentType::create($data + ['defaults' => null]);

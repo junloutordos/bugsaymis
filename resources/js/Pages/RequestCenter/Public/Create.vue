@@ -7,7 +7,7 @@ import DocumentPicker from '../Components/DocumentPicker.vue'
 import Requirements from '../Components/Requirements.vue'
 import { input, label, peso } from '../Components/format'
 
-const props = defineProps({ documents: Array, privacyNotice: String })
+const props = defineProps({ documents: Array, privacyNotice: String, publishedPolicyUrl: String })
 
 const form = useForm({
   series: 'A', requester_kind: 'self', requester_name: '', scholar_name: '', batch_year: '', email: '', contact: '',
@@ -93,7 +93,8 @@ function submit() {
           <p class="flex justify-between py-2 font-semibold text-slate-900"><span>To pay at the cashier</span><span>{{ peso(total) }}</span></p>
           <p class="text-xs text-slate-500">About {{ days }} working days after the office receives your complete requirements. Nothing is paid online.</p>
         </template>
-        <details class="mt-3 text-xs text-slate-600"><summary class="cursor-pointer font-semibold">Read the privacy notice</summary><p class="mt-2 whitespace-pre-line">{{ privacyNotice }}</p></details>
+        <p v-if="publishedPolicyUrl" class="mt-3 text-xs"><a :href="publishedPolicyUrl" target="_blank" rel="noopener" class="font-semibold text-indigo-600">Read the privacy notice</a></p>
+        <details v-if="privacyNotice" class="mt-3 text-xs text-slate-600"><summary class="cursor-pointer font-semibold">{{ publishedPolicyUrl ? 'About this form' : 'Read the privacy notice' }}</summary><p class="mt-2 whitespace-pre-line">{{ privacyNotice }}</p></details>
         <label class="my-3 flex items-center gap-2 text-sm"><input v-model="form.consent" type="checkbox" class="rounded border-slate-300 text-indigo-600" />I agree to the privacy notice.</label>
         <label v-if="codeSent" class="mb-3 block"><span :class="label">6-digit code from your email</span><input v-model="form.code" inputmode="numeric" maxlength="6" :class="[input, 'tracking-widest']" autocomplete="one-time-code" /></label>
         <ul v-if="errors.length" class="mb-3 space-y-1 text-sm text-danger-600"><li v-for="e in errors" :key="e">{{ e }}</li></ul>

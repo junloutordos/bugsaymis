@@ -180,7 +180,7 @@ class LifecycleTest extends TestCase
     {
         $request = $this->received(['GMC']);
         $this->service()->returnToRequester($request, $this->staff('Guidance'), 'Blurred');
-        $this->service()->resubmit($request->fresh(), [$this->pdf('valid_id'), $this->pdf('anything_else')]);
+        $this->service()->resubmit($request->fresh(), [$this->pdf('valid_id')]);
 
         $this->assertSame(['valid_id'], $request->attachments()->pluck('requirement_key')->all());
         $this->assertHttp(409, fn () => $this->complete($request->fresh(), 'GMC', 'Guidance'));

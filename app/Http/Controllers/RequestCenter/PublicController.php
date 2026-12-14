@@ -5,6 +5,7 @@ namespace App\Http\Controllers\RequestCenter;
 use App\Http\Controllers\Controller;
 use App\Models\RequestCenter\RecordRequest;
 use App\Models\RequestCenter\Setting;
+use App\Services\Policy\PolicyService;
 use App\Services\RequestCenter\EmailCode;
 use App\Services\RequestCenter\Notifier;
 use App\Services\RequestCenter\PaymentOrderPdf;
@@ -30,6 +31,7 @@ class PublicController extends Controller
         return Inertia::render('RequestCenter/Public/Create', [
             'documents' => $this->catalogue('alumni', 'student'),
             'privacyNotice' => Setting::get('privacy_notice'),
+            'publishedPolicyUrl' => app(PolicyService::class)->latest('privacy_notice') ? route('privacy.public') : null,
         ]);
     }
 
@@ -118,7 +120,8 @@ class PublicController extends Controller
                 return ['number' => $r->number, 'url' => route('request-center.public.track', $token)];
             });
             if ($links->isNotEmpty()) {
-                $notifier->links($email, $links->all());
+                // After the response, so the reply takes as long for an unknown address.
+                dispatch(fn () => $notifier->links($email, $links->all()))->afterResponse();
             }
         }, 600);
 

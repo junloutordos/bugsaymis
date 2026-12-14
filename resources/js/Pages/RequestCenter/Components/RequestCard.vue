@@ -1,6 +1,6 @@
 <!-- One request as its requester sees it: stub, progress, and what they may still do. -->
 <script setup>
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import { useForm } from '@inertiajs/vue3'
 import AppButton from '@/Components/AppButton.vue'
 import ClaimStub from './ClaimStub.vue'
@@ -19,7 +19,6 @@ const props = defineProps({
 
 const form = useForm({ attachments: [] })
 const confirming = ref(false)
-const uploads = computed(() => [{ key: 'valid_id', label: 'Clearer or corrected ID' }, { key: 'clearance', label: 'Clearance' }, { key: 'authorization_letter', label: 'Authorization letter' }])
 </script>
 
 <template>
@@ -31,7 +30,7 @@ const uploads = computed(() => [{ key: 'valid_id', label: 'Clearer or corrected 
     </div>
     <div v-if="request.status === 'returned'" class="space-y-3 rounded-2xl border border-slate-200 bg-white p-5">
       <p class="text-sm font-semibold text-slate-800">Attach only what needs replacing</p>
-      <Requirements v-model="form.attachments" :items="uploads" />
+      <Requirements v-model="form.attachments" :items="request.requirements" />
       <p v-if="form.errors.attachments" class="text-sm text-danger-600">{{ form.errors.attachments }}</p>
       <AppButton :loading="form.processing" @click="form.post(resubmitUrl, { preserveScroll: true, onSuccess: () => form.reset() })">Send back to the office</AppButton>
     </div>
