@@ -2,12 +2,15 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   AcademicCapIcon, ArrowsPointingInIcon, ArrowsPointingOutIcon, CircleStackIcon, CloudIcon, BoltIcon,
-  FolderIcon, MapPinIcon, PauseIcon, PlayIcon, ServerStackIcon, ShieldCheckIcon,
+  FolderIcon, MapPinIcon, PauseIcon, PlayIcon, ServerStackIcon, ShieldCheckIcon, ShieldExclamationIcon,
 } from '@heroicons/vue/24/outline'
 import { useWatchData } from '@/Composables/useWatchData'
 import { dotsFor, layout, sourcesFrom } from '@/Utils/cloudFlow'
 
-const props = defineProps({ data: { type: Object, required: true } }) // the live snapshot
+const props = defineProps({
+  data: { type: Object, required: true }, // the live snapshot
+  threats: { type: Object, default: null }, // the threat board while the Threats switch is on
+})
 
 const { data: cloud, error } = useWatchData(() => route('atlas.watchtower.cloud-flow'), () => ({}), { every: 30000 })
 
@@ -34,7 +37,8 @@ function toggle() {
 }
 
 const sources = computed(() => sourcesFrom(props.data))
-const picture = computed(() => layout(width.value, sources.value.map((s) => s.key)))
+const refused = computed(() => props.threats?.totals.requests + props.threats?.totals.signins || 0)
+const picture = computed(() => layout(width.value, [...sources.value.map((s) => s.key), ...(refused.value ? ['threat'] : [])]))
 const figures = computed(() => (cloud.value?.available ? cloud.value : null))
 const number = (value, unit = '') => (value === null || value === undefined ? '—' : `${Number(value).toLocaleString('en-PH', { maximumFractionDigits: 1 })}${unit}`)
 
@@ -59,6 +63,7 @@ const lineOf = (id) => {
 }
 
 const nodes = computed(() => Object.entries(picture.value.nodes).map(([id, at]) => {
+  if (id === 'source:threat') return { id, at, label: 'Turned away', line: `${refused.value} in the last hour`, icon: ShieldExclamationIcon, status: null, threat: true }
   const source = id.startsWith('source:') ? sources.value.find((s) => `source:${s.key}` === id) : null
   return source
     ? { id, at, label: source.label, line: `${source.people} ${source.people === 1 ? 'person' : 'people'}`, icon: source.campus ? AcademicCapIcon : MapPinIcon, status: null }
@@ -68,6 +73,7 @@ const nodes = computed(() => Object.entries(picture.value.nodes).map(([id, at]) 
 const detail = computed(() => {
   const node = nodes.value.find((n) => n.id === picked.value) ?? nodes.value.find((n) => n.id === 'balancer')
   const f = figures.value
+  if (node.threat) return { ...node, about: 'Requests and sign-ins that were refused. They travel only as far as the stage that stopped them.', rows: [['Blocked or refused', props.threats.totals.requests], ['Sign-in failures', props.threats.totals.signins]] }
   const source = sources.value.find((s) => `source:${s.key}` === node.id)
   if (source) return { ...node, about: 'People on Atlas from here in the last 30 minutes.', rows: [['People', source.people], ['On a phone or tablet', `${Math.round(source.mobile * 100)}%`]] }
   const rows = !f ? [] : {
@@ -82,7 +88,11 @@ const detail = computed(() => {
 const dots = computed(() => {
   const total = sources.value.reduce((a, s) => a + s.people, 0)
   const trunk = total ? Math.max(dotsFor(total), Math.min(5, Math.ceil((figures.value?.requestsPerMin ?? 0) / 60))) : 0
-  return picture.value.links.flatMap((link) => {
+  const stopped = refused.value
+    ? picture.value.links.filter((l) => ['source:threat>cloudflare', 'cloudflare>balancer', 'balancer>app'].includes(l.id)).flatMap((link) =>
+      Array.from({ length: Math.min(3, dotsFor(refused.value)) }, (_, i) => ({ key: `${link.id}:x${i}`, d: link.d, seconds: 2.8, begin: -(i * 2.8) / 3 - 0.45, back: false, phone: false, threat: true })))
+    : []
+  return stopped.concat(picture.value.links.filter((l) => l.from !== 'source:threat').flatMap((link) => {
     const source = sources.value.find((s) => `source:${s.key}` === link.from)
     const n = source ? dotsFor(source.people) : link.from === 'app' ? Math.min(2, trunk) : trunk
     const seconds = picture.value.vertical ? 1.8 : 2.4
@@ -91,7 +101,7 @@ const dots = computed(() => {
       // Fewer dots come back than go out, so the two directions can be told apart.
       ...(i % 2 ? [] : [{ key: `${link.id}:a${i}`, d: link.d, seconds: seconds * 1.15, begin: -((i + 0.5) * seconds) / n, back: true, phone: false }]),
     ]).flat()
-  })
+  }))
 })
 
 const headline = computed(() => [
@@ -127,12 +137,12 @@ const headline = computed(() => [
       <div class="rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200 sm:p-4">
         <div ref="box" class="relative w-full" :style="{ height: `${picture.height}px` }">
           <svg ref="svg" class="absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
-            <path v-for="l in picture.links" :key="l.id" :d="l.d" class="fill-none stroke-indigo-200" stroke-width="2" />
+            <path v-for="l in picture.links" :key="l.id" :d="l.d" class="fill-none" :class="l.from === 'source:threat' ? 'stroke-danger-500' : 'stroke-indigo-200'" :stroke-dasharray="l.from === 'source:threat' ? '4 6' : null" stroke-width="2" />
             <g v-for="d in dots" :key="d.key">
               <rect v-if="d.phone" x="-3" y="-4.5" width="6" height="9" rx="1.5" class="fill-indigo-600">
                 <animateMotion :path="d.d" :dur="`${d.seconds}s`" :begin="`${d.begin}s`" repeatCount="indefinite" />
               </rect>
-              <circle v-else :r="d.back ? 2.5 : 4" :class="d.back ? 'fill-indigo-300' : 'fill-indigo-500'">
+              <circle v-else :r="d.back ? 2.5 : 4" :class="d.threat ? 'fill-danger-500' : d.back ? 'fill-indigo-300' : 'fill-indigo-500'">
                 <animateMotion :path="d.d" :dur="`${d.seconds}s`" :begin="`${d.begin}s`" repeatCount="indefinite" calcMode="linear" keyTimes="0;1" :keyPoints="d.back ? '1;0' : '0;1'" />
               </circle>
             </g>
@@ -141,11 +151,11 @@ const headline = computed(() => [
           <button
             v-for="n in nodes" :key="n.id" type="button"
             class="absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-2 overflow-hidden rounded-xl bg-white px-2 text-left shadow-sm ring-1 transition hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-            :class="detail.id === n.id ? 'ring-indigo-500' : 'ring-slate-200'"
+            :class="detail.id === n.id ? 'ring-indigo-500' : n.threat ? 'ring-danger-500' : 'ring-slate-200'"
             :style="{ left: `${n.at.x}px`, top: `${n.at.y}px`, width: `${n.at.w}px`, height: `${n.at.h}px` }"
             :aria-pressed="detail.id === n.id" :title="n.status ? `${n.label}: ${WORDS[n.status]}` : n.label" @click="picked = n.id"
           >
-            <span v-if="n.at.w >= 140" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600"><component :is="n.icon" class="h-4 w-4" /></span>
+            <span v-if="n.at.w >= 140" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg" :class="n.threat ? 'bg-danger-50 text-danger-600' : 'bg-indigo-50 text-indigo-600'"><component :is="n.icon" class="h-4 w-4" /></span>
             <span class="min-w-0 flex-1">
               <span class="block truncate text-xs font-semibold text-slate-900">{{ n.label }}</span>
               <span class="block truncate text-[11px] tabular-nums text-slate-500">{{ n.line }}</span>

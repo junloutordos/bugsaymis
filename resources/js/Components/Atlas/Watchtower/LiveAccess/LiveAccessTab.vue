@@ -1,17 +1,43 @@
 <script setup>
-import { computed, ref } from 'vue'
-import { AcademicCapIcon, ComputerDesktopIcon, GlobeAsiaAustraliaIcon, InformationCircleIcon, MapPinIcon, SignalIcon } from '@heroicons/vue/24/outline'
+import { computed, onBeforeUnmount, ref } from 'vue'
+import { AcademicCapIcon, ComputerDesktopIcon, GlobeAsiaAustraliaIcon, InformationCircleIcon, MapPinIcon, SignalIcon, ShieldExclamationIcon } from '@heroicons/vue/24/outline'
 import AppCard from '@/Components/AppCard.vue'
 import WatchStatTile from '@/Components/Atlas/WatchStatTile.vue'
 import AccessMap from './AccessMap.vue'
 import Breakdowns from './Breakdowns.vue'
 import CloudFlow from './CloudFlow.vue'
+import ThreatPanel from './ThreatPanel.vue'
 import LiveFeed from './LiveFeed.vue'
 import PersonCard from './PersonCard.vue'
 import ReplayTimeline from './ReplayTimeline.vue'
 import { countryName } from './format'
 import { useWatchData } from '@/Composables/useWatchData'
 import { filterFeed, filterPlaces } from '@/Utils/liveAccessLayout'
+
+const props = defineProps({ canThreats: { type: Boolean, default: false } })
+
+// Threat signals are read only while the switch is on.
+const threatsOn = ref(false)
+const board = ref(null)
+const boardError = ref(null)
+let boardTimer = null
+async function readThreats() {
+  try {
+    board.value = (await window.axios.get(route('atlas.watchtower.threats'))).data
+    boardError.value = null
+  } catch (e) {
+    boardError.value = 'Threat signals could not be loaded.'
+  }
+}
+function toggleThreats() {
+  threatsOn.value = !threatsOn.value
+  clearInterval(boardTimer)
+  if (!threatsOn.value) return
+  readThreats()
+  boardTimer = setInterval(() => { if (!document.hidden) readThreats() }, 30000)
+}
+onBeforeUnmount(() => clearInterval(boardTimer))
+const threats = computed(() => (threatsOn.value && !replay.value ? board.value : null))
 
 const { data, loading, error } = useWatchData(() => route('atlas.watchtower.live-access'), () => ({}), { every: 15000 })
 
@@ -73,18 +99,23 @@ const breakdown = computed(() => {
         <WatchStatTile label="Places" :icon="MapPinIcon" :value="counts.places" />
       </div>
 
+      <ThreatPanel v-if="threatsOn" :board="board" :error="boardError" />
+
       <div class="grid grid-cols-1 gap-4 xl:grid-cols-4">
         <div class="space-y-4 xl:col-span-3">
           <AppCard :title="mode === 'map' ? 'Where Atlas is being used' : 'Traffic to the cloud'" :subtitle="mode === 'map' ? 'Updates every 15 seconds' : 'From your users to the servers in Singapore'" padding="sm">
             <template #header>
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center justify-end gap-2">
+                <button v-if="props.canThreats" type="button" role="switch" :aria-checked="threatsOn" class="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold ring-1" :class="threatsOn ? 'bg-[#0A2A5E] text-[#FFFFFF] ring-[#0A2A5E]' : 'bg-white text-slate-600 ring-slate-200 hover:bg-slate-50'" @click="toggleThreats">
+                  <ShieldExclamationIcon class="h-4 w-4" /> Threats
+                </button>
                 <div class="flex rounded-lg bg-slate-100 p-0.5 text-xs font-medium">
                   <button v-for="m in [['map', 'Map'], ['flow', 'Cloud flow']]" :key="m[0]" type="button" class="whitespace-nowrap rounded-md px-2.5 py-1" :class="mode === m[0] ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'" :aria-pressed="mode === m[0]" @click="setMode(m[0])">{{ m[1] }}</button>
                 </div>
                 <button v-show="mode === 'map'" type="button" class="rounded p-1 text-slate-400 hover:text-slate-700" aria-label="About locations" :aria-expanded="showNote" @click="showNote = !showNote"><InformationCircleIcon class="h-5 w-5" /></button>
               </div>
             </template>
-            <CloudFlow v-if="mode === 'flow'" :data="data" />
+            <CloudFlow v-if="mode === 'flow'" :data="data" :threats="threats" />
             <!-- Hidden, not removed, so the map keeps its zoom and position. -->
             <div v-show="mode === 'map'">
               <p v-if="showNote" class="mb-3 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
@@ -97,7 +128,7 @@ const breakdown = computed(() => {
                 <span v-if="moduleName" class="rounded-full bg-indigo-50 px-2 py-0.5 text-indigo-700">{{ moduleName }}</span>
                 <button type="button" class="font-medium text-indigo-600 hover:underline" @click="clear">Clear</button>
               </div>
-              <AccessMap :places="listed" :campus="data.campus" :selected="placeKey" @select-place="togglePlace" @select-person="selectPerson" @open-list="openList">
+              <AccessMap :places="listed" :campus="data.campus" :threats="threats" :selected="placeKey" @select-place="togglePlace" @select-person="selectPerson" @open-list="openList">
                 <PersonCard :person="cardPerson" :place="cardPlace" class="absolute inset-x-2 bottom-10 z-10 sm:bottom-7 sm:left-auto sm:w-80" @close="picked = null" @select-person="selectPerson" />
                 <p v-if="!listed.length" class="pointer-events-none absolute inset-x-0 top-1/2 z-10 text-center text-sm font-medium text-slate-600">{{ replay ? 'No one to show for this hour.' : 'No one to show on the map right now.' }}</p>
               </AccessMap>
