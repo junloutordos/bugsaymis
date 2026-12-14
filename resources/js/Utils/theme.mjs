@@ -1,6 +1,6 @@
 // Night mode in the browser. The server sets the class on first paint; this keeps it right while
 // Inertia moves between pages, when the device changes theme and when the person picks another mode.
-const DARK_CHROME = '#111A2C'
+const DARK_CHROME = '#18191C'
 const LIGHT_CHROME = '#0088F0'
 
 export function isDark(appearance, component, systemDark) {

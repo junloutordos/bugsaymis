@@ -282,11 +282,11 @@ const step = (by) => { view.value = null; map.value.setZoom(map.value.getZoom() 
 </style>
 
 <style>
-.dark .access-map { background: #0f172a; }
+.dark .access-map { background: #131416; }
 .dark .access-map .leaflet-tile-pane { filter: grayscale(1) invert(1) sepia(0.35) saturate(1.8) hue-rotate(170deg) brightness(0.9) contrast(0.9); }
-.dark .access-map .province { fill: #334155; stroke: #475569; }
+.dark .access-map .province { fill: #303338; stroke: #44474E; }
 .dark .access-map .province-home { fill: #0A2A5E; stroke: #0088F0; }
 .dark .access-map .leaflet-control-attribution,
-.dark .access-map .leaflet-control-scale-line { background: rgba(15, 23, 42, 0.8); color: #cbd5e1; }
+.dark .access-map .leaflet-control-scale-line { background: rgba(19, 20, 22, 0.8); color: #D2D5DA; }
 .dark .access-map .leaflet-control-attribution a { color: #84C8FB; }
 </style>

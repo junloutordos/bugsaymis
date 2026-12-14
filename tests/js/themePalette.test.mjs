@@ -11,7 +11,7 @@ const theme = buildTheme(config.theme.extend.colors)
 const rgb = (hex) => { let h = hex.slice(1); if (h.length === 3) h = [...h].map((c) => c + c).join(''); return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)).join(' ') }
 const lum = (s) => s.split(' ').map(Number).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0)
 const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05) }
-const CARD = '17 26 44'
+const CARD = '24 25 28'
 
 const compile = async (raw) => (await postcss([tailwindcss({ ...config, content: [{ raw, extension: 'html' }] })])
   .process('@tailwind base; @tailwind utilities;', { from: undefined })).css

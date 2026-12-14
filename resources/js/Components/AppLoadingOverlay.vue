@@ -93,6 +93,6 @@ onBeforeUnmount(() => {
 <style>
 /* Dark theme */
 @media screen {
-  :root.dark .app-loading-card { background: #17223A; }
+  :root.dark .app-loading-card { background: #1E1F23; }
 }
 </style>
