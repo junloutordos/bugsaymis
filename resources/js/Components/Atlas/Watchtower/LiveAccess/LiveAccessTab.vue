@@ -5,6 +5,7 @@ import AppCard from '@/Components/AppCard.vue'
 import WatchStatTile from '@/Components/Atlas/WatchStatTile.vue'
 import AccessMap from './AccessMap.vue'
 import Breakdowns from './Breakdowns.vue'
+import CloudFlow from './CloudFlow.vue'
 import LiveFeed from './LiveFeed.vue'
 import PersonCard from './PersonCard.vue'
 import ReplayTimeline from './ReplayTimeline.vue'
@@ -14,6 +15,7 @@ import { filterFeed, filterPlaces } from '@/Utils/liveAccessLayout'
 
 const { data, loading, error } = useWatchData(() => route('atlas.watchtower.live-access'), () => ({}), { every: 15000 })
 
+const mode = ref('map') // map | flow
 const placeKey = ref(null)
 const device = ref(null)
 const moduleName = ref(null)
@@ -22,6 +24,9 @@ const showNote = ref(false)
 
 const replay = ref(null) // the hour being replayed, or null for live
 const showHour = (hour) => { replay.value = hour; picked.value = null; device.value = null; moduleName.value = null }
+
+// The flow is live only: leaving the map ends a replay.
+const setMode = (value) => { mode.value = value; if (value === 'flow') { replay.value = null; picked.value = null } }
 
 const counts = computed(() => data.value?.counts ?? null)
 // History is counts only: no avatars, and no device or module to filter by.
@@ -70,27 +75,34 @@ const breakdown = computed(() => {
 
       <div class="grid grid-cols-1 gap-4 xl:grid-cols-4">
         <div class="space-y-4 xl:col-span-3">
-          <AppCard title="Where Atlas is being used" subtitle="Updates every 15 seconds" padding="sm">
+          <AppCard :title="mode === 'map' ? 'Where Atlas is being used' : 'Traffic to the cloud'" :subtitle="mode === 'map' ? 'Updates every 15 seconds' : 'From your users to the servers in Singapore'" padding="sm">
             <template #header>
               <div class="flex items-center gap-2">
-                <button type="button" class="rounded p-1 text-slate-400 hover:text-slate-700" aria-label="About locations" :aria-expanded="showNote" @click="showNote = !showNote"><InformationCircleIcon class="h-5 w-5" /></button>
+                <div class="flex rounded-lg bg-slate-100 p-0.5 text-xs font-medium">
+                  <button v-for="m in [['map', 'Map'], ['flow', 'Cloud flow']]" :key="m[0]" type="button" class="whitespace-nowrap rounded-md px-2.5 py-1" :class="mode === m[0] ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'" :aria-pressed="mode === m[0]" @click="setMode(m[0])">{{ m[1] }}</button>
+                </div>
+                <button v-show="mode === 'map'" type="button" class="rounded p-1 text-slate-400 hover:text-slate-700" aria-label="About locations" :aria-expanded="showNote" @click="showNote = !showNote"><InformationCircleIcon class="h-5 w-5" /></button>
               </div>
             </template>
-            <p v-if="showNote" class="mb-3 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
-              Places are approximate, to about a city; the shaded circle is that area, not a street address. Mobile data often shows as Manila or Cebu even in Caraga, and “not on campus network” does not prove someone is away. Avatars are arranged around a marker; they are not anyone’s position.
-            </p>
-            <div v-if="filtered" class="mb-3 flex flex-wrap items-center gap-2 text-xs">
-              <span class="text-slate-500">Filtered:</span>
-              <span v-if="placeKey" class="rounded-full bg-indigo-50 px-2 py-0.5 text-indigo-700">{{ listed[0]?.label ?? 'place' }}</span>
-              <span v-if="device" class="rounded-full bg-indigo-50 px-2 py-0.5 capitalize text-indigo-700">{{ device }}</span>
-              <span v-if="moduleName" class="rounded-full bg-indigo-50 px-2 py-0.5 text-indigo-700">{{ moduleName }}</span>
-              <button type="button" class="font-medium text-indigo-600 hover:underline" @click="clear">Clear</button>
+            <CloudFlow v-if="mode === 'flow'" :data="data" />
+            <!-- Hidden, not removed, so the map keeps its zoom and position. -->
+            <div v-show="mode === 'map'">
+              <p v-if="showNote" class="mb-3 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
+                Places are approximate, to about a city; the shaded circle is that area, not a street address. Mobile data often shows as Manila or Cebu even in Caraga, and “not on campus network” does not prove someone is away. Avatars are arranged around a marker; they are not anyone’s position.
+              </p>
+              <div v-if="filtered" class="mb-3 flex flex-wrap items-center gap-2 text-xs">
+                <span class="text-slate-500">Filtered:</span>
+                <span v-if="placeKey" class="rounded-full bg-indigo-50 px-2 py-0.5 text-indigo-700">{{ listed[0]?.label ?? 'place' }}</span>
+                <span v-if="device" class="rounded-full bg-indigo-50 px-2 py-0.5 capitalize text-indigo-700">{{ device }}</span>
+                <span v-if="moduleName" class="rounded-full bg-indigo-50 px-2 py-0.5 text-indigo-700">{{ moduleName }}</span>
+                <button type="button" class="font-medium text-indigo-600 hover:underline" @click="clear">Clear</button>
+              </div>
+              <AccessMap :places="listed" :campus="data.campus" :selected="placeKey" @select-place="togglePlace" @select-person="selectPerson" @open-list="openList">
+                <PersonCard :person="cardPerson" :place="cardPlace" class="absolute inset-x-2 bottom-10 z-10 sm:bottom-7 sm:left-auto sm:w-80" @close="picked = null" @select-person="selectPerson" />
+                <p v-if="!listed.length" class="pointer-events-none absolute inset-x-0 top-1/2 z-10 text-center text-sm font-medium text-slate-600">{{ replay ? 'No one to show for this hour.' : 'No one to show on the map right now.' }}</p>
+              </AccessMap>
+              <ReplayTimeline v-if="mode === 'map'" class="mt-3" @show="showHour" />
             </div>
-            <AccessMap :places="listed" :campus="data.campus" :selected="placeKey" @select-place="togglePlace" @select-person="selectPerson" @open-list="openList">
-              <PersonCard :person="cardPerson" :place="cardPlace" class="absolute inset-x-2 bottom-10 z-10 sm:bottom-7 sm:left-auto sm:w-80" @close="picked = null" @select-person="selectPerson" />
-              <p v-if="!listed.length" class="pointer-events-none absolute inset-x-0 top-1/2 z-10 text-center text-sm font-medium text-slate-600">{{ replay ? 'No one to show for this hour.' : 'No one to show on the map right now.' }}</p>
-            </AccessMap>
-            <ReplayTimeline class="mt-3" @show="showHour" />
           </AppCard>
 
           <div v-if="data.other.students || data.other.parents || data.unknown || data.outside_ph.length" class="grid grid-cols-1 gap-3 sm:grid-cols-3" :class="replay ? 'opacity-40' : ''">

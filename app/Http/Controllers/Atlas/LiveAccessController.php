@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Atlas;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\Atlas\LiveAccess\CloudFlow;
 use App\Services\Atlas\LiveAccess\LiveAccessHistory;
 use App\Services\Atlas\LiveAccess\LiveAccessSnapshot;
 use App\Services\Atlas\WatchTowerAccess;
@@ -32,6 +33,13 @@ class LiveAccessController extends Controller
         $range = $request->validate(['range' => ['sometimes', 'in:24h,7d']])['range'] ?? '24h';
 
         return response()->json(Cache::remember("atlas.live_access.history.{$range}", 60, fn () => $history->read($range)));
+    }
+
+    public function flow(CloudFlow $flow)
+    {
+        abort_unless(WatchTowerAccess::liveAccessEnabled(), 404);
+
+        return response()->json($flow->read());
     }
 
     private function auditOncePerHour(User $user): void
