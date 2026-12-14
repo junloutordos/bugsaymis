@@ -56,8 +56,8 @@ const cards = computed(() => [
       <section class="rounded-2xl border border-slate-200 bg-white p-5">
         <h2 class="mb-3 text-sm font-semibold text-slate-900">Time used by document, in working days</h2>
         <p v-if="!report.by_document.length" class="text-sm text-slate-500">No releases yet.</p>
-        <div v-for="d in report.by_document" :key="d.name" class="mb-2 grid grid-cols-[minmax(0,1fr)_8rem_4.5rem] items-center gap-3 text-sm">
-          <span class="truncate">{{ d.name }}</span>
+        <div v-for="d in report.by_document" :key="d.name" class="mb-2 grid grid-cols-[minmax(0,1fr)_3rem_4.5rem] items-center gap-3 text-sm sm:grid-cols-[minmax(0,1fr)_8rem_4.5rem]">
+          <span>{{ d.name }}</span>
           <span class="h-1.5 overflow-hidden rounded-full bg-slate-100"><span :class="['block h-full', d.used > d.committed ? 'bg-danger-600' : 'bg-indigo-600']" :style="{ width: `${Math.min(100, (d.used / d.committed) * 100)}%` }" /></span>
           <span class="text-right font-semibold tabular-nums">{{ d.used }} of {{ d.committed }}</span>
         </div>

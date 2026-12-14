@@ -31,7 +31,9 @@ function chime() {
 
 async function refresh() {
   try {
-    data.value = (await axios.get(route('request-center.display.data', props.displayKey))).data
+    const next = (await axios.get(route('request-center.display.data', props.displayKey))).data
+    if (!Array.isArray(next?.serving)) return // an error or challenge page: keep the last numbers
+    data.value = next
     if (current.value && current.value.called_at !== lastCall) chime()
     lastCall = current.value?.called_at
   } catch {
