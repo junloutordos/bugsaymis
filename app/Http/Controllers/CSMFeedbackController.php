@@ -26,6 +26,7 @@ class CSMFeedbackController extends Controller
         'App\\Models\\VehicleRequest' => 'Vehicle Request',
         'App\\Models\\ServiceRequest' => 'Service Request',
         'App\\Models\\ScienceLab\\LabRequestBundle' => 'Science Laboratory Request',
+        'App\\Models\\RequestCenter\\RecordRequest' => 'Record Request',
         'App\\Models\\Office'         => 'Office QR Survey',
     ];
 

@@ -33,6 +33,7 @@ class AuditLogPresenter
 
     /** Plain phrases for action codes that do not read well when auto-humanised. */
     public const PHRASES = [
+        'request_center.catalogue_saved' => 'Changed a requestable document or its workflow',
         'committee_issuance_drafted' => 'Drafted a committee issuance',
         'committee_issuance_returned' => 'Returned a committee issuance',
         'committee_meeting_scheduled' => 'Scheduled a committee meeting',

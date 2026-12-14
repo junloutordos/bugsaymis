@@ -12,6 +12,7 @@ return [
         '^Health/Statistics/', // opened to be printed
         'IdCard|DigitalId',
         'Kiosk',
+        '^RequestCenter/Display$', // waiting-room screen with its own fixed colours
         'Public',
         'Verify',
         '^(Welcome|Developer)$',
