@@ -243,6 +243,17 @@ class TicketTest extends TestCase
         $this->assertTrue($this->desk()->issue($this->line(), true)->priority); // given by staff: no second step
     }
 
+    public function test_only_the_lines_staff_print_a_slip_and_only_for_counter_numbers(): void
+    {
+        $counter = $this->desk()->issue($this->line());
+        $this->join();
+        $phone = Ticket::where('source', 'phone')->sole();
+
+        $this->actingAs($this->staff('Cashier'))->get(route('request-center.counter.print', $counter))->assertForbidden();
+        $this->actingAs($this->staff('Registrar'))->get(route('request-center.counter.print', $phone))->assertNotFound();
+        $this->actingAs($this->staff('Registrar'))->get(route('request-center.counter.print', $counter))->assertOk();
+    }
+
     private function assertHttp(int $status, \Closure $call): void
     {
         try {
