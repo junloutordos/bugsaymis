@@ -1014,6 +1014,19 @@ return [
         'flow' => ['HR sends statements', 'You confirm or raise a concern', 'HR resolves concerns', 'Committee endorses'],
         'tasks' => [
             [
+                'id'    => 'advance-computation',
+                'title' => 'Compute a month before it ends (advance computation)',
+                'who'   => 'HR and the Hazard Allowance Committee',
+                'steps' => [
+                    'Generate the DTR up to the cut-off date you want to use.',
+                    'Open Hazard Pay, then Report for the month, and choose Advance. Set Actual DTR up to; it starts at yesterday.',
+                    'Approved leaves, full study leave and approved travel are left out. Every other working day after the cut-off is counted as present.',
+                    'Check the Overview readiness list for pending leaves and past days with no DTR, then publish statements or submit to the committee as usual, with Advance selected.',
+                    'After the month ends, regenerate the DTR and switch to Actual. The endorsed advance is kept, and the report lists who differs from it.',
+                ],
+                'tip' => 'The advance and the actual computation are endorsed separately. Choose the right one before publishing or submitting.',
+            ],
+            [
                 'id'    => 'review-my-statement',
                 'title' => 'Review my hazard pay statement',
                 'who'   => 'Employees',

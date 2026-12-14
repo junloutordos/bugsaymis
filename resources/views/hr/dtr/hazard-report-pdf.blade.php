@@ -48,10 +48,14 @@ body { font-family:Arial,sans-serif; color:#1e293b; font-size:8.5pt; line-height
 </head>
 <body>
 
-<div class="title">List of PSHS-CRC Personnel by Exposure Risk Level and Actual Exposure</div>
+@php $isAdvance = ($basis ?? 'actual') === 'advance'; @endphp
+<div class="title">List of PSHS-CRC Personnel by Exposure Risk Level and Actual Exposure{{ $isAdvance ? ' — Advance Computation' : '' }}</div>
 <div class="subtitle">
   For {{ \Carbon\Carbon::parse($date_from)->format('F j, Y') }}
   to {{ \Carbon\Carbon::parse($date_to)->format('F j, Y') }}
+  @if ($isAdvance)
+    <br>Actual DTR up to {{ \Carbon\Carbon::parse($cut_off)->format('F j, Y') }}; other working days after it are projected as present.
+  @endif
 </div>
 
 @php
@@ -136,6 +140,24 @@ body { font-family:Arial,sans-serif; color:#1e293b; font-size:8.5pt; line-height
   rate shown for them is a provisional Low-tier estimate only and must not be released for payment until a risk level
   is recorded.
 </p>
+
+@if (! empty($differences))
+  <div class="section-header">Changes from the endorsed advance computation</div>
+  <table class="roster">
+    <thead><tr><th>Name</th><th class="center">Advance days</th><th class="center">Actual days</th><th class="center">Advance rate</th><th class="center">Actual rate</th></tr></thead>
+    <tbody>
+      @foreach ($differences as $d)
+        <tr>
+          <td class="name">{{ $d['name'] }}</td>
+          <td class="center">{{ $d['advance_days'] === null ? '—' : $fmtDays($d['advance_days']) }}</td>
+          <td class="center">{{ $d['actual_days'] === null ? '—' : $fmtDays($d['actual_days']) }}</td>
+          <td class="center">{{ $d['advance_rate'] === null ? '—' : round($d['advance_rate'] * 100).'%' }}</td>
+          <td class="center">{{ $d['actual_rate'] === null ? '—' : round($d['actual_rate'] * 100).'%' }}</td>
+        </tr>
+      @endforeach
+    </tbody>
+  </table>
+@endif
 
 <div class="committee">
   <div class="committee-title">PSHS-CRC Hazard Allowance Committee</div>

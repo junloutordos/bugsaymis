@@ -10,7 +10,7 @@
 <p class="lead">Your hazard pay computation for <strong>{{ $month }}</strong> is ready. Please review it and either confirm it or tell us what looks wrong before it goes to the Hazard Allowance Committee.</p>
 
 <table class="details" role="presentation">
-    <tr><td class="lbl">Actual exposure</td><td class="val">{{ $days }} of {{ $workingDays }} working days</td></tr>
+    <tr><td class="lbl">{{ $advance ? 'Exposure (projected to month end)' : 'Actual exposure' }}</td><td class="val">{{ $days }} of {{ $workingDays }} working days</td></tr>
     <tr><td class="lbl">Rate of hazard allowance</td><td class="val">{{ $rate }}%</td></tr>
     <tr><td class="lbl">Risk level</td><td class="val">{{ $riskLevel }}</td></tr>
     @if($deadline)

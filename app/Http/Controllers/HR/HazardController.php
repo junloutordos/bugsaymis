@@ -11,6 +11,7 @@ use App\Models\HR\HazardPeriodReview;
 use App\Models\HR\UserHazardRiskLevel;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Services\HR\HazardAdvanceComparison;
 use App\Services\HR\DTRService;
 use App\Services\HR\HazardAccess;
 use App\Services\HR\HazardCommitteeService;
@@ -64,8 +65,9 @@ class HazardController extends Controller
         return Inertia::render('Hazard/Overview', array_merge($this->abilities(), [
             'date_from' => $from,
             'date_to'   => $to,
-            'overview'  => $this->overview->build($from, $to),
-            'review'    => $this->reviewPayload($from, $to),
+            ...$this->basisProps($request, $from, $to),
+            'overview'  => $this->overview->build($from, $to, $this->basis($request), $request->input('cut_off')),
+            'review'    => $this->reviewPayload($from, $to, $this->basis($request)),
             'committee' => $this->committeeSummary(),
         ]));
     }
@@ -76,11 +78,16 @@ class HazardController extends Controller
     {
         [$from, $to] = $this->range($request);
 
+        $basis    = $this->basis($request);
+        $sections = $this->reviews->sections($from, $to, false, $basis, $request->input('cut_off'));
+
         return Inertia::render('Hazard/Report', array_merge($this->abilities(), [
-            'sections'  => $this->reviews->sections($from, $to),
-            'date_from' => $from,
-            'date_to'   => $to,
-            'review'    => $this->reviewPayload($from, $to),
+            'sections'    => $sections,
+            'date_from'   => $from,
+            'date_to'     => $to,
+            ...$this->basisProps($request, $from, $to),
+            'review'      => $this->reviewPayload($from, $to, $basis),
+            'differences' => $this->differences($from, $to, $basis, $sections),
         ]));
     }
 
@@ -88,12 +95,17 @@ class HazardController extends Controller
     {
         [$from, $to] = $this->range($request);
 
+        $basis    = $this->basis($request);
+        $sections = $this->reviews->sections($from, $to, false, $basis, $request->input('cut_off'));
+
         $html = view('hr.dtr.hazard-report-pdf', [
-            'sections'  => $this->reviews->sections($from, $to),
+            'sections'  => $sections,
+            ...$this->basisProps($request, $from, $to),
+            'differences' => $this->differences($from, $to, $basis, $sections),
             'date_from' => $from,
             'date_to'   => $to,
-            'committee' => $this->reviews->signatories($from, $to),
-            'review'    => $this->reviewPayload($from, $to),
+            'committee' => $this->reviews->signatories($from, $to, $basis),
+            'review'    => $this->reviewPayload($from, $to, $basis),
             'ocd'       => $this->ocdPayload(),
         ])->render();
 
@@ -132,11 +144,11 @@ class HazardController extends Controller
             '<div style="text-align:right;font-family:Arial,sans-serif;font-size:7pt;color:#64748b;">Page {PAGENO} of {nbpg}</div>'
             .$banner($footerPath)
         );
-        $mpdf->SetTitle("Hazard Report — {$from} to {$to}");
+        $mpdf->SetTitle(($basis === 'advance' ? 'Hazard Report (Advance) — ' : 'Hazard Report — ')."{$from} to {$to}");
         $mpdf->WriteHTML($html);
 
         $pdfBytes = $mpdf->Output('', 'S');
-        $filename = "Hazard_Report_{$from}_to_{$to}.pdf";
+        $filename = ($basis === 'advance' ? 'Hazard_Advance_' : 'Hazard_Report_')."{$from}_to_{$to}.pdf";
 
         return new StreamedResponse(function () use ($pdfBytes) {
             echo $pdfBytes;
@@ -151,9 +163,13 @@ class HazardController extends Controller
     {
         [$from, $to] = $this->range($request);
 
+        $basis    = $this->basis($request);
+        $sections = $this->reviews->sections($from, $to, true, $basis, $request->input('cut_off'));
+        $cutOff   = $this->basisProps($request, $from, $to)['cut_off'];
+
         return Excel::download(
-            new HazardReportExport($this->reviews->sections($from, $to, withDaily: true), $from, $to),
-            "Hazard_Report_{$from}_to_{$to}.xlsx",
+            new HazardReportExport($sections, $from, $to, $cutOff, $this->differences($from, $to, $basis, $sections)),
+            ($basis === 'advance' ? 'Hazard_Advance_' : 'Hazard_Report_')."{$from}_to_{$to}.xlsx",
         );
     }
 
@@ -163,7 +179,9 @@ class HazardController extends Controller
         [$from, $to] = $this->range($request);
         $this->abortUnlessOnRoster($user);
 
-        return response()->json($this->report->dailyBreakdown($user, $from, $to));
+        return response()->json($this->report->dailyBreakdown(
+            $user, $from, $to, $this->basisProps($request, $from, $to)['cut_off']
+        ));
     }
 
     public function upsertNote(Request $request, User $user)
@@ -175,7 +193,7 @@ class HazardController extends Controller
             'is_reclassification_pending' => 'boolean',
         ]);
 
-        if ($this->reviews->isPeriodFrozen($data['period_from'], $data['period_to'])) {
+        if ($this->reviews->isPeriodFrozen($data['period_from'], $data['period_to'], $this->basis($request))) {
             return back()->with('error', 'This period is under committee review or endorsed — reopen it before editing remarks.');
         }
 
@@ -373,7 +391,8 @@ class HazardController extends Controller
         return Inertia::render('Hazard/Review', array_merge($this->abilities(), [
             'date_from' => $from,
             'date_to'   => $to,
-            'review'    => $this->reviewPayload($from, $to),
+            ...$this->basisProps($request, $from, $to),
+            'review'    => $this->reviewPayload($from, $to, $this->basis($request)),
             'history'   => $this->reviews->history(),
             'committee' => $this->committeeSummary(),
         ]));
@@ -384,7 +403,7 @@ class HazardController extends Controller
         $data = $request->validate(['period_from' => 'required|date', 'period_to' => 'required|date|after_or_equal:period_from']);
 
         try {
-            $this->reviews->submit(Auth::user(), $data['period_from'], $data['period_to']);
+            $this->reviews->submit(Auth::user(), $data['period_from'], $data['period_to'], $this->basis($request), $request->input('cut_off'));
         } catch (DomainException $e) {
             return back()->with('error', $e->getMessage());
         }
@@ -452,6 +471,27 @@ class HazardController extends Controller
 
     // ── Helpers ─────────────────────────────────────────────────────────────
 
+    /** Which computation the request is about: actual unless it asks for the advance. */
+    private function basis(Request $request): string
+    {
+        return $request->input('basis') === HazardPeriodReview::ADVANCE ? HazardPeriodReview::ADVANCE : HazardPeriodReview::ACTUAL;
+    }
+
+    /** @return array{basis: string, cut_off: ?string} */
+    private function basisProps(Request $request, string $from, string $to): array
+    {
+        $basis = $this->basis($request);
+
+        return ['basis' => $basis, 'cut_off' => $this->reviews->cutOffFor($from, $to, $basis, $request->input('cut_off'))];
+    }
+
+    private function differences(string $from, string $to, string $basis, array $sections): ?array
+    {
+        return $basis === HazardPeriodReview::ACTUAL
+            ? app(HazardAdvanceComparison::class)->differences($from, $to, $sections)
+            : null;
+    }
+
     /** @return array{0: string, 1: string} */
     private function range(Request $request): array
     {
@@ -490,9 +530,9 @@ class HazardController extends Controller
         ];
     }
 
-    private function reviewPayload(string $from, string $to): array
+    private function reviewPayload(string $from, string $to, string $basis = HazardPeriodReview::ACTUAL): array
     {
-        $review = $this->reviews->find($from, $to);
+        $review = $this->reviews->find($from, $to, $basis);
         $me     = Auth::id();
 
         return [

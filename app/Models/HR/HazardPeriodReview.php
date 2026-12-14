@@ -3,6 +3,7 @@
 namespace App\Models\HR;
 
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -20,10 +21,14 @@ class HazardPeriodReview extends Model
     public const RETURNED     = 'returned';
     public const ENDORSED     = 'endorsed';
 
+    /** A period has one actual computation and may have one advance computation before it. */
+    public const ACTUAL  = 'actual';
+    public const ADVANCE = 'advance';
+
     protected $table = 'hazard_period_reviews';
 
     protected $fillable = [
-        'period_from', 'period_to', 'status', 'prepared_by',
+        'period_from', 'period_to', 'basis', 'cut_off_date', 'status', 'prepared_by',
         'submitted_at', 'endorsed_at', 'snapshot', 'snapshot_at',
         'employee_review_opened_at', 'feedback_deadline', 'employee_review_closed_at',
     ];
@@ -31,6 +36,7 @@ class HazardPeriodReview extends Model
     protected $casts = [
         'period_from'  => 'date:Y-m-d',
         'period_to'    => 'date:Y-m-d',
+        'cut_off_date' => 'date:Y-m-d',
         'submitted_at' => 'datetime',
         'endorsed_at'  => 'datetime',
         'snapshot_at'  => 'datetime',
@@ -39,6 +45,30 @@ class HazardPeriodReview extends Model
         'employee_review_closed_at' => 'datetime',
         'snapshot'     => 'array',
     ];
+
+    public function scopeForPeriod(Builder $query, string $from, string $to, string $basis = self::ACTUAL): Builder
+    {
+        return $query->where('period_from', $from)->where('period_to', $to)->where('basis', $basis);
+    }
+
+    public function isAdvance(): bool
+    {
+        return $this->basis === self::ADVANCE;
+    }
+
+    /** "Hazard Pay Dec 1 – Dec 31, 2026", marked when it is the advance computation. */
+    public function reference(): string
+    {
+        return 'Hazard Pay '.($this->isAdvance() ? 'advance ' : '')
+            .$this->period_from->format('M j').' – '.$this->period_to->format('M j, Y');
+    }
+
+    /** Query string that opens this review's pages. */
+    public function routeQuery(): array
+    {
+        return ['date_from' => $this->period_from->toDateString(), 'date_to' => $this->period_to->toDateString()]
+            + ($this->isAdvance() ? ['basis' => self::ADVANCE] : []);
+    }
 
     public function preparer(): BelongsTo
     {
