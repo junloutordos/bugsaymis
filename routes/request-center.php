@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Controllers\RequestCenter\CollectionsController;
+use App\Http\Controllers\RequestCenter\CounterController;
+use App\Http\Controllers\RequestCenter\DisplayController;
 use App\Http\Controllers\RequestCenter\MyRequestController;
 use App\Http\Controllers\RequestCenter\PortalController;
 use App\Http\Controllers\RequestCenter\PublicController;
@@ -17,16 +20,22 @@ Route::prefix('requests')->name('request-center.public.')->controller(PublicCont
     Route::prefix('track/{token}')->where(['token' => '[A-Za-z0-9]{48}'])->group(function () {
         Route::get('/', 'track')->middleware('throttle:60,1')->name('track');
         Route::get('/slip', 'slip')->middleware('throttle:30,1')->name('slip');
+        Route::get('/order-of-payment', 'order')->middleware('throttle:30,1')->name('order');
         Route::post('/resubmit', 'resubmit')->middleware('throttle:rc-submit')->name('resubmit');
         Route::post('/cancel', 'cancel')->middleware('throttle:rc-submit')->name('cancel');
     });
 });
+
+// ── Waiting-room screen: opened with its key, no login ──
+Route::get('/requests/display/{key}', [DisplayController::class, 'show'])->middleware('throttle:30,1')->name('request-center.display');
+Route::get('/requests/display/{key}/data', [DisplayController::class, 'data'])->middleware('throttle:120,1')->name('request-center.display.data');
 
 // ── Current students ──
 Route::prefix('student-portal/requests')->name('student-portal.requests.')->controller(PortalController::class)
     ->middleware(['student.portal', 'student.audit'])->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/{rcRequest}/slip', 'slip')->name('slip');
+        Route::get('/{rcRequest}/order-of-payment', 'order')->name('order');
         Route::post('/', 'store')->middleware('throttle:rc-submit')->name('store');
         Route::post('/{rcRequest}/resubmit', 'resubmit')->name('resubmit');
         Route::post('/{rcRequest}/cancel', 'cancel')->name('cancel');
@@ -37,6 +46,7 @@ Route::middleware('auth')->prefix('request-center')->name('request-center.')->gr
         Route::get('/', 'index')->name('index');
         Route::post('/', 'store')->name('store');
         Route::get('/{rcRequest}/slip', 'slip')->name('slip');
+        Route::get('/{rcRequest}/order-of-payment', 'order')->name('order');
         Route::post('/{rcRequest}/resubmit', 'resubmit')->name('resubmit');
         Route::post('/{rcRequest}/cancel', 'cancel')->name('cancel');
     });
@@ -50,10 +60,24 @@ Route::middleware('auth')->prefix('request-center')->name('request-center.')->gr
         Route::get('/attachments/{attachment}', 'attachment')->name('attachment');
         Route::get('/{rcRequest}', 'show')->whereNumber('rcRequest')->name('show');
         Route::get('/{rcRequest}/slip', 'slip')->name('slip');
+        Route::get('/{rcRequest}/order-of-payment', 'order')->name('order');
         Route::post('/{rcRequest}/new-link', 'newLink')->name('new-link');
         Route::post('/{rcRequest}/receive', 'receive')->name('receive');
         Route::post('/{rcRequest}/return', 'returnRequest')->name('return');
         Route::post('/{rcRequest}/release', 'release')->name('release');
+    });
+
+    Route::middleware('permission:request-center.process')->group(function () {
+        Route::get('/collections', [CollectionsController::class, 'index'])->name('collections.index');
+        Route::get('/collections/export', [CollectionsController::class, 'export'])->name('collections.export');
+
+        Route::prefix('counter')->name('counter.')->controller(CounterController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/tickets', 'issue')->name('issue');
+            Route::get('/tickets/{ticket}/print', 'print')->name('print');
+            Route::post('/windows/{window}/call', 'call')->name('call');
+            Route::post('/tickets/{ticket}/{action}', 'act')->whereIn('action', ['recall', 'done', 'no-show', 'transfer'])->name('act');
+        });
     });
 
     Route::prefix('settings')->name('settings.')->controller(SettingsController::class)->middleware('permission:request-center.manage')->group(function () {
@@ -62,5 +86,8 @@ Route::middleware('auth')->prefix('request-center')->name('request-center.')->gr
         Route::put('/documents/{type}', 'update')->name('documents.update');
         Route::put('/general', 'general')->name('general');
         Route::put('/sequences', 'sequences')->name('sequences');
+        Route::post('/windows', 'window')->name('windows.store');
+        Route::put('/windows/{window}', 'window')->name('windows.update');
+        Route::post('/display-key', 'newDisplayKey')->name('display-key');
     });
 });

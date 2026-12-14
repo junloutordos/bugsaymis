@@ -45,6 +45,7 @@ class RequestPresenter
             'purpose' => $r->purpose,
             'reason' => in_array($r->status, ['returned', 'disapproved', 'cancelled'], true) ? $r->status_reason : null,
             'or_number' => $r->or_number,
+            'order_number' => $r->paymentOrder?->number,
             'items' => $r->items->map(fn (Item $i) => [
                 'name' => $i->name, 'total' => $i->total(), 'arta_class' => $i->arta_class,
                 'processing_days' => $i->processing_days, 'due_date' => $i->due_date?->format('Y-m-d'),
@@ -67,6 +68,7 @@ class RequestPresenter
             'contact' => $r->contact,
             'or_number' => $r->or_number,
             'amount_paid' => $r->amount_paid,
+            'order_number' => $r->paymentOrder?->number,
             'claimed_by_name' => $r->claimed_by_name,
             'id_presented' => $r->id_presented,
             'reason' => $r->status_reason,

@@ -7,6 +7,7 @@ use App\Models\RequestCenter\Attachment;
 use App\Models\RequestCenter\Item;
 use App\Models\RequestCenter\ItemStep;
 use App\Models\RequestCenter\RecordRequest;
+use App\Services\RequestCenter\PaymentOrderPdf;
 use App\Services\RequestCenter\RequestPresenter;
 use App\Services\RequestCenter\RequestService;
 use App\Services\RequestCenter\RequestSlipPdf;
@@ -76,6 +77,11 @@ class QueueController extends Controller
         $this->service->replaceLink($rcRequest, $request->user());
 
         return back()->with('success', 'New link sent. The old one no longer works.');
+    }
+
+    public function order(RecordRequest $rcRequest, PaymentOrderPdf $pdf)
+    {
+        return $pdf->response($rcRequest->paymentOrder ?? abort(404));
     }
 
     public function receive(Request $request, RecordRequest $rcRequest)

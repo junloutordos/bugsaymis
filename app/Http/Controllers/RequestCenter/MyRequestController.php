@@ -5,6 +5,7 @@ namespace App\Http\Controllers\RequestCenter;
 use App\Http\Controllers\Controller;
 use App\Models\RequestCenter\RecordRequest;
 use App\Models\RequestCenter\Setting;
+use App\Services\RequestCenter\PaymentOrderPdf;
 use App\Services\RequestCenter\RequestPresenter;
 use App\Services\RequestCenter\RequestService;
 use App\Services\RequestCenter\RequestSlipPdf;
@@ -46,6 +47,13 @@ class MyRequestController extends Controller
         $this->own($request, $rcRequest);
 
         return $pdf->response($rcRequest);
+    }
+
+    public function order(Request $request, RecordRequest $rcRequest, PaymentOrderPdf $pdf)
+    {
+        $this->own($request, $rcRequest);
+
+        return $pdf->response($rcRequest->paymentOrder ?? abort(404));
     }
 
     public function resubmit(Request $request, RecordRequest $rcRequest)

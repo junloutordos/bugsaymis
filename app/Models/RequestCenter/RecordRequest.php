@@ -28,6 +28,11 @@ class RecordRequest extends Model
         return $this->hasMany(Attachment::class, 'request_id');
     }
 
+    public function paymentOrder()
+    {
+        return $this->hasOne(PaymentOrder::class, 'request_id');
+    }
+
     public function events(): HasMany
     {
         return $this->hasMany(Event::class, 'request_id')->orderBy('id');

@@ -1,12 +1,12 @@
 <script setup>
-import { computed, ref } from 'vue'
-import { Head, useForm } from '@inertiajs/vue3'
+import { computed, reactive, ref, watch } from 'vue'
+import { Head, router, useForm } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
 import AppButton from '@/Components/AppButton.vue'
 import { input, label, peso } from '../Components/format'
 
-const props = defineProps({ types: Array, roles: Array, general: Object, sequences: Object })
+const props = defineProps({ types: Array, roles: Array, general: Object, sequences: Object, windows: Array, displayUrl: String })
 
 const KINDS = [['review', 'Review and approve'], ['order_of_payment', 'Order of payment'], ['payment', 'Payment'], ['task', 'Task'], ['prepare', 'Prepare'], ['release', 'Release']]
 const AUDIENCES = [['alumni', 'Alumni'], ['student', 'Current students'], ['personnel', 'Personnel']]
@@ -45,6 +45,14 @@ const save = () => type.value
 
 const general = useForm({ ...props.general })
 const numbers = useForm({ A: props.sequences.A, S: props.sequences.S, I: props.sequences.I })
+
+const desks = ref([])
+watch(() => props.windows, (list) => { desks.value = (list ?? []).map((w) => reactive({ ...w })) }, { immediate: true })
+const addDesk = () => desks.value.push(reactive({ id: null, name: '', prefix: '', role_name: 'Registrar', is_active: true }))
+const saveDesk = (w) => w.id
+  ? router.put(route('request-center.settings.windows.update', w.id), w, { preserveScroll: true })
+  : router.post(route('request-center.settings.windows.store'), w, { preserveScroll: true })
+const newKey = () => router.post(route('request-center.settings.display-key'), {}, { preserveScroll: true })
 </script>
 
 <template>
@@ -118,6 +126,20 @@ const numbers = useForm({ A: props.sequences.A, S: props.sequences.S, I: props.s
           <p v-for="e in Object.values(general.errors)" :key="e" class="text-sm text-danger-600">{{ e }}</p>
           <p class="break-all text-xs text-slate-500">Public address: {{ route('request-center.public.create') }}</p>
           <AppButton :loading="general.processing" @click="general.put(route('request-center.settings.general'), { preserveScroll: true })">Save</AppButton>
+        </section>
+
+        <section class="space-y-3 rounded-2xl border border-slate-200 bg-white p-5">
+          <h2 class="text-sm font-semibold text-slate-900">Queue windows</h2>
+          <div v-for="(w, i) in desks" :key="w.id ?? `new-${i}`" class="grid items-center gap-2 sm:grid-cols-[1fr_6rem_12rem_auto_auto]">
+            <input v-model="w.name" :class="input" aria-label="Window name" placeholder="Window name" />
+            <input v-model="w.prefix" :class="input" aria-label="Ticket letter" placeholder="Letter" maxlength="3" />
+            <select v-model="w.role_name" :class="input" aria-label="Served by"><option v-for="r in roles" :key="r" :value="r">{{ r }}</option></select>
+            <label class="inline-flex items-center gap-1 text-xs"><input v-model="w.is_active" type="checkbox" class="rounded border-slate-300 text-indigo-600" />Open</label>
+            <AppButton size="sm" variant="secondary" @click="saveDesk(w)">Save</AppButton>
+          </div>
+          <AppButton size="sm" variant="secondary" @click="addDesk">Add window</AppButton>
+          <p class="break-all text-xs text-slate-500">Now serving screen (open on the TV, keep the address private): <a :href="displayUrl" target="_blank" rel="noopener" class="font-semibold text-indigo-600">{{ displayUrl }}</a></p>
+          <AppButton size="sm" variant="ghost" @click="newKey">Make a new screen address</AppButton>
         </section>
 
         <section class="rounded-2xl border border-slate-200 bg-white p-5">

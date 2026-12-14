@@ -16,6 +16,7 @@ defineProps({ request: Object, token: String, claimLocation: String })
         :resubmit-url="route('request-center.public.resubmit', token)"
         :cancel-url="route('request-center.public.cancel', token)"
         :slip-url="route('request-center.public.slip', token)"
+        :order-url="route('request-center.public.order', token)"
       />
     </div>
   </PublicShell>

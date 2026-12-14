@@ -7,6 +7,7 @@ use App\Models\RequestCenter\RecordRequest;
 use App\Models\RequestCenter\Setting;
 use App\Services\RequestCenter\EmailCode;
 use App\Services\RequestCenter\Notifier;
+use App\Services\RequestCenter\PaymentOrderPdf;
 use App\Services\RequestCenter\RequestPresenter;
 use App\Services\RequestCenter\RequestService;
 use App\Services\RequestCenter\RequestSlipPdf;
@@ -78,6 +79,11 @@ class PublicController extends Controller
     public function slip(string $token, RequestSlipPdf $pdf)
     {
         return $pdf->response($this->byToken($token));
+    }
+
+    public function order(string $token, PaymentOrderPdf $pdf)
+    {
+        return $pdf->response($this->byToken($token)->paymentOrder ?? abort(404));
     }
 
     public function resubmit(Request $request, string $token)

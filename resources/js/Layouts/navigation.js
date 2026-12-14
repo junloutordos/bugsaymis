@@ -450,6 +450,20 @@ export const menuItems = [
         permissions: ["request-center.process"],
       },
       {
+        label: "Counter",
+        routeName: "request-center.counter.index",
+        href: route('request-center.counter.index'),
+        icon: QueueListIcon,
+        permissions: ["request-center.process"],
+      },
+      {
+        label: "Collections",
+        routeName: "request-center.collections.index",
+        href: route('request-center.collections.index'),
+        icon: DocumentTextIcon,
+        permissions: ["request-center.process"],
+      },
+      {
         label: "Request Settings",
         routeName: "request-center.settings.index",
         href: route('request-center.settings.index'),

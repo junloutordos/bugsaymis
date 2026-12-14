@@ -6,10 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Models\RequestCenter\DocumentType;
 use App\Models\RequestCenter\RecordRequest;
 use App\Models\RequestCenter\Setting;
+use App\Models\RequestCenter\Window;
 use App\Models\Role;
 use App\Services\RequestCenter\CatalogueService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -30,6 +32,8 @@ class SettingsController extends Controller
                 'claim_location' => Setting::get('claim_location'),
             ],
             'sequences' => DB::table('rc_sequences')->pluck('next_seq', 'series'),
+            'windows' => Window::orderBy('id')->get(['id', 'name', 'prefix', 'role_name', 'is_active']),
+            'displayUrl' => route('request-center.display', Setting::get('display_key')),
         ]);
     }
 
@@ -79,6 +83,27 @@ class SettingsController extends Controller
         }
 
         return back()->with('success', 'Numbering saved.');
+    }
+
+    public function window(Request $request, ?Window $window = null)
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:60'],
+            'prefix' => ['required', 'alpha', 'max:3', Rule::unique('rc_windows', 'prefix')->ignore($window?->id)],
+            'role_name' => ['required', 'string', 'exists:roles,name'],
+            'is_active' => ['required', 'boolean'],
+        ]);
+        $data['prefix'] = strtoupper($data['prefix']);
+        $window ? $window->update($data) : Window::create($data);
+
+        return back()->with('success', 'Window saved.');
+    }
+
+    public function newDisplayKey()
+    {
+        Setting::put('display_key', Str::random(32));
+
+        return back()->with('success', 'New display address made. Open it again on the screen.');
     }
 
     private function save(Request $request, ?DocumentType $type): void

@@ -6,6 +6,7 @@ use App\Models\RequestCenter\Attachment;
 use App\Models\RequestCenter\DocumentType;
 use App\Models\RequestCenter\Item;
 use App\Models\RequestCenter\ItemStep;
+use App\Models\RequestCenter\PaymentOrder;
 use App\Models\RequestCenter\RecordRequest;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -211,6 +212,10 @@ class RequestService
                 $r->update(['or_number' => $input['or_number'], 'amount_paid' => $input['amount_paid'], 'or_date' => $input['or_date'] ?? now('Asia/Manila')->toDateString()]);
             }
 
+            if ($current->kind === 'order_of_payment') {
+                $this->issueOrder($r, $items->whereIn('id', $targets->pluck('item_id')), $user);
+            }
+
             foreach ($targets as $target) {
                 $target->update(['status' => 'done', 'completed_by' => $user->id, 'completed_at' => now(), 'remarks' => $input['remarks'] ?? null]);
                 $this->startNext($items->firstWhere('id', $target->item_id)->load('steps'));
@@ -295,6 +300,16 @@ class RequestService
             $this->event($r, $user, 'released', 'ready', 'released', "Claimed by {$claimedBy}");
         });
         $this->notifier->requester($request->refresh(), 'released');
+    }
+
+    /** The amounts are copied, so a later fee change never alters an order already issued. */
+    private function issueOrder(RecordRequest $request, $items, User $user): void
+    {
+        $lines = $items->map(fn (Item $i) => ['name' => $i->name, 'pages' => $i->fee_unit === 'per_page' ? $i->pages : 1, 'total' => $i->total()])->values()->all();
+        PaymentOrder::updateOrCreate(['request_id' => $request->id], [
+            'number' => PaymentOrder::where('request_id', $request->id)->value('number') ?? $this->numbers->next('O'),
+            'amount' => array_sum(array_column($lines, 'total')), 'lines' => $lines, 'issued_by' => $user->id,
+        ]);
     }
 
     private function locked(RecordRequest $request, callable $work): void

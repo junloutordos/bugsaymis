@@ -89,6 +89,7 @@ const addWalkIn = () => walkForm.post(route('request-center.queue.walk-in'), { o
           <p class="mt-1 text-xs text-slate-500">{{ selected.purpose }}</p>
           <p class="mt-2 text-sm"><AppBadge :color="tone[selected.arta.tone]">{{ selected.arta.label }}</AppBadge><span v-if="selected.due_date" class="ml-2 text-slate-600">Due {{ day(selected.due_date) }}</span></p>
           <a :href="route('request-center.queue.slip', selected.id)" target="_blank" rel="noopener" class="text-sm font-medium text-indigo-600">Print request slip</a>
+          <a v-if="selected.order_number" :href="route('request-center.queue.order', selected.id)" target="_blank" rel="noopener" class="ml-4 text-sm font-medium text-indigo-600">Order of payment {{ selected.order_number }}</a>
         </div>
 
         <section v-if="selected.attachments.length">
