@@ -36,6 +36,7 @@ class AuditLogPresenter
         'watchtower.cost.viewed' => 'Viewed WatchTower AWS cost analytics',
         'watchtower.usage.viewed' => 'Viewed WatchTower usage analytics',
         'watchtower.live_access.viewed' => 'Viewed the WatchTower live access map',
+        'watchtower.security.viewed' => 'Viewed WatchTower threat signals',
         'signature.activity.viewed' => "Viewed someone's signature activity",
         'user.suspended' => 'Suspended a user account',
         'policy.published' => 'Published a policy version',

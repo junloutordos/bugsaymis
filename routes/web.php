@@ -3805,6 +3805,8 @@ Route::middleware(['auth', 'permission:atlas.watchtower.view'])
             ->name('live-access.history');
         Route::get('/cloud-flow', [\App\Http\Controllers\Atlas\LiveAccessController::class, 'flow'])
             ->name('cloud-flow');
+        Route::get('/threats', [\App\Http\Controllers\Atlas\LiveAccessController::class, 'threats'])
+            ->name('threats');
         Route::get('/atlasgo-users', [\App\Http\Controllers\Atlas\AtlasWatchTowerController::class, 'atlasGoUsers'])
             ->name('atlasgo-users');
         Route::get('/mfa', [\App\Http\Controllers\Atlas\AtlasWatchTowerController::class, 'mfaCoverage'])

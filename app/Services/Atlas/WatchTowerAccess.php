@@ -43,6 +43,11 @@ final class WatchTowerAccess
         return $user->hasPermission('atlas.watchtower.usage');
     }
 
+    public static function canViewSecurity(User $user): bool
+    {
+        return $user->hasPermission('atlas.watchtower.security');
+    }
+
     public static function budgetUsd(): ?float
     {
         $value = SystemSetting::find(self::BUDGET_KEY)?->value;
