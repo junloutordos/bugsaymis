@@ -26,12 +26,14 @@ const cards = computed(() => [
   <AdminLayout title="ARTA Dashboard">
     <AppPageHeader title="ARTA service dashboard" subtitle="Record requests released in the chosen month">
       <template #actions>
+        <span data-help="rc-dash-month" class="flex flex-wrap gap-2">
         <input v-model="month" type="month" :class="[input, '!w-auto']" aria-label="Month" @change="show" />
         <AppButton as="a" variant="secondary" :href="route('request-center.dashboard.export', { month })">Export to Excel</AppButton>
+        </span>
       </template>
     </AppPageHeader>
 
-    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div data-help="rc-dash-cards" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <div v-for="[title, figure, note] in cards" :key="title" class="rounded-2xl border border-slate-200 bg-white p-4">
         <p class="text-sm text-slate-500">{{ title }}</p>
         <p :class="['my-1 text-3xl font-bold tabular-nums', title === 'Overdue now' && report.overdue ? 'text-danger-600' : 'text-slate-900']">{{ figure }}</p>
@@ -40,7 +42,7 @@ const cards = computed(() => [
     </div>
 
     <div class="mt-4 grid gap-4 xl:grid-cols-2">
-      <section class="rounded-2xl border border-slate-200 bg-white p-5">
+      <section data-help="rc-dash-releases" class="rounded-2xl border border-slate-200 bg-white p-5">
         <h2 class="mb-3 text-sm font-semibold text-slate-900">Released each month</h2>
         <div class="flex h-48 items-end justify-around gap-3">
           <div v-for="m in report.trend" :key="m.label" class="flex h-full flex-1 flex-col items-center justify-end gap-0.5">
@@ -63,7 +65,7 @@ const cards = computed(() => [
         </div>
       </section>
 
-      <section class="rounded-2xl border border-slate-200 bg-white p-5">
+      <section data-help="rc-dash-quality" class="rounded-2xl border border-slate-200 bg-white p-5">
         <h2 class="mb-3 text-sm font-semibold text-slate-900">Service quality dimensions</h2>
         <div v-for="(score, name) in report.dimensions" :key="name" class="mb-2 grid grid-cols-[minmax(0,1fr)_8rem_3rem] items-center gap-3 text-sm">
           <span>{{ name }}</span>
@@ -78,7 +80,7 @@ const cards = computed(() => [
         </div>
       </section>
 
-      <section class="rounded-2xl border border-slate-200 bg-white p-5">
+      <section data-help="rc-dash-attention" class="rounded-2xl border border-slate-200 bg-white p-5">
         <h2 class="mb-3 text-sm font-semibold text-slate-900">Needs attention</h2>
         <p v-if="!report.attention.length" class="text-sm text-slate-500">Nothing is overdue or due today.</p>
         <Link v-for="a in report.attention" :key="a.id" :href="route('request-center.queue.show', a.id)" class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 py-2 text-sm last:border-0">
