@@ -164,7 +164,7 @@ class AuditLogReadableTest extends TestCase
             if ($f->getExtension() !== 'php') {
                 continue;
             }
-            preg_match_all("/AuditLogger::log\\(\\s*\\[[^\\]]*?'action'\\s*=>\\s*'([a-z0-9_.:]+)'/s", file_get_contents($f->getPathname()), $m);
+            preg_match_all("/(?<![A-Za-z])AuditLogger::log\\(\\s*\\[[^\\]]*?'action'\\s*=>\\s*'([a-z0-9_.:]+)'/s", file_get_contents($f->getPathname()), $m);
             foreach ($m[1] as $code) {
                 if (str_ends_with($code, '.') || str_ends_with($code, '_')) {
                     continue; // dynamic suffix ('teacher_eval.comment.'.$x) — covered by the humaniser

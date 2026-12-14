@@ -43,7 +43,7 @@ class PPMPItemTest extends TestCase
         return Ppmp::create(array_merge([
             'ppmp_number' => 'PPMP-2026-TD-' . str_pad(Ppmp::count() + 1, 3, '0', STR_PAD_LEFT),
             'title'       => 'Test PPMP',
-            'fiscal_year' => 2026,
+            'fiscal_year' => (int) date('Y'),
             'division_id' => $user->division_id,
             'prepared_by' => $user->id,
             'status'      => Ppmp::STATUS_DRAFT,
@@ -69,7 +69,7 @@ class PPMPItemTest extends TestCase
             'oct'                => 0,
             'nov'                => 0,
             'dec'                => 0,
-            'procurement_method' => 'shopping',
+            'procurement_method' => 'shopping', 'fund_source' => 'mooe',
             'is_ps_dbm'          => true,
         ], $overrides);
     }

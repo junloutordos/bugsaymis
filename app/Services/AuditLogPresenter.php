@@ -33,6 +33,11 @@ class AuditLogPresenter
 
     /** Plain phrases for action codes that do not read well when auto-humanised. */
     public const PHRASES = [
+        'committee_issuance_drafted' => 'Drafted a committee issuance',
+        'committee_issuance_returned' => 'Returned a committee issuance',
+        'committee_meeting_scheduled' => 'Scheduled a committee meeting',
+        'delegation.acted' => 'Acted for someone under a delegation of authority',
+        'scm.adjustments.character_fill_blank' => 'Filled in blank character ratings',
         'watchtower.cost.viewed' => 'Viewed WatchTower AWS cost analytics',
         'watchtower.usage.viewed' => 'Viewed WatchTower usage analytics',
         'watchtower.live_access.viewed' => 'Viewed the WatchTower live access map',

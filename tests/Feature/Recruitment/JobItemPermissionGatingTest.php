@@ -53,7 +53,7 @@ class JobItemPermissionGatingTest extends TestCase
 
         // Should be a redirect (302) with a flashed error — never a raw 403 render.
         $response->assertStatus(302);
-        $response->assertSessionHas('error');
+        $response->assertSessionHasErrors('_error');
         $this->assertDatabaseMissing('job_items', ['position_title' => 'Should Not Save']);
     }
 

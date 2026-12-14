@@ -56,7 +56,7 @@ class ClassRecordMonitorTest extends TestCase
     private function makeSubject(): Subject
     {
         return Subject::create([
-            'school_year_id' => $this->sy->id, 'code' => 'SUBJ-'.uniqid(), 'name' => 'Subject 1',
+            'school_year_id' => $this->sy->id, 'code' => 'SUBJ-'.uniqid(), 'name' => 'Subject 1', 'has_ilp' => true,
             'credit_units' => 3, 'lecture_hours' => 3, 'load_units' => 3, 'subject_type' => 'lecture',
             'grade_level' => 8, 'sessions_per_week' => 5, 'minutes_per_session' => 60, 'is_active' => true,
         ]);

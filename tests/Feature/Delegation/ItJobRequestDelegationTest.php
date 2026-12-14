@@ -40,7 +40,7 @@ class ItJobRequestDelegationTest extends TestCase
     {
         $job = $this->job($this->emp());
 
-        $this->actingAs($this->delegate)->postJson("/inbox/it_job_requests/{$job->id}/approve");
+        $this->actingAs($this->delegate)->postJson("/inbox/it_job_requests/{$job->id}/approve", ['pin' => '123456']);
 
         $this->assertSame('Pending OCD Approval', $job->fresh()->status);
         $this->assertDatabaseHas('digital_signatures', ['signer_id' => $this->delegate->id]);

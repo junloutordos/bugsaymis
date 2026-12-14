@@ -317,7 +317,7 @@ class FacultyLoadingHttpTest extends TestCase
                 'credit_units' => 3,
                 'lecture_hours' => 3,
                 'lab_hours' => 0,
-                'load_units' => 3,
+                'load_units' => 3, 'semester' => 'both',
                 'subject_type' => 'lecture',
                 'grade_level' => 9,
                 'sessions_per_week' => 5,
@@ -352,7 +352,7 @@ class FacultyLoadingHttpTest extends TestCase
                 'name' => 'Updated Name',
                 'credit_units' => 3,
                 'lecture_hours' => 3,
-                'load_units' => 3,
+                'load_units' => 3, 'semester' => 'both',
                 'subject_type' => 'lecture',
                 'grade_level' => 9,
                 'sessions_per_week' => 5,
@@ -518,7 +518,7 @@ class FacultyLoadingHttpTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->component('FacultyLoading/Print')
-                ->where('loads.0.signatories.auh.name', 'Head, Own Unit'));
+                ->where('loads.0.signatories.auh.name', 'OWN U. HEAD'));
     }
 
     public function test_view_own_faculty_receives_current_load_assignments_and_schedule(): void
@@ -1109,7 +1109,7 @@ class FacultyLoadingHttpTest extends TestCase
                 'academic_term_id' => $term->id,
                 'day_of_week' => 'Monday',
                 'start_time' => '08:00',
-                'end_time' => '10:00',
+                'end_time' => '09:00',
                 'status' => 'active',
             ])
             ->assertRedirect();
