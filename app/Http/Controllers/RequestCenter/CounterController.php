@@ -8,6 +8,7 @@ use App\Models\RequestCenter\Ticket;
 use App\Models\RequestCenter\Window;
 use App\Services\RequestCenter\QueueDesk;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Mpdf\Mpdf;
@@ -35,7 +36,7 @@ class CounterController extends Controller
     public function issue(Request $request)
     {
         $data = $request->validate([
-            'window_id' => ['required', 'exists:rc_windows,id'],
+            'window_id' => ['required', Rule::exists('rc_windows', 'id')->where('is_active', true)],
             'priority' => ['required', 'boolean'],
             'request_number' => ['nullable', 'string', 'max:30'],
         ]);

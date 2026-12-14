@@ -23,7 +23,7 @@ class ArtaReport
         $items = $released->flatMap(fn (RecordRequest $r) => $r->items->whereNull('disapproved_at')->map(fn (Item $i) => [
             'name' => $i->name,
             'committed' => $i->processing_days,
-            'used' => max(0, $this->days->between($r->received_at, $r->ready_at) - $i->paused_days),
+            'used' => max(0, $this->days->between($r->received_at, $i->ready_at ?? $r->ready_at) - $i->paused_days),
         ]));
 
         $answers = CsmResponse::where('respondable_type', RecordRequest::class)

@@ -12,6 +12,7 @@ const clock = ref(new Date())
 const current = computed(() => data.value.serving[0])
 const others = computed(() => data.value.serving.slice(1))
 let timers = []
+const misses = ref(0)
 let lastCall = current.value?.called_at
 
 function chime() {
@@ -32,12 +33,14 @@ function chime() {
 async function refresh() {
   try {
     const next = (await axios.get(route('request-center.display.data', props.displayKey))).data
-    if (!Array.isArray(next?.serving)) return // an error or challenge page: keep the last numbers
+    if (!Array.isArray(next?.serving)) throw new Error('not queue data') // an error or challenge page
+    misses.value = 0
     data.value = next
     if (current.value && current.value.called_at !== lastCall) chime()
     lastCall = current.value?.called_at
   } catch {
-    // Keep the last numbers; the next poll tries again.
+    // Keep the last numbers; the next poll tries again, and the screen says so if it keeps failing.
+    misses.value++
   }
 }
 
@@ -60,6 +63,7 @@ onUnmounted(() => timers.forEach(clearInterval))
         {{ clock.toLocaleString('en-PH', { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' }) }}
       </div>
     </header>
+    <p v-if="misses >= 3" class="bg-warning-50 px-6 py-3 text-center text-lg font-semibold text-warning-700">Reconnecting. The numbers shown may be old. If this stays, reload the page or ask for the new screen address.</p>
     <main class="grid flex-1 lg:grid-cols-[minmax(0,1fr)_26rem]">
       <section class="flex flex-col items-center justify-center bg-[#0A2A5E] p-6 text-center text-white" aria-live="polite">
         <template v-if="current">

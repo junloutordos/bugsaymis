@@ -110,7 +110,8 @@ class RequestPresenter
             return ['label' => 'Not started', 'tone' => 'slate'];
         }
         if (in_array($r->status, ['ready', 'released'], true)) {
-            $late = $r->ready_at && $r->ready_at->copy()->timezone('Asia/Manila')->toDateString() > $active->max('due_date')?->toDateString();
+            $late = $active->contains(fn (Item $i) => $i->ready_at && $i->due_date
+                && $i->ready_at->copy()->timezone('Asia/Manila')->toDateString() > $i->due_date->toDateString());
 
             return $late ? ['label' => 'Missed', 'tone' => 'red'] : ['label' => 'Met', 'tone' => 'green'];
         }

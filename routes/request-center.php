@@ -13,25 +13,25 @@ use Illuminate\Support\Facades\Route;
 
 // ── Public (SWR-2026-0039): alumni, parents and representatives, no account ──
 Route::prefix('requests')->name('request-center.public.')->controller(PublicController::class)->group(function () {
-    Route::get('/', 'create')->middleware('throttle:60,1')->name('create');
+    Route::get('/', 'create')->middleware('throttle:rc-view')->name('create');
     Route::post('/code', 'code')->middleware('throttle:rc-code')->name('code');
     Route::post('/', 'store')->middleware('throttle:rc-submit')->name('store');
-    Route::get('/find', 'find')->middleware('throttle:60,1')->name('find');
+    Route::get('/find', 'find')->middleware('throttle:rc-view')->name('find');
     Route::post('/find', 'sendLinks')->middleware('throttle:rc-code')->name('find.send');
     Route::prefix('track/{token}')->where(['token' => '[A-Za-z0-9]{48}'])->group(function () {
-        Route::get('/', 'track')->middleware('throttle:60,1')->name('track');
-        Route::get('/slip', 'slip')->middleware('throttle:30,1')->name('slip');
-        Route::get('/survey', 'survey')->middleware('throttle:60,1')->name('survey');
+        Route::get('/', 'track')->middleware('throttle:rc-view')->name('track');
+        Route::get('/slip', 'slip')->middleware('throttle:rc-view')->name('slip');
+        Route::get('/survey', 'survey')->middleware('throttle:rc-view')->name('survey');
         Route::post('/survey', 'answerSurvey')->middleware('throttle:rc-submit')->name('survey.store');
-        Route::get('/order-of-payment', 'order')->middleware('throttle:30,1')->name('order');
+        Route::get('/order-of-payment', 'order')->middleware('throttle:rc-view')->name('order');
         Route::post('/resubmit', 'resubmit')->middleware('throttle:rc-submit')->name('resubmit');
         Route::post('/cancel', 'cancel')->middleware('throttle:rc-submit')->name('cancel');
     });
 });
 
 // ── Waiting-room screen: opened with its key, no login ──
-Route::get('/requests/display/{key}', [DisplayController::class, 'show'])->middleware('throttle:30,1')->name('request-center.display');
-Route::get('/requests/display/{key}/data', [DisplayController::class, 'data'])->middleware('throttle:120,1')->name('request-center.display.data');
+Route::get('/requests/display/{key}', [DisplayController::class, 'show'])->middleware('throttle:rc-view')->name('request-center.display');
+Route::get('/requests/display/{key}/data', [DisplayController::class, 'data'])->middleware('throttle:rc-display')->name('request-center.display.data');
 
 // ── Current students ──
 Route::prefix('student-portal/requests')->name('student-portal.requests.')->controller(PortalController::class)

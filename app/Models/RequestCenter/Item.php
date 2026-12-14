@@ -13,7 +13,7 @@ class Item extends Model
     protected $guarded = ['id'];
 
     protected $casts = [
-        'due_date' => 'date:Y-m-d', 'paused_at' => 'datetime', 'disapproved_at' => 'datetime',
+        'due_date' => 'date:Y-m-d', 'ready_at' => 'datetime', 'paused_at' => 'datetime', 'disapproved_at' => 'datetime',
         'fee' => 'decimal:2', 'pages' => 'integer', 'processing_days' => 'integer',
     ];
 

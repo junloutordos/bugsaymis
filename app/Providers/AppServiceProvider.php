@@ -277,6 +277,9 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('google-oauth', fn (Request $request) => Limit::perMinute(600)->by($request->ip()));
 
         // Student Portal signature actions: keyed by the signed-in student, never by IP — students share the campus NAT.
+        // Named on purpose: numeric throttles share one counter per address, biometric push included.
+        RateLimiter::for('rc-view', fn (Request $request) => Limit::perMinute(120)->by('rc-view|'.$request->ip()));
+        RateLimiter::for('rc-display', fn (Request $request) => Limit::perMinute(120)->by('rc-display|'.$request->route('key').'|'.$request->ip()));
         RateLimiter::for('rc-code', fn (Request $request) => Limit::perMinute(5)->by('rc-code|'.$request->ip()));
         RateLimiter::for('rc-submit', fn (Request $request) => Limit::perMinute(10)->by('rc-submit|'.$request->ip()));
         RateLimiter::for('student-signature', fn (Request $request) => Limit::perMinute(12)->by('student-signature|'.($request->session()->get('student_pisaysystemID') ?: $request->ip())));

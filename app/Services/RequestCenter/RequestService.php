@@ -351,6 +351,9 @@ class RequestService
             return;
         }
         $next->update(['status' => 'current']);
+        if ($next->kind === 'release') {
+            $item->update(['ready_at' => now()]); // each document is judged on its own due date
+        }
         // Only waiting for the client to pay stops the clock; preparing the order is office work.
         if ($next->kind === 'payment') {
             $item->paused_at ?: $item->update(['paused_at' => now()]);

@@ -31,7 +31,7 @@ const money = (v) => Number(v).toLocaleString('en-PH', { minimumFractionDigits: 
     <div class="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
       <table class="w-full min-w-[44rem] text-sm">
         <thead class="text-left text-xs font-semibold text-slate-500">
-          <tr><th class="p-3">Order</th><th class="p-3">Request</th><th class="p-3">Payer</th><th class="p-3 text-right">Amount</th><th class="p-3">Official receipt</th><th class="p-3">Cashier</th></tr>
+          <tr><th class="p-3">Order</th><th class="p-3">Request</th><th class="p-3">Payer</th><th class="p-3 text-right">Due</th><th class="p-3 text-right">Paid</th><th class="p-3">Official receipt</th><th class="p-3">Cashier</th></tr>
         </thead>
         <tbody>
           <tr v-for="r in rows" :key="r.number" class="border-t border-slate-100">
@@ -39,10 +39,11 @@ const money = (v) => Number(v).toLocaleString('en-PH', { minimumFractionDigits: 
             <td class="p-3 tabular-nums">{{ r.request }}</td>
             <td class="p-3">{{ r.payer }}</td>
             <td class="p-3 text-right tabular-nums">{{ money(r.amount) }}</td>
+            <td class="p-3 text-right tabular-nums">{{ r.paid === null ? '—' : money(r.paid) }}</td>
             <td class="p-3">{{ r.or_number ? `${r.or_number}, ${day(r.or_date)}` : 'Not yet paid' }}</td>
             <td class="p-3">{{ r.cashier ?? '—' }}</td>
           </tr>
-          <tr v-if="!rows.length"><td colspan="6" class="p-8 text-center text-slate-500">No orders of payment in these dates.</td></tr>
+          <tr v-if="!rows.length"><td colspan="7" class="p-8 text-center text-slate-500">No orders of payment in these dates.</td></tr>
         </tbody>
       </table>
     </div>
