@@ -141,9 +141,11 @@
             <AppInput
               v-if="showSpecify"
               v-model="form.leave_details_specify"
-              placeholder="Please specify…"
+              :placeholder="illnessRequired ? 'Specify the illness (required)' : 'Please specify…'"
+              :error="form.errors.leave_details_specify"
               class="mt-2"
             />
+            <p v-if="form.errors.leave_details" class="mt-1 text-xs text-red-600">{{ form.errors.leave_details }}</p>
           </div>
 
           <!-- Leave dates, then what the filing rules say about them, directly underneath -->
@@ -222,7 +224,7 @@
                       </span>
                     </span>
                     <span class="mt-0.5 block text-xs leading-relaxed text-slate-500">
-                      I could not file this leave earlier. My reason below explains why. Approvers will see it marked as an emergency.
+                      I could not file this leave earlier. I will tick my reason below. Approvers will see it marked as an emergency.
                     </span>
                   </span>
                 </label>
@@ -235,8 +237,22 @@
             </div>
           </section>
 
-          <!-- Reason -->
-          <div>
+          <!-- Reason: ticked for Wellness Leave and emergencies, so no sensitive details are typed; otherwise typed -->
+          <fieldset v-if="reasonChoices">
+            <legend class="app-label">Reason <span class="text-red-500">*</span></legend>
+            <p v-if="needsDatesForReason" class="text-xs text-slate-500">Add your leave dates first.</p>
+            <div v-else class="space-y-2">
+              <label v-for="(label, code) in reasonChoices" :key="code"
+                class="flex cursor-pointer items-start gap-3 rounded-xl border bg-white p-3 text-sm text-slate-700 transition focus-within:ring-2 focus-within:ring-indigo-500"
+                :class="form.reason_codes.includes(code) ? 'border-indigo-500 ring-1 ring-indigo-500' : 'border-slate-200 hover:border-indigo-300'">
+                <input type="checkbox" :value="code" v-model="form.reason_codes" class="mt-0.5 h-5 w-5 shrink-0 rounded border-slate-300 text-indigo-600 focus:ring-0 focus:ring-offset-0" />
+                <span class="min-w-0">{{ label }}</span>
+              </label>
+              <p class="text-xs text-slate-400">{{ Object.keys(reasonChoices).length > 1 ? 'Tick all that apply. ' : '' }}Approvers see what you tick; do not add other details.</p>
+            </div>
+            <p v-if="form.errors.reason_codes" class="mt-1 text-xs text-red-600">{{ form.errors.reason_codes }}</p>
+          </fieldset>
+          <div v-else>
             <AppTextarea v-model="form.reason" :label="form.late_filing_ack ? 'Reason for the emergency' : 'Reason'" required :placeholder="form.late_filing_ack ? 'What happened, and why could it not be filed earlier? (at least 10 characters)' : 'Say why you are filing this leave (at least 10 characters)…'" :rows="3" :error="form.errors.reason" />
             <p class="mt-1 flex items-center justify-between text-xs" :class="reasonOk ? 'text-slate-400' : 'text-amber-600'">
               <span>Required. Approvers read this.</span>
@@ -326,6 +342,7 @@ const props = defineProps({
   employmentType: { type: String, default: null },
   today:          { type: String, required: true },
   holidays:       { type: Array, default: () => [] },
+  reasonOptions:  { type: Object, required: true },
   /** The pending application being edited; null when filing a new one. */
   application:    { type: Object, default: null },
 })
@@ -391,7 +408,9 @@ const form = useForm({
   dates:                 [],
   leave_details:         editing?.leave_details ?? '',
   leave_details_specify: editing?.leave_details_specify ?? '',
-  reason:                editing?.reason ?? '',
+  // A ticked reason is stored as wording too; do not put that wording back into the text box.
+  reason:                editing?.reason_codes?.length ? '' : (editing?.reason ?? ''),
+  reason_codes:          [...(editing?.reason_codes ?? [])],
   late_filing_ack:       editing?.emergency_declared ?? false,
   supporting_document_base64: null,   // data URI of the attachment, or null
   remove_document:       false,
@@ -624,12 +643,31 @@ watch(() => form.late_filing_ack, scheduleCheck)
 const reasonLength = computed(() => (form.reason || '').trim().length)
 const reasonOk = computed(() => reasonLength.value >= 10)
 
+// Which boxes apply, mirroring LeaveReasonOptions on the server. Null means the reason is typed.
+const urgentReason = computed(() => unchanged.value
+  ? editing.urgent_reason
+  : !!(form.late_filing_ack || (activeCode.value === 'WL' && filing.value?.emergency_required)))
+const reasonChoices = computed(() => {
+  if (urgentReason.value) return props.reasonOptions.urgent
+  return activeCode.value === 'WL' ? props.reasonOptions.planned : null
+})
+const needsDatesForReason = computed(() => activeCode.value === 'WL' && !selectedDates.value.length)
+const tickedReasons = computed(() => form.reason_codes.filter((c) => c in (reasonChoices.value ?? {})))
+const illnessRequired = computed(() => urgentReason.value && activeCode.value === 'SL')
+
 const missing = computed(() => {
   const out = []
   if (!activeType.value) out.push('Choose the type of leave.')
   if (!selectedDates.value.length) out.push('Add at least one leave date.')
   if (filing.value?.blocked) out.push('Fix the leave dates: ' + filing.value.title.toLowerCase() + '.')
-  if (!reasonOk.value) out.push('Write a reason of at least 10 characters.')
+  if (reasonChoices.value) {
+    if (!tickedReasons.value.length) out.push('Tick the reason that applies to you.')
+  } else if (!reasonOk.value) {
+    out.push('Write a reason of at least 10 characters.')
+  }
+  if (illnessRequired.value && !(['in_hospital', 'out_patient'].includes(form.leave_details) && form.leave_details_specify.trim())) {
+    out.push('Choose in hospital or out patient, and specify the illness.')
+  }
   if (filing.value?.needs_ack && !form.late_filing_ack) out.push('Tick "This is an emergency" under the leave dates.')
   return out
 })
