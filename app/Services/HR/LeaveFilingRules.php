@@ -47,7 +47,7 @@ class LeaveFilingRules
         $ask = fn (array $result) => array_merge($result, [
             'show_emergency' => $box, 'emergency_required' => $required, 'needs_ack' => $required && ! $acknowledged,
         ]);
-        $tick = $required ? ' Tick the emergency box and explain the reason.' : ($box ? ' Mark it as an emergency if it was one.' : '');
+        $tick = $required ? ' Tick the emergency box and choose your reason below.' : ($box ? ' Mark it as an emergency if it was one.' : '');
 
         if ($daysAhead < 0) {
             $back = -$daysAhead;

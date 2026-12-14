@@ -25,7 +25,7 @@ return [
                 'steps' => [
                     'Open Human Resource, then Leave Applications, and choose + File Leave.',
                     'Pick the leave type, then the dates. A leave does not have to be one unbroken block; pick the actual days you will be away.',
-                    'Fill in the details the chosen type asks for, such as the reason or where you will spend the leave, and attach any required document.',
+                    'Fill in what the chosen type asks for, such as where you will spend the leave, and attach any required document. For most filings you type the reason. For Wellness Leave and emergency filings you tick the reason instead, with no typed details; an emergency Sick Leave also asks you to name the illness.',
                     'Submit. The application starts as Pending and moves along the stages below.',
                 ],
                 'tip' => 'Check My Leave Credits first. If the balance is short, change the dates or the leave type before submitting.',
