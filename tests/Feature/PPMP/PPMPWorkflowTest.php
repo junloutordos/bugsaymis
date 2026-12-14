@@ -70,7 +70,7 @@ class PPMPWorkflowTest extends TestCase
         return Ppmp::create(array_merge([
             'ppmp_number' => 'PPMP-2026-TD-001',
             'title'       => 'Office Supplies',
-            'fiscal_year' => 2026,
+            'fiscal_year' => (int) date('Y'),
             'division_id' => $user->division_id,
             'prepared_by' => $user->id,
             'status'      => Ppmp::STATUS_DRAFT,
@@ -97,7 +97,7 @@ class PPMPWorkflowTest extends TestCase
             'oct'                => 0,
             'nov'                => 0,
             'dec'                => 0,
-            'procurement_method' => 'shopping',
+            'procurement_method' => 'shopping', 'fund_source' => 'mooe',
             'is_ps_dbm'          => true,
             'sort_order'         => 0,
         ], $overrides));
@@ -175,7 +175,7 @@ class PPMPWorkflowTest extends TestCase
 
         $this->actingAs($user)
             ->post(route('ppmp.store'), [
-                'fiscal_year' => 2026,
+                'fiscal_year' => (int) date('Y'),
                 'title'       => 'Office Supplies',
             ])
             ->assertRedirect();
@@ -184,7 +184,7 @@ class PPMPWorkflowTest extends TestCase
             'division_id' => $user->division_id,
             'prepared_by' => $user->id,
             'status'      => 'draft',
-            'fiscal_year' => 2026,
+            'fiscal_year' => (int) date('Y'),
         ]);
 
         // Status history logged
@@ -202,7 +202,7 @@ class PPMPWorkflowTest extends TestCase
 
         $this->actingAs($user)
             ->post(route('ppmp.store'), [
-                'fiscal_year' => 2026,
+                'fiscal_year' => (int) date('Y'),
                 'title'       => 'Test',
             ]);
 
@@ -213,11 +213,11 @@ class PPMPWorkflowTest extends TestCase
     public function test_cannot_create_duplicate_active_ppmp(): void
     {
         $user = $this->endUser();
-        $this->makePpmp($user, ['fiscal_year' => 2026, 'status' => 'draft']);
+        $this->makePpmp($user, ['fiscal_year' => (int) date('Y'), 'status' => 'draft']);
 
         $this->actingAs($user)
             ->post(route('ppmp.store'), [
-                'fiscal_year' => 2026,
+                'fiscal_year' => (int) date('Y'),
                 'title'       => 'Duplicate',
             ])
             ->assertRedirect()
@@ -227,7 +227,7 @@ class PPMPWorkflowTest extends TestCase
     public function test_can_create_ppmp_for_different_year(): void
     {
         $user = $this->endUser();
-        $this->makePpmp($user, ['fiscal_year' => 2026, 'ppmp_number' => 'PPMP-2026-TD-001']);
+        $this->makePpmp($user, ['fiscal_year' => (int) date('Y'), 'ppmp_number' => 'PPMP-2026-TD-001']);
 
         $this->actingAs($user)
             ->post(route('ppmp.store'), [
@@ -313,7 +313,7 @@ class PPMPWorkflowTest extends TestCase
             ->assertSessionHas('success');
 
         $ppmp->refresh();
-        $this->assertEquals(Ppmp::STATUS_SUBMITTED, $ppmp->status);
+        $this->assertEquals(Ppmp::STATUS_PENDING_DIVISION, $ppmp->status);
         $this->assertNotNull($ppmp->submitted_at);
     }
 
@@ -324,8 +324,7 @@ class PPMPWorkflowTest extends TestCase
 
         $this->actingAs($user)
             ->post(route('ppmp.submit', $ppmp))
-            ->assertRedirect()
-            ->assertSessionHas('error');
+            ->assertForbidden();
 
         $ppmp->refresh();
         $this->assertEquals(Ppmp::STATUS_DRAFT, $ppmp->status);
@@ -342,7 +341,7 @@ class PPMPWorkflowTest extends TestCase
         $this->assertDatabaseHas('ppmp_status_history', [
             'ppmp_id'     => $ppmp->id,
             'from_status' => 'draft',
-            'to_status'   => 'submitted',
+            'to_status'   => 'pending_division',
             'acted_by'    => $user->id,
         ]);
     }
@@ -428,7 +427,7 @@ class PPMPWorkflowTest extends TestCase
             ->assertSessionHas('success');
 
         $ppmp->refresh();
-        $this->assertEquals(Ppmp::STATUS_SUBMITTED, $ppmp->status);
+        $this->assertEquals(Ppmp::STATUS_PENDING_DIVISION, $ppmp->status);
     }
 
     // ─── Consolidate ──────────────────────────────────────────────────────────
@@ -442,7 +441,7 @@ class PPMPWorkflowTest extends TestCase
         $officer = $this->procurementOfficer();
 
         $this->actingAs($officer)
-            ->post(route('ppmp.app.consolidate'), ['fiscal_year' => 2026])
+            ->post(route('ppmp.app.consolidate'), ['fiscal_year' => (int) date('Y')])
             ->assertRedirect()
             ->assertSessionHas('success');
 
@@ -456,7 +455,7 @@ class PPMPWorkflowTest extends TestCase
         $user = $this->endUser();
 
         $this->actingAs($user)
-            ->post(route('ppmp.app.consolidate'), ['fiscal_year' => 2026])
+            ->post(route('ppmp.app.consolidate'), ['fiscal_year' => (int) date('Y')])
             ->assertForbidden();
     }
 }

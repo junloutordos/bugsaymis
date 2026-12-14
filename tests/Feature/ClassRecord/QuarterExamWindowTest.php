@@ -30,6 +30,8 @@ class QuarterExamWindowTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // The dates below are fixed, so pin today ahead of their plotting deadline.
+        \Carbon\Carbon::setTestNow('2026-09-01 08:00:00');
         $this->sy = SchoolYear::create([
             'name' => '2025-2026', 'start_date' => '2025-08-01', 'end_date' => '2026-06-30',
             'is_current' => true, 'status' => 'active',

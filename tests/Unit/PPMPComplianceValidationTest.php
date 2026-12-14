@@ -30,7 +30,7 @@ class PPMPComplianceValidationTest extends TestCase
         return Ppmp::create(array_merge([
             'ppmp_number' => 'PPMP-2026-TD-001',
             'title'       => 'Test',
-            'fiscal_year' => 2026,
+            'fiscal_year' => (int) date('Y'),
             'status'      => 'draft',
         ], $overrides));
     }
@@ -55,7 +55,7 @@ class PPMPComplianceValidationTest extends TestCase
             'oct'                => 0,
             'nov'                => 0,
             'dec'                => 0,
-            'procurement_method' => 'competitive_bidding',
+            'procurement_method' => 'competitive_bidding', 'fund_source' => 'mooe',
             'sort_order'         => 0,
         ], $overrides));
     }
@@ -160,7 +160,7 @@ class PPMPComplianceValidationTest extends TestCase
             'unit_cost'          => 20000,
             'jan'                => 100,
             'category'           => 'goods',
-            'procurement_method' => 'shopping',
+            'procurement_method' => 'shopping', 'fund_source' => 'mooe',
         ]);
 
         $result = $this->service->validatePPMP($ppmp, collect([$item]));
@@ -179,7 +179,7 @@ class PPMPComplianceValidationTest extends TestCase
             'unit_cost'          => 250,
             'jan'                => 10,
             'category'           => 'goods',
-            'procurement_method' => 'shopping',
+            'procurement_method' => 'shopping', 'fund_source' => 'mooe',
         ]);
 
         $result = $this->service->validatePPMP($ppmp, collect([$item]));
@@ -266,7 +266,7 @@ class PPMPComplianceValidationTest extends TestCase
             'category'           => 'goods',
             'unit_cost'          => 250,
             'jan'                => 10,
-            'procurement_method' => 'competitive_bidding',
+            'procurement_method' => 'competitive_bidding', 'fund_source' => 'mooe',
         ]);
 
         $result = $this->service->validatePPMP($ppmp, collect([$item]));

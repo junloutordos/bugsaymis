@@ -29,6 +29,19 @@ class SectionRecessOverrideTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // Block overrides are saved per academic term, so one must be current.
+        $sy = \App\Models\FacultyLoading\SchoolYear::create([
+            'name' => '2026-2027', 'start_date' => '2026-06-01', 'end_date' => '2027-03-31', 'is_current' => true, 'status' => 'active',
+        ]);
+        \App\Models\FacultyLoading\AcademicTerm::create([
+            'school_year_id' => $sy->id, 'name' => '1st Semester', 'term_type' => '1st_semester',
+            'start_date' => '2026-06-01', 'end_date' => '2026-12-31', 'is_current' => true,
+        ]);
+    }
+
     // ── Permission helpers (mirrors FacultyLoadingHttpTest) ─────────────────
 
     private function userWith(array|string $permissions): User

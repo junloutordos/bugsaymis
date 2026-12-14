@@ -398,7 +398,7 @@ class HousekeepingChecklistTest extends TestCase
         $this->coverChief($this->assistant);
         $batch = $this->submittedBatch();
 
-        $this->actingAs($this->assistant)->postJson("/inbox/rh_housekeeping_batches/{$batch->id}/approve", ['pin' => '123456'])->assertStatus(422);
+        $this->actingAs($this->assistant)->postJson("/inbox/rh_housekeeping_batches/{$batch->id}/approve", ['pin' => '123456'])->assertForbidden();
         $this->assertNull($batch->fresh()->reviewed_by);
     }
 

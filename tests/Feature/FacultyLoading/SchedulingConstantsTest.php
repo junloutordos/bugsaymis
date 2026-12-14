@@ -16,6 +16,13 @@ class SchedulingConstantsTest extends TestCase
 {
     use \Tests\Support\AssumesSignerPin;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // Bell schedule overrides are cached statically; another test's values must not leak into these.
+        SC::flushOverrideCache();
+    }
+
     // ── Grade Group mapping ───────────────────────────────────────────────────
 
     public function test_grade_group_mapping(): void

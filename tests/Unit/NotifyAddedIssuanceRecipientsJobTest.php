@@ -90,7 +90,7 @@ class NotifyAddedIssuanceRecipientsJobTest extends TestCase
 
         (new NotifyAddedIssuanceRecipients($issuance->id, [$recipient->id]))->handle();
 
-        Mail::assertSent(IssuanceReleasedMail::class, fn ($mail) => $mail->issuance->is($issuance) && $mail->recipientName === 'Doe, Jane');
+        Mail::assertSent(IssuanceReleasedMail::class, fn ($mail) => $mail->issuance->is($issuance) && $mail->recipientName === 'DOE, JANE');
         $this->assertSame('sent', $recipient->fresh()->email_status);
         // students have no `users` row — no bell/push notification is possible or attempted
         $this->assertDatabaseMissing('notifications', ['notifiable_id' => $studentId, 'notifiable_type' => 'App\\Models\\Student']);
