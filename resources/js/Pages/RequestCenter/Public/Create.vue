@@ -48,7 +48,7 @@ function submit() {
 
     <div class="mt-5 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div class="space-y-4">
-        <section class="rounded-2xl border border-slate-200 bg-white p-5">
+        <section data-help="rc-form-who" class="rounded-2xl border border-slate-200 bg-white p-5">
           <h2 class="mb-3 text-sm font-semibold text-slate-900">Who is the record for?</h2>
           <div class="mb-4 inline-flex rounded-xl bg-slate-100 p-1">
             <button v-for="[v, t] in [['A', 'An alumnus'], ['S', 'A current student']]" :key="v" type="button" :aria-pressed="form.series === v"
@@ -71,7 +71,7 @@ function submit() {
           <input v-model="form.website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" class="absolute -left-[9999px]" />
         </section>
 
-        <section class="rounded-2xl border border-slate-200 bg-white p-5">
+        <section data-help="rc-form-documents" class="rounded-2xl border border-slate-200 bg-white p-5">
           <h2 class="mb-3 text-sm font-semibold text-slate-900">Which documents do you need?</h2>
           <DocumentPicker v-model="form.documents" :documents="offered" :pages="form.pages" />
           <label class="mt-3 block"><span :class="label">Purpose</span><input v-model="form.purpose" :class="input" maxlength="500" /></label>
@@ -83,7 +83,7 @@ function submit() {
         </section>
       </div>
 
-      <aside class="rounded-2xl border border-slate-200 bg-white p-5 lg:sticky lg:top-4">
+      <aside data-help="rc-form-summary" class="rounded-2xl border border-slate-200 bg-white p-5 lg:sticky lg:top-4">
         <h2 class="mb-2 text-sm font-semibold text-slate-900">Your request</h2>
         <p v-if="!chosen.length" class="text-sm text-slate-500">Choose a document to see the fee.</p>
         <div v-for="d in chosen" :key="d.id" class="flex justify-between gap-3 border-b border-slate-100 py-2 text-sm">

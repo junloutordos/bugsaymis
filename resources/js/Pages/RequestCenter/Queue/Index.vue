@@ -48,23 +48,23 @@ const addWalkIn = () => walkForm.post(route('request-center.queue.walk-in'), { o
   <Head title="Request Queue" />
   <AdminLayout title="Request Queue">
     <AppPageHeader title="Request queue" subtitle="Sorted by due date, most urgent first">
-      <template #actions><AppButton @click="walk = true">Add walk-in request</AppButton></template>
+      <template #actions><span data-help="rc-queue-walkin"><AppButton @click="walk = true">Add walk-in request</AppButton></span></template>
     </AppPageHeader>
 
     <div v-if="$page.props.flash?.success" class="mb-3 rounded-lg border border-success-100 bg-success-50 px-4 py-3 text-sm text-success-700">{{ $page.props.flash.success }}</div>
     <div v-if="errors.length" class="mb-3 rounded-lg border border-danger-100 bg-danger-50 px-4 py-3 text-sm text-danger-600"><p v-for="e in errors" :key="e">{{ e }}</p></div>
 
     <div class="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200">
-      <nav class="flex gap-5 overflow-x-auto">
+      <nav data-help="rc-queue-tabs" class="flex gap-5 overflow-x-auto">
         <button v-for="[key, text] in TABS" :key="key" type="button" :class="['whitespace-nowrap border-b-2 py-2 text-sm font-semibold', tab === key ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-slate-500']" @click="go({ tab: key, page: undefined })">
           {{ text }} <span v-if="counts[key] !== undefined">{{ counts[key] }}</span>
         </button>
       </nav>
-      <input v-model="search" :class="[input, 'mb-2 sm:!w-64']" placeholder="Search number or name" @keydown.enter="go({ page: undefined })" />
+      <input data-help="rc-queue-search" v-model="search" :class="[input, 'mb-2 sm:!w-64']" placeholder="Search number or name" @keydown.enter="go({ page: undefined })" />
     </div>
 
     <div class="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
-      <div :class="['overflow-hidden rounded-2xl border border-slate-200 bg-white', selected ? 'hidden xl:block' : '']">
+      <div data-help="rc-queue-list" :class="['overflow-hidden rounded-2xl border border-slate-200 bg-white', selected ? 'hidden xl:block' : '']">
         <p v-if="!rows.data.length" class="p-8 text-center text-sm text-slate-500">Nothing here.</p>
         <button v-for="r in rows.data" :key="r.id" type="button" :class="['grid w-full gap-1 border-b border-slate-100 p-3 text-left last:border-0 hover:bg-indigo-50 md:grid-cols-[11rem_1fr_1fr_9rem_7rem] md:items-center md:gap-3', selected?.id === r.id ? 'bg-indigo-50' : '']" @click="openRow(r.id)">
           <span class="text-sm font-bold text-slate-900 tabular-nums">{{ r.number }}</span>
@@ -82,7 +82,7 @@ const addWalkIn = () => walkForm.post(route('request-center.queue.walk-in'), { o
 
       <aside v-if="selected" class="space-y-4 rounded-2xl border border-slate-200 bg-white p-4">
         <button type="button" class="text-sm font-medium text-indigo-600 xl:hidden" @click="go({})">Back to the list</button>
-        <div>
+        <div data-help="rc-request-head">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <p class="text-lg font-bold text-slate-900 tabular-nums">{{ selected.number }}</p>
             <AppBadge :color="statusColor[selected.status]">{{ selected.status_label }}</AppBadge>
@@ -95,7 +95,7 @@ const addWalkIn = () => walkForm.post(route('request-center.queue.walk-in'), { o
           <a v-if="selected.order_number" :href="route('request-center.queue.order', selected.id)" target="_blank" rel="noopener" class="ml-4 text-sm font-medium text-indigo-600">Order of payment {{ selected.order_number }}</a>
         </div>
 
-        <section v-if="selected.attachments.length">
+        <section data-help="rc-request-files" v-if="selected.attachments.length">
           <h3 class="mb-1 text-sm font-semibold text-slate-900">Requirements</h3>
           <div v-for="a in selected.attachments" :key="a.id" class="flex items-center justify-between gap-2 border-b border-slate-100 py-2 text-sm">
             <a :href="route('request-center.queue.attachment', a.id)" target="_blank" rel="noopener" class="min-w-0 truncate text-indigo-600">{{ a.name }}</a>
@@ -107,6 +107,7 @@ const addWalkIn = () => walkForm.post(route('request-center.queue.walk-in'), { o
 
         <AppButton v-if="selected.status === 'submitted' && selected.holds" block @click="post('receive', selected.id)">Receive request</AppButton>
 
+        <div data-help="rc-request-items" class="space-y-4">
         <section v-for="item in selected.items" :key="item.id" class="rounded-xl border border-slate-200 p-3">
           <div class="flex justify-between gap-2 text-sm">
             <p :class="['font-semibold', item.disapproved ? 'text-slate-400 line-through' : 'text-slate-800']">{{ item.name }}</p>
@@ -126,8 +127,9 @@ const addWalkIn = () => walkForm.post(route('request-center.queue.walk-in'), { o
           </div>
           <AppButton v-if="!item.disapproved && selected.holds && !['released', 'cancelled'].includes(selected.status)" size="sm" variant="ghost" class="mt-2" @click="asking = { type: 'disapprove', id: item.id }">Disapprove</AppButton>
         </section>
+        </div>
 
-        <section v-if="selected.status === 'ready' && selected.items.some((i) => i.can_release)" class="space-y-2 rounded-xl border border-indigo-200 bg-indigo-50 p-3">
+        <section data-help="rc-request-release" v-if="selected.status === 'ready' && selected.items.some((i) => i.can_release)" class="space-y-2 rounded-xl border border-indigo-200 bg-indigo-50 p-3">
           <h3 class="text-sm font-semibold text-slate-900">Release in person</h3>
           <label class="block"><span :class="label">Claimed by</span><input v-model="releaseForm.claimed_by_name" :class="input" /></label>
           <label class="block"><span :class="label">ID presented</span><input v-model="releaseForm.id_presented" :class="input" /></label>
@@ -141,7 +143,7 @@ const addWalkIn = () => walkForm.post(route('request-center.queue.walk-in'), { o
           <AppButton block :loading="reply.processing" @click="reply.post(route('request-center.queue.resubmit', selected.id), { preserveScroll: true })">Put back in the queue</AppButton>
         </section>
 
-        <AppButton v-if="selected.holds && ['submitted', 'received', 'processing'].includes(selected.status)" variant="secondary" block @click="asking = { type: 'return', id: selected.id }">Return to requester</AppButton>
+        <div data-help="rc-request-return"><AppButton v-if="selected.holds && ['submitted', 'received', 'processing'].includes(selected.status)" variant="secondary" block @click="asking = { type: 'return', id: selected.id }">Return to requester</AppButton></div>
 
         <AppButton v-if="selected.email && selected.series !== 'I' && selected.holds" variant="ghost" size="sm" @click="post('new-link', selected.id)">Cancel the old tracking link and email a new one</AppButton>
 

@@ -18,17 +18,17 @@ const money = (v) => Number(v).toLocaleString('en-PH', { minimumFractionDigits: 
   <Head title="Collections" />
   <AdminLayout title="Collections">
     <AppPageHeader title="Collections" subtitle="Orders of payment and the official receipts recorded for them">
-      <template #actions><AppButton as="a" variant="secondary" :href="route('request-center.collections.export', { from, to })">Export to Excel</AppButton></template>
+      <template #actions><span data-help="rc-collections-export"><AppButton as="a" variant="secondary" :href="route('request-center.collections.export', { from, to })">Export to Excel</AppButton></span></template>
     </AppPageHeader>
 
-    <div class="mb-3 flex flex-wrap items-end gap-3">
+    <div data-help="rc-collections-range" class="mb-3 flex flex-wrap items-end gap-3">
       <label><span :class="label">From</span><input v-model="from" type="date" :class="input" /></label>
       <label><span :class="label">To</span><input v-model="to" type="date" :class="input" /></label>
       <AppButton @click="show">Show</AppButton>
-      <p class="ml-auto text-sm text-slate-600">Receipted: <strong class="text-slate-900">₱{{ money(total) }}</strong></p>
+      <p data-help="rc-collections-total" class="ml-auto text-sm text-slate-600">Receipted: <strong class="text-slate-900">₱{{ money(total) }}</strong></p>
     </div>
 
-    <div class="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+    <div data-help="rc-collections-list" class="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
       <table class="w-full min-w-[44rem] text-sm">
         <thead class="text-left text-xs font-semibold text-slate-500">
           <tr><th class="p-3">Order</th><th class="p-3">Request</th><th class="p-3">Payer</th><th class="p-3 text-right">Due</th><th class="p-3 text-right">Paid</th><th class="p-3">Official receipt</th><th class="p-3">Cashier</th></tr>
