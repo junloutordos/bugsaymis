@@ -34,7 +34,7 @@ test('syncTheme follows navigation and device changes', () => {
 
   syncTheme(page('Dashboard', 'dark'))
   assert.ok(classes.has('dark'))
-  assert.equal(meta.content, '#111A2C')
+  assert.equal(meta.content, '#18191C')
 
   syncTheme(page('HR/Leave/PrintForm', 'dark'))
   assert.ok(!classes.has('dark'))

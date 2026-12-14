@@ -9,12 +9,12 @@ const HUES = ['indigo', 'blue', 'emerald', 'green', 'red', 'amber', 'yellow', 'r
 // The semantic scales have no 200-400/800-900 steps, so their dark shades come from the matching hue.
 const RAMP = { success: 'emerald', warning: 'amber', danger: 'red' }
 
-const PAGE = '#0B1220'
-const CARD = '#111A2C'
+const PAGE = '#101113'
+const CARD = '#18191C'
 const NEUTRAL_DARK = {
-  bg: { 50: '#162036', 100: '#1C2740', 200: '#27344F', 300: '#354463', 700: '#33415C', 800: '#2A3752', 900: '#04070F' },
-  tx: { 900: '#EEF3FA', 800: '#E2E9F4', 700: '#CBD5E6', 600: '#AEBBD1', 500: '#93A1BA', 400: '#7D8DAA', 300: '#4C5A76', 200: '#33415C' },
-  bd: { 50: '#1A2439', 100: '#202C46', 200: '#27344F', 300: '#34446A' },
+  bg: { 50: '#1F2024', 100: '#26282C', 200: '#303338', 300: '#3F4248', 700: '#3A3D43', 800: '#34363C', 900: '#050506' },
+  tx: { 900: '#F2F3F5', 800: '#E6E8EB', 700: '#D2D5DA', 600: '#B5B9C0', 500: '#9A9FA8', 400: '#868B95', 300: '#54575E', 200: '#3A3D43' },
+  bd: { 50: '#222327', 100: '#292B2F', 200: '#33353A', 300: '#44474E' },
 }
 // How much of the hue's 500 shade goes into the card colour for each light tint.
 const TINT = {

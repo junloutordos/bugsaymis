@@ -59,7 +59,7 @@ const FONT_FAMILY = "'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif"
 // Quiet chrome per theme; series colours stay the same in both.
 const INK = {
   light: { text: '#64748b', tick: '#94a3b8', grid: '#f1f5f9', radar: '#e2e8f0', surface: '#ffffff', tooltip: '#0f172a' },
-  dark: { text: '#93a1ba', tick: '#7d8daa', grid: '#202c46', radar: '#27344f', surface: '#111a2c', tooltip: '#2a3752' },
+  dark: { text: '#9a9fa8', tick: '#868b95', grid: '#292b2f', radar: '#33353a', surface: '#18191c', tooltip: '#34363c' },
 }
 
 export function applyChartTheme() {

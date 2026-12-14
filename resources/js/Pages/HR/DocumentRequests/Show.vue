@@ -55,6 +55,6 @@ function label(s){return String(s??'').replaceAll('_',' ').replace(/\b\w/g,c=>c.
 <style>
 /* Dark theme */
 @media screen {
-  :root.dark .cell { border-color: #27344F; }
+  :root.dark .cell { border-color: #33353A; }
 }
 </style>

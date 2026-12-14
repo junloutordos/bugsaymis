@@ -29,11 +29,11 @@ defineProps({ html: { type: String, required: true } })
 <style>
 /* Dark theme */
 @media screen {
-  :root.dark .policy-prose { color: #CBD5E6; }
-  :root.dark .policy-prose :is(h2, h3, strong) { color: #EEF3FA; }
+  :root.dark .policy-prose { color: #D2D5DA; }
+  :root.dark .policy-prose :is(h2, h3, strong) { color: #F2F3F5; }
   :root.dark .policy-prose a { color: #84C8FB; }
   :root.dark .policy-prose mark { background: #4A3512; color: #FDE68A; }
-  :root.dark .policy-prose :is(th, td) { border-color: #27344F; }
-  :root.dark .policy-prose th { background: #162036; color: #AEBBD1; }
+  :root.dark .policy-prose :is(th, td) { border-color: #33353A; }
+  :root.dark .policy-prose th { background: #1F2024; color: #B5B9C0; }
 }
 </style>

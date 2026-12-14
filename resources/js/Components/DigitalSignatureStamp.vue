@@ -45,8 +45,8 @@ const when = computed(() => formatSignedAt(props.signedAt))
 <style>
 /* Dark theme */
 @media screen {
-  :root.dark .dsig-stamp:not(.theme-light *) { border-left-color: #93A1BA; }
-  :root.dark .dsig-label:not(.theme-light *) { color: #CBD5E6; }
-  :root.dark .dsig-when:not(.theme-light *) { color: #93A1BA; }
+  :root.dark .dsig-stamp:not(.theme-light *) { border-left-color: #9A9FA8; }
+  :root.dark .dsig-label:not(.theme-light *) { color: #D2D5DA; }
+  :root.dark .dsig-when:not(.theme-light *) { color: #9A9FA8; }
 }
 </style>

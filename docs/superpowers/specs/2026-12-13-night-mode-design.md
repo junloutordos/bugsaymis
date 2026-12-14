@@ -3,7 +3,7 @@
 2026-12-13. Look approved from preview screenshots (dashboard, leave table, leave form, popup, phone).
 
 ## Intent
-Some users asked for a night mode. It should look premium: deep Atlas navy layers, thin borders, no glows
+Some users asked for a night mode. It should look premium: deep graphite gray layers (changed from Atlas navy on 2026-12-14), thin borders, no glows
 or gradients. Light stays the default and must look exactly as it does today.
 
 ## Goals
@@ -31,11 +31,11 @@ the mobile apps, changing the PWA manifest.
 ### Colours
 | Role | Dark value |
 |---|---|
-| Page | `#0B1220` |
-| Card / `bg-white` | `#111A2C` |
-| Raised (`slate-100`) | `#1C2740` |
-| Borders (`slate-100/200/300`) | `#202C46` / `#27344F` / `#34446A` |
-| Text (`slate-900/800/700/600/500/400`) | `#EEF3FA` `#E2E9F4` `#CBD5E6` `#AEBBD1` `#93A1BA` `#7D8DAA` |
+| Page | `#101113` |
+| Card / `bg-white` | `#18191C` |
+| Raised (`slate-100`) | `#26282C` |
+| Borders (`slate-100/200/300`) | `#292B2F` / `#33353A` / `#44474E` |
+| Text (`slate-900/800/700/600/500/400`) | `#F2F3F5` `#E6E8EB` `#D2D5DA` `#B5B9C0` `#9A9FA8` `#868B95` |
 | Filled buttons | unchanged (`#0068D6`) |
 | Links (`indigo-600` text) | `#3FA8F6` |
 
