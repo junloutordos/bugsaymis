@@ -223,6 +223,26 @@ class TicketTest extends TestCase
         $this->assertNull($ticket->fresh()->push_subscription);
     }
 
+    public function test_priority_asked_from_a_phone_waits_for_staff_to_confirm_it(): void
+    {
+        $this->desk()->issue($this->line());
+        $this->join('R', true);
+        $ticket = Ticket::where('source', 'phone')->sole();
+        $this->assertSame([false, true], [$ticket->priority, $ticket->priority_requested]);
+        $this->assertSame(1, $this->desk()->ahead($ticket->load('line'))); // still in arrival order
+        $this->getJson(route('request-center.line.data', $ticket->token))->assertJson(['priority' => false, 'priority_requested' => true]);
+
+        $this->actingAs($this->staff('Faculty'))->post(route('request-center.counter.priority', $ticket), ['approve' => true])->assertForbidden();
+        $this->actingAs($this->staff('Registrar'))->post(route('request-center.counter.priority', $ticket), ['approve' => true])->assertSessionHasNoErrors();
+        $this->assertSame([true, false], [$ticket->fresh()->priority, $ticket->fresh()->priority_requested]);
+        $this->assertSame(0, $this->desk()->ahead($ticket->fresh()->load('line')));
+
+        $second = $this->desk()->issue($this->line(), true, null, 'phone');
+        $this->post(route('request-center.counter.priority', $second), ['approve' => false])->assertSessionHasNoErrors();
+        $this->assertSame([false, false], [$second->fresh()->priority, $second->fresh()->priority_requested]);
+        $this->assertTrue($this->desk()->issue($this->line(), true)->priority); // given by staff: no second step
+    }
+
     private function assertHttp(int $status, \Closure $call): void
     {
         try {

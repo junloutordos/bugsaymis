@@ -50,6 +50,7 @@ return new class extends Migration
             $t->string('prefix', 3);
             $t->unsignedInteger('seq');
             $t->boolean('priority')->default(false);
+            $t->boolean('priority_requested')->default(false); // asked from a phone, not yet confirmed by staff
             $t->string('status', 10)->default('waiting');
             $t->foreignId('request_id')->nullable()->constrained('rc_requests')->nullOnDelete();
             $t->timestamp('called_at')->nullable();

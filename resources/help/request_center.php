@@ -71,7 +71,7 @@ return [
                     'Open Counter and choose your window. All windows of a line call from the same queue.',
                     'Clients get their own number by scanning the QR on the Now serving screen. Show joining QR puts the same code on your screen.',
                     'For someone without a phone, press Give a number, then Print instead. Tick Priority for a senior citizen, person with disability or pregnant person.',
-                    'Press Call next. Priority numbers are called first. The client\'s phone turns green and shows your window.',
+                    'Press Call next. A phone client who asked for priority shows Asks for priority in the waiting list: after seeing them, press Confirm or Not eligible. Priority numbers are called first. The client\'s phone turns green and shows your window.',
                     'Done, call next closes the current number and calls the following one. Call again repeats the call, Did not come skips it, and Send to moves the client to another line with the same number.',
                     'Turn the line off to stop phones from joining, for example near closing time. Numbers start again every day.',
                 ],
@@ -250,7 +250,7 @@ return [
                 'who'   => 'Anyone visiting',
                 'steps' => [
                     'Point your phone camera at the QR code on the waiting room screen.',
-                    'Choose Registrar or Cashier, tick the priority lane if it applies, and press Get my number. No name or account is needed.',
+                    'Choose Registrar or Cashier, tick the priority lane if it applies, and press Get my number. Priority counts after the window staff confirm it, so show yourself to them. No name or account is needed.',
                     'Keep the page open. It turns green, sounds and shows your window when it is your turn. Press I am on my way.',
                     'To be told while your screen is off, press Notify me. On an iPhone, first add the page to your Home Screen.',
                     'No phone? Ask at the window for a printed number.',

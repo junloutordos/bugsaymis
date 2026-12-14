@@ -43,7 +43,7 @@ const submit = () => {
       </label>
       <label class="mt-1 flex items-start gap-3 text-sm">
         <input v-model="form.priority" type="checkbox" class="mt-0.5 h-5 w-5 rounded border-slate-300 text-indigo-600" />
-        Priority lane: senior citizen, person with disability or pregnant
+        <span>Priority lane: senior citizen, person with disability or pregnant<span class="block text-xs text-slate-500">Staff confirm this before you move ahead.</span></span>
       </label>
       <p v-if="form.errors.line_id" class="text-sm text-danger-600" role="alert">{{ form.errors.line_id }}</p>
       <div class="mt-auto space-y-2 pt-4">

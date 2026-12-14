@@ -67,6 +67,14 @@ class CounterController extends Controller
         return back()->with('success', $ticket ? "Now serving {$ticket->code}." : 'No one is waiting.');
     }
 
+    public function priority(Request $request, Ticket $ticket)
+    {
+        $data = $request->validate(['approve' => ['required', 'boolean']]);
+        $this->desk->decidePriority($ticket, (bool) $data['approve'], $request->user());
+
+        return back()->with('success', $data['approve'] ? "{$ticket->code} moved to the priority lane." : "{$ticket->code} stays in the normal line.");
+    }
+
     /** Opens or closes a line to phones. Staff can still give numbers while it is closed. */
     public function line(Request $request, Line $line)
     {
@@ -109,7 +117,7 @@ class CounterController extends Controller
     private function present(?Ticket $t): ?array
     {
         return $t ? [
-            'id' => $t->id, 'code' => $t->code, 'priority' => $t->priority, 'source' => $t->source,
+            'id' => $t->id, 'code' => $t->code, 'priority' => $t->priority, 'priority_requested' => $t->priority_requested, 'source' => $t->source,
             'waited' => (int) $t->created_at->diffInMinutes(now()), 'acknowledged' => (bool) $t->acknowledged_at,
             'request_id' => $t->request_id, 'request_number' => $t->request?->number, 'name' => $t->request?->scholar_name,
         ] : null;

@@ -10,7 +10,7 @@ class Ticket extends Model
 
     protected $guarded = ['id'];
 
-    protected $casts = ['priority' => 'boolean', 'notified_near' => 'boolean', 'called_at' => 'datetime', 'acknowledged_at' => 'datetime', 'done_at' => 'datetime', 'push_subscription' => 'array', 'day' => 'date'];
+    protected $casts = ['priority' => 'boolean', 'priority_requested' => 'boolean', 'notified_near' => 'boolean', 'called_at' => 'datetime', 'acknowledged_at' => 'datetime', 'done_at' => 'datetime', 'push_subscription' => 'array', 'day' => 'date'];
 
     protected $hidden = ['token', 'push_subscription'];
 

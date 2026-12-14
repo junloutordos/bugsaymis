@@ -144,6 +144,7 @@ onUnmounted(() => {
     </div>
 
     <template v-if="waiting">
+      <p v-if="t.priority_requested" class="rounded-xl border border-warning-100 bg-warning-50 px-4 py-3 text-sm text-warning-700">Priority asked. Show yourself to the window staff so they can confirm it.</p>
       <p v-if="t.moved" class="rounded-xl bg-indigo-50 px-4 py-3 text-sm">You were sent to the <strong>{{ t.line }}</strong> line. Your number stays the same.</p>
       <p class="flex items-center justify-center gap-2 text-xs text-slate-500">
         <span class="h-2 w-2 rounded-full bg-success-500" />Updating live<template v-if="t.now_serving">. Now serving {{ t.now_serving }}</template>.

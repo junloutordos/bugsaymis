@@ -119,6 +119,7 @@ class LineController extends Controller
             'line' => $t->line->name,
             'status' => $today ? $t->status : 'expired',
             'priority' => $t->priority,
+            'priority_requested' => $t->priority_requested,
             'window' => $t->window?->name,
             'ahead' => $waiting ? $this->desk->ahead($t) : null,
             'minutes' => $waiting ? $this->desk->minutesFor($t) : null,

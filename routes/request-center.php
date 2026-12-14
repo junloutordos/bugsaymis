@@ -106,6 +106,7 @@ Route::middleware('auth')->prefix('request-center')->name('request-center.')->gr
             Route::post('/windows/{window}/call', 'call')->name('call');
             Route::post('/windows/{window}/next', 'next')->name('next');
             Route::post('/lines/{line}', 'line')->name('line');
+            Route::post('/tickets/{ticket}/priority', 'priority')->name('priority');
             Route::post('/tickets/{ticket}/{action}', 'act')->whereIn('action', ['recall', 'done', 'no-show', 'transfer'])->name('act');
         });
     });

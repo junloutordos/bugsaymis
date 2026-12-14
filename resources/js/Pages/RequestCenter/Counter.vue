@@ -27,6 +27,7 @@ const issue = () => form.post(route('request-center.counter.issue'), { preserveS
 const act = (action, data = {}) => router.post(route('request-center.counter.act', [props.serving.id, action]), data, { preserveScroll: true })
 const call = () => router.post(route('request-center.counter.call', props.windowId), {}, { preserveScroll: true })
 const next = () => router.post(route('request-center.counter.next', props.windowId), {}, { preserveScroll: true })
+const decide = (id, approve) => router.post(route('request-center.counter.priority', id), { approve }, { preserveScroll: true })
 const toggleLine = () => router.post(route('request-center.counter.line', line.value.id), { is_open: !line.value.is_open }, { preserveScroll: true })
 
 // Another window shares the line, and phones join it.
@@ -60,6 +61,7 @@ onUnmounted(() => clearInterval(timer))
           <p class="my-2 text-7xl font-extrabold tracking-tight tabular-nums text-slate-900">{{ serving?.code ?? '—' }}</p>
           <p class="flex flex-wrap justify-center gap-2">
             <AppBadge v-if="serving?.priority" color="amber">Priority</AppBadge>
+            <AppBadge v-if="serving?.priority_requested" color="amber">Asked for priority, not confirmed</AppBadge>
             <AppBadge v-if="serving?.acknowledged" color="green">Client says they are on the way</AppBadge>
           </p>
           <Link v-if="serving?.request_id" :href="route('request-center.queue.show', serving.request_id)" class="text-sm font-semibold text-indigo-600">{{ serving.request_number }}, {{ serving.name }}</Link>
@@ -94,7 +96,7 @@ onUnmounted(() => clearInterval(timer))
         <section data-help="rc-counter-waiting" class="rounded-2xl border border-slate-200 bg-white p-4">
           <h2 class="mb-2 text-sm font-semibold text-slate-900">Waiting {{ waiting.length }}</h2>
           <p v-if="!waiting.length" class="text-sm text-slate-500">No one is waiting.</p>
-          <div v-for="t in waiting" :key="t.id" class="flex items-center justify-between gap-2 border-b border-slate-100 py-2 last:border-0">
+          <div v-for="t in waiting" :key="t.id" class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 py-2 last:border-0">
             <span>
               <span class="block text-base font-bold tabular-nums text-slate-900">{{ t.code }}</span>
               <span class="block text-xs text-slate-500">{{ t.source === 'phone' ? 'On phone' : 'Given at the counter' }}, {{ t.waited }} min</span>
@@ -102,6 +104,11 @@ onUnmounted(() => clearInterval(timer))
             <span class="flex items-center gap-2">
               <AppBadge v-if="t.priority" color="amber">Priority</AppBadge>
               <a v-if="t.source !== 'phone'" :href="route('request-center.counter.print', t.id)" target="_blank" rel="noopener" class="text-sm font-semibold text-indigo-600">Print</a>
+            </span>
+            <span v-if="t.priority_requested" class="flex w-full flex-wrap items-center gap-2 rounded-lg bg-warning-50 px-3 py-2">
+              <span class="mr-auto text-xs font-semibold text-warning-700">Asks for priority</span>
+              <AppButton size="sm" @click="decide(t.id, true)">Confirm</AppButton>
+              <AppButton size="sm" variant="ghost" @click="decide(t.id, false)">Not eligible</AppButton>
             </span>
           </div>
         </section>

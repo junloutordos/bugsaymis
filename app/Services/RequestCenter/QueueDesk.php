@@ -30,9 +30,17 @@ class QueueDesk
             return Ticket::create([
                 'line_id' => $line->id, 'token' => Str::random(48), 'source' => $source,
                 'day' => $this->today(), 'prefix' => $line->prefix, 'seq' => $seq,
-                'priority' => $priority, 'request_id' => $request?->id, 'status' => 'waiting',
+                // A phone is anonymous, so its priority counts only after staff see the client.
+                'priority' => $priority && $source !== 'phone', 'priority_requested' => $priority && $source === 'phone',
+                'request_id' => $request?->id, 'status' => 'waiting',
             ]);
         });
+    }
+
+    public function decidePriority(Ticket $ticket, bool $approve, User $user): void
+    {
+        abort_unless($ticket->line->windows->contains(fn (Window $w) => $this->operates($w, $user)), 403);
+        Ticket::whereKey($ticket->id)->where('priority_requested', true)->update(['priority_requested' => false, 'priority' => $approve]);
     }
 
     /** Senior citizens, persons with disability and pregnant clients first, then by arrival. */
