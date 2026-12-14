@@ -4,6 +4,7 @@ use App\Http\Controllers\RequestCenter\CollectionsController;
 use App\Http\Controllers\RequestCenter\CounterController;
 use App\Http\Controllers\RequestCenter\DashboardController;
 use App\Http\Controllers\RequestCenter\DisplayController;
+use App\Http\Controllers\RequestCenter\LineController;
 use App\Http\Controllers\RequestCenter\MyRequestController;
 use App\Http\Controllers\RequestCenter\PortalController;
 use App\Http\Controllers\RequestCenter\PublicController;
@@ -26,6 +27,20 @@ Route::prefix('requests')->name('request-center.public.')->controller(PublicCont
         Route::get('/order-of-payment', 'order')->middleware('throttle:rc-view')->name('order');
         Route::post('/resubmit', 'resubmit')->middleware('throttle:rc-submit')->name('resubmit');
         Route::post('/cancel', 'cancel')->middleware('throttle:rc-submit')->name('cancel');
+    });
+});
+
+// ── Walk-in queue on the client's phone, no account ──
+Route::prefix('requests/queue')->controller(LineController::class)->group(function () {
+    Route::get('/join/{code}', 'join')->where('code', '[a-f0-9]{16}')->middleware('throttle:rc-join')->name('request-center.public.queue.join');
+    Route::post('/join/{code}', 'store')->where('code', '[a-f0-9]{16}')->middleware('throttle:rc-join')->name('request-center.public.queue.store');
+    Route::prefix('ticket/{token}')->where(['token' => '[A-Za-z0-9]{48}'])->middleware('throttle:rc-ticket')->name('request-center.line.')->group(function () {
+        Route::get('/', 'show')->name('ticket');
+        Route::get('/data', 'data')->name('data');
+        Route::get('/manifest.webmanifest', 'manifest')->name('manifest');
+        Route::post('/on-my-way', 'acknowledge')->name('ack');
+        Route::post('/leave', 'leave')->name('leave');
+        Route::post('/notify', 'notify')->name('notify');
     });
 });
 
@@ -89,6 +104,9 @@ Route::middleware('auth')->prefix('request-center')->name('request-center.')->gr
             Route::post('/tickets', 'issue')->name('issue');
             Route::get('/tickets/{ticket}/print', 'print')->name('print');
             Route::post('/windows/{window}/call', 'call')->name('call');
+            Route::post('/windows/{window}/next', 'next')->name('next');
+            Route::post('/lines/{line}', 'line')->name('line');
+            Route::post('/tickets/{ticket}/priority', 'priority')->name('priority');
             Route::post('/tickets/{ticket}/{action}', 'act')->whereIn('action', ['recall', 'done', 'no-show', 'transfer'])->name('act');
         });
     });
@@ -99,6 +117,8 @@ Route::middleware('auth')->prefix('request-center')->name('request-center.')->gr
         Route::put('/documents/{type}', 'update')->name('documents.update');
         Route::put('/general', 'general')->name('general');
         Route::put('/sequences', 'sequences')->name('sequences');
+        Route::post('/lines', 'line')->name('lines.store');
+        Route::put('/lines/{line}', 'line')->name('lines.update');
         Route::post('/windows', 'window')->name('windows.store');
         Route::put('/windows/{window}', 'window')->name('windows.update');
         Route::post('/display-key', 'newDisplayKey')->name('display-key');
