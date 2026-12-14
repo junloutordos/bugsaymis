@@ -236,7 +236,7 @@ class LeaveEditTest extends TestCase
         $this->edit($leave, ['dates' => ['2026-12-01']])->assertSessionHasErrors('dates');
         $this->assertSame(0, $leave->fresh()->revision);
 
-        $this->edit($leave, ['dates' => ['2026-12-12'], 'late_filing_ack' => true])->assertSessionHasNoErrors();
+        $this->edit($leave, ['dates' => ['2026-12-12'], 'late_filing_ack' => true, 'reason_codes' => ['personal_crisis']])->assertSessionHasNoErrors();
         $this->assertSame('short_notice', $leave->fresh()->filing_flag);
         $this->assertTrue($leave->fresh()->emergency_declared);
     }
@@ -247,10 +247,11 @@ class LeaveEditTest extends TestCase
         $leave = $this->leave(['leave_type_id' => $sl->id, 'dates' => ['2026-12-07'], 'filing_flag' => 'late', 'emergency_declared' => true]);
         Carbon::setTestNow(Carbon::parse('2027-02-10 09:00', 'Asia/Manila'));
 
-        $this->edit($leave, ['reason' => 'Corrected spelling of the reason'])->assertSessionHasNoErrors();
+        $this->edit($leave, ['reason_codes' => ['physical_health'], 'leave_details' => 'out_patient', 'leave_details_specify' => 'Influenza'])
+            ->assertSessionHasNoErrors();
 
         $fresh = $leave->fresh();
-        $this->assertSame('Corrected spelling of the reason', $fresh->reason);
+        $this->assertSame(['physical_health'], $fresh->reason_codes);
         $this->assertSame('late', $fresh->filing_flag);
         $this->assertTrue($fresh->emergency_declared);
     }

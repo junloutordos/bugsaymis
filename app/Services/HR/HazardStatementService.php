@@ -42,18 +42,19 @@ class HazardStatementService
     }
 
     /** Snapshot a statement for every roster employee and open the feedback window. */
-    public function publish(User $by, string $from, string $to, ?Carbon $deadline = null): HazardPeriodReview
+    public function publish(User $by, string $from, string $to, ?Carbon $deadline = null, string $basis = HazardPeriodReview::ACTUAL, ?string $cutOff = null): HazardPeriodReview
     {
-        if ($this->reviews->isPeriodFrozen($from, $to)) {
+        if ($this->reviews->isPeriodFrozen($from, $to, $basis)) {
             throw new DomainException('This period is already with the committee.');
         }
 
-        $existing = HazardPeriodReview::where('period_from', $from)->where('period_to', $to)->first();
+        $existing = HazardPeriodReview::forPeriod($from, $to, $basis)->first();
         if ($existing && $existing->statements()->exists()) {
             throw new DomainException('Statements for this period were already published.');
         }
 
-        $sections = $this->report->generate($from, $to, withDaily: true);
+        $cutOff   = $this->reviews->cutOffFor($from, $to, $basis, $cutOff);
+        $sections = $this->report->generate($from, $to, withDaily: true, cutOff: $cutOff);
         $rows     = $sections['non_teaching']->concat($sections['teaching'])->values();
         if ($rows->isEmpty()) {
             throw new DomainException('There are no roster employees to send statements to.');
@@ -61,9 +62,10 @@ class HazardStatementService
 
         $deadline ??= $this->dtr->addWorkingDays(Carbon::today(), 3);
 
-        $review = DB::transaction(function () use ($existing, $by, $from, $to, $rows, $deadline) {
-            $review = $existing ?? new HazardPeriodReview(['period_from' => $from, 'period_to' => $to]);
+        $review = DB::transaction(function () use ($existing, $by, $from, $to, $rows, $deadline, $basis, $cutOff) {
+            $review = $existing ?? new HazardPeriodReview(['period_from' => $from, 'period_to' => $to, 'basis' => $basis]);
             $review->fill([
+                'cut_off_date'              => $cutOff,
                 'status'                    => HazardPeriodReview::EMPLOYEE_REVIEW,
                 'prepared_by'               => $by->id,
                 'employee_review_opened_at' => now(),
@@ -85,7 +87,7 @@ class HazardStatementService
 
         AuditLogger::log([
             'action' => 'hazard_statements_published', 'auditable_type' => HazardPeriodReview::class, 'auditable_id' => $review->id,
-            'new_values' => ['period' => "$from to $to", 'employees' => $rows->count(), 'deadline' => $deadline->toDateString()],
+            'new_values' => ['period' => "$from to $to", 'basis' => $basis, 'cut_off' => $cutOff, 'employees' => $rows->count(), 'deadline' => $deadline->toDateString()],
         ]);
 
         foreach ($review->statements()->with('user')->get() as $statement) {
@@ -227,7 +229,7 @@ class HazardStatementService
 
         $from = $review->period_from->toDateString();
         $to   = $review->period_to->toDateString();
-        $sections = $this->report->generate($from, $to, withDaily: true);
+        $sections = $this->report->generate($from, $to, withDaily: true, cutOff: $review->cut_off_date?->toDateString());
         $rows = $sections['non_teaching']->concat($sections['teaching'])->keyBy('user_id');
 
         $updated = collect();
@@ -442,7 +444,7 @@ class HazardStatementService
 
     private function reference(HazardPeriodReview $review): string
     {
-        return 'Hazard Pay '.$review->period_from->format('M j').' – '.$review->period_to->format('M j, Y');
+        return $review->reference();
     }
 
     public function notifyPublished(HazardEmployeeStatement $statement): void
@@ -497,7 +499,7 @@ class HazardStatementService
         foreach (User::whereIn('id', $this->managerIds($review))->get() as $manager) {
             NotificationService::notifyUser(
                 $manager, 'Hazard Pay Feedback', $this->reference($review), $message,
-                route('hazard.review', ['date_from' => $review->period_from->toDateString(), 'date_to' => $review->period_to->toDateString()])
+                route('hazard.review', $review->routeQuery())
             );
         }
     }

@@ -25,7 +25,7 @@ return [
                 'steps' => [
                     'Open Human Resource, then Leave Applications, and choose + File Leave.',
                     'Pick the leave type, then the dates. A leave does not have to be one unbroken block; pick the actual days you will be away.',
-                    'Fill in the details the chosen type asks for, such as the reason or where you will spend the leave, and attach any required document.',
+                    'Fill in what the chosen type asks for, such as where you will spend the leave, and attach any required document. For most filings you type the reason. For Wellness Leave and emergency filings you tick the reason instead, with no typed details; an emergency Sick Leave also asks you to name the illness.',
                     'Submit. The application starts as Pending and moves along the stages below.',
                 ],
                 'tip' => 'Check My Leave Credits first. If the balance is short, change the dates or the leave type before submitting.',
@@ -1013,6 +1013,19 @@ return [
         ],
         'flow' => ['HR sends statements', 'You confirm or raise a concern', 'HR resolves concerns', 'Committee endorses'],
         'tasks' => [
+            [
+                'id'    => 'advance-computation',
+                'title' => 'Compute a month before it ends (advance computation)',
+                'who'   => 'HR and the Hazard Allowance Committee',
+                'steps' => [
+                    'Generate the DTR up to the cut-off date you want to use.',
+                    'Open Hazard Pay, then Report for the month, and choose Advance. Set Actual DTR up to; it starts at yesterday.',
+                    'Approved leaves, full study leave and approved travel are left out. Every other working day after the cut-off is counted as present.',
+                    'Check the Overview readiness list for pending leaves and past days with no DTR, then publish statements or submit to the committee as usual, with Advance selected.',
+                    'After the month ends, regenerate the DTR and switch to Actual. The endorsed advance is kept, and the report lists who differs from it.',
+                ],
+                'tip' => 'The advance and the actual computation are endorsed separately. Choose the right one before publishing or submitting.',
+            ],
             [
                 'id'    => 'review-my-statement',
                 'title' => 'Review my hazard pay statement',

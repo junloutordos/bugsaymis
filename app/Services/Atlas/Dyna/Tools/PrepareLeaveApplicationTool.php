@@ -33,7 +33,7 @@ class PrepareLeaveApplicationTool implements DynaTool
             'properties' => [
                 'leave_type' => ['type' => 'string', 'description' => 'Leave type code such as VL or SL.'],
                 'dates' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Each day of leave as YYYY-MM-DD.'],
-                'reason' => ['type' => 'string', 'description' => 'The reason for the leave (required to file, at least 10 characters).'],
+                'reason' => ['type' => 'string', 'description' => 'The reason for the leave (required to file, at least 10 characters). Never ask for or send a reason for Wellness Leave or an emergency filing: the form has tick boxes for those.'],
             ],
         ];
     }
@@ -66,7 +66,11 @@ class PrepareLeaveApplicationTool implements DynaTool
         if ($filing['blocked'] || $filing['needs_ack'] || $filing['flag']) {
             $notes[] = $filing['message'];
         }
-        $notes[] = 'A reason of at least 10 characters is required to file.';
+        // Wellness and emergency reasons are ticked on the form, so nothing typed is carried over.
+        $ticked = $type->code === 'WL' || $filing['show_emergency'];
+        $notes[] = $ticked
+            ? 'Tick the reason that applies on the form. Do not ask for details.'
+            : 'A reason of at least 10 characters is required to file.';
 
         if ($this->credits->isCos($user)) {
             $notes[] = 'Contract-of-service employees file without pay; no credits are deducted.';
@@ -81,7 +85,7 @@ class PrepareLeaveApplicationTool implements DynaTool
         $query = array_filter([
             'dyna_type' => $type->code,
             'dyna_dates' => implode(',', $dates),
-            'dyna_reason' => trim((string) ($input['reason'] ?? '')) ?: null,
+            'dyna_reason' => $ticked ? null : (trim((string) ($input['reason'] ?? '')) ?: null),
         ]);
 
         return [

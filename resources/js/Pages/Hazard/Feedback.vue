@@ -13,13 +13,15 @@ const props = defineProps({
   date_from: String, date_to: String,
   can_manage: Boolean, can_link: Boolean, can_reopen: Boolean,
   review: Object, summary: Object, filter: String, statements: Array, selected: Object,
+  basis: { type: String, default: 'actual' }, cut_off: { type: String, default: null },
 })
 
 const month = computed(() => props.date_from.slice(0, 7))
 const periodLabel = computed(() => new Date(`${props.date_from}T00:00:00`).toLocaleDateString('en-PH', { month: 'long', year: 'numeric' }))
 const dayText = (v) => (v ? new Date(`${v}T00:00:00`).toLocaleDateString('en-PH', { month: 'long', day: 'numeric', year: 'numeric' }) : '')
-const q = (extra = {}) => ({ month: month.value, ...extra })
-const setMonth = (e) => e.target.value && router.get(route('hazard.feedback'), { month: e.target.value })
+const basisQuery = computed(() => (props.basis === 'advance' ? { basis: 'advance', cut_off: props.cut_off } : {}))
+const q = (extra = {}) => ({ month: month.value, ...basisQuery.value, ...extra })
+const setMonth = (e) => e.target.value && router.get(route('hazard.feedback'), { month: e.target.value, ...(props.basis === 'advance' ? { basis: 'advance' } : {}) })
 
 const STATUS = {
   sent:        { label: 'Sent',        color: 'slate' },
@@ -54,7 +56,7 @@ const extendForm = useForm({ deadline: '' })
 const closeForm = useForm({ force: false })
 const post = (url, data = {}, opts = {}) => router.post(url, data, { preserveScroll: true, onSuccess: closeDialog, ...opts })
 
-const publish = () => publishForm.transform((d) => ({ period_from: props.date_from, period_to: props.date_to, deadline: d.deadline || null }))
+const publish = () => publishForm.transform((d) => ({ period_from: props.date_from, period_to: props.date_to, deadline: d.deadline || null, ...basisQuery.value }))
   .post(route('hazard.statements.publish'), { preserveScroll: true, onSuccess: closeDialog })
 const closeWindow = () => closeForm.post(route('hazard.statements.close', props.review.id), { preserveScroll: true, onSuccess: closeDialog })
 const extend = () => extendForm.post(route('hazard.statements.extend', props.review.id), { preserveScroll: true, onSuccess: () => { extendForm.reset(); closeDialog() } })
@@ -80,7 +82,7 @@ const fmt = (n) => Number(n).toLocaleString('en-PH', { maximumFractionDigits: 1 
 </script>
 
 <template>
-  <HazardShell title="Employee Feedback" :subtitle="`What employees said about their ${periodLabel} computation.`" active="feedback" :query="{ month }">
+  <HazardShell title="Employee Feedback" :subtitle="`What employees said about their ${periodLabel} computation.`" active="feedback" :query="{ month }" :basis="basis" :cut-off="cut_off">
     <template #actions>
       <input type="month" :value="month" aria-label="Period" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" @change="setMonth" />
     </template>
@@ -223,7 +225,7 @@ const fmt = (n) => Number(n).toLocaleString('en-PH', { maximumFractionDigits: 1 
 
     <!-- Publish -->
     <AppModal :show="dialog.kind === 'publish'" title="Publish to employees" size="md" @close="closeDialog">
-      <p class="text-sm text-slate-600">Every plantilla employee on the roster will get their <span class="font-medium text-slate-900">{{ periodLabel }}</span> computation in-app and by email. The report is not frozen yet; you can still fix remarks and republish individual statements.</p>
+      <p class="text-sm text-slate-600">Every plantilla employee on the roster will get their <span class="font-medium text-slate-900">{{ periodLabel }}</span> <template v-if="basis === 'advance'">advance </template>computation in-app and by email. The report is not frozen yet; you can still fix remarks and republish individual statements.</p>
       <div class="mt-4">
         <label class="text-sm font-medium text-slate-700" for="deadline">Respond by <span class="font-normal text-slate-400">(optional, default 3 working days)</span></label>
         <input id="deadline" v-model="publishForm.deadline" type="date" class="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />

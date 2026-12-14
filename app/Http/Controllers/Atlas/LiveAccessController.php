@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Atlas;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\Atlas\LiveAccess\CloudFlow;
 use App\Services\Atlas\LiveAccess\LiveAccessHistory;
 use App\Services\Atlas\LiveAccess\LiveAccessSnapshot;
+use App\Services\Atlas\Threats\ThreatBoard;
 use App\Services\Atlas\WatchTowerAccess;
 use App\Services\AuditLogger;
 use Illuminate\Http\Request;
@@ -34,10 +36,26 @@ class LiveAccessController extends Controller
         return response()->json(Cache::remember("atlas.live_access.history.{$range}", 60, fn () => $history->read($range)));
     }
 
-    private function auditOncePerHour(User $user): void
+    public function flow(CloudFlow $flow)
     {
-        if (Cache::add("atlas.watchtower.audit.live_access.{$user->id}", 1, 3600)) {
-            AuditLogger::log(['action' => 'watchtower.live_access.viewed', 'auditable_type' => User::class, 'auditable_id' => $user->id]);
+        abort_unless(WatchTowerAccess::liveAccessEnabled(), 404);
+
+        return response()->json($flow->read());
+    }
+
+    public function threats(Request $request, ThreatBoard $board)
+    {
+        abort_unless(WatchTowerAccess::liveAccessEnabled(), 404);
+        abort_unless(WatchTowerAccess::canViewSecurity($request->user()), 403);
+        $this->auditOncePerHour($request->user(), 'security');
+
+        return response()->json(Cache::remember('atlas.live_access.threats', 30, fn () => $board->read()));
+    }
+
+    private function auditOncePerHour(User $user, string $what = 'live_access'): void
+    {
+        if (Cache::add("atlas.watchtower.audit.{$what}.{$user->id}", 1, 3600)) {
+            AuditLogger::log(['action' => "watchtower.{$what}.viewed", 'auditable_type' => User::class, 'auditable_id' => $user->id]);
         }
     }
 }

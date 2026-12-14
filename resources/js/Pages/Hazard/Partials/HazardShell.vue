@@ -1,5 +1,6 @@
 <script setup>
-import { Head, Link } from '@inertiajs/vue3'
+import { Head, Link, router } from '@inertiajs/vue3'
+import BasisSwitch from './BasisSwitch.vue'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
 import {
@@ -13,6 +14,10 @@ const props = defineProps({
   active:   { type: String, required: true }, // overview | report | dtr | risk | feedback | review | committee
   // Period carried across the period-based tabs (overview / report / review).
   query:    { type: Object, default: () => ({}) },
+  // Set on period-based pages; shows the Actual / Advance switch.
+  basis:    { type: String, default: null },
+  // Cut-off of the advance computation on screen, carried to the other period tabs.
+  cutOff:   { type: String, default: null },
 })
 
 const tabs = [
@@ -25,7 +30,14 @@ const tabs = [
   { key: 'committee', label: 'Committee',   route: 'hazard.committee',   icon: UserGroupIcon },
 ]
 
-const hrefFor = (tab) => route(tab.route, tab.period ? props.query : {})
+const basisQuery = () => (props.basis === 'advance' ? { basis: 'advance', cut_off: props.cutOff } : {})
+const cutOffText = () => new Date(`${props.cutOff}T00:00:00`).toLocaleDateString('en-PH', { month: 'long', day: 'numeric', year: 'numeric' })
+const hrefFor = (tab) => route(tab.route, tab.period ? { ...props.query, ...basisQuery() } : {})
+
+function setBasis (basis) {
+  const current = tabs.find((t) => t.key === props.active)
+  router.get(route(current.route), { ...props.query, ...(basis === 'advance' ? { basis } : {}) }, { preserveScroll: true })
+}
 </script>
 
 <template>
@@ -53,6 +65,13 @@ const hrefFor = (tab) => route(tab.route, tab.period ? props.query : {})
           </li>
         </ul>
       </nav>
+
+      <div v-if="basis" class="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <BasisSwitch :basis="basis" @change="setBasis" />
+        <p class="text-xs text-slate-500">
+          {{ basis === 'advance' ? `Advance: actual DTR up to ${cutOff ? cutOffText() : 'the cut-off'}, other working days projected as present.` : 'Actual: from DTR records and approved leaves.' }}
+        </p>
+      </div>
 
       <slot />
     </div>

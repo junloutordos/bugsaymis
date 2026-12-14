@@ -48,7 +48,7 @@ class LeaveFilingHttpTest extends TestCase
     private function file(LeaveType $type, array $dates, array $over = [])
     {
         return $this->actingAs($this->employee)->post(route('hr.leave.store'), array_merge([
-            'leave_type_id' => $type->id, 'dates' => $dates, 'reason' => 'Family matter that needs my attention',
+            'leave_type_id' => $type->id, 'dates' => $dates, 'reason' => 'Family matter that needs my attention', 'reason_codes' => ['personal_crisis'],
         ], $over));
     }
 

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Atlas\LiveAccess;
 
+use App\Models\HR\OnlinePunchGeofenceZone;
 use App\Models\AuditLog;
 use App\Models\Permission;
 use App\Models\Role;
@@ -79,6 +80,17 @@ class LiveAccessEndpointTest extends TestCase
     private function place(array $json, string $key): ?array
     {
         return collect($json['places'])->firstWhere('key', $key);
+    }
+
+    public function test_the_campus_marker_is_the_school_itself_and_no_geofence_moves_it(): void
+    {
+        $this->seen('u:'.$this->staff()->id);
+        // The punch geofence was centred about 900 m from the school.
+        OnlinePunchGeofenceZone::create([
+            'label' => 'Zone', 'latitude' => 8.97612, 'longitude' => 125.59924, 'radius_meters' => 1500, 'is_active' => true,
+        ]);
+
+        $this->assertSame(['lat' => 8.96917, 'lon' => 125.59471], $this->fetch()->json('campus'));
     }
 
     public function test_requires_view_permission(): void

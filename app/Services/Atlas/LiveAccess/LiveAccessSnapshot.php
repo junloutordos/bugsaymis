@@ -90,6 +90,7 @@ class LiveAccessSnapshot
                 'devices' => $rows->where('active', true)->count(),
                 'places' => count($places),
             ],
+            'campus' => ['lat' => config('watchtower.campus.lat'), 'lon' => config('watchtower.campus.lon')],
             'places' => collect($places)->sortByDesc(fn (array $p) => $p['staff'] + $p['students'] + $p['parents'])->values()->all(),
             'other' => $other,
             'outside_ph' => $outside,

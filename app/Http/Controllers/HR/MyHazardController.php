@@ -45,6 +45,8 @@ class MyHazardController extends Controller
                 'revision'    => $statement->revision,
                 'period_from' => $snap['period_from'],
                 'period_to'   => $snap['period_to'],
+                'basis'       => $snap['basis'] ?? 'actual',
+                'cut_off'     => $snap['cut_off'] ?? null,
                 'deadline'    => $statement->review->feedback_deadline?->toDateString(),
                 'window_open' => $this->statements->windowOpen($statement->review),
                 'row'         => [
@@ -77,6 +79,7 @@ class MyHazardController extends Controller
             'history' => $this->mine()->get()->map(fn (HazardEmployeeStatement $s) => [
                 'id' => $s->id, 'status' => $s->status,
                 'period_from' => $s->snapshot['period_from'], 'period_to' => $s->snapshot['period_to'],
+                'basis' => $s->snapshot['basis'] ?? 'actual',
             ])->values(),
         ]);
     }

@@ -7,6 +7,7 @@ use App\Models\HR\HazardEmployeeStatement;
 use App\Models\HR\HazardPeriodReview;
 use App\Models\HR\HazardStatementMessage;
 use App\Services\HR\HazardAccess;
+use App\Services\HR\HazardReviewService;
 use App\Services\HR\HazardStatementService;
 use Carbon\Carbon;
 use DomainException;
@@ -24,7 +25,8 @@ class HazardFeedbackController extends Controller
     public function index(Request $request)
     {
         [$from, $to] = $this->range($request);
-        $review = HazardPeriodReview::where('period_from', $from)->where('period_to', $to)->first();
+        $basis  = $this->basis($request);
+        $review = HazardPeriodReview::forPeriod($from, $to, $basis)->first();
 
         $rows = collect();
         if ($review) {
@@ -53,6 +55,8 @@ class HazardFeedbackController extends Controller
         return Inertia::render('Hazard/Feedback', [
             'date_from'  => $from,
             'date_to'    => $to,
+            'basis'      => $basis,
+            'cut_off'    => app(HazardReviewService::class)->cutOffFor($from, $to, $basis, $request->input('cut_off')),
             'can_manage' => $this->access->canManage(Auth::user()),
             'can_link'   => $this->access->canLinkCommittee(Auth::user()),
             'can_reopen' => $this->access->canReopen(Auth::user()),
@@ -77,10 +81,13 @@ class HazardFeedbackController extends Controller
         $data = $request->validate([
             'period_from' => 'required|date', 'period_to' => 'required|date|after_or_equal:period_from',
             'deadline'    => 'nullable|date|after_or_equal:today',
+            'cut_off'     => 'nullable|date',
         ]);
+        $basis  = $this->basis($request);
+        $cutOff = $data['cut_off'] ?? null;
 
         return $this->run(fn () => $this->statements->publish(
-            Auth::user(), $data['period_from'], $data['period_to'], isset($data['deadline']) ? Carbon::parse($data['deadline']) : null
+            Auth::user(), $data['period_from'], $data['period_to'], isset($data['deadline']) ? Carbon::parse($data['deadline']) : null, $basis, $cutOff
         ), 'Statements sent to employees. They were notified in-app and by email.');
     }
 
@@ -132,6 +139,11 @@ class HazardFeedbackController extends Controller
     public function resend(HazardEmployeeStatement $statement)
     {
         return $this->run(fn () => $this->statements->resendEmail($statement), 'Email queued.');
+    }
+
+    private function basis(Request $request): string
+    {
+        return $request->input('basis') === HazardPeriodReview::ADVANCE ? HazardPeriodReview::ADVANCE : HazardPeriodReview::ACTUAL;
     }
 
     private function selected(?HazardPeriodReview $review, int $id): ?array
