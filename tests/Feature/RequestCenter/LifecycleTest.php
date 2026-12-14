@@ -83,9 +83,9 @@ class LifecycleTest extends TestCase
         $request = $this->received(['TOR']);
         $this->complete($request, 'TOR', 'Registrar');
 
-        // Waiting at order of payment from Mon 14 to Wed 16: two working days are given back.
-        $this->travelTo(Carbon::parse('2026-12-16 09:00', 'Asia/Manila'));
+        // Waiting for the client to pay from Mon 14 to Wed 16: two working days are given back.
         $this->complete($request, 'TOR', 'Accountant');
+        $this->travelTo(Carbon::parse('2026-12-16 09:00', 'Asia/Manila'));
         $this->complete($request, 'TOR', 'Cashier', self::PAID);
         $this->assertSame('2026-12-22', $request->items()->first()->due_date->toDateString());
 
@@ -96,6 +96,19 @@ class LifecycleTest extends TestCase
         $this->assertSame('processing', $request->fresh()->status);
         $this->assertSame('2026-12-23', $request->items()->first()->due_date->toDateString());
         $this->assertSame(1, $request->attachments()->where('requirement_key', 'valid_id')->count());
+    }
+
+    public function test_time_spent_preparing_the_order_of_payment_counts_against_the_office(): void
+    {
+        $request = $this->received(['TOR']);
+        $this->complete($request, 'TOR', 'Registrar');
+
+        $this->travelTo(Carbon::parse('2026-12-16 09:00', 'Asia/Manila'));
+        $this->assertNull($request->items()->first()->paused_at);
+        $this->complete($request, 'TOR', 'Accountant');
+        $this->complete($request, 'TOR', 'Cashier', self::PAID);
+
+        $this->assertSame('2026-12-18', $request->items()->first()->due_date->toDateString());
     }
 
     public function test_illegal_transitions_are_refused(): void

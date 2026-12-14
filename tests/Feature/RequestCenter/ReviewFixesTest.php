@@ -92,8 +92,8 @@ class ReviewFixesTest extends TestCase
         $due = $request->items->first()->due_date;
         $this->complete($request, 'TOR', 'Registrar');
 
-        Carbon::setTestNow(Carbon::parse('2026-12-21 09:00', 'Asia/Manila')); // Monday
         $this->complete($request->fresh(), 'TOR', 'Accountant');
+        Carbon::setTestNow(Carbon::parse('2026-12-21 09:00', 'Asia/Manila')); // Monday
         $this->complete($request->fresh(), 'TOR', 'Cashier', ['or_number' => 'OR-2', 'amount_paid' => 150]);
 
         $this->assertSame(app(\App\Services\RequestCenter\WorkingDays::class)->add($due, 2)->toDateString(), $request->fresh()->items->first()->due_date->toDateString());

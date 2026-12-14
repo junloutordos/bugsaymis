@@ -267,7 +267,7 @@ class RequestService
             $r->update(['status' => $r->received_at ? 'received' : 'submitted', 'status_reason' => null]);
             foreach ($this->activeItems($r) as $item) {
                 $item->steps->whereIn('status', ['current', 'pending'])->each->update(['notified_at' => null]);
-                if (! in_array($item->currentStep()?->kind, self::PAYMENT_KINDS, true)) {
+                if ($item->currentStep()?->kind !== 'payment') {
                     $this->resume($item);
                 }
             }
@@ -351,7 +351,8 @@ class RequestService
             return;
         }
         $next->update(['status' => 'current']);
-        if (in_array($next->kind, self::PAYMENT_KINDS, true)) {
+        // Only waiting for the client to pay stops the clock; preparing the order is office work.
+        if ($next->kind === 'payment') {
             $item->paused_at ?: $item->update(['paused_at' => now()]);
         } else {
             $this->resume($item);
