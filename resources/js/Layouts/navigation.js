@@ -433,7 +433,7 @@ export const menuItems = [
     {
       label: "Request Center",
       icon: QueueListIcon,
-      permissions: ["request-center.file", "request-center.process", "request-center.manage"],
+      permissions: ["request-center.file", "request-center.process", "request-center.manage", "request-center.reports"],
       children: [
       {
         label: "My Record Requests",
@@ -448,6 +448,13 @@ export const menuItems = [
         href: route('request-center.queue.index'),
         icon: QueueListIcon,
         permissions: ["request-center.process"],
+      },
+      {
+        label: "ARTA Dashboard",
+        routeName: "request-center.dashboard.index",
+        href: route('request-center.dashboard.index'),
+        icon: ChartBarIcon,
+        permissions: ["request-center.reports"],
       },
       {
         label: "Counter",

@@ -52,6 +52,7 @@ class RequestPresenter
                 'processing_days' => $i->processing_days, 'due_date' => $i->due_date?->format('Y-m-d'),
                 'disapproved' => (bool) $i->disapproved_at,
             ])->all(),
+            'can_survey' => $r->status === 'released' && ! app(SurveyRecorder::class)->answered($r),
             'can_cancel' => in_array($r->status, ['submitted', 'returned'], true),
             'timeline' => $this->timeline($r),
         ];

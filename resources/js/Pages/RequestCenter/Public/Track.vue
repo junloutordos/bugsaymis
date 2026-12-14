@@ -17,6 +17,7 @@ defineProps({ request: Object, token: String, claimLocation: String })
         :cancel-url="route('request-center.public.cancel', token)"
         :slip-url="route('request-center.public.slip', token)"
         :order-url="route('request-center.public.order', token)"
+        :survey-url="route('request-center.public.survey', token)"
       />
     </div>
   </PublicShell>

@@ -76,6 +76,7 @@ const submit = () => form.post(route(`${props.routes}.store`), { preserveScroll:
         :cancel-url="route(`${routes}.cancel`, current.id)"
         :slip-url="route(`${routes}.slip`, current.id)"
         :order-url="route(`${routes}.order`, current.id)"
+        :survey-url="route(`${routes}.survey`, current.id)"
       />
     </AppModal>
   </div>

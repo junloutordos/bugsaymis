@@ -22,6 +22,7 @@ trait MakesRequests
                 ['request-center.file'],
                 in_array($role, ['Registrar', 'Guidance', 'Records', 'Accountant', 'Cashier'], true) ? ['request-center.process'] : [],
                 $role === 'Registrar' ? ['request-center.manage'] : [],
+                in_array($role, ['Registrar', 'OCD'], true) ? ['request-center.reports'] : [],
             );
             $record->permissions()->syncWithoutDetaching(Permission::whereIn('name', $names)->pluck('id'));
             $u->roles()->attach($record->id);

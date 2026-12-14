@@ -363,7 +363,7 @@ class RequestService
     {
         if ($item->paused_at && $item->due_date) {
             $lost = $this->days->between($item->paused_at->copy()->timezone('Asia/Manila'), now('Asia/Manila'));
-            $item->update(['due_date' => $this->days->add($item->due_date, $lost)->toDateString(), 'paused_at' => null]);
+            $item->update(['due_date' => $this->days->add($item->due_date, $lost)->toDateString(), 'paused_at' => null, 'paused_days' => $item->paused_days + $lost]);
         }
     }
 

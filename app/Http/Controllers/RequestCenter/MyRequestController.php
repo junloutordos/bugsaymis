@@ -15,7 +15,7 @@ use Inertia\Inertia;
 /** School personnel: internal (I-) requests. */
 class MyRequestController extends Controller
 {
-    use FilingRules;
+    use AnswersSurvey, FilingRules;
 
     public function __construct(private RequestService $service, private RequestPresenter $presenter) {}
 
@@ -54,6 +54,20 @@ class MyRequestController extends Controller
         $this->own($request, $rcRequest);
 
         return $pdf->response($rcRequest->paymentOrder ?? abort(404));
+    }
+
+    public function survey(Request $request, RecordRequest $rcRequest)
+    {
+        $this->own($request, $rcRequest);
+
+        return $this->surveyPage($rcRequest, route('request-center.my.survey.store', $rcRequest), route('request-center.my.index'));
+    }
+
+    public function answerSurvey(Request $request, RecordRequest $rcRequest)
+    {
+        $this->own($request, $rcRequest);
+
+        return $this->saveSurvey($request, $rcRequest);
     }
 
     public function resubmit(Request $request, RecordRequest $rcRequest)

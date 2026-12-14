@@ -46,6 +46,16 @@ return new class extends Migration
             $t->index(['day', 'window_id', 'status']);
         });
 
+        Schema::table('rc_items', function (Blueprint $t) {
+            $t->unsignedSmallInteger('paused_days')->default(0)->after('paused_at'); // working days left out of the time used
+        });
+
+        $reports = DB::table('permissions')->where('name', 'request-center.reports')->value('id')
+            ?? DB::table('permissions')->insertGetId(['name' => 'request-center.reports', 'module' => 'request-center', 'description' => 'See the ARTA dashboard', 'created_at' => now(), 'updated_at' => now()]);
+        foreach (DB::table('roles')->whereIn('name', ['Registrar', 'OCD'])->pluck('id') as $role) {
+            DB::table('permission_role')->insertOrIgnore(['permission_id' => $reports, 'role_id' => $role]);
+        }
+
         foreach ([['Window 1', 'R', 'Registrar'], ['Cashier', 'C', 'Cashier']] as [$name, $prefix, $role]) {
             DB::table('rc_windows')->insert(['name' => $name, 'prefix' => $prefix, 'role_name' => $role, 'created_at' => now(), 'updated_at' => now()]);
         }
@@ -54,6 +64,7 @@ return new class extends Migration
 
     public function down(): void
     {
+        Schema::table('rc_items', fn (Blueprint $t) => $t->dropColumn('paused_days'));
         foreach (['rc_tickets', 'rc_windows', 'rc_payment_orders'] as $table) {
             Schema::dropIfExists($table);
         }

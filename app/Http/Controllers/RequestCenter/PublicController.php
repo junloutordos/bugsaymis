@@ -20,7 +20,7 @@ use Inertia\Inertia;
 /** Alumni, students' parents and representatives. No account: an email code to file, a private link to track. */
 class PublicController extends Controller
 {
-    use FilingRules;
+    use AnswersSurvey, FilingRules;
 
     public function __construct(private RequestService $service, private RequestPresenter $presenter) {}
 
@@ -86,6 +86,16 @@ class PublicController extends Controller
     public function order(string $token, PaymentOrderPdf $pdf)
     {
         return $pdf->response($this->byToken($token)->paymentOrder ?? abort(404));
+    }
+
+    public function survey(string $token)
+    {
+        return $this->surveyPage($this->byToken($token), route('request-center.public.survey.store', $token), route('request-center.public.track', $token));
+    }
+
+    public function answerSurvey(Request $request, string $token)
+    {
+        return $this->saveSurvey($request, $this->byToken($token));
     }
 
     public function resubmit(Request $request, string $token)

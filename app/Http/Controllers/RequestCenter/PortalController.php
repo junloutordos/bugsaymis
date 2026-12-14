@@ -16,7 +16,7 @@ use Inertia\Inertia;
 /** Current students, identified by their portal session. */
 class PortalController extends Controller
 {
-    use FilingRules;
+    use AnswersSurvey, FilingRules;
 
     public function __construct(private RequestService $service, private RequestPresenter $presenter) {}
 
@@ -57,6 +57,20 @@ class PortalController extends Controller
         $this->own($request, $rcRequest);
 
         return $pdf->response($rcRequest->paymentOrder ?? abort(404));
+    }
+
+    public function survey(Request $request, RecordRequest $rcRequest)
+    {
+        $this->own($request, $rcRequest);
+
+        return $this->surveyPage($rcRequest, route('student-portal.requests.survey.store', $rcRequest), route('student-portal.requests.index'));
+    }
+
+    public function answerSurvey(Request $request, RecordRequest $rcRequest)
+    {
+        $this->own($request, $rcRequest);
+
+        return $this->saveSurvey($request, $rcRequest);
     }
 
     public function resubmit(Request $request, RecordRequest $rcRequest)

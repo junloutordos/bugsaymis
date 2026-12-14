@@ -15,6 +15,7 @@ const props = defineProps({
   cancelUrl: { type: String, required: true },
   slipUrl: { type: String, default: null },
   orderUrl: { type: String, default: null },
+  surveyUrl: { type: String, default: null },
 })
 
 const form = useForm({ attachments: [] })
@@ -49,6 +50,7 @@ const confirming = ref(false)
       </div>
       <p class="mt-3 text-xs text-slate-500">Claim in person with a valid ID. {{ claimLocation }}</p>
       <div class="mt-3 flex flex-wrap gap-2">
+        <AppButton v-if="surveyUrl && request.can_survey" as="link" :href="surveyUrl">Rate our service</AppButton>
         <AppButton v-if="orderUrl && request.order_number" as="a" variant="secondary" :href="orderUrl" target="_blank">Print order of payment</AppButton>
         <AppButton v-if="slipUrl" as="a" variant="secondary" :href="slipUrl" target="_blank">Print request slip</AppButton>
         <AppButton v-if="request.can_cancel && !confirming" variant="ghost" @click="confirming = true">Cancel request</AppButton>

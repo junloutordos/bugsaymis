@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\RequestCenter\CollectionsController;
 use App\Http\Controllers\RequestCenter\CounterController;
+use App\Http\Controllers\RequestCenter\DashboardController;
 use App\Http\Controllers\RequestCenter\DisplayController;
 use App\Http\Controllers\RequestCenter\MyRequestController;
 use App\Http\Controllers\RequestCenter\PortalController;
@@ -20,6 +21,8 @@ Route::prefix('requests')->name('request-center.public.')->controller(PublicCont
     Route::prefix('track/{token}')->where(['token' => '[A-Za-z0-9]{48}'])->group(function () {
         Route::get('/', 'track')->middleware('throttle:60,1')->name('track');
         Route::get('/slip', 'slip')->middleware('throttle:30,1')->name('slip');
+        Route::get('/survey', 'survey')->middleware('throttle:60,1')->name('survey');
+        Route::post('/survey', 'answerSurvey')->middleware('throttle:rc-submit')->name('survey.store');
         Route::get('/order-of-payment', 'order')->middleware('throttle:30,1')->name('order');
         Route::post('/resubmit', 'resubmit')->middleware('throttle:rc-submit')->name('resubmit');
         Route::post('/cancel', 'cancel')->middleware('throttle:rc-submit')->name('cancel');
@@ -36,6 +39,8 @@ Route::prefix('student-portal/requests')->name('student-portal.requests.')->cont
         Route::get('/', 'index')->name('index');
         Route::get('/{rcRequest}/slip', 'slip')->name('slip');
         Route::get('/{rcRequest}/order-of-payment', 'order')->name('order');
+        Route::get('/{rcRequest}/survey', 'survey')->name('survey');
+        Route::post('/{rcRequest}/survey', 'answerSurvey')->name('survey.store');
         Route::post('/', 'store')->middleware('throttle:rc-submit')->name('store');
         Route::post('/{rcRequest}/resubmit', 'resubmit')->name('resubmit');
         Route::post('/{rcRequest}/cancel', 'cancel')->name('cancel');
@@ -47,6 +52,8 @@ Route::middleware('auth')->prefix('request-center')->name('request-center.')->gr
         Route::post('/', 'store')->name('store');
         Route::get('/{rcRequest}/slip', 'slip')->name('slip');
         Route::get('/{rcRequest}/order-of-payment', 'order')->name('order');
+        Route::get('/{rcRequest}/survey', 'survey')->name('survey');
+        Route::post('/{rcRequest}/survey', 'answerSurvey')->name('survey.store');
         Route::post('/{rcRequest}/resubmit', 'resubmit')->name('resubmit');
         Route::post('/{rcRequest}/cancel', 'cancel')->name('cancel');
     });
@@ -66,6 +73,11 @@ Route::middleware('auth')->prefix('request-center')->name('request-center.')->gr
         Route::post('/{rcRequest}/receive', 'receive')->name('receive');
         Route::post('/{rcRequest}/return', 'returnRequest')->name('return');
         Route::post('/{rcRequest}/release', 'release')->name('release');
+    });
+
+    Route::middleware('permission:request-center.reports')->group(function () {
+        Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard.index');
+        Route::get('/dashboard/export', [DashboardController::class, 'export'])->name('dashboard.export');
     });
 
     Route::middleware('permission:request-center.process')->group(function () {
