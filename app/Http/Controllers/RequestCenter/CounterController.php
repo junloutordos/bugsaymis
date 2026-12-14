@@ -106,8 +106,12 @@ class CounterController extends Controller
     }
 
     /** A small slip for the client, 80 mm wide. */
-    public function print(Ticket $ticket)
+    /** The slip's QR opens the client's ticket: only the line's staff print it, never for a phone's own number. */
+    public function print(Request $request, Ticket $ticket)
     {
+        abort_unless($ticket->line->windows->contains(fn (Window $w) => $this->desk->operates($w, $request->user())), 403);
+        abort_if($ticket->source === 'phone', 404);
+
         $mpdf = new Mpdf(['mode' => 'utf-8', 'format' => [80, 130], 'margin_left' => 4, 'margin_right' => 4, 'margin_top' => 6, 'tempDir' => sys_get_temp_dir()]);
         $mpdf->WriteHTML(view('pdf.request-center.ticket', ['ticket' => $ticket->load('line'), 'qr' => Qr::dataUri(route('request-center.line.ticket', $ticket->token))])->render());
 
