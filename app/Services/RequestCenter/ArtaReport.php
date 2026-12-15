@@ -5,6 +5,7 @@ namespace App\Services\RequestCenter;
 use App\Models\CsmResponse;
 use App\Models\RequestCenter\Item;
 use App\Models\RequestCenter\RecordRequest;
+use App\Models\RequestCenter\Ticket;
 use Carbon\CarbonInterface;
 
 /** The ARTA figures for one month. Null means there is nothing to measure, never zero. */
@@ -26,9 +27,11 @@ class ArtaReport
             'used' => max(0, $this->days->between($r->received_at, $i->ready_at ?? $r->ready_at) - $i->paused_days),
         ]));
 
-        $answers = CsmResponse::where('respondable_type', RecordRequest::class)
+        $answered = fn (string $type) => CsmResponse::where('respondable_type', $type)
             ->whereBetween('created_at', [$month->copy()->startOfMonth(), $month->copy()->endOfMonth()])->get();
-        $score = fn (array $keys) => ($values = $answers->flatMap(fn ($a) => array_map(fn ($k) => $a->{$k}, $keys))->filter(fn ($v) => $v && $v < 6))->isEmpty()
+        $answers = $answered(RecordRequest::class);
+        $visits = $answered(Ticket::class);
+        $score = fn (array $keys, $of = null) => ($values = ($of ?? $answers)->flatMap(fn ($a) => array_map(fn ($k) => $a->{$k}, $keys))->filter(fn ($v) => $v && $v < 6))->isEmpty()
             ? null : round($values->avg(), 1);
         $share = fn (string $key, array $yes, array $of) => ($base = $answers->whereIn($key, $of))->isEmpty()
             ? null : round($base->whereIn($key, $yes)->count() / $base->count() * 100, 1);
@@ -64,6 +67,7 @@ class ArtaReport
                 return ['label' => $m->format('M'), 'on_time' => $met, 'late' => $list->count() - $met];
             })->all(),
             'answered' => $answers->count(),
+            'visits' => ['answered' => $visits->count(), 'satisfaction' => $score(array_map(fn ($i) => "sqd{$i}", range(0, 8)), $visits)],
             'satisfaction' => $score(array_map(fn ($i) => "sqd{$i}", range(0, 8))),
             'dimensions' => collect(self::DIMENSIONS)->mapWithKeys(fn ($name, $i) => [$name => $score(['sqd'.($i + 1)])])->all(),
             'charter' => [

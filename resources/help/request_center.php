@@ -40,7 +40,8 @@ return [
                 'steps' => [
                     'Open the Ready for release tab and choose the request.',
                     'Check the claimant and their ID, and an authorization letter if they claim for someone else.',
-                    'Enter who claimed it and the ID presented, then press Mark as released. The requester can then answer the satisfaction survey.',
+                    'Enter who claimed it and the ID presented. If you called them at your own window, choose their number under Their queue number so they are asked to rate only once. Then press Mark as released. The requester can then answer the satisfaction survey.',
+                    'Ask the claimant to scan the rating code shown under the release details. It opens only the satisfaction survey. They also get it by email.',
                 ],
             ],
             [
@@ -253,6 +254,7 @@ return [
                     'Keep the page open. It turns green, sounds and shows your window when it is your turn. Press I am on my way.',
                     'To be told while your screen is off, press Notify me. On an iPhone, first add the page to your Home Screen.',
                     'No phone? Ask at the window for a printed number.',
+                    'When your visit is finished, the same page asks you to Rate our service.',
                 ],
             ],
             [
@@ -261,7 +263,7 @@ return [
                 'steps' => [
                     'When an order of payment is ready, print it and pay at the school cashier.',
                     'When your request is ready, claim it in person with a valid ID. A representative also brings the authorization letter.',
-                    'After release, press Rate our service to answer the satisfaction survey. It takes one answer per request.',
+                    'After release, rate the service: use the Rate our service button in the email or on your request, or scan the code shown at the window. It takes one answer per request, and one reminder is sent after three days.',
                 ],
             ],
         ],

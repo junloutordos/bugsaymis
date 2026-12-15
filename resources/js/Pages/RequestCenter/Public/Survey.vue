@@ -6,7 +6,7 @@ import PublicShell from '../Components/PublicShell.vue'
 import { useCsmQuestions } from '@/Composables/useCsmQuestions'
 import { input, label } from '../Components/format'
 
-const props = defineProps({ number: String, internal: Boolean, answered: Boolean, submitUrl: String, backUrl: String })
+const props = defineProps({ subject: String, internal: Boolean, answered: Boolean, submitUrl: String, backUrl: String })
 
 const { confirmLowRatings, clientTypes, cc1Options, cc2Options, cc3Options, sqdColumns, sqdItems } = useCsmQuestions()
 const form = useForm({
@@ -28,12 +28,12 @@ async function submit() {
     <div class="mx-auto max-w-2xl space-y-4">
       <div>
         <h1 class="text-xl font-bold text-slate-900">How was our service?</h1>
-        <p class="text-sm text-slate-500">Request {{ number }}. This is the Client Satisfaction Measurement required of government offices.</p>
+        <p class="text-sm text-slate-500">{{ subject }}. This is the Client Satisfaction Measurement required of government offices.</p>
       </div>
 
       <div v-if="answered || usePage().props.flash?.success" class="rounded-2xl border border-slate-200 bg-white p-6 text-center">
         <p class="text-sm font-semibold text-slate-900">Your answer is in. Thank you.</p>
-        <Link :href="backUrl" class="text-sm font-semibold text-indigo-600">Back to my request</Link>
+        <Link v-if="backUrl" :href="backUrl" class="text-sm font-semibold text-indigo-600">Go back</Link>
       </div>
 
       <form v-else class="space-y-4" @submit.prevent="submit">

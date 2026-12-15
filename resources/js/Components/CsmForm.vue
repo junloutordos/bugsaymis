@@ -218,6 +218,7 @@ const { confirmLowRatings, clientTypes, cc1Options, cc2Options, cc3Options, sqdC
 const serviceOptions = [
   { value: 'school_facilities',   label: 'Availment of school facilities' },
   { value: 'school_credentials',  label: 'Processing of requests for school credentials (Students of the current school year)' },
+  { value: 'alumni_credentials', label: 'Processing of requests for school credentials (Alumni and former students)' },
   { value: 'personnel_documents', label: 'Processing of requests for personnel documents' },
 ]
 
