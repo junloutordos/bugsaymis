@@ -141,7 +141,6 @@ const addWalkIn = () => walkForm.post(route('request-center.queue.walk-in'), { o
           <p class="text-xs text-slate-500">They point their phone camera at this code. It opens only the survey.</p>
           <!-- theme-ok: a QR code needs a white backing in night mode too -->
           <img :src="selected.survey_qr" alt="QR code to the satisfaction survey" class="mx-auto my-2 w-44 rounded-xl border border-slate-200 bg-[#fff] p-2" />
-          <a :href="selected.survey_url" target="_blank" rel="noopener" class="text-xs font-semibold text-indigo-600">Open the survey here instead</a>
         </section>
 
         <section v-if="selected.status === 'returned' && selected.holds" class="space-y-2 rounded-xl border border-slate-200 p-3">

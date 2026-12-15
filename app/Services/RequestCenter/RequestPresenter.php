@@ -68,7 +68,6 @@ class RequestPresenter
         $r->load('items.steps', 'attachments', 'events');
 
         return $this->summary($r) + [
-            'survey_url' => $rate,
             'survey_qr' => $rate ? Qr::dataUri($rate) : null,
             'purpose' => $r->purpose,
             'requester_kind' => $r->requester_kind,

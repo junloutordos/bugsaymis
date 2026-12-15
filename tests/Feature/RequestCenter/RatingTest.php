@@ -9,11 +9,13 @@ use App\Models\RequestCenter\RecordRequest;
 use App\Models\RequestCenter\Ticket;
 use App\Models\RequestCenter\Window;
 use App\Services\RequestCenter\ArtaReport;
+use App\Services\RequestCenter\Qr;
 use App\Services\RequestCenter\QueueDesk;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
 /** Asking for the CSM rating: by email, at the window, on the queue phone and once again later. */
@@ -82,16 +84,10 @@ class RatingTest extends TestCase
     public function test_at_the_window_a_signed_link_opens_only_the_survey(): void
     {
         [$request] = $this->released();
-        $url = null;
+        // The same link the code holds (the clock is frozen). Staff get the picture only, not a link to click.
+        $url = url(URL::temporarySignedRoute('request-center.public.rate', now()->addDay(), $request, false));
         $this->actingAs($this->staff('Guidance'))->get(route('request-center.queue.show', $request))
-            ->assertInertia(function ($p) use (&$url) {
-                $p->where('selected.survey_qr', fn ($v) => str_starts_with($v, 'data:image/'))
-                    ->where('selected.survey_url', function ($v) use (&$url) {
-                        $url = $v;
-
-                        return true;
-                    });
-            });
+            ->assertInertia(fn ($p) => $p->where('selected.survey_qr', Qr::dataUri($url))->missing('selected.survey_url'));
         auth()->logout();
 
         $this->get(strtok($url, '?'))->assertForbidden();
@@ -107,7 +103,7 @@ class RatingTest extends TestCase
         $this->assertSame(['alumni_credentials'], CsmResponse::sole()->service_availed);
 
         $this->actingAs($this->staff('Guidance'))->get(route('request-center.queue.show', $request))
-            ->assertInertia(fn ($p) => $p->where('selected.survey_qr', null)->where('selected.survey_url', null));
+            ->assertInertia(fn ($p) => $p->where('selected.survey_qr', null));
     }
 
     public function test_a_finished_queue_visit_can_be_rated_once(): void
