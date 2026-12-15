@@ -431,55 +431,6 @@ export const menuItems = [
   
   
     {
-      label: "Request Center",
-      icon: QueueListIcon,
-      permissions: ["request-center.file", "request-center.process", "request-center.manage", "request-center.reports"],
-      children: [
-      {
-        label: "My Record Requests",
-        routeName: "request-center.my.index",
-        href: route('request-center.my.index'),
-        icon: DocumentTextIcon,
-        permissions: ["request-center.file"],
-      },
-      {
-        label: "Request Queue",
-        routeName: "request-center.queue.index",
-        href: route('request-center.queue.index'),
-        icon: QueueListIcon,
-        permissions: ["request-center.process"],
-      },
-      {
-        label: "ARTA Dashboard",
-        routeName: "request-center.dashboard.index",
-        href: route('request-center.dashboard.index'),
-        icon: ChartBarIcon,
-        permissions: ["request-center.reports"],
-      },
-      {
-        label: "Counter",
-        routeName: "request-center.counter.index",
-        href: route('request-center.counter.index'),
-        icon: QueueListIcon,
-        permissions: ["request-center.process"],
-      },
-      {
-        label: "Collections",
-        routeName: "request-center.collections.index",
-        href: route('request-center.collections.index'),
-        icon: DocumentTextIcon,
-        permissions: ["request-center.process"],
-      },
-      {
-        label: "Request Settings",
-        routeName: "request-center.settings.index",
-        href: route('request-center.settings.index'),
-        icon: DocumentTextIcon,
-        permissions: ["request-center.manage"],
-      },
-      ],
-    },
-    {
       label: "Human Resource",
       icon: UserGroupIcon,
       roles: ["Administrator", "HR", "Faculty", "Staff", "DivisionChief", "OCD", "HazardMember", "HazardStatement"],
@@ -2364,6 +2315,55 @@ export const menuItems = [
         icon: ChartBarIcon,
         permissions: ["students.analytics.view"],
       },
+    ],
+  },
+  {
+    label: "Request Center",
+    icon: QueueListIcon,
+    permissions: ["request-center.file", "request-center.process", "request-center.manage", "request-center.reports"],
+    children: [
+    {
+      label: "My Record Requests",
+      routeName: "request-center.my.index",
+      href: route('request-center.my.index'),
+      icon: DocumentTextIcon,
+      permissions: ["request-center.file"],
+    },
+    {
+      label: "Request Queue",
+      routeName: "request-center.queue.index",
+      href: route('request-center.queue.index'),
+      icon: QueueListIcon,
+      permissions: ["request-center.process"],
+    },
+    {
+      label: "ARTA Dashboard",
+      routeName: "request-center.dashboard.index",
+      href: route('request-center.dashboard.index'),
+      icon: ChartBarIcon,
+      permissions: ["request-center.reports"],
+    },
+    {
+      label: "Counter",
+      routeName: "request-center.counter.index",
+      href: route('request-center.counter.index'),
+      icon: QueueListIcon,
+      permissions: ["request-center.process"],
+    },
+    {
+      label: "Collections",
+      routeName: "request-center.collections.index",
+      href: route('request-center.collections.index'),
+      icon: DocumentTextIcon,
+      permissions: ["request-center.process"],
+    },
+    {
+      label: "Request Settings",
+      routeName: "request-center.settings.index",
+      href: route('request-center.settings.index'),
+      icon: DocumentTextIcon,
+      permissions: ["request-center.manage"],
+    },
     ],
   },
   {
