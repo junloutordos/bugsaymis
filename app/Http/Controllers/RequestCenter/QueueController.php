@@ -142,7 +142,7 @@ class QueueController extends Controller
         ]);
         $ticket = null;
         if ($data['ticket_id'] ?? null) {
-            $ticket = app(QueueDesk::class)->claimantTickets($rcRequest)->firstWhere('id', (int) $data['ticket_id'])
+            $ticket = app(QueueDesk::class)->claimantTickets($rcRequest, $request->user())->firstWhere('id', (int) $data['ticket_id'])
                 ?? throw ValidationException::withMessages(['ticket_id' => 'That queue number cannot be linked. Pick another, or leave it blank.']);
         }
         $this->service->release($rcRequest, $request->user(), $data['claimed_by_name'], $data['id_presented'], $ticket);

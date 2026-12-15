@@ -69,9 +69,9 @@ class RequestPresenter
 
         // The claimant's queue number, so their visit and this document are rated once.
         $desk = app(QueueDesk::class);
-        $tickets = $r->status === 'ready' ? $desk->claimantTickets($r) : collect();
-        $mine = $tickets->filter(fn ($t) => $t->status === 'serving' && $t->window && $desk->operates($t->window, $user));
-        $suggested = $tickets->firstWhere('request_id', $r->id) ?? ($mine->count() === 1 ? $mine->first() : null);
+        $tickets = $r->status === 'ready' ? $desk->claimantTickets($r, $user) : collect();
+        $serving = $tickets->where('status', 'serving');
+        $suggested = $tickets->firstWhere('request_id', $r->id) ?? ($serving->count() === 1 ? $serving->first() : null);
 
         return $this->summary($r) + [
             'release_tickets' => $tickets->map(fn ($t) => [

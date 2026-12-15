@@ -8,6 +8,8 @@ use App\Models\RequestCenter\Line;
 use App\Models\RequestCenter\RecordRequest;
 use App\Models\RequestCenter\Ticket;
 use App\Models\RequestCenter\Window;
+use App\Models\Role;
+use App\Models\User;
 use App\Services\RequestCenter\ArtaReport;
 use App\Services\RequestCenter\Qr;
 use App\Services\RequestCenter\QueueDesk;
@@ -149,9 +151,18 @@ class RatingTest extends TestCase
         return $request->fresh();
     }
 
+    /** Releases documents and also operates the test window (Guidance). */
+    private function releaser(): User
+    {
+        $user = $this->staff('Records');
+        $user->roles()->syncWithoutDetaching(Role::where('name', 'Guidance')->value('id'));
+
+        return $user->fresh();
+    }
+
     private function releaseWith(RecordRequest $request, ?Ticket $ticket)
     {
-        return $this->actingAs($this->staff('Records'))->post(route('request-center.queue.release', $request), [
+        return $this->actingAs($this->releaser())->post(route('request-center.queue.release', $request), [
             'claimed_by_name' => 'Maria', 'id_presented' => 'ID', 'ticket_id' => $ticket?->id,
         ]);
     }
@@ -160,8 +171,8 @@ class RatingTest extends TestCase
     {
         $request = $this->ready();
         $ticket = $this->served();
-        $this->actingAs($this->staff('Records'))->get(route('request-center.queue.show', $request))
-            ->assertInertia(fn ($p) => $p->where('selected.release_tickets.0.code', $ticket->code)->where('selected.release_ticket_id', null));
+        $this->actingAs($this->releaser())->get(route('request-center.queue.show', $request))
+            ->assertInertia(fn ($p) => $p->where('selected.release_tickets.0.code', $ticket->code)->where('selected.release_ticket_id', $ticket->id));
         $this->releaseWith($request, $ticket)->assertSessionHasNoErrors();
         $this->assertSame($request->id, $ticket->fresh()->request_id);
 
@@ -171,13 +182,28 @@ class RatingTest extends TestCase
         $this->assertSame([RecordRequest::class, $request->id], [CsmResponse::sole()->respondable_type, CsmResponse::sole()->respondable_id]);
     }
 
-    public function test_the_number_at_the_releasers_own_window_is_chosen_already(): void
+    public function test_a_number_from_someone_elses_window_cannot_be_linked(): void
     {
         $request = $this->ready();
-        $ticket = $this->served(); // called by Guidance
+        $ticket = $this->served(); // at a Guidance window, which Records alone does not operate
+        $records = $this->staff('Records');
 
-        $this->actingAs($this->staff('Guidance'))->get(route('request-center.queue.show', $request))
-            ->assertInertia(fn ($p) => $p->where('selected.release_ticket_id', $ticket->id));
+        $this->actingAs($records)->get(route('request-center.queue.show', $request))
+            ->assertInertia(fn ($p) => $p->where('selected.release_tickets', []));
+        $this->actingAs($records)->post(route('request-center.queue.release', $request), ['claimed_by_name' => 'Maria', 'id_presented' => 'ID', 'ticket_id' => $ticket->id])
+            ->assertSessionHasErrors('ticket_id');
+        $this->assertNull($ticket->fresh()->request_id);
+    }
+
+    public function test_an_answer_sent_from_the_ticket_is_not_signed_with_the_requesters_account(): void
+    {
+        [$request] = $this->released();
+        $request->update(['user_id' => $this->staff('Records')->id]);
+        $ticket = $this->done($this->served($request));
+        auth()->logout();
+        $this->post(route('request-center.line.survey.store', $ticket->token), $this->answers())->assertSessionHasNoErrors();
+
+        $this->assertNull(CsmResponse::sole()->user_id);
     }
 
     public function test_a_visit_rated_before_the_release_is_not_asked_again(): void

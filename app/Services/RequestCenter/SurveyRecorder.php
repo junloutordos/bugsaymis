@@ -62,14 +62,14 @@ class SurveyRecorder
         return $ticket->status === 'done' && ! $this->answered($this->subjectOfVisit($ticket));
     }
 
-    /** One answer per request; a second submission is ignored. */
-    public function record(RecordRequest $request, array $data): void
+    /** One answer per request; a second submission is ignored. A queue ticket does not prove who is answering. */
+    public function record(RecordRequest $request, array $data, bool $signed = true): void
     {
-        DB::transaction(function () use ($request, $data) {
+        DB::transaction(function () use ($request, $data, $signed) {
             $request = RecordRequest::whereKey($request->id)->lockForUpdate()->firstOrFail();
             abort_unless($request->status === 'released', 409, 'The survey opens once your document is released.');
             $this->store($request, $data, [
-                'user_id' => $request->user_id,
+                'user_id' => $signed ? $request->user_id : null,
                 'date_of_transaction' => $request->released_at->toDateString(),
                 'office_availed' => $request->items()->with('steps')->first()->steps->first()->role_name,
                 'service_availed' => [self::SERVICES[$request->series]],
@@ -82,7 +82,7 @@ class SurveyRecorder
         abort_unless($ticket->status === 'done', 409, 'The survey opens once your visit is finished.');
         $subject = $this->subjectOfVisit($ticket);
         if ($subject instanceof RecordRequest) {
-            $this->record($subject, $data);
+            $this->record($subject, $data, false);
 
             return;
         }
