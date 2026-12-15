@@ -19,7 +19,7 @@ class Notifier
             return;
         }
         [$link, $survey] = $this->addresses($request);
-        $survey = in_array($event, ['released', 'survey'], true) ? $survey : null;
+        $survey = in_array($event, ['released', 'survey'], true) && ! app(SurveyRecorder::class)->answered($request) ? $survey : null;
 
         rescue(fn () => Mail::to($request->email)->send(
             new StatusMail($request->loadMissing('items'), $event, $link, (string) Setting::get('claim_location'), $survey)

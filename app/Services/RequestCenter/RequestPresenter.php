@@ -67,7 +67,17 @@ class RequestPresenter
 
         $r->load('items.steps', 'attachments', 'events');
 
+        // The claimant's queue number, so their visit and this document are rated once.
+        $desk = app(QueueDesk::class);
+        $tickets = $r->status === 'ready' ? $desk->claimantTickets($r) : collect();
+        $mine = $tickets->filter(fn ($t) => $t->status === 'serving' && $t->window && $desk->operates($t->window, $user));
+        $suggested = $tickets->firstWhere('request_id', $r->id) ?? ($mine->count() === 1 ? $mine->first() : null);
+
         return $this->summary($r) + [
+            'release_tickets' => $tickets->map(fn ($t) => [
+                'id' => $t->id, 'code' => $t->code, 'window' => $t->window?->name, 'serving' => $t->status === 'serving',
+            ])->values()->all(),
+            'release_ticket_id' => $suggested?->id,
             'survey_qr' => $rate ? Qr::dataUri($rate) : null,
             'purpose' => $r->purpose,
             'requester_kind' => $r->requester_kind,

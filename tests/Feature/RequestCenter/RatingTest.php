@@ -136,6 +136,87 @@ class RatingTest extends TestCase
         $this->assertDatabaseCount('csm_responses', 1);
     }
 
+    private function ready(): RecordRequest
+    {
+        [$request] = $this->fileRequest(['GMC']);
+        foreach ($request->attachments as $a) {
+            $this->service()->verify($a, $this->staff('Guidance'));
+        }
+        $this->service()->receive($request, $this->staff('Guidance'));
+        $this->complete($request->fresh(), 'GMC', 'Guidance');
+        $this->complete($request->fresh(), 'GMC', 'Guidance');
+
+        return $request->fresh();
+    }
+
+    private function releaseWith(RecordRequest $request, ?Ticket $ticket)
+    {
+        return $this->actingAs($this->staff('Records'))->post(route('request-center.queue.release', $request), [
+            'claimed_by_name' => 'Maria', 'id_presented' => 'ID', 'ticket_id' => $ticket?->id,
+        ]);
+    }
+
+    public function test_releasing_offers_the_claimants_queue_number_and_links_it(): void
+    {
+        $request = $this->ready();
+        $ticket = $this->served();
+        $this->actingAs($this->staff('Records'))->get(route('request-center.queue.show', $request))
+            ->assertInertia(fn ($p) => $p->where('selected.release_tickets.0.code', $ticket->code)->where('selected.release_ticket_id', null));
+        $this->releaseWith($request, $ticket)->assertSessionHasNoErrors();
+        $this->assertSame($request->id, $ticket->fresh()->request_id);
+
+        $ticket = $this->done($ticket);
+        auth()->logout();
+        $this->post(route('request-center.line.survey.store', $ticket->token), $this->answers())->assertSessionHasNoErrors();
+        $this->assertSame([RecordRequest::class, $request->id], [CsmResponse::sole()->respondable_type, CsmResponse::sole()->respondable_id]);
+    }
+
+    public function test_the_number_at_the_releasers_own_window_is_chosen_already(): void
+    {
+        $request = $this->ready();
+        $ticket = $this->served(); // called by Guidance
+
+        $this->actingAs($this->staff('Guidance'))->get(route('request-center.queue.show', $request))
+            ->assertInertia(fn ($p) => $p->where('selected.release_ticket_id', $ticket->id));
+    }
+
+    public function test_a_visit_rated_before_the_release_is_not_asked_again(): void
+    {
+        $request = $this->ready();
+        $ticket = $this->done($this->served());
+        $this->post(route('request-center.line.survey.store', $ticket->token), $this->answers());
+        $this->releaseWith($request, $ticket)->assertSessionHasNoErrors();
+
+        Mail::assertSent(StatusMail::class, fn (StatusMail $m) => $m->event === 'released' && $m->surveyUrl === null);
+        $this->actingAs($this->staff('Guidance'))->get(route('request-center.queue.show', $request))
+            ->assertInertia(fn ($p) => $p->where('selected.survey_qr', null));
+        Carbon::setTestNow(now()->addDays(4));
+        $this->artisan('rc:survey-reminders')->assertSuccessful();
+        Mail::assertNotSent(StatusMail::class, fn (StatusMail $m) => $m->event === 'survey');
+        $this->assertDatabaseCount('csm_responses', 1);
+    }
+
+    public function test_rating_an_earlier_filing_visit_does_not_stand_for_the_document(): void
+    {
+        $request = $this->ready();
+        $ticket = $this->done($this->served($request));
+        $this->post(route('request-center.line.survey.store', $ticket->token), $this->answers());
+        Carbon::setTestNow(now()->addDays(3));
+        $this->releaseWith($request, null)->assertSessionHasNoErrors();
+
+        Mail::assertSent(StatusMail::class, fn (StatusMail $m) => $m->event === 'released' && $m->surveyUrl !== null);
+    }
+
+    public function test_only_a_number_from_today_and_free_to_link_is_accepted(): void
+    {
+        $request = $this->ready();
+        $old = $this->done($this->served());
+        Carbon::setTestNow(now()->addDay());
+
+        $this->releaseWith($request, $old)->assertSessionHasErrors('ticket_id');
+        $this->assertSame('ready', $request->fresh()->status);
+    }
+
     public function test_one_reminder_goes_out_after_three_days(): void
     {
         [$quiet] = $this->released();

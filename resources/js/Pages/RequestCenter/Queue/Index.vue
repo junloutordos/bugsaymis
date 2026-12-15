@@ -21,7 +21,7 @@ const openRow = (id) => router.get(route('request-center.queue.show', id), { tab
 const post = (name, id, data = {}, done) => router.post(route(`request-center.queue.${name}`, id), data, { preserveScroll: true, onSuccess: done })
 
 const payment = reactive({ or_number: '', amount_paid: '' })
-const releaseForm = useForm({ claimed_by_name: '', id_presented: '' })
+const releaseForm = useForm({ claimed_by_name: '', id_presented: '', ticket_id: '' })
 const reason = ref('')
 const reply = useForm({ attachments: [] })
 const asking = ref(null) // {type:'return'|'disapprove', id}
@@ -34,6 +34,9 @@ watch(() => props.selected?.id, () => {
   reply.reset()
   asking.value = null
 })
+
+// Declared after the reset above, so the suggested number survives a change of request.
+watch(() => [props.selected?.id, props.selected?.release_ticket_id], () => { releaseForm.ticket_id = props.selected?.release_ticket_id ?? '' }, { immediate: true })
 
 const current = (item) => item.steps.find((s) => s.status === 'current')
 const sendReason = () => post(asking.value.type, asking.value.id, { reason: reason.value }, () => { asking.value = null; reason.value = '' })
@@ -133,6 +136,14 @@ const addWalkIn = () => walkForm.post(route('request-center.queue.walk-in'), { o
           <h3 class="text-sm font-semibold text-slate-900">Release in person</h3>
           <label class="block"><span :class="label">Claimed by</span><input v-model="releaseForm.claimed_by_name" :class="input" /></label>
           <label class="block"><span :class="label">ID presented</span><input v-model="releaseForm.id_presented" :class="input" /></label>
+          <label v-if="selected.release_tickets.length" class="block">
+            <span :class="label">Their queue number (optional)</span>
+            <select v-model="releaseForm.ticket_id" :class="input">
+              <option value="">No queue number</option>
+              <option v-for="t in selected.release_tickets" :key="t.id" :value="t.id">{{ t.code }}{{ t.window ? `, ${t.window}` : '' }}{{ t.serving ? ' (being served)' : '' }}</option>
+            </select>
+            <span class="mt-1 block text-xs text-slate-500">Choosing it means they are asked to rate only once.</span>
+          </label>
           <AppButton block :loading="releaseForm.processing" :disabled="!releaseForm.claimed_by_name || !releaseForm.id_presented" @click="releaseForm.post(route('request-center.queue.release', selected.id), { preserveScroll: true })">Mark as released</AppButton>
         </section>
         <p v-if="selected.status === 'released'" class="text-sm text-slate-600">Claimed by {{ selected.claimed_by_name }} ({{ selected.id_presented }}) on {{ day(selected.released_at) }}.</p>

@@ -32,15 +32,29 @@ class SurveyRecorder
 
     private const SERVICES = ['A' => 'alumni_credentials', 'S' => 'school_credentials', 'I' => 'personnel_documents'];
 
+    /** A request also counts as answered when the visit that claimed it was rated before the release. */
     public function answered(Model $subject): bool
     {
-        return CsmResponse::where('respondable_type', $subject::class)->where('respondable_id', $subject->getKey())->exists();
+        $rated = fn (string $type, array $ids) => CsmResponse::where('respondable_type', $type)->whereIn('respondable_id', $ids)->exists();
+        if ($rated($subject::class, [$subject->getKey()])) {
+            return true;
+        }
+
+        return $subject instanceof RecordRequest && $subject->released_at
+            && $rated(Ticket::class, Ticket::where('request_id', $subject->id)->where('day', $this->releaseDay($subject))->pluck('id')->all());
+    }
+
+    private function releaseDay(RecordRequest $request): string
+    {
+        return $request->released_at->copy()->timezone('Asia/Manila')->toDateString();
     }
 
     /** A visit that claimed a released document is rated as that request, so it is asked once. */
     public function subjectOfVisit(Ticket $ticket): Model
     {
-        return $ticket->request?->status === 'released' ? $ticket->request : $ticket;
+        $request = $ticket->request;
+
+        return $request?->status === 'released' && $ticket->day->toDateString() === $this->releaseDay($request) ? $request : $ticket;
     }
 
     public function canRateVisit(Ticket $ticket): bool
