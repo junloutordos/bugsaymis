@@ -14,12 +14,13 @@ class EmailCode
     private const TRIES = 5;
     private const SENDS = 3;
 
-    public function send(string $email): void
+    /** False when this address has had its share of codes for now. */
+    public function send(string $email): bool
     {
         $email = mb_strtolower(trim($email));
         $recent = DB::table('rc_email_codes')->where('email', $email)->where('created_at', '>', now()->subMinutes(self::MINUTES))->count();
         if ($recent >= self::SENDS) {
-            return; // The page answers the same either way.
+            return false;
         }
         $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
         DB::table('rc_email_codes')->insert([
@@ -27,6 +28,8 @@ class EmailCode
             'expires_at' => now()->addMinutes(self::MINUTES), 'created_at' => now(), 'updated_at' => now(),
         ]);
         Mail::to($email)->send(new CodeMail($code));
+
+        return true;
     }
 
     public function verify(string $email, string $code): bool

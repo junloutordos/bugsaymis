@@ -43,8 +43,8 @@ class PublicFlowTest extends TestCase
     private function payload(string $code): array
     {
         return [
-            'series' => 'A', 'requester_kind' => 'self', 'requester_name' => 'Maria Santos', 'scholar_name' => 'Maria Santos', 'batch_year' => 2021,
-            'email' => 'maria@example.com', 'purpose' => 'Scholarship', 'documents' => [$this->typeId('GMC')],
+            'series' => 'A', 'requester_kind' => 'self', 'scholar_last' => 'Santos', 'scholar_first' => 'Maria', 'batch_year' => 2021,
+            'contact' => '0917 000 0000', 'email' => 'maria@example.com', 'purpose' => 'Scholarship', 'documents' => [$this->typeId('GMC')],
             'attachments' => [$this->pdf('valid_id')], 'consent' => true, 'code' => $code,
         ];
     }
@@ -111,5 +111,66 @@ class PublicFlowTest extends TestCase
         Mail::assertSent(\App\Mail\RequestCenter\LinksMail::class, function ($m) use ($old) {
             return ! str_ends_with($m->links[0]['url'], $old) && $this->get($m->links[0]['url'])->isOk();
         });
+    }
+
+    public function test_the_public_form_is_for_alumni_and_former_students_only(): void
+    {
+        $this->enable();
+        \App\Models\RequestCenter\DocumentType::where('code', 'GMC')->update(['audiences' => json_encode(['student'])]);
+
+        $this->get(route('request-center.public.create'))->assertInertia(fn ($p) => $p
+            ->where('documents', fn ($docs) => collect($docs)->isNotEmpty() && collect($docs)->every(fn ($d) => in_array('alumni', $d['audiences'], true))));
+        $this->post(route('request-center.public.store'), ['series' => 'S'] + $this->payload($this->code('maria@example.com')))
+            ->assertSessionHasErrors('series');
+        $this->assertDatabaseCount('rc_requests', 0);
+    }
+
+    public function test_names_are_taken_in_parts_and_joined(): void
+    {
+        $this->enable();
+        $this->post(route('request-center.public.store'), [
+            'requester_kind' => 'representative', 'scholar_last' => ' Dela Cruz ', 'scholar_first' => 'Maria', 'scholar_middle' => 'Santos', 'scholar_ext' => 'Jr.',
+            'requester_last' => 'Reyes', 'requester_first' => 'Ana',
+            'attachments' => [$this->pdf('valid_id'), $this->pdf('requester_id'), $this->pdf('authorization_letter')],
+        ] + $this->payload($this->code('maria@example.com')))->assertSessionHasNoErrors();
+
+        $request = RecordRequest::firstOrFail();
+        $this->assertSame(['Maria Santos Dela Cruz Jr.', 'Ana Reyes'], [$request->scholar_name, $request->requester_name]);
+    }
+
+    public function test_someone_filing_their_own_record_is_the_requester(): void
+    {
+        $this->enable();
+        $this->post(route('request-center.public.store'), ['requester_last' => 'Ignored', 'requester_first' => 'Name'] + $this->payload($this->code('maria@example.com')))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('Maria Santos', RecordRequest::firstOrFail()->requester_name);
+    }
+
+    public function test_required_details_are_refused_with_plain_messages(): void
+    {
+        $this->enable();
+        $this->post(route('request-center.public.store'), ['requester_kind' => 'parent_guardian', 'series' => 'A'])
+            ->assertSessionHasErrors([
+                'scholar_last' => 'Enter the last name.', 'scholar_first' => 'Enter the first name.',
+                'requester_last' => 'Enter your last name.', 'requester_first' => 'Enter your first name.',
+                'batch_year' => 'Enter the year graduated or last attended.', 'contact' => 'Enter a contact number.',
+                'email' => 'Enter your email address.', 'documents' => 'Choose at least one document.',
+                'purpose' => 'Say what the documents are for.', 'consent' => 'Agree to the privacy notice to continue.',
+                'code' => 'Enter the 6-digit code from your email.',
+            ]);
+        $this->post(route('request-center.public.store'), ['contact' => 'call me'])
+            ->assertSessionHasErrors(['contact' => 'Enter a number we can call or text.']);
+    }
+
+    public function test_it_says_when_no_new_code_was_sent(): void
+    {
+        $this->enable();
+        foreach (range(1, 3) as $i) {
+            $this->post(route('request-center.public.code'), ['email' => 'maria@example.com']);
+        }
+        $this->post(route('request-center.public.code'), ['email' => 'maria@example.com'])
+            ->assertSessionHas('success', 'We already sent 3 codes to this address. Use the latest one, or wait 10 minutes for a new one.');
+        Mail::assertSent(CodeMail::class, 3);
     }
 }

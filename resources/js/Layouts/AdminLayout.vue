@@ -3,6 +3,7 @@ import { ref, computed, markRaw, nextTick, onMounted, onBeforeUnmount, watch } f
 import { Head, usePage, router } from "@inertiajs/vue3";
 import { XMarkIcon } from "@heroicons/vue/24/outline";
 import { sessionExpired } from "@/Composables/useSession.js";
+import { isPageChange } from "@/Composables/pageSkeleton.js";
 import { useSidebarState } from "@/Composables/useSidebarState.js";
 import { useLayoutRealtime } from "@/Composables/useLayoutRealtime.js";
 import { useNavBadges } from "@/Composables/useNavBadges.js";
@@ -194,15 +195,16 @@ function checkEmployeeIdSetup() {
 
 onMounted(() => {
   runPendingSpotlight(); // "Show me" from a What's New slide (no-op without ?tour=)
-  // Only show skeleton for GET navigations (page changes), not POST/PUT/PATCH/DELETE (saves)
+  // Skeleton for page changes only: not saves, and not background reloads such as a timed refresh
   removeStartListener = router.on('start', (event) => {
-    if (event.detail.visit.method === 'get') {
+    if (isPageChange(event.detail.visit)) {
       navTimer = setTimeout(() => { isNavigating.value = true; }, 150);
     }
   });
 
-  // 'finish' fires for EVERY request (success, error, cancel) — definitive reset
-  removeFinishListener = router.on('finish', () => {
+  // 'finish' fires for every request (success, error, cancel). A background one must not end a page change.
+  removeFinishListener = router.on('finish', (event) => {
+    if (event.detail.visit.async) return;
     clearTimeout(navTimer);
     isNavigating.value = false;
   });
