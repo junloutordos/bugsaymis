@@ -8,6 +8,7 @@ use App\Models\RequestCenter\Ticket;
 use App\Services\RequestCenter\JoinCode;
 use App\Services\RequestCenter\QueueDesk;
 use App\Services\RequestCenter\QueuePush;
+use App\Services\RequestCenter\SurveyRecorder;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -17,7 +18,7 @@ class LineController extends Controller
 {
     private const COOKIE = 'rc_ticket';
 
-    public function __construct(private QueueDesk $desk, private JoinCode $codes) {}
+    public function __construct(private QueueDesk $desk, private JoinCode $codes, private SurveyRecorder $surveys) {}
 
     public function join(Request $request, string $code)
     {
@@ -81,6 +82,27 @@ class LineController extends Controller
         ])->header('Content-Type', 'application/manifest+json');
     }
 
+    public function survey(string $token)
+    {
+        $ticket = $this->find($token);
+        abort_unless($ticket->status === 'done', 409, 'The survey opens once your visit is finished.');
+
+        return Inertia::render('RequestCenter/Public/Survey', [
+            'subject' => "Visit {$ticket->code}",
+            'internal' => false,
+            'answered' => $this->surveys->answered($this->surveys->subjectOfVisit($ticket)),
+            'submitUrl' => route('request-center.line.survey.store', $token),
+            'backUrl' => route('request-center.line.ticket', $token),
+        ]);
+    }
+
+    public function answerSurvey(Request $request, string $token)
+    {
+        $this->surveys->recordVisit($this->find($token), $request->validate(SurveyRecorder::rules()));
+
+        return back()->with('success', 'Thank you for your feedback.');
+    }
+
     public function acknowledge(string $token)
     {
         $this->desk->acknowledge($this->find($token));
@@ -127,6 +149,8 @@ class LineController extends Controller
             'called_at' => $t->called_at?->toIso8601String(),
             'acknowledged' => (bool) $t->acknowledged_at,
             'moved' => $t->line->prefix !== $t->prefix,
+            'can_rate' => $this->surveys->canRateVisit($t),
+            'rated' => $t->status === 'done' && ! $this->surveys->canRateVisit($t),
         ];
     }
 

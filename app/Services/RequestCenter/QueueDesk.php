@@ -37,6 +37,19 @@ class QueueDesk
         });
     }
 
+    /**
+     * Today's numbers that could belong to the person claiming this request: already tied to it, or
+     * called at a window this user operates. Anyone else's number could put a stranger's rating on it.
+     */
+    public function claimantTickets(RecordRequest $request, User $user)
+    {
+        return Ticket::with('window')->where('day', $this->today())->whereIn('status', ['serving', 'done'])
+            ->where(fn ($q) => $q->whereNull('request_id')->orWhere('request_id', $request->id))
+            ->orderByDesc('called_at')->get()
+            ->filter(fn (Ticket $t) => $t->request_id === $request->id || ($t->window && $this->operates($t->window, $user)))
+            ->values();
+    }
+
     public function decidePriority(Ticket $ticket, bool $approve, User $user): void
     {
         abort_unless($ticket->line->windows->contains(fn (Window $w) => $this->operates($w, $user)), 403);

@@ -10,12 +10,12 @@ use Inertia\Inertia;
 /** The survey page, shared by outside requesters, students and personnel. */
 trait AnswersSurvey
 {
-    protected function surveyPage(RecordRequest $record, string $submitUrl, string $backUrl)
+    protected function surveyPage(RecordRequest $record, string $submitUrl, ?string $backUrl)
     {
         abort_unless($record->status === 'released', 409, 'The survey opens once your document is released.');
 
         return Inertia::render('RequestCenter/Public/Survey', [
-            'number' => $record->number,
+            'subject' => "Request {$record->number}",
             'internal' => $record->series === 'I',
             'answered' => app(SurveyRecorder::class)->answered($record),
             'submitUrl' => $submitUrl,

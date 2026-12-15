@@ -14,6 +14,7 @@ use App\Services\RequestCenter\RequestService;
 use App\Services\RequestCenter\RequestSlipPdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
@@ -106,6 +107,18 @@ class PublicController extends Controller
     public function answerSurvey(Request $request, string $token)
     {
         return $this->saveSurvey($request, $this->byToken($token));
+    }
+
+    public function rate(RecordRequest $rcRequest)
+    {
+        $signed = URL::temporarySignedRoute('request-center.public.rate.store', now()->addDay(), $rcRequest, false);
+
+        return $this->surveyPage($rcRequest, $signed, null);
+    }
+
+    public function answerRate(Request $request, RecordRequest $rcRequest)
+    {
+        return $this->saveSurvey($request, $rcRequest);
     }
 
     public function resubmit(Request $request, string $token)

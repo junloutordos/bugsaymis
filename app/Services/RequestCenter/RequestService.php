@@ -8,6 +8,7 @@ use App\Models\RequestCenter\Item;
 use App\Models\RequestCenter\ItemStep;
 use App\Models\RequestCenter\PaymentOrder;
 use App\Models\RequestCenter\RecordRequest;
+use App\Models\RequestCenter\Ticket;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -302,9 +303,9 @@ class RequestService
         });
     }
 
-    public function release(RecordRequest $request, User $user, string $claimedBy, string $idPresented): void
+    public function release(RecordRequest $request, User $user, string $claimedBy, string $idPresented, ?Ticket $ticket = null): void
     {
-        $this->locked($request, function (RecordRequest $r) use ($user, $claimedBy, $idPresented) {
+        $this->locked($request, function (RecordRequest $r) use ($user, $claimedBy, $idPresented, $ticket) {
             $this->mustBe($r, ['ready']);
             $this->mustHaveVerifiedFiles($r);
             $steps = $this->activeItems($r)->map(fn (Item $i) => $i->currentStep())->filter();
@@ -313,6 +314,11 @@ class RequestService
                 $step->update(['status' => 'done', 'completed_by' => $user->id, 'completed_at' => now()]);
             }
             $r->update(['status' => 'released', 'released_at' => now(), 'released_by' => $user->id, 'claimed_by_name' => $claimedBy, 'id_presented' => $idPresented]);
+            if ($ticket) { // before the email, which asks for a rating only if there is none
+                $held = Ticket::whereKey($ticket->id)->lockForUpdate()->firstOrFail();
+                abort_if($held->request_id !== null && $held->request_id !== $r->id, 409, 'That queue number was just linked to another request.');
+                $held->update(['request_id' => $r->id]);
+            }
             $this->event($r, $user, 'released', 'ready', 'released', "Claimed by {$claimedBy}");
         });
         $this->notifier->requester($request->refresh(), 'released');
