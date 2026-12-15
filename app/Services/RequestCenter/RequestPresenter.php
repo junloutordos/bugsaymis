@@ -5,6 +5,7 @@ namespace App\Services\RequestCenter;
 use App\Models\RequestCenter\Item;
 use App\Models\RequestCenter\RecordRequest;
 use App\Models\User;
+use Illuminate\Support\Facades\URL;
 
 /** Shapes a request for the screens. Requesters never receive files, staff names or internal remarks. */
 class RequestPresenter
@@ -60,9 +61,15 @@ class RequestPresenter
 
     public function forStaff(RecordRequest $r, User $user): array
     {
+        // Shown to the person claiming the document, to rate on their own phone.
+        $rate = $r->status === 'released' && ! app(SurveyRecorder::class)->answered($r)
+            ? url(URL::temporarySignedRoute('request-center.public.rate', now()->addDay(), $r, false)) : null;
+
         $r->load('items.steps', 'attachments', 'events');
 
         return $this->summary($r) + [
+            'survey_url' => $rate,
+            'survey_qr' => $rate ? Qr::dataUri($rate) : null,
             'purpose' => $r->purpose,
             'requester_kind' => $r->requester_kind,
             'batch_year' => $r->batch_year,

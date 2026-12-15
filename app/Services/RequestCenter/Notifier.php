@@ -18,15 +18,26 @@ class Notifier
         if (blank($request->email)) {
             return;
         }
-        $link = match (true) {
-            $request->series === 'I' => route('request-center.my.index'),
-            $request->series === 'S' && $request->pisaysystem_id !== null => route('student-portal.requests.index'),
-            default => route('request-center.public.track', app(RequestService::class)->trackingToken($request)),
-        };
+        [$link, $survey] = $this->addresses($request);
+        $survey = in_array($event, ['released', 'survey'], true) ? $survey : null;
 
         rescue(fn () => Mail::to($request->email)->send(
-            new StatusMail($request->loadMissing('items'), $event, $link, (string) Setting::get('claim_location'))
+            new StatusMail($request->loadMissing('items'), $event, $link, (string) Setting::get('claim_location'), $survey)
         ));
+    }
+
+    /** @return array{0:string,1:string} where this requester follows the request, and rates it */
+    private function addresses(RecordRequest $request): array
+    {
+        if ($request->series === 'I') {
+            return [route('request-center.my.index'), route('request-center.my.survey', $request)];
+        }
+        if ($request->series === 'S' && $request->pisaysystem_id !== null) {
+            return [route('student-portal.requests.index'), route('student-portal.requests.survey', $request)];
+        }
+        $token = app(RequestService::class)->trackingToken($request);
+
+        return [route('request-center.public.track', $token), route('request-center.public.survey', $token)];
     }
 
     /** Notifies whoever holds a step that has just become theirs, once per step. */

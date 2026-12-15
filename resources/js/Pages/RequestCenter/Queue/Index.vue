@@ -136,6 +136,13 @@ const addWalkIn = () => walkForm.post(route('request-center.queue.walk-in'), { o
           <AppButton block :loading="releaseForm.processing" :disabled="!releaseForm.claimed_by_name || !releaseForm.id_presented" @click="releaseForm.post(route('request-center.queue.release', selected.id), { preserveScroll: true })">Mark as released</AppButton>
         </section>
         <p v-if="selected.status === 'released'" class="text-sm text-slate-600">Claimed by {{ selected.claimed_by_name }} ({{ selected.id_presented }}) on {{ day(selected.released_at) }}.</p>
+        <section v-if="selected.survey_qr" data-help="rc-request-rate" class="rounded-xl border border-slate-200 p-3 text-center">
+          <h3 class="text-sm font-semibold text-slate-900">Ask them to rate the service</h3>
+          <p class="text-xs text-slate-500">They point their phone camera at this code. It opens only the survey.</p>
+          <!-- theme-ok: a QR code needs a white backing in night mode too -->
+          <img :src="selected.survey_qr" alt="QR code to the satisfaction survey" class="mx-auto my-2 w-44 rounded-xl border border-slate-200 bg-[#fff] p-2" />
+          <a :href="selected.survey_url" target="_blank" rel="noopener" class="text-xs font-semibold text-indigo-600">Open the survey here instead</a>
+        </section>
 
         <section v-if="selected.status === 'returned' && selected.holds" class="space-y-2 rounded-xl border border-slate-200 p-3">
           <h3 class="text-sm font-semibold text-slate-900">Reply received at the counter</h3>

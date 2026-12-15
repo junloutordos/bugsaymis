@@ -171,7 +171,14 @@ onUnmounted(() => {
     </template>
 
     <div v-else class="rounded-2xl border border-slate-200 bg-white p-5 text-center text-sm">
-      <template v-if="t.status === 'done'"><p class="text-base font-semibold text-slate-900">You are done. Thank you.</p></template>
+      <template v-if="t.status === 'done'">
+        <p class="text-base font-semibold text-slate-900">You are done. Thank you.</p>
+        <template v-if="t.can_rate">
+          <p class="mb-3 mt-1 text-slate-500">How was our service? It takes about a minute.</p>
+          <AppButton as="link" block :href="route('request-center.line.survey', token)">Rate our service</AppButton>
+        </template>
+        <p v-else-if="t.rated" class="mt-1 text-slate-500">We have your rating.</p>
+      </template>
       <template v-else-if="t.status === 'no_show'">
         <p class="text-base font-semibold text-slate-900">You were called<template v-if="t.window"> to {{ t.window }}</template>.</p>
         <p class="mt-1 text-slate-500">Go to the window and show this screen, or scan the code on the screen for a new number.</p>

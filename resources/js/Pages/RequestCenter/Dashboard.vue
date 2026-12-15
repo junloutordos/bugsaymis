@@ -17,7 +17,8 @@ const cards = computed(() => [
   ['Released on time', value(props.report.on_time_rate, '%'), props.report.released ? `${props.report.on_time} of ${props.report.released} released requests` : 'No releases yet'],
   ['Average processing time', value(props.report.average_days, ' days'), props.report.committed_days === null ? 'No releases yet' : `Committed: ${props.report.committed_days} days`],
   ['Overdue now', String(props.report.overdue), `${props.report.due_today} due today`],
-  ['Client satisfaction', value(props.report.satisfaction, ' / 5'), `${props.report.answered} survey answers`],
+  ['Client satisfaction', value(props.report.satisfaction, ' / 5'), `${props.report.answered} survey answers on documents`],
+  ['Queue visit rating', value(props.report.visits.satisfaction, ' / 5'), `${props.report.visits.answered} survey answers on visits`],
 ])
 </script>
 
@@ -33,7 +34,7 @@ const cards = computed(() => [
       </template>
     </AppPageHeader>
 
-    <div data-help="rc-dash-cards" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div data-help="rc-dash-cards" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
       <div v-for="[title, figure, note] in cards" :key="title" class="rounded-2xl border border-slate-200 bg-white p-4">
         <p class="text-sm text-slate-500">{{ title }}</p>
         <p :class="['my-1 text-3xl font-bold tabular-nums', title === 'Overdue now' && report.overdue ? 'text-danger-600' : 'text-slate-900']">{{ figure }}</p>

@@ -30,6 +30,12 @@ Route::prefix('requests')->name('request-center.public.')->controller(PublicCont
     });
 });
 
+// ── Rating shown at the window: a signed link that opens the survey and nothing else ──
+Route::prefix('requests/rate/{rcRequest}')->whereNumber('rcRequest')->middleware('signed:relative')->controller(PublicController::class)->group(function () {
+    Route::get('/', 'rate')->middleware('throttle:rc-view')->name('request-center.public.rate');
+    Route::post('/', 'answerRate')->middleware('throttle:rc-submit')->name('request-center.public.rate.store');
+});
+
 // ── Walk-in queue on the client's phone, no account ──
 Route::prefix('requests/queue')->controller(LineController::class)->group(function () {
     Route::get('/join/{code}', 'join')->where('code', '[a-f0-9]{16}')->middleware('throttle:rc-join')->name('request-center.public.queue.join');
@@ -37,6 +43,8 @@ Route::prefix('requests/queue')->controller(LineController::class)->group(functi
     Route::prefix('ticket/{token}')->where(['token' => '[A-Za-z0-9]{48}'])->middleware('throttle:rc-ticket')->name('request-center.line.')->group(function () {
         Route::get('/', 'show')->name('ticket');
         Route::get('/data', 'data')->name('data');
+        Route::get('/survey', 'survey')->name('survey');
+        Route::post('/survey', 'answerSurvey')->name('survey.store');
         Route::get('/manifest.webmanifest', 'manifest')->name('manifest');
         Route::post('/on-my-way', 'acknowledge')->name('ack');
         Route::post('/leave', 'leave')->name('leave');

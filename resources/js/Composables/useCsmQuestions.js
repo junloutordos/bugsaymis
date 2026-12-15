@@ -16,6 +16,7 @@ export function useCsmQuestions() {
   const generalServiceOptions = [
     { value: 'school_facilities', label: 'Availment of school facilities' },
     { value: 'school_credentials', label: "Processing of requests for school credentials (Students of the current school year)" },
+    { value: 'alumni_credentials', label: 'Processing of requests for school credentials (Alumni and former students)' },
     { value: 'personnel_documents', label: 'Processing of requests for personnel documents' },
     { value: 'office_transaction', label: 'General transaction with this office/unit' },
   ]

@@ -4,9 +4,11 @@ namespace App\Services\RequestCenter;
 
 use App\Models\CsmResponse;
 use App\Models\RequestCenter\RecordRequest;
+use App\Models\RequestCenter\Ticket;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
-/** Client Satisfaction Measurement for a released request, stored with the other CSM answers. */
+/** Client Satisfaction Measurement for a released request or a queue visit, stored with the other CSM answers. */
 class SurveyRecorder
 {
     public static function rules(): array
@@ -28,9 +30,22 @@ class SurveyRecorder
         return $rules;
     }
 
-    public function answered(RecordRequest $request): bool
+    private const SERVICES = ['A' => 'alumni_credentials', 'S' => 'school_credentials', 'I' => 'personnel_documents'];
+
+    public function answered(Model $subject): bool
     {
-        return CsmResponse::where('respondable_type', RecordRequest::class)->where('respondable_id', $request->id)->exists();
+        return CsmResponse::where('respondable_type', $subject::class)->where('respondable_id', $subject->getKey())->exists();
+    }
+
+    /** A visit that claimed a released document is rated as that request, so it is asked once. */
+    public function subjectOfVisit(Ticket $ticket): Model
+    {
+        return $ticket->request?->status === 'released' ? $ticket->request : $ticket;
+    }
+
+    public function canRateVisit(Ticket $ticket): bool
+    {
+        return $ticket->status === 'done' && ! $this->answered($this->subjectOfVisit($ticket));
     }
 
     /** One answer per request; a second submission is ignored. */
@@ -39,21 +54,48 @@ class SurveyRecorder
         DB::transaction(function () use ($request, $data) {
             $request = RecordRequest::whereKey($request->id)->lockForUpdate()->firstOrFail();
             abort_unless($request->status === 'released', 409, 'The survey opens once your document is released.');
-            if ($this->answered($request)) {
-                return;
-            }
-            $aware = $data['cc1'] <= 3;
-
-            CsmResponse::create(array_merge($data, [
-                'cc2' => $aware ? ($data['cc2'] ?? null) : null,
-                'cc3' => $aware ? ($data['cc3'] ?? null) : null,
-                'respondable_type' => RecordRequest::class,
-                'respondable_id' => $request->id,
+            $this->store($request, $data, [
                 'user_id' => $request->user_id,
                 'date_of_transaction' => $request->released_at->toDateString(),
                 'office_availed' => $request->items()->with('steps')->first()->steps->first()->role_name,
-                'service_availed' => [$request->series === 'I' ? 'personnel_documents' : 'school_credentials'],
-            ]));
+                'service_availed' => [self::SERVICES[$request->series]],
+            ]);
         });
+    }
+
+    public function recordVisit(Ticket $ticket, array $data): void
+    {
+        abort_unless($ticket->status === 'done', 409, 'The survey opens once your visit is finished.');
+        $subject = $this->subjectOfVisit($ticket);
+        if ($subject instanceof RecordRequest) {
+            $this->record($subject, $data);
+
+            return;
+        }
+        DB::transaction(function () use ($ticket, $data) {
+            $ticket = Ticket::with('line')->whereKey($ticket->id)->lockForUpdate()->firstOrFail();
+            $this->store($ticket, $data, [
+                'user_id' => null,
+                'date_of_transaction' => $ticket->day->toDateString(),
+                'office_availed' => $ticket->line->name,
+                'service_availed' => ['office_transaction'],
+            ]);
+        });
+    }
+
+    /** Call inside a transaction that holds a lock on the subject. */
+    private function store(Model $subject, array $data, array $about): void
+    {
+        if ($this->answered($subject)) {
+            return;
+        }
+        $aware = $data['cc1'] <= 3;
+
+        CsmResponse::create(array_merge($data, $about, [
+            'cc2' => $aware ? ($data['cc2'] ?? null) : null,
+            'cc3' => $aware ? ($data['cc3'] ?? null) : null,
+            'respondable_type' => $subject::class,
+            'respondable_id' => $subject->getKey(),
+        ]));
     }
 }

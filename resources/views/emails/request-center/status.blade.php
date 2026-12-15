@@ -13,8 +13,9 @@
 @if ($event === 'ready')
 <p>Please claim it in person and bring a valid ID. {{ $claimLocation }}</p>
 @endif
-<p><a href="{{ $link }}">Open your request</a></p>
-@if ($event === 'released')
-<p>Please tell us how our service was. Open your request and choose "Rate our service".</p>
+@if ($surveyUrl)
+<p>Please tell us how our service was. It takes about a minute.</p>
+<p><a href="{{ $surveyUrl }}" style="display:inline-block;background:#0068D6;color:#ffffff;padding:10px 20px;border-radius:8px;text-decoration:none;font-weight:bold">Rate our service</a></p>
 @endif
+<p><a href="{{ $link }}">Open your request</a></p>
 @endsection

@@ -10,7 +10,7 @@ class StatusMail extends Mailable
     private const TITLES = [
         'submitted' => 'We have your request', 'returned' => 'Your request needs something more',
         'ready' => 'Your document is ready for claiming', 'released' => 'Your document was released',
-        'disapproved' => 'A document was disapproved',
+        'disapproved' => 'A document was disapproved', 'survey' => 'How was our service?',
     ];
 
     public function __construct(
@@ -18,6 +18,7 @@ class StatusMail extends Mailable
         public string $event,
         public string $link,
         public string $claimLocation = '',
+        public ?string $surveyUrl = null,
     ) {}
 
     public function build(): self
