@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
-/** Alumni, students' parents and representatives. No account: an email code to file, a private link to track. */
+/** Alumni, former students and their representatives. No account: an email code to file, a private link to track. */
 class PublicController extends Controller
 {
     use AnswersSurvey, FilingRules;
@@ -29,7 +29,7 @@ class PublicController extends Controller
         $this->ensureOpen();
 
         return Inertia::render('RequestCenter/Public/Create', [
-            'documents' => $this->catalogue('alumni', 'student'),
+            'documents' => $this->catalogue('alumni'),
             'privacyNotice' => Setting::get('privacy_notice'),
             'publishedPolicyUrl' => app(PolicyService::class)->latest('privacy_notice') ? route('privacy.public') : null,
         ]);
@@ -38,9 +38,11 @@ class PublicController extends Controller
     public function code(Request $request, EmailCode $codes)
     {
         $this->ensureOpen();
-        $codes->send($request->validate(['email' => ['required', 'email', 'max:255']])['email']);
+        $sent = $codes->send($request->validate(['email' => ['required', 'email', 'max:255']], $this->messages())['email']);
 
-        return back()->with('success', 'Check your email for the 6-digit code.');
+        return back()->with('success', $sent
+            ? 'Check your email for the 6-digit code.'
+            : 'We already sent 3 codes to this address. Use the latest one, or wait 10 minutes for a new one.');
     }
 
     public function store(Request $request, EmailCode $codes)
@@ -48,16 +50,24 @@ class PublicController extends Controller
         $this->ensureOpen();
         $data = $request->validate($this->filingRules() + [
             'website' => ['prohibited'],
-            'series' => ['required', 'in:A,S'],
+            'series' => ['required', 'in:A'], // current students file in the Student Portal
             'requester_kind' => ['required', 'in:self,representative,parent_guardian'],
-            'requester_name' => ['required', 'string', 'max:255'],
-            'scholar_name' => ['required', 'string', 'max:255'],
-            'batch_year' => ['nullable', 'integer', 'between:1990,2100'],
+            'scholar_last' => ['required', 'string', 'max:80'],
+            'scholar_first' => ['required', 'string', 'max:80'],
+            'scholar_middle' => ['nullable', 'string', 'max:60'],
+            'scholar_ext' => ['nullable', 'string', 'max:20'],
+            'requester_last' => ['exclude_if:requester_kind,self', 'required', 'string', 'max:80'],
+            'requester_first' => ['exclude_if:requester_kind,self', 'required', 'string', 'max:80'],
+            'requester_middle' => ['exclude_if:requester_kind,self', 'nullable', 'string', 'max:60'],
+            'requester_ext' => ['exclude_if:requester_kind,self', 'nullable', 'string', 'max:20'],
+            'batch_year' => ['required', 'integer', 'between:1990,2100'],
             'email' => ['required', 'email', 'max:255'],
-            'contact' => ['nullable', 'string', 'max:40'],
+            'contact' => ['required', 'string', 'max:40', 'regex:/^\+?[0-9][0-9 ()-]{6,}$/'],
             'consent' => ['accepted'],
             'code' => ['required', 'digits:6'],
-        ]);
+        ], $this->messages());
+        $data['scholar_name'] = $this->fullName($data, 'scholar');
+        $data['requester_name'] = $data['requester_kind'] === 'self' ? $data['scholar_name'] : $this->fullName($data, 'requester');
         if (! $codes->verify($data['email'], $data['code'])) {
             throw ValidationException::withMessages(['code' => 'That code is wrong or has expired. Ask for a new one.']);
         }
@@ -136,6 +146,36 @@ class PublicController extends Controller
         }, 600);
 
         return back()->with('success', 'If we have requests for that address, we have emailed you the links.');
+    }
+
+    private function fullName(array $data, string $who): string
+    {
+        $parts = array_map(fn ($part) => trim((string) ($data["{$who}_{$part}"] ?? '')), ['first', 'middle', 'last', 'ext']);
+
+        return implode(' ', array_filter($parts, fn ($p) => $p !== ''));
+    }
+
+    private function messages(): array
+    {
+        return [
+            'series.*' => 'This form is for alumni and former students. Current students file in the Student Portal.',
+            'scholar_last.required' => 'Enter the last name.',
+            'scholar_first.required' => 'Enter the first name.',
+            'requester_last.required' => 'Enter your last name.',
+            'requester_first.required' => 'Enter your first name.',
+            'batch_year.required' => 'Enter the year graduated or last attended.',
+            'batch_year.*' => 'Enter a year between 1990 and 2100.',
+            'email.required' => 'Enter your email address.',
+            'email.email' => 'Enter a complete email address, like name@example.com.',
+            'contact.required' => 'Enter a contact number.',
+            'contact.regex' => 'Enter a number we can call or text.',
+            'documents.required' => 'Choose at least one document.',
+            'purpose.required' => 'Say what the documents are for.',
+            'consent.accepted' => 'Agree to the privacy notice to continue.',
+            'code.required' => 'Enter the 6-digit code from your email.',
+            'code.digits' => 'The code has 6 digits.',
+            'pages.*.*' => 'Enter a number of pages from 1 to 200.',
+        ];
     }
 
     private function byToken(string $token): RecordRequest

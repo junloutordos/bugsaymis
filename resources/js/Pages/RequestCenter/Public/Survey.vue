@@ -27,7 +27,7 @@ async function submit() {
   <PublicShell>
     <div class="mx-auto max-w-2xl space-y-4">
       <div>
-        <h1 class="text-xl font-semibold text-slate-900">How was our service?</h1>
+        <h1 class="text-xl font-bold text-slate-900">How was our service?</h1>
         <p class="text-sm text-slate-500">Request {{ number }}. This is the Client Satisfaction Measurement required of government offices.</p>
       </div>
 
@@ -57,7 +57,7 @@ async function submit() {
         </section>
 
         <section class="rounded-2xl border border-slate-200 bg-white p-5">
-          <h2 class="mb-1 text-sm font-semibold text-slate-900">Your experience</h2>
+          <h2 class="mb-1 text-sm font-semibold text-slate-900">Your experience <span class="text-danger-600" aria-hidden="true">*</span></h2>
           <p class="mb-2 text-xs text-slate-500">1 means strongly disagree, 5 means strongly agree.</p>
           <fieldset v-for="item in sqdItems" :key="item.key" class="border-t border-slate-100 py-3">
             <legend class="sr-only">{{ item.label }}</legend>
