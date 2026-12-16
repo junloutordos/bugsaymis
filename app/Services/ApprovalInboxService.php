@@ -581,6 +581,7 @@ class ApprovalInboxService
 
         // ── Cancellation requests (leave / gate pass) ─────────────────────────
         $this->addCancellationTabs($tabs, $user);
+        $this->addRecallTab($tabs, $user);
 
         if ($this->withDelegated) {
             $this->addDelegatedItems($tabs, $user);
@@ -747,6 +748,64 @@ class ApprovalInboxService
     }
 
     // ── Normalisers ───────────────────────────────────────────────────────────
+
+    /** Leave recalls recommended by a Division Chief wait here for the Campus Director (an Administrator sees them too). */
+    private function addRecallTab(array &$tabs, User $user): void
+    {
+        $isOcd = OcdCancellationScope::isOcd($user);
+        if (! $isOcd && ! ($user->isSuperAdmin() && ! $this->personal)) {
+            return;
+        }
+
+        $items = \App\Models\HR\LeaveRecall::with(['leaveApplication.user:id,name', 'leaveApplication.leaveType:id,name,code', 'recommendedBy:id,name'])
+            ->where('status', \App\Models\HR\LeaveRecall::STATUS_RECOMMENDED)
+            ->whereHas('leaveApplication', fn ($q) => $q->where('user_id', '<>', $user->id))
+            ->oldest('recommended_at')->get()
+            ->map(fn ($r) => $this->normaliseLeaveRecall($r))->values()->all();
+        $this->addTab($tabs, 'leave_recalls', 'Leave Recalls', $items);
+    }
+
+    private function normaliseLeaveRecall(\App\Models\HR\LeaveRecall $r): array
+    {
+        $leave = $r->leaveApplication;
+        $leaveName = $leave?->leaveType?->name ?? 'Leave';
+        $dates = InboxDetails::dates((array) $r->dates);
+
+        return [
+            'id' => $r->id,
+            'type' => 'leave_recalls',
+            'details' => InboxDetails::rows(['Recalled dates' => $dates, 'Days' => (float) $r->days, 'Recommended by' => $r->recommendedBy?->name]),
+            'scheduled_at' => InboxDetails::ymd(collect((array) $r->dates)->min()),
+            'reference_no' => $r->recall_no,
+            'requester_name' => $leave?->user?->name ?? '—',
+            'filed_at' => $r->recommended_at ? Carbon::parse($r->recommended_at)->toISOString() : null,
+            'status' => 'Recall recommended',
+            'summary' => $leaveName.' — recall '.count((array) $r->dates).' date(s) · '.$r->exigency,
+            'approve_label' => 'Approve recall',
+            'can_decline' => true,
+            'view_url' => $leave ? route('hr.leave.show', $leave->id) : null,
+            'sections' => [
+                [
+                    'title' => 'Recall for Exigency of Service',
+                    'fields' => [
+                        ['label' => 'Exigency of service', 'value' => $r->exigency, 'full' => true],
+                        ['label' => 'Dates to recall', 'value' => collect((array) $r->dates)->map(fn ($d) => Carbon::parse($d)->format('M d, Y'))->implode(', '), 'full' => true],
+                        ['label' => 'Recommended by', 'value' => $r->recommendedBy?->name ?? '—'],
+                        ['label' => 'Recommended at', 'value' => $r->recommended_at ? Carbon::parse($r->recommended_at)->format('M d, Y h:i A') : '—'],
+                    ],
+                ],
+                [
+                    'title' => 'Leave Details',
+                    'fields' => [
+                        ['label' => 'Employee', 'value' => $leave?->user?->name ?? '—'],
+                        ['label' => 'Leave Type', 'value' => $leaveName],
+                        ['label' => 'Leave dates', 'value' => $leave ? (InboxDetails::dates($leave->leaveDates()) ?: '—') : '—'],
+                        ['label' => 'Days Applied', 'value' => $leave?->days_applied ?? '—'],
+                    ],
+                ],
+            ],
+        ];
+    }
 
     private function normaliseLeaveCancellation(LeaveApplication $r, bool $canDecide): array
     {

@@ -79,7 +79,7 @@ class ApprovalInboxController extends Controller
      * restore, substitution revoke, DTR recompute), so they sit outside VALID_TYPES — which also keeps them
      * out of bulk approve.
      */
-    private const CANCELLATION_TYPES = ['leave_cancellations', 'gate_pass_cancellations'];
+    private const CANCELLATION_TYPES = ['leave_cancellations', 'gate_pass_cancellations', 'leave_recalls'];
 
     /**
      * GET /approvals
@@ -473,6 +473,10 @@ class ApprovalInboxController extends Controller
     {
         $user = $request->user();
 
+        if ($type === 'leave_recalls') {
+            return $this->decideLeaveRecall($request, $id, $decision);
+        }
+
         // Declining takes a reason; approving, or cancelling outright, takes remarks. Both need 10+ characters.
         $request->validate($decision === 'reject'
             ? ['reason' => 'required|string|min:10|max:1000']
@@ -537,6 +541,23 @@ class ApprovalInboxController extends Controller
         $leave ? $leave->requestCancellation($request, $record) : $gate->requestCancellation($request, $record->id);
 
         return back()->with('success', 'Cancelled.');
+    }
+
+    /** A Division Chief's recall of approved leave: the Campus Director (or an Administrator) approves or declines it. */
+    private function decideLeaveRecall(Request $request, int $id, string $decision)
+    {
+        $request->validate($decision === 'reject'
+            ? ['reason' => 'required|string|min:10|max:1000']
+            : ['remarks' => 'required|string|min:10|max:1000']);
+
+        $recall = \App\Models\HR\LeaveRecall::findOrFail($id);
+
+        return app(\App\Http\Controllers\HR\LeaveRecallController::class)->decideFor(
+            $request->user(),
+            $recall,
+            $decision === 'reject' ? 'reject' : 'approve',
+            (string) $request->input($decision === 'reject' ? 'reason' : 'remarks'),
+        );
     }
 
     private function isApprover($user): bool
