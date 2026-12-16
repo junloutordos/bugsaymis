@@ -29,8 +29,12 @@ class LeaveRecallService
         private ApprovalService $approvals,
     ) {}
 
-    /** May $chief recommend a recall of this leave: own division's approved leave of a recallable type with a date still to come. */
-    public function canRecommend(User $chief, LeaveApplication $leave): bool
+    /**
+     * May $chief recommend a recall of this leave: own division's approved leave of a recallable type with a date still to come.
+     *
+     * @param  array<int, int>|null  $chiefDivisionIds  the chief's division ids when the caller already has them (lists), to skip the lookup
+     */
+    public function canRecommend(User $chief, LeaveApplication $leave, ?array $chiefDivisionIds = null): bool
     {
         $leave->loadMissing(['user', 'leaveType']);
 
@@ -40,8 +44,11 @@ class LeaveRecallService
         if ($leave->user_id === $chief->id || $this->approvals->isHeadOfAgency($leave->user)) {
             return false;
         }
-        if (! $leave->user->division_id
-            || ! Division::where('id', $leave->user->division_id)->where('division_chief_id', $chief->id)->exists()) {
+        $divisionId = $leave->user->division_id;
+        $isChiefOfIt = $chiefDivisionIds !== null
+            ? in_array($divisionId, $chiefDivisionIds, true)
+            : ($divisionId && Division::where('id', $divisionId)->where('division_chief_id', $chief->id)->exists());
+        if (! $isChiefOfIt) {
             return false;
         }
 

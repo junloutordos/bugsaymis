@@ -2764,6 +2764,9 @@ Route::middleware(['auth', 'verified'])->prefix('hr')->name('hr.')->group(functi
         Route::post('/leave/punch-conflicts/dismiss', [\App\Http\Controllers\HR\LeaveAttendanceConflictController::class, 'dismiss'])
             ->name('leave.punch-conflicts.dismiss');
     });
+    // Who is on leave + open recalls (Director: campus; Division Chief: own division). Before the {leaveApplication} wildcard.
+    Route::get('/leave/monitor', [\App\Http\Controllers\HR\LeaveMonitorController::class, 'index'])
+        ->name('leave.monitor');
     Route::get('/leave/{leaveApplication}', [\App\Http\Controllers\HR\LeaveApplicationController::class, 'show'])
         ->name('leave.show');
     Route::get('/leave/{leaveApplication}/edit', [\App\Http\Controllers\HR\LeaveApplicationController::class, 'edit'])
