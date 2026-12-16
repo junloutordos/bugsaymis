@@ -286,6 +286,51 @@ class LeaveRecallTest extends TestCase
         $this->recalls->approve($recall, $this->ocd, null);
     }
 
+    public function test_approve_refuses_once_a_recalled_date_has_passed(): void
+    {
+        $leave = $this->deducted([self::D1, self::D2, self::D3]);
+        $recall = $this->recalls->recommend($leave, $this->chief, [self::D1, self::D2], self::EXIGENCY);
+
+        Carbon::setTestNow('2026-12-22 08:00:00');   // D1 is now behind us: that day was taken
+
+        try {
+            $this->recalls->approve($recall, $this->ocd, null);
+            $this->fail('approve must refuse');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('dates', $e->errors());
+        }
+        $this->assertSame('recommended', $recall->fresh()->status);
+        $this->assertSame(3.0, $this->used());
+    }
+
+    public function test_approve_refuses_when_the_type_is_no_longer_recallable(): void
+    {
+        $leave = $this->deducted([self::D1, self::D2]);
+        $recall = $this->recalls->recommend($leave, $this->chief, [self::D1], self::EXIGENCY);
+        $this->vl->update(['recallable' => false]);
+
+        $this->expectException(ValidationException::class);
+        $this->recalls->approve($recall, $this->ocd, null);
+    }
+
+    public function test_a_decided_recall_cannot_be_withdrawn_or_rejected_from_a_stale_copy(): void
+    {
+        $leave = $this->deducted([self::D1, self::D2]);
+        $recall = $this->recalls->recommend($leave, $this->chief, [self::D1], self::EXIGENCY);
+        $stale = LeaveRecall::find($recall->id);   // loaded while still open
+
+        $this->recalls->approve($recall, $this->ocd, null);
+
+        foreach ([fn () => $this->recalls->withdraw($stale, $this->chief), fn () => $this->recalls->reject($stale, $this->ocd, 'Changed my mind later.')] as $try) {
+            try {
+                $try();
+                $this->fail('must refuse a decided recall');
+            } catch (ValidationException) {
+            }
+        }
+        $this->assertSame('approved', $recall->fresh()->status);
+    }
+
     public function test_only_the_campus_director_can_decide(): void
     {
         $leave = $this->deducted([self::D1, self::D2]);

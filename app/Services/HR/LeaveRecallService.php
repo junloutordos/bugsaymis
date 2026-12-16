@@ -110,21 +110,27 @@ class LeaveRecallService
         if ($recall->recommended_by !== $chief->id) {
             throw new AuthorizationException('Only the chief who recommended this recall can withdraw it.');
         }
-        $this->requireOpen($recall);
 
-        $recall->update(['status' => LeaveRecall::STATUS_WITHDRAWN]);
+        DB::transaction(function () use ($recall) {
+            $locked = LeaveRecall::whereKey($recall->id)->lockForUpdate()->firstOrFail();
+            $this->requireOpen($locked);
+            $locked->update(['status' => LeaveRecall::STATUS_WITHDRAWN]);
+        });
     }
 
     public function reject(LeaveRecall $recall, User $decider, string $remarks): void
     {
         $this->authoriseDecision($recall, $decider);
-        $this->requireOpen($recall);
         $this->requireRemarks($remarks);
 
-        $recall->update([
-            'status' => LeaveRecall::STATUS_REJECTED, 'decided_by' => $decider->id,
-            'decided_at' => now(), 'decision_remarks' => trim($remarks),
-        ]);
+        DB::transaction(function () use ($recall, $decider, $remarks) {
+            $locked = LeaveRecall::whereKey($recall->id)->lockForUpdate()->firstOrFail();
+            $this->requireOpen($locked);
+            $locked->update([
+                'status' => LeaveRecall::STATUS_REJECTED, 'decided_by' => $decider->id,
+                'decided_at' => now(), 'decision_remarks' => trim($remarks),
+            ]);
+        });
     }
 
     /**
@@ -143,6 +149,14 @@ class LeaveRecallService
             $leave = LeaveApplication::with(['user', 'leaveType'])->lockForUpdate()->findOrFail($locked->leave_application_id);
             if ($leave->status !== 'approved') {
                 throw ValidationException::withMessages(['dates' => ['This leave is no longer approved, so there is nothing to recall.']]);
+            }
+
+            // Days already taken are never given back, and a type switched off since the recommendation no longer qualifies.
+            if (! $leave->leaveType?->recallable) {
+                throw ValidationException::withMessages(['recall' => ['This leave type can no longer be recalled.']]);
+            }
+            if (array_diff((array) $locked->dates, $this->upcomingDates($leave)) !== []) {
+                throw ValidationException::withMessages(['dates' => ['Some of the recalled dates have already passed. Withdraw this recall and recommend the dates still ahead.']]);
             }
 
             // null = every date that carries a leave day: the whole application goes. Throws if the dates are no longer on the leave.
