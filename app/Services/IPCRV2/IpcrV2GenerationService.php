@@ -223,6 +223,12 @@ class IpcrV2GenerationService
             $functions = EmployeeFunction::with('workDistributionPlans:id,success_indicator')->whereIn('id', $byFunction->keys())->get()->keyBy('id');
             foreach ($byFunction as $functionId => $existing) {
                 $function = $functions->get($functionId);
+                // A plan SWAPPED for another (same count, different plan) leaves the item on the old text. While the
+                // targets are still editable, untouched items take the plans that have no item yet, one to one.
+                if ($function) {
+                    $added += $this->repointStaleIndicators($record, $existing, $function);
+                }
+
                 // Only when the function now has MORE plans than items — matching by indicator text alone would add
                 // duplicates whenever a plan's wording was merely edited.
                 if (! $function || $function->workDistributionPlans->count() <= $existing->count()) {
@@ -253,6 +259,41 @@ class IpcrV2GenerationService
         }
 
         return $added;
+    }
+
+    /**
+     * Gives untouched items whose indicator matches none of the function's current plans the text of a plan that
+     * has no item yet (one to one). Editable records only, and never an item carrying a target, accomplishment,
+     * MOV or any rating. Returns how many items were repointed.
+     */
+    private function repointStaleIndicators(IpcrV2Record $record, $items, EmployeeFunction $function): int
+    {
+        if (! in_array($record->status, self::TARGET_EDITABLE_STATUSES, true)) {
+            return 0;
+        }
+
+        $planTexts = $function->workDistributionPlans->pluck('success_indicator')->filter()->values();
+        $itemTexts = $items->pluck('success_indicator')->all();
+        $missing = $planTexts->reject(fn ($t) => in_array($t, $itemTexts, true))->values();
+        if ($missing->isEmpty()) {
+            return 0;
+        }
+
+        $touchedFields = ['target', 'actual_accomplishment', 'mov_link', 'quality_rating', 'efficiency_rating', 'timeliness_rating',
+            'self_quality_rating', 'self_efficiency_rating', 'self_timeliness_rating'];
+        $stale = $items->filter(fn ($i) => ! in_array($i->success_indicator, $planTexts->all(), true)
+            && collect($touchedFields)->every(fn ($f) => $i->{$f} === null || $i->{$f} === ''));
+
+        $n = 0;
+        foreach ($stale as $item) {
+            if ($missing->isEmpty()) {
+                break;
+            }
+            $item->update(['success_indicator' => $missing->shift()]);
+            $n++;
+        }
+
+        return $n;
     }
 
     /**
