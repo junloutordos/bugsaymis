@@ -12,7 +12,7 @@ use Inertia\Inertia;
 /** HR edits the date-of-filing rules, range picker and day-count setting of each leave type. */
 class LeaveFilingRulesController extends Controller
 {
-    private const FIELDS = ['min_days_notice', 'max_days_after', 'allows_late_filing', 'emergency_declaration', 'allow_date_range', 'counts_calendar_days'];
+    private const FIELDS = ['min_days_notice', 'max_days_after', 'allows_late_filing', 'emergency_declaration', 'allow_date_range', 'counts_calendar_days', 'recallable'];
 
     public function index(LeaveFilingRules $rules)
     {
@@ -30,6 +30,7 @@ class LeaveFilingRulesController extends Controller
                 'emergency_declaration' => $t->emergencyMode(),
                 'allow_date_range'     => (bool) $t->allow_date_range,
                 'counts_calendar_days' => (bool) $t->counts_calendar_days,
+                'recallable'           => (bool) $t->recallable,
                 'rule'                 => $rules->describe($t),
             ])->values(),
         ]);
@@ -46,6 +47,7 @@ class LeaveFilingRulesController extends Controller
             'emergency_declaration' => 'sometimes|required|in:'.implode(',', LeaveType::EMERGENCY_MODES),
             'allow_date_range'     => 'required|boolean',
             'counts_calendar_days' => 'required|boolean',
+            'recallable'           => 'sometimes|boolean',
         ]);
 
         // A setting HR never chose, sent back as shown, stays unset so it keeps following the notice period.
