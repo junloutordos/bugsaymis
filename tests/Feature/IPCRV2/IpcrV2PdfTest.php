@@ -125,4 +125,24 @@ class IpcrV2PdfTest extends TestCase
         $this->assertNotFalse($legendPos);
         $this->assertGreaterThan($signaturePos, $legendPos, 'Legend must come after the signature block, as the last thing in the document.');
     }
+
+    public function test_html_merges_a_functions_rows_even_when_they_are_not_adjacent(): void
+    {
+        $employee = User::factory()->create();
+        $period = IPCRRatingPeriod::create(['label' => 'x', 'year' => 2026, 'semester' => 1, 'status' => 'open']);
+        $record = IpcrV2Record::create(['user_id' => $employee->id, 'rating_period_id' => $period->id]);
+        $english = EmployeeFunction::create(['user_id' => $employee->id, 'function_type' => 'core', 'source_type' => 'wdp', 'label' => 'English 4', 'weight_percent' => 50]);
+        $adviser = EmployeeFunction::create(['user_id' => $employee->id, 'function_type' => 'core', 'source_type' => 'wdp', 'label' => 'Scholar Adviser', 'weight_percent' => 50]);
+
+        // The way a later-tagged plan lands: English 4's extra rows are created after the adviser's row.
+        $record->coreItems()->create(['employee_function_id' => $english->id, 'label' => 'English 4', 'weight_percent' => 12.5, 'success_indicator' => 'Students rating']);
+        $record->coreItems()->create(['employee_function_id' => $adviser->id, 'label' => 'Scholar Adviser', 'weight_percent' => 50, 'success_indicator' => 'Adviser report']);
+        $record->coreItems()->create(['employee_function_id' => $english->id, 'label' => 'English 4', 'weight_percent' => 12.5, 'success_indicator' => 'Supervisor rating']);
+        $record->coreItems()->create(['employee_function_id' => $english->id, 'label' => 'English 4', 'weight_percent' => 12.5, 'success_indicator' => 'Materials rating']);
+
+        $html = (new IpcrV2PdfService())->renderHtml($record->fresh(['coreItems', 'supportItems', 'user', 'period']));
+
+        $this->assertStringContainsString('rowspan="3">English 4', $html);
+        $this->assertLessThan(strpos($html, 'Adviser report'), strpos($html, 'Materials rating'));
+    }
 }

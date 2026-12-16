@@ -52,6 +52,8 @@ class IpcrV2PdfService
     {
         $record->loadMissing(['user.pds.personalInfo', 'coreItems', 'supportItems', 'period']);
 
+        $record->setRelation('coreItems', $this->groupByFunction($record->coreItems));
+        $record->setRelation('supportItems', $this->groupByFunction($record->supportItems));
         $this->annotateFunctionRowspan($record->coreItems);
         $this->annotateFunctionRowspan($record->supportItems);
 
@@ -69,6 +71,31 @@ class IpcrV2PdfService
             'supervisorName' => $supervisor ? $this->nameFormatter->formal($supervisor) : null,
             'ocdUserName' => $ocdUser ? $this->nameFormatter->formal($ocdUser) : null,
         ])->render();
+    }
+
+    /**
+     * Pulls every item of a function under that function's first item (original order otherwise), so rows added
+     * later by a newly tagged plan sit beside their siblings and merge into one cell. Items with no function stay put.
+     */
+    private function groupByFunction($items)
+    {
+        $byFunction = $items->whereNotNull('employee_function_id')->groupBy('employee_function_id');
+        $placed = [];
+        $out = [];
+
+        foreach ($items as $item) {
+            $fid = $item->employee_function_id;
+            if ($fid === null) {
+                $out[] = $item;
+            } elseif (! isset($placed[$fid])) {
+                $placed[$fid] = true;
+                foreach ($byFunction[$fid] as $member) {
+                    $out[] = $member;
+                }
+            }
+        }
+
+        return new (get_class($items))($out);
     }
 
     /**

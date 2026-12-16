@@ -1,30 +1,36 @@
 // A Core/Support Function tagged to N Work Distribution Plans materializes
 // into N items sharing the same employee_function_id. This groups
-// consecutive items sharing that id so a table can render the Function
+// items sharing that id (even when not adjacent) so a table can render the Function
 // label/placeholder cells once per function (rowspan'd) instead of once
 // per item — while everything else (Success Indicator, Target,
 // Accomplishment, ratings, Remarks) stays rendered per item.
 export function groupConsecutiveByFunction(items) {
+  // Items added later (a plan tagged after the IPCR was generated) get higher ids, so they are not adjacent to
+  // their function's first item. Pull every item of a function under that function's first appearance, keeping
+  // the original order otherwise. Items with no function stay where they are and are never merged.
+  const byFunction = new Map()
+  for (const item of items) {
+    const fid = item.employee_function_id
+    if (fid == null) continue
+    if (!byFunction.has(fid)) byFunction.set(fid, [])
+    byFunction.get(fid).push(item)
+  }
+
   const rows = []
-  let i = 0
+  const placed = new Set()
 
-  while (i < items.length) {
-    const functionId = items[i].employee_function_id
-    let groupSize = 1
+  for (const item of items) {
+    const fid = item.employee_function_id
 
-    while (
-      functionId != null &&
-      i + groupSize < items.length &&
-      items[i + groupSize].employee_function_id === functionId
-    ) {
-      groupSize++
+    if (fid == null) {
+      rows.push({ item, isFirst: true, groupSize: 1 })
+      continue
     }
+    if (placed.has(fid)) continue
+    placed.add(fid)
 
-    for (let j = 0; j < groupSize; j++) {
-      rows.push({ item: items[i + j], isFirst: j === 0, groupSize })
-    }
-
-    i += groupSize
+    const group = byFunction.get(fid)
+    group.forEach((member, j) => rows.push({ item: member, isFirst: j === 0, groupSize: group.length }))
   }
 
   return rows
