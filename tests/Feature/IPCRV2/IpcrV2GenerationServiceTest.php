@@ -375,4 +375,152 @@ class IpcrV2GenerationServiceTest extends TestCase
         $this->assertNull($record->coreItems->first()->self_row_average);
         $this->assertNull($record->supportItems->first()->self_row_average);
     }
+
+    // ── Re-tagging a function's plans after its items exist ────────────────────
+
+    private function supportFunctionWithPlans(User $user, array $plans): EmployeeFunction
+    {
+        $function = EmployeeFunction::create(['user_id' => $user->id, 'function_type' => 'support', 'source_type' => 'wdp', 'label' => 'Committee X']);
+        $function->workDistributionPlans()->sync(collect($plans)->pluck('id')->all());
+
+        return $function;
+    }
+
+    private function openPeriod(): IPCRRatingPeriod
+    {
+        return IPCRRatingPeriod::create(['label' => 'x', 'year' => 2026, 'semester' => 1, 'status' => 'open']);
+    }
+
+    public function test_swapping_a_functions_only_plan_refreshes_an_untouched_items_indicator(): void
+    {
+        $user = User::factory()->create();
+        $old = $this->makePlan('Old fallback indicator');
+        $new = $this->makePlan('New committee indicator');
+        $function = $this->supportFunctionWithPlans($user, [$old]);
+        $record = (new IpcrV2GenerationService())->generateTargets($user, $this->openPeriod());
+
+        $function->workDistributionPlans()->sync([$new->id]);
+        (new IpcrV2GenerationService())->syncNewFunctions($record->fresh());
+
+        $items = $record->fresh()->supportItems;
+        $this->assertCount(1, $items);
+        $this->assertSame('New committee indicator', $items->first()->success_indicator);
+    }
+
+    public function test_a_plan_less_untouched_item_adopts_the_functions_newly_tagged_plan(): void
+    {
+        $user = User::factory()->create();
+        $plan = $this->makePlan('Fresh indicator');
+        $function = $this->supportFunctionWithPlans($user, []);
+        $record = (new IpcrV2GenerationService())->generateTargets($user, $this->openPeriod());
+        $this->assertNull($record->supportItems->first()->success_indicator);
+
+        $function->workDistributionPlans()->sync([$plan->id]);
+        (new IpcrV2GenerationService())->syncNewFunctions($record->fresh());
+
+        $items = $record->fresh()->supportItems;
+        $this->assertCount(1, $items);
+        $this->assertSame('Fresh indicator', $items->first()->success_indicator);
+    }
+
+    public function test_an_item_that_already_has_a_target_is_left_alone_and_the_new_plan_gets_its_own_item(): void
+    {
+        $user = User::factory()->create();
+        $old = $this->makePlan('Old fallback indicator');
+        $new = $this->makePlan('New committee indicator');
+        $function = $this->supportFunctionWithPlans($user, [$old]);
+        $record = (new IpcrV2GenerationService())->generateTargets($user, $this->openPeriod());
+        $record->supportItems->first()->update(['target' => 'My agreed target']);
+
+        $function->workDistributionPlans()->sync([$new->id, $old->id]);
+        (new IpcrV2GenerationService())->syncNewFunctions($record->fresh());
+
+        $items = $record->fresh()->supportItems;
+        $this->assertCount(2, $items);
+        $this->assertEqualsCanonicalizing(['Old fallback indicator', 'New committee indicator'], $items->pluck('success_indicator')->all());
+        $this->assertSame('My agreed target', $items->firstWhere('success_indicator', 'Old fallback indicator')->target);
+    }
+
+    public function test_a_targeted_item_is_not_rewritten_when_its_plan_is_swapped_out(): void
+    {
+        $user = User::factory()->create();
+        $old = $this->makePlan('Old fallback indicator');
+        $new = $this->makePlan('New committee indicator');
+        $function = $this->supportFunctionWithPlans($user, [$old]);
+        $record = (new IpcrV2GenerationService())->generateTargets($user, $this->openPeriod());
+        $record->supportItems->first()->update(['target' => 'My agreed target']);
+
+        $function->workDistributionPlans()->sync([$new->id]);
+        (new IpcrV2GenerationService())->syncNewFunctions($record->fresh());
+
+        $item = $record->fresh()->supportItems->first();
+        $this->assertSame('Old fallback indicator', $item->success_indicator);
+        $this->assertSame('My agreed target', $item->target);
+    }
+
+    public function test_a_record_past_target_approval_is_never_reconciled(): void
+    {
+        $user = User::factory()->create();
+        $old = $this->makePlan('Old fallback indicator');
+        $new = $this->makePlan('New committee indicator');
+        $function = $this->supportFunctionWithPlans($user, [$old]);
+        $record = (new IpcrV2GenerationService())->generateTargets($user, $this->openPeriod());
+        \App\Models\IPCRV2\IpcrV2Record::whereKey($record->id)->update(['status' => 'Targets Approved']);
+
+        $function->workDistributionPlans()->sync([$new->id]);
+        (new IpcrV2GenerationService())->syncNewFunctions($record->fresh());
+
+        $this->assertSame('Old fallback indicator', $record->fresh()->supportItems->first()->success_indicator);
+    }
+
+    public function test_one_stale_item_among_two_plans_is_repointed_without_duplicates(): void
+    {
+        $user = User::factory()->create();
+        $keep = $this->makePlan('Kept indicator');
+        $old = $this->makePlan('Old fallback indicator');
+        $new = $this->makePlan('New committee indicator');
+        $function = $this->supportFunctionWithPlans($user, [$keep, $old]);
+        $record = (new IpcrV2GenerationService())->generateTargets($user, $this->openPeriod());
+
+        $function->workDistributionPlans()->sync([$keep->id, $new->id]);
+        (new IpcrV2GenerationService())->syncNewFunctions($record->fresh());
+
+        $items = $record->fresh()->supportItems;
+        $this->assertCount(2, $items);
+        $this->assertEqualsCanonicalizing(['Kept indicator', 'New committee indicator'], $items->pluck('success_indicator')->all());
+    }
+
+    public function test_reconciling_twice_changes_nothing_the_second_time(): void
+    {
+        $user = User::factory()->create();
+        $old = $this->makePlan('Old fallback indicator');
+        $new = $this->makePlan('New committee indicator');
+        $function = $this->supportFunctionWithPlans($user, [$old]);
+        $record = (new IpcrV2GenerationService())->generateTargets($user, $this->openPeriod());
+        $function->workDistributionPlans()->sync([$new->id]);
+
+        $svc = new IpcrV2GenerationService();
+        $first = $svc->syncNewFunctions($record->fresh());
+        $second = $svc->syncNewFunctions($record->fresh());
+
+        $this->assertSame(0, $second);
+        $this->assertGreaterThanOrEqual(0, $first);
+        $this->assertCount(1, $record->fresh()->supportItems);
+        $this->assertSame('New committee indicator', $record->fresh()->supportItems->first()->success_indicator);
+    }
+
+    public function test_an_edited_plan_wording_refreshes_an_untouched_item_without_adding_one(): void
+    {
+        $user = User::factory()->create();
+        $plan = $this->makePlan('Original wording');
+        $this->supportFunctionWithPlans($user, [$plan]);
+        $record = (new IpcrV2GenerationService())->generateTargets($user, $this->openPeriod());
+
+        $plan->update(['success_indicator' => 'Edited wording']);
+        (new IpcrV2GenerationService())->syncNewFunctions($record->fresh());
+
+        $items = $record->fresh()->supportItems;
+        $this->assertCount(1, $items);
+        $this->assertSame('Edited wording', $items->first()->success_indicator);
+    }
 }
