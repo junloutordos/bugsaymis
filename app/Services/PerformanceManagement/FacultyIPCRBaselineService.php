@@ -93,6 +93,10 @@ class FacultyIPCRBaselineService
             ->get();
 
         $committeeIds = $committeeAssignments->pluck('committee_id')->filter();
+        // Plans are tagged on the main committee only, so a sub-committee seat also takes its parent's tags.
+        $committeeIds = $committeeIds->merge(
+            $committeeIds->isEmpty() ? [] : DB::table('committees')->whereIn('id', $committeeIds)->whereNotNull('parent_committee_id')->pluck('parent_committee_id')
+        )->unique()->values();
 
         $committeePlanIds = $committeeIds->isEmpty() ? collect() : DB::table('committee_work_distribution_plan')
             ->whereIn('committee_id', $committeeIds)
