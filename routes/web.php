@@ -2789,6 +2789,8 @@ Route::middleware(['auth', 'verified'])->prefix('hr')->name('hr.')->group(functi
         ->name('leave.recalls.decide');
     Route::post('/leave/recalls/{recall}/acknowledge', [\App\Http\Controllers\HR\LeaveRecallController::class, 'acknowledge'])
         ->name('leave.recalls.acknowledge');
+    Route::get('/leave/recalls/{recall}/memo', [\App\Http\Controllers\HR\LeaveRecallController::class, 'memo'])
+        ->name('leave.recalls.memo');
     Route::get('/leave/{leaveApplication}/print', [\App\Http\Controllers\HR\LeaveApplicationController::class, 'printForm'])
         ->name('leave.print');
     Route::get('/leave/{leaveApplication}/document', [\App\Http\Controllers\HR\LeaveApplicationController::class, 'document'])

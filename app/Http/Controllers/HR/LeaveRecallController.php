@@ -7,6 +7,7 @@ use App\Models\HR\LeaveApplication;
 use App\Models\HR\LeaveRecall;
 use App\Models\User;
 use App\Services\HR\LeaveRecallMemoService;
+use App\Services\HR\OcdCancellationScope;
 use App\Services\HR\LeaveRecallService;
 use App\Services\NotificationService;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -105,6 +106,26 @@ class LeaveRecallController extends Controller
         }
 
         return back()->with('success', 'Recall acknowledged.');
+    }
+
+    /** The recall memorandum, for the employee, the recommending chief, the Campus Director and HR. */
+    public function memo(Request $request, LeaveRecall $recall)
+    {
+        abort_unless($recall->status === LeaveRecall::STATUS_APPROVED, 404);
+
+        $user = $request->user();
+        $recall->loadMissing('leaveApplication');
+        $allowed = $recall->leaveApplication->user_id === $user->id
+            || $recall->recommended_by === $user->id
+            || $user->isSuperAdmin()
+            || OcdCancellationScope::isOcd($user)
+            || $user->hasPermission('hr.leave.monitor.view');
+        abort_unless($allowed, 403);
+
+        return response(app(LeaveRecallMemoService::class)->stream($recall), 200, [
+            'Content-Type'        => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="'.$recall->recall_no.'.pdf"',
+        ]);
     }
 
     /** The memo is a convenience: a failure here must never undo an approved recall. */

@@ -169,6 +169,25 @@ class LeaveRecallHttpTest extends TestCase
         $this->assertNotNull($second->fresh()->acknowledged_at);
     }
 
+    public function test_memo_download_is_limited_to_the_people_involved(): void
+    {
+        $recall = $this->recommended();
+        $this->actingAs($this->ocd)->post(route('hr.leave.recalls.decide', $recall), ['action' => 'approve', 'remarks' => 'Approved for the audit work.']);
+        $this->app->make(LeaveRecallMemoService::class)->shouldReceive('stream')->andReturn('%PDF-fake');
+
+        foreach ([$this->employee, $this->chief, $this->ocd, $this->withRole('HR Officer', ['hr.leave.monitor.view'])] as $who) {
+            $this->actingAs($who)->get(route('hr.leave.recalls.memo', $recall))->assertOk()->assertHeader('content-type', 'application/pdf');
+        }
+        $this->actingAs(User::factory()->create())->get(route('hr.leave.recalls.memo', $recall))->assertForbidden();
+    }
+
+    public function test_memo_is_only_for_an_approved_recall(): void
+    {
+        $recall = $this->recommended();
+
+        $this->actingAs($this->ocd)->get(route('hr.leave.recalls.memo', $recall))->assertNotFound();
+    }
+
     public function test_inbox_decides_a_recall_and_shows_the_tab_to_the_director_only(): void
     {
         $recall = $this->recommended();
