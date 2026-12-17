@@ -25,6 +25,14 @@ use Illuminate\Support\Facades\DB;
  */
 class ApprovalService
 {
+    /** How the stages read in messages to the employee. */
+    private const STAGE_LABELS = [
+        'hr_officer'         => 'HR Officer',
+        'academic_unit_head' => 'Academic Unit Head',
+        'division_chief'     => 'Division Chief',
+        'campus_director'    => 'Campus Director',
+    ];
+
     public function __construct(
         private LeaveCreditService    $credits,
         private SnapshotService       $snapshots,
@@ -191,13 +199,13 @@ class ApprovalService
                     } else {
                         $this->credits->restoreLeaveCredits($application->id, $approver->id);
                     }
-                    // Push notification to applicant on final decision
-                    if ($application->user) {
+                    // Push notification to applicant on final approval (a decline is notified for every stage below)
+                    if ($application->user && $action === 'approved') {
                         NotificationService::notifyUser(
                             $application->user,
                             'Leave Application',
                             "Leave #{$application->id}",
-                            $action === 'approved' ? 'Approved by Campus Director' : 'Rejected by Campus Director',
+                            'Approved by Campus Director',
                             route('hr.leave.index'),
                             $remarks,
                         );
@@ -207,6 +215,17 @@ class ApprovalService
 
             // Only a final answer is emailed: a rejection at any stage, or the Campus Director's approval.
             if ($action === 'rejected') {
+                // A decline at any stage reaches the employee in the bell with the reason, pointing at the leave itself.
+                if ($application->user) {
+                    NotificationService::notifyUser(
+                        $application->user,
+                        'Leave Application',
+                        $application->control_no ?? "Leave #{$application->id}",
+                        'Declined by '.(self::STAGE_LABELS[$stage] ?? 'the approver'),
+                        route('hr.leave.show', $application->id),
+                        $remarks,
+                    );
+                }
                 $this->emailDecision($application, 'declined', $remarks);
             } elseif ($stage === 'campus_director') {
                 $this->emailDecision($application, 'approved', $remarks);

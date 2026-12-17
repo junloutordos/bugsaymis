@@ -98,7 +98,7 @@ class LeaveApplication extends Model
         'cancellation_decided_at'   => 'datetime',
     ];
 
-    protected $appends = ['is_auto_approved', 'filing_label'];
+    protected $appends = ['is_auto_approved', 'filing_label', 'decline'];
 
     /** What approvers should see: a declared emergency, or a filing inside the notice period or after the date. */
     public function getFilingLabelAttribute(): ?string
@@ -132,6 +132,36 @@ class LeaveApplication extends Model
         return $approvedBy !== null
             && (int) $approvedBy === (int) ($this->attributes['user_id'] ?? 0)
             && ($this->attributes['status'] ?? null) !== 'rejected';
+    }
+
+    /** Stage columns in workflow order: [label, action column, actor id column, time column, remarks column]. */
+    private const STAGE_COLUMNS = [
+        'hr_officer'         => ['HR Officer', 'hr_officer_action', 'hr_officer_id', 'hr_officer_at', 'hr_officer_remarks'],
+        'academic_unit_head' => ['Academic Unit Head', 'auh_action', 'auh_id', 'auh_at', 'auh_remarks'],
+        'division_chief'     => ['Division Chief', 'division_chief_action', 'division_chief_id', 'division_chief_at', 'division_chief_remarks'],
+        'campus_director'    => ['Campus Director', 'approval_action', 'approved_by', 'approved_at', 'approval_remarks'],
+    ];
+
+    /** Who declined this application and why: null unless it is rejected. `reason` is null for a decline recorded without one. */
+    public function getDeclineAttribute(): ?array
+    {
+        if (($this->attributes['status'] ?? null) !== 'rejected') {
+            return null;
+        }
+
+        foreach (self::STAGE_COLUMNS as $stage => [$label, $action, $actor, $at, $remarks]) {
+            if (($this->attributes[$action] ?? null) === 'rejected') {
+                return [
+                    'stage'    => $stage,
+                    'label'    => $label,
+                    'actor_id' => $this->attributes[$actor] ?? null,
+                    'at'       => $this->{$at}?->toISOString(),
+                    'reason'   => filled($this->attributes[$remarks] ?? null) ? trim($this->attributes[$remarks]) : null,
+                ];
+            }
+        }
+
+        return null;
     }
 
     public function user(): BelongsTo
