@@ -253,7 +253,7 @@ const visibleTabs = computed(() => localTabs.value.filter(t => t.count > 0))
 const activeTabData = computed(() => localTabs.value.find(t => t.type === activeTab.value))
 
 // Cancellation requests are decided one at a time — never bulk-approved.
-const CANCELLATION_TYPES = ['leave_cancellations', 'gate_pass_cancellations', 'delegation_requests']
+const CANCELLATION_TYPES = ['leave_cancellations', 'gate_pass_cancellations', 'delegation_requests', 'leave_recalls']
 const MIN_CANCELLATION_TEXT = 10
 const pendingRemarks = ref('')
 const bulkAllowed = computed(() => !CANCELLATION_TYPES.includes(activeTab.value))
@@ -392,21 +392,24 @@ async function confirmApprove(item) {
   bulkMode.value = false   // a single approval is never a bulk one, whatever happened before
   if (CANCELLATION_TYPES.includes(item.type)) {
     const force = item.approve_label === 'Cancel now'
+    const recall = item.type === 'leave_recalls'
     const { isConfirmed, value: remarks } = await Swal.fire({
       icon: 'warning',
-      title: force ? 'Cancel now?' : 'Approve this cancellation?',
-      text: item.type === 'leave_cancellations'
+      title: recall ? 'Approve this recall?' : (force ? 'Cancel now?' : 'Approve this cancellation?'),
+      text: recall
+        ? 'The recalled dates are removed from the leave, the credits for them are restored, and the employee is notified with a recall memorandum.'
+        : item.type === 'leave_cancellations'
         ? (item.partial_cancellation
             ? 'Only the requested dates are cancelled. The rest of the leave stays, and the credits for those dates are restored.'
             : 'The leave is cancelled and any deducted credits are restored.')
         : 'The gate pass is cancelled and its DTR deduction is reversed.',
       input: 'textarea',
       inputLabel: force ? 'Reason for cancelling' : 'Remarks',
-      inputPlaceholder: force ? 'Why is this being cancelled…' : 'Why is this cancellation being approved…',
+      inputPlaceholder: recall ? 'Why is this recall being approved…' : (force ? 'Why is this being cancelled…' : 'Why is this cancellation being approved…'),
       inputAttributes: { 'aria-label': 'Remarks' },
       inputValidator: (v) => (v ?? '').trim().length >= MIN_CANCELLATION_TEXT ? undefined : `Enter at least ${MIN_CANCELLATION_TEXT} characters.`,
       showCancelButton: true,
-      confirmButtonText: force ? 'Cancel now' : 'Approve cancellation',
+      confirmButtonText: recall ? 'Approve recall' : (force ? 'Cancel now' : 'Approve cancellation'),
       cancelButtonText: 'Keep it',
     })
     if (!isConfirmed) return

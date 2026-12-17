@@ -139,6 +139,11 @@ class LeaveApplication extends Model
         return $this->belongsTo(User::class);
     }
 
+    public function recalls(): HasMany
+    {
+        return $this->hasMany(LeaveRecall::class);
+    }
+
     public function leaveType(): BelongsTo
     {
         return $this->belongsTo(LeaveType::class);
