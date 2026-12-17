@@ -225,6 +225,7 @@ const excusedMeta = (s) => s === 'excused'
                         <option value="">None</option>
                         <option value="medical_certificate">Medical certificate</option>
                         <option value="parent_letter">Parent letter</option>
+                        <option value="other">Others (Special Order, clinic slip, approved letter…)</option>
                     </select>
                 </div>
                 <div v-if="form.attachment_type">

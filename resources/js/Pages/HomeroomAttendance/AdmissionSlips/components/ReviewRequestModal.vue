@@ -158,6 +158,7 @@ function reject() {
             <option value="">None</option>
             <option value="medical_certificate">Medical Certificate</option>
             <option value="parent_letter">Letter from parent/guardian</option>
+            <option value="other">Others</option>
           </select>
         </div>
         <div v-if="openUnits.length === 1 && openUnits[0].days === 1">

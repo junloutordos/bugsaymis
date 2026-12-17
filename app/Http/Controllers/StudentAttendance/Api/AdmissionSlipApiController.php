@@ -15,6 +15,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Illuminate\Validation\Rule;
 
 /** AtlasGo (student) — see which attendance items need a Class Admission Slip, request one, track it. */
 class AdmissionSlipApiController extends Controller
@@ -48,7 +49,7 @@ class AdmissionSlipApiController extends Controller
             'item_keys' => ['required', 'array', 'min:1', 'max:20'],
             'item_keys.*' => ['string', 'max:64'],
             'reason' => ['required', 'string', 'max:255'],
-            'attachment_type' => ['nullable', 'in:medical_certificate,parent_letter'],
+            'attachment_type' => ['nullable', Rule::in(AdmissionSlip::ATTACHMENT_TYPES)],
             'document_base64' => ['nullable', 'string', 'max:12000000'],
         ]);
 

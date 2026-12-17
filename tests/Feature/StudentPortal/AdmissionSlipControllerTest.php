@@ -123,4 +123,23 @@ class AdmissionSlipControllerTest extends TestCase
         ]);
         $this->get(route('student-portal.admission-slips.document', $otherReq->id))->assertNotFound();
     }
+
+    public function test_student_can_file_a_request_with_the_others_attachment_type(): void
+    {
+        [$s, $key] = $this->portalStudent();
+
+        $this->postJson(route('student-portal.admission-slips.store'), [
+            'item_keys' => [$key], 'reason' => 'Special Order attached',
+            'attachment_type' => 'bogus',
+        ])->assertStatus(422);
+
+        $this->postJson(route('student-portal.admission-slips.store'), [
+            'item_keys' => [$key], 'reason' => 'Special Order attached',
+            'attachment_type' => 'other', 'document_base64' => 'data:image/png;base64,'.self::PNG,
+        ])->assertCreated();
+
+        $req = AdmissionSlipRequest::where('student_id', $s->id)->firstOrFail();
+        $this->assertSame('other', $req->attachment_type);
+        Storage::disk('s3')->assertExists($req->supporting_document_path);
+    }
 }

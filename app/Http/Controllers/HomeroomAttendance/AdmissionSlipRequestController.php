@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Illuminate\Validation\Rule;
+use App\Models\HomeroomAttendance\AdmissionSlip;
 
 class AdmissionSlipRequestController extends Controller
 {
@@ -38,7 +40,7 @@ class AdmissionSlipRequestController extends Controller
             'unexcused_reason' => ['required_if:excused_status,unexcused', 'nullable', 'in:late_filing,no_attachment,personal_reason,others'],
             'unexcused_reason_other' => ['required_if:unexcused_reason,others', 'nullable', 'string', 'max:255'],
             'offense_count' => ['nullable', 'integer', 'min:1'],
-            'attachment_type' => ['nullable', 'in:medical_certificate,parent_letter'],
+            'attachment_type' => ['nullable', Rule::in(AdmissionSlip::ATTACHMENT_TYPES)],
             'note' => ['nullable', 'string', 'max:255'],
             'sign_now' => ['nullable', 'boolean'],
             'pin' => ['nullable', 'string', 'max:12'],

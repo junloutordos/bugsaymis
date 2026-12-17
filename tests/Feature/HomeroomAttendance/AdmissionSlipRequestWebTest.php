@@ -80,4 +80,20 @@ class AdmissionSlipRequestWebTest extends TestCase
             ->get(route('homeroom-attendance.admission-slip-requests.document', $req))
             ->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff')->assertHeader('Content-Type', 'image/png');
     }
+
+    public function test_registrar_can_approve_a_request_as_the_others_attachment_type(): void
+    {
+        [, $req] = $this->pendingRequest();
+        $registrar = $this->makeRegistrar();
+
+        $this->actingAs($registrar)
+            ->post(route('homeroom-attendance.admission-slip-requests.approve', $req), ['excused_status' => 'excused', 'attachment_type' => 'bogus'])
+            ->assertSessionHasErrors('attachment_type');
+
+        $this->actingAs($registrar)
+            ->post(route('homeroom-attendance.admission-slip-requests.approve', $req), ['excused_status' => 'excused', 'attachment_type' => 'other'])
+            ->assertSessionDoesntHaveErrors();
+
+        $this->assertSame('other', AdmissionSlip::firstOrFail()->attachment_type);
+    }
 }

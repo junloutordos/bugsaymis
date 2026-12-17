@@ -155,7 +155,11 @@ class AdmissionSlip extends Model
     public const ATTACHMENT_TYPE_LABELS = [
         'medical_certificate' => 'Medical Certificate',
         'parent_letter'       => 'Letter from parent/guardian',
+        'other'               => 'Others',
     ];
+
+    /** Every accepted attachment_type value — the single list the validators use. */
+    public const ATTACHMENT_TYPES = ['medical_certificate', 'parent_letter', 'other'];
 
     public const UNEXCUSED_REASON_LABELS = [
         'late_filing'     => 'Late Filing',
