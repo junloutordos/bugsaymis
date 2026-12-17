@@ -80,6 +80,10 @@
                 <span>Count calendar days<span class="block text-xs text-slate-400">Weekends and holidays count as leave days</span></span>
                 <AppSwitch v-model="t.counts_calendar_days" label="Count calendar days" />
               </label>
+              <label class="flex items-center justify-between gap-3 text-sm text-slate-700">
+                <span>Can be recalled<span class="block text-xs text-slate-400">The Division Chief may recall approved leave of this type for exigency of service, with the Campus Director's approval</span></span>
+                <AppSwitch v-model="t.recallable" label="Can be recalled" />
+              </label>
             </div>
 
             <div v-if="!t.allows_late_filing && t.max_days_after > 0" class="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
@@ -110,7 +114,7 @@ import { CheckCircleIcon, ExclamationTriangleIcon, InformationCircleIcon } from 
 
 const props = defineProps({ types: Array })
 
-const FIELDS = ['min_days_notice', 'max_days_after', 'allows_late_filing', 'emergency_declaration', 'allow_date_range', 'counts_calendar_days']
+const FIELDS = ['min_days_notice', 'max_days_after', 'allows_late_filing', 'emergency_declaration', 'allow_date_range', 'counts_calendar_days', 'recallable']
 const EMERGENCY_OPTIONS = [{ value: 'off', label: 'Off' }, { value: 'optional', label: 'Optional' }, { value: 'required', label: 'Required' }]
 const clone = (list) => list.map((t) => ({ ...t }))
 

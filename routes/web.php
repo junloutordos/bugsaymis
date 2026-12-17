@@ -2764,6 +2764,9 @@ Route::middleware(['auth', 'verified'])->prefix('hr')->name('hr.')->group(functi
         Route::post('/leave/punch-conflicts/dismiss', [\App\Http\Controllers\HR\LeaveAttendanceConflictController::class, 'dismiss'])
             ->name('leave.punch-conflicts.dismiss');
     });
+    // Who is on leave + open recalls (Director: campus; Division Chief: own division). Before the {leaveApplication} wildcard.
+    Route::get('/leave/monitor', [\App\Http\Controllers\HR\LeaveMonitorController::class, 'index'])
+        ->name('leave.monitor');
     Route::get('/leave/{leaveApplication}', [\App\Http\Controllers\HR\LeaveApplicationController::class, 'show'])
         ->name('leave.show');
     Route::get('/leave/{leaveApplication}/edit', [\App\Http\Controllers\HR\LeaveApplicationController::class, 'edit'])
@@ -2780,6 +2783,17 @@ Route::middleware(['auth', 'verified'])->prefix('hr')->name('hr.')->group(functi
         ->name('leave.cancel.withdraw');
     Route::post('/leave/{leaveApplication}/cancel/decide', [\App\Http\Controllers\HR\LeaveApplicationController::class, 'decideCancellation'])
         ->name('leave.cancel.decide');
+    // Recall of approved leave for exigency of service (chief recommends, Campus Director decides).
+    Route::post('/leave/{leaveApplication}/recalls', [\App\Http\Controllers\HR\LeaveRecallController::class, 'store'])
+        ->name('leave.recalls.store');
+    Route::post('/leave/recalls/{recall}/withdraw', [\App\Http\Controllers\HR\LeaveRecallController::class, 'withdraw'])
+        ->name('leave.recalls.withdraw');
+    Route::post('/leave/recalls/{recall}/decide', [\App\Http\Controllers\HR\LeaveRecallController::class, 'decide'])
+        ->name('leave.recalls.decide');
+    Route::post('/leave/recalls/{recall}/acknowledge', [\App\Http\Controllers\HR\LeaveRecallController::class, 'acknowledge'])
+        ->name('leave.recalls.acknowledge');
+    Route::get('/leave/recalls/{recall}/memo', [\App\Http\Controllers\HR\LeaveRecallController::class, 'memo'])
+        ->name('leave.recalls.memo');
     Route::get('/leave/{leaveApplication}/print', [\App\Http\Controllers\HR\LeaveApplicationController::class, 'printForm'])
         ->name('leave.print');
     Route::get('/leave/{leaveApplication}/document', [\App\Http\Controllers\HR\LeaveApplicationController::class, 'document'])

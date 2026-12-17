@@ -534,6 +534,14 @@ export const menuItems = [
         permissions: ["hr.leave.file", "hr.leave.view"],
       },
       {
+        label: "Leave Monitor",
+        routeName: "hr.leave.monitor",
+        href: route('hr.leave.monitor'),
+        icon: CalendarDaysIcon,
+        permissions: ["hr.leave.monitor.view"],
+        orRoles: ["DivisionChief", "OCD"],
+      },
+      {
         label: "Substitutions",
         routeName: "hr.substitutions.index",
         href: route('hr.substitutions.index'),

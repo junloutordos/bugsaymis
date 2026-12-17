@@ -33,6 +33,17 @@
         {{ $page.props.errors.revision }}
       </p>
 
+      <!-- Recall for exigency of service -->
+      <RecallBanner v-for="r in recalls" :key="r.id" :recall="r" />
+      <div v-if="recallTarget" class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
+        <div class="min-w-0">
+          <p class="text-sm font-semibold text-slate-900">Recall for exigency of service</p>
+          <p class="text-xs text-slate-500">Recommend that the Campus Director recalls this employee on duty. Credits for recalled days are restored.</p>
+        </div>
+        <AppButton variant="secondary" size="sm" @click="recallOpen = true">Recommend recall</AppButton>
+      </div>
+      <RecallModal :show="recallOpen" :leave="recallTarget" @close="recallOpen = false" />
+
       <!-- Assign Substitute -->
       <div v-if="application.status === 'approved'" class="rounded-xl ring-1 ring-slate-200/70 bg-white p-4 space-y-3 shadow-sm">
         <h3 class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Assign Substitute</h3>
@@ -406,6 +417,8 @@ import AppTextarea from '@/Components/AppTextarea.vue'
 import { PrinterIcon, PaperClipIcon, ExclamationTriangleIcon, PencilSquareIcon } from '@heroicons/vue/24/outline'
 import { confirmAction } from '@/Composables/useConfirm'
 import { formatLeaveDates } from '@/Utils/leaveDates'
+import RecallBanner from '@/Components/Leave/RecallBanner.vue'
+import RecallModal from '@/Components/Leave/RecallModal.vue'
 
 const props = defineProps({
   application:       Object,
@@ -422,7 +435,12 @@ const props = defineProps({
   cancellableDates:           { type: Array, default: () => [] },
   canEdit:                    { type: Boolean, default: false },
   partialCancelBlockedReason: { type: String, default: null },
+  // Recall for exigency of service: what the chief can still recall, and the recalls made on this leave
+  recallTarget: { type: Object, default: null },
+  recalls:      { type: Array, default: () => [] },
 })
+
+const recallOpen = ref(false)
 
 const substituteForm = useForm({
   substitute_user_id: '',
