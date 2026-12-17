@@ -1629,8 +1629,10 @@ class ApprovalInboxController extends Controller
                 return $this->gatePassDivisionChiefDecision($request, $record->id, 'Division Declined', 'Gate pass declined.');
 
             case 'leave_applications':
+                // The reason is what the employee reads, so it becomes the stage's remarks and must be a real one.
+                $request->validate(['reason' => 'required|string|min:'.LeaveApplicationController::MIN_DECLINE_REASON.'|max:500']);
                 $stage = $this->resolveLeaveStage(ActingFor::approver($request), $record);
-                $request->merge(['stage' => $stage, 'action' => 'rejected']);
+                $request->merge(['stage' => $stage, 'action' => 'rejected', 'remarks' => trim((string) $request->input('reason'))]);
 
                 return app(LeaveApplicationController::class)
                     ->approve($request, $record);

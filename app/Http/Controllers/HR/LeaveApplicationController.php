@@ -462,6 +462,7 @@ class LeaveApplicationController extends Controller
             // Recall for exigency of service: what the chief can recall, and the recalls already made on this leave.
             'recallTarget' => $this->recallTargetFor($leaveApplication, $authUser),
             'recalls'      => $this->recallsFor($leaveApplication, $authUser),
+            'declined'     => $this->declinedFor($leaveApplication),
             // Which signing stages this application has already committed to
             // (action recorded, status advanced) but have no matching
             // DigitalSignature record — lets the page offer a "Re-sign"
@@ -522,12 +523,23 @@ class LeaveApplicationController extends Controller
      *   Stage 3 — division_chief    : Division Chief recommends              (hr_verified/auh_verified → forwarded)
      *   Stage 4 — campus_director   : Campus Director final approval         (forwarded     → approved/rejected)
      */
+    /** A declined leave must tell the employee why, in at least this many characters. */
+    public const MIN_DECLINE_REASON = 10;
+
     public function approve(Request $request, LeaveApplication $leaveApplication)
     {
+        // Declining needs a reason the employee can read; other actions keep remarks optional.
+        $remarksRules = $request->input('action') === 'rejected'
+            ? ['required', 'string', 'min:'.self::MIN_DECLINE_REASON, 'max:500']
+            : ['nullable', 'string', 'max:500'];
+
         $data = $request->validate([
             'stage'   => 'required|in:hr_officer,academic_unit_head,division_chief,campus_director',
             'action'  => 'required|string',
-            'remarks' => 'nullable|string|max:500',
+            'remarks' => $remarksRules,
+        ], [
+            'remarks.required' => 'Give the employee a reason for declining (at least '.self::MIN_DECLINE_REASON.' characters).',
+            'remarks.min'      => 'Give the employee a reason for declining (at least '.self::MIN_DECLINE_REASON.' characters).',
         ]);
 
         // The academic_unit_head stage is authorized purely by identity (must
@@ -804,6 +816,23 @@ class LeaveApplicationController extends Controller
         }
 
         return back()->with('success', 'Cancellation request decided.');
+    }
+
+    /** Who declined this application, in which role, when and why; null when it was not declined. */
+    private function declinedFor(LeaveApplication $leave): ?array
+    {
+        $decline = $leave->decline;
+        if (! $decline) {
+            return null;
+        }
+        $by = match ($decline['stage']) {
+            'hr_officer'         => $leave->hrOfficer,
+            'academic_unit_head' => $leave->academicUnitHead,
+            'division_chief'     => $leave->divisionChief,
+            default              => $leave->approvedBy,
+        };
+
+        return ['label' => $decline['label'], 'by' => $by?->name, 'at' => $decline['at'], 'reason' => $decline['reason']];
     }
 
     /** The dates a Division Chief can still recall on this leave, or null when they may not recall it. */

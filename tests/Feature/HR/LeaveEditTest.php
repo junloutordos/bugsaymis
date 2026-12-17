@@ -122,7 +122,7 @@ class LeaveEditTest extends TestCase
     {
         $leave = $this->leave(['revision' => 1]);
 
-        $this->certify($leave, ['action' => 'rejected'])->assertSessionHasErrors('revision');
+        $this->certify($leave, ['action' => 'rejected', 'remarks' => 'Not enough detail provided'])->assertSessionHasErrors('revision');
         $this->assertSame('pending', $leave->fresh()->status);
     }
 
