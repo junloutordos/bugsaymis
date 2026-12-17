@@ -33,6 +33,17 @@
         {{ $page.props.errors.revision }}
       </p>
 
+      <!-- Declined: who, when and why, where the employee cannot miss it -->
+      <div v-if="declined" class="rounded-xl border border-red-200 bg-red-50/60 p-4 sm:p-5" role="alert">
+        <p class="text-xs font-semibold uppercase tracking-wide text-red-700">Declined by {{ declined.label }}</p>
+        <p v-if="declined.by || declined.at" class="mt-0.5 text-xs text-slate-500">
+          <template v-if="declined.by">{{ declined.by }}</template><template v-if="declined.by && declined.at"> · </template><template v-if="declined.at">{{ fmtDate(declined.at) }}</template>
+        </p>
+        <p v-if="declined.reason" class="mt-3 text-sm leading-relaxed text-slate-800 whitespace-pre-line">{{ declined.reason }}</p>
+        <p v-else class="mt-3 text-sm text-slate-600">No reason was recorded for this decision. Please ask the {{ declined.label }}.</p>
+        <p v-if="isOwner" class="mt-3 text-xs text-slate-500">You can file a new application if you still need this leave.</p>
+      </div>
+
       <!-- Recall for exigency of service -->
       <RecallBanner v-for="r in recalls" :key="r.id" :recall="r" />
       <div v-if="recallTarget" class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
@@ -158,7 +169,7 @@
                           class="ml-1.5 text-amber-600 hover:text-amber-700 underline text-xs"
                           @click="openResign('hr_officer')">Re-sign</button>
                 </p>
-                <p v-if="application.hr_officer_remarks" class="text-xs text-slate-400 mt-0.5 italic">"{{ application.hr_officer_remarks }}"</p>
+                <p v-if="application.hr_officer_remarks" class="text-xs text-slate-500 mt-0.5 italic">"{{ application.hr_officer_remarks }}"</p>
               </template>
               <p v-else class="text-xs text-slate-400">Awaiting HR certification</p>
             </div>
@@ -180,7 +191,7 @@
                           class="ml-1.5 text-amber-600 hover:text-amber-700 underline text-xs"
                           @click="openResign('academic_unit_head')">Re-sign</button>
                 </p>
-                <p v-if="application.auh_remarks" class="text-xs text-slate-400 mt-0.5 italic">"{{ application.auh_remarks }}"</p>
+                <p v-if="application.auh_remarks" class="text-xs text-slate-500 mt-0.5 italic">"{{ application.auh_remarks }}"</p>
               </template>
               <p v-else class="text-xs text-slate-400">Awaiting Academic Unit Head recommendation</p>
             </div>
@@ -202,7 +213,7 @@
                           class="ml-1.5 text-amber-600 hover:text-amber-700 underline text-xs"
                           @click="openResign('division_chief')">Re-sign</button>
                 </p>
-                <p v-if="application.division_chief_remarks" class="text-xs text-slate-400 mt-0.5 italic">"{{ application.division_chief_remarks }}"</p>
+                <p v-if="application.division_chief_remarks" class="text-xs text-slate-500 mt-0.5 italic">"{{ application.division_chief_remarks }}"</p>
               </template>
               <p v-else-if="application.is_auto_approved || isHeadOfAgency" class="text-xs text-slate-400">Not required (Head of Agency)</p>
               <p v-else class="text-xs text-slate-400">Awaiting Division Chief recommendation</p>
@@ -225,7 +236,7 @@
                           class="ml-1.5 text-amber-600 hover:text-amber-700 underline text-xs"
                           @click="openResign('campus_director')">Re-sign</button>
                 </p>
-                <p v-if="application.approval_remarks" class="text-xs text-slate-400 mt-0.5 italic">"{{ application.approval_remarks }}"</p>
+                <p v-if="application.approval_remarks" class="text-xs text-slate-500 mt-0.5 italic">"{{ application.approval_remarks }}"</p>
                 <p v-if="application.is_auto_approved" class="text-xs text-slate-500 mt-0.5">Automatic approval: no approver above HR certification.</p>
               </template>
               <p v-else-if="isHeadOfAgency" class="text-xs text-slate-400">
@@ -377,12 +388,16 @@
           </div>
 
           <!-- Remarks -->
-          <AppTextarea v-model="approveForm.remarks" label="Remarks" :rows="3" placeholder="Optional…" />
+          <AppTextarea v-model="approveForm.remarks" :label="declining ? 'Reason for declining' : 'Remarks'" :rows="3" :required="declining"
+                       :placeholder="declining ? 'Tell the employee why this is being declined…' : 'Optional…'" :error="approveForm.errors.remarks" />
+          <p v-if="declining" class="-mt-2 text-xs" :class="reasonLeft ? 'text-slate-400' : 'text-success-700'">
+            {{ reasonLeft ? `${reasonLeft} more character${reasonLeft === 1 ? '' : 's'} needed. The employee will read this.` : 'The employee will read this.' }}
+          </p>
         </div>
 
         <template #footer>
           <AppButton variant="secondary" @click="approveModal = false">Cancel</AppButton>
-          <AppButton :loading="approveForm.processing" @click="submitApprove">
+          <AppButton :loading="approveForm.processing" :disabled="declining && reasonLeft > 0" @click="submitApprove">
             {{ approveForm.processing ? 'Saving…' : 'Submit Review' }}
           </AppButton>
         </template>
@@ -438,6 +453,8 @@ const props = defineProps({
   // Recall for exigency of service: what the chief can still recall, and the recalls made on this leave
   recallTarget: { type: Object, default: null },
   recalls:      { type: Array, default: () => [] },
+  // { label, by, at, reason } when the application was declined; reason is null for an old decline recorded without one
+  declined:     { type: Object, default: null },
 })
 
 const recallOpen = ref(false)
@@ -538,6 +555,11 @@ const actionOptions = computed(() => {
     { value: 'rejected', label: 'Reject' },
   ]
 })
+
+// Declining needs a reason the employee can read (server enforces the same minimum)
+const MIN_DECLINE_REASON = 10
+const declining = computed(() => approveForm.action === 'rejected')
+const reasonLeft = computed(() => Math.max(0, MIN_DECLINE_REASON - approveForm.remarks.trim().length))
 
 function submitApprove() {
   if (SIGNING_ACTIONS.includes(approveForm.action)) {

@@ -76,6 +76,9 @@
               <AppBadge :color="statusColor(app.status)">{{ statusLabel(app.status) }}</AppBadge>
               <AppBadge v-if="app.cancellation_status === 'pending'" color="amber">Cancellation Pending</AppBadge>
             </div>
+            <p v-if="app.decline" class="mt-1 max-w-[14rem] truncate text-xs text-slate-500" :title="app.decline.reason || undefined">
+              {{ app.decline.reason ? `Reason: ${app.decline.reason}` : `Declined by ${app.decline.label}. No reason recorded.` }}
+            </p>
           </td>
           <td class="px-4 py-3 text-xs text-slate-400 whitespace-nowrap">{{ fmtDate(app.filed_at) }}</td>
           <td class="px-4 py-3">
@@ -99,6 +102,10 @@
               </div>
             </div>
             <p class="text-xs text-slate-500">{{ formatLeaveDates(app, { month: 'short', sep: ' – ' }) }} &middot; {{ app.days_applied }} day(s)</p>
+            <p v-if="app.decline" class="rounded-lg bg-red-50 px-2.5 py-1.5 text-xs text-slate-700">
+              <span class="font-semibold text-red-700">Declined by {{ app.decline.label }}.</span>
+              {{ app.decline.reason || 'No reason recorded.' }}
+            </p>
             <div class="flex items-center justify-between pt-1">
               <span class="text-xs text-slate-400">Filed {{ fmtDate(app.filed_at) }}</span>
               <Link :href="route('hr.leave.show', app.id)" class="text-xs text-indigo-600 hover:text-indigo-800 font-medium">View</Link>
