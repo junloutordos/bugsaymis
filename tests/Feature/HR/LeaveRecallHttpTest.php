@@ -188,6 +188,40 @@ class LeaveRecallHttpTest extends TestCase
         $this->actingAs($this->ocd)->get(route('hr.leave.recalls.memo', $recall))->assertNotFound();
     }
 
+    public function test_leave_page_carries_the_recall_action_for_the_chief_and_the_acknowledge_for_the_employee(): void
+    {
+        $perms = ['hr.leave.view', 'hr.leave.file'];
+        $chief = $this->chief;
+        $chief->roles()->attach(Role::firstOrCreate(['name' => 'DivisionChief'])->id);
+        $this->grant($chief, $perms);
+        $this->grant($this->employee, $perms);
+
+        $props = fn (User $u) => $this->actingAs($u->fresh())->get(route('hr.leave.show', $this->leave))->assertOk()->viewData('page')['props'];
+
+        $asChief = $props($chief);
+        $this->assertSame([self::D1, self::D2], $asChief['recallTarget']['dates']);
+        $this->assertSame(route('hr.leave.recalls.store', $this->leave), $asChief['recallTarget']['recall_url']);
+        $this->assertNull($props($this->employee)['recallTarget']);
+
+        $recall = $this->recommended();
+        $this->actingAs($this->ocd)->post(route('hr.leave.recalls.decide', $recall), ['action' => 'approve', 'remarks' => 'Approved for the audit work.']);
+
+        $mine = $props($this->employee)['recalls'];
+        $this->assertCount(1, $mine);
+        $this->assertSame('approved', $mine[0]['status']);
+        $this->assertTrue($mine[0]['can_acknowledge']);
+        $this->assertSame(route('hr.leave.recalls.memo', $recall), $mine[0]['memo_url']);
+    }
+
+    private function grant(User $user, array $perms): void
+    {
+        $role = Role::create(['name' => 'G'.uniqid()]);
+        foreach ($perms as $p) {
+            $role->permissions()->attach(Permission::firstOrCreate(['name' => $p], ['module' => 'HR', 'description' => $p])->id);
+        }
+        $user->roles()->attach($role->id);
+    }
+
     public function test_inbox_decides_a_recall_and_shows_the_tab_to_the_director_only(): void
     {
         $recall = $this->recommended();

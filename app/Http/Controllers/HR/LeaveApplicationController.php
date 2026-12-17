@@ -459,6 +459,9 @@ class LeaveApplicationController extends Controller
             'isForceCanceller'       => $authUser->hasPermission('hr.leave.cancel.force'),
             'isHeadOfAgency'         => $this->approvals->isHeadOfAgency($leaveApplication->user),
             'canDecideCancellation'  => $this->canDecideCancellationFor($leaveApplication, $authUser),
+            // Recall for exigency of service: what the chief can recall, and the recalls already made on this leave.
+            'recallTarget' => $this->recallTargetFor($leaveApplication, $authUser),
+            'recalls'      => $this->recallsFor($leaveApplication, $authUser),
             // Which signing stages this application has already committed to
             // (action recorded, status advanced) but have no matching
             // DigitalSignature record — lets the page offer a "Re-sign"
@@ -801,6 +804,47 @@ class LeaveApplicationController extends Controller
         }
 
         return back()->with('success', 'Cancellation request decided.');
+    }
+
+    /** The dates a Division Chief can still recall on this leave, or null when they may not recall it. */
+    private function recallTargetFor(LeaveApplication $leave, $user): ?array
+    {
+        $service = app(\App\Services\HR\LeaveRecallService::class);
+        if (! $service->canRecommend($user, $leave)) {
+            return null;
+        }
+
+        return [
+            'name'       => $leave->user?->name,
+            'type_name'  => $leave->leaveType?->name,
+            'dates'      => $service->upcomingDates($leave),
+            'recall_url' => route('hr.leave.recalls.store', $leave->id),
+        ];
+    }
+
+    /** Recalls on this leave for the people who may see them: the employee, the chief who recommended, HR, the Director. */
+    private function recallsFor(LeaveApplication $leave, $user): array
+    {
+        $seesAll = $user->isSuperAdmin() || $user->hasPermission('hr.leave.monitor.view') || \App\Services\HR\OcdCancellationScope::isOcd($user);
+
+        return $leave->recalls()->with(['recommendedBy:id,name', 'decidedBy:id,name'])->latest('id')->get()
+            ->filter(fn ($r) => $seesAll || $leave->user_id === $user->id || $r->recommended_by === $user->id)
+            ->map(fn ($r) => [
+                'id'               => $r->id,
+                'recall_no'        => $r->recall_no,
+                'status'           => $r->status,
+                'dates'            => $r->dates,
+                'exigency'         => $r->exigency,
+                'recommended_by'   => $r->recommendedBy?->name,
+                'decided_by'       => $r->decidedBy?->name,
+                'decided_at'       => $r->decided_at?->toISOString(),
+                'decision_remarks' => $r->decision_remarks,
+                'credits_restored' => (float) $r->credits_restored,
+                'acknowledged_at'  => $r->acknowledged_at?->toISOString(),
+                'can_acknowledge'  => $r->status === 'approved' && $r->acknowledged_at === null && $leave->user_id === $user->id,
+                'memo_url'         => $r->status === 'approved' ? route('hr.leave.recalls.memo', $r->id) : null,
+                'acknowledge_url'  => route('hr.leave.recalls.acknowledge', $r->id),
+            ])->values()->all();
     }
 
     private function canDecideCancellationFor(LeaveApplication $leaveApplication, $user): bool
