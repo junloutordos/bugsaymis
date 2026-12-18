@@ -21,6 +21,12 @@ class IpcrV2StudentEvalService
         IpcrV2WorkflowService::STATUS_RETURNED,
     ];
 
+    /** The only statuses where the value is still read live; from Rated on it is whatever was frozen (or nothing). */
+    private const LIVE_STATUSES = [
+        IpcrV2WorkflowService::STATUS_TARGETS_APPROVED,
+        IpcrV2WorkflowService::STATUS_FOR_RATING,
+    ];
+
     public function __construct(private readonly ResultService $results) {}
 
     public function isStudentEvalRow(IpcrV2CoreItem $item): bool
@@ -47,7 +53,7 @@ class IpcrV2StudentEvalService
             return (float) $item->student_eval_q;
         }
 
-        return $this->liveValue($item);
+        return in_array($item->ipcr->status, self::LIVE_STATUSES, true) ? $this->liveValue($item) : null;
     }
 
     /** Respondent-weighted mean of the teacher's finalized results for this row's subject and term. */

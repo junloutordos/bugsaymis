@@ -74,4 +74,19 @@ class IpcrV2StudentEvalFreezeTest extends TestCase
         $result->update(['gwa' => 3.0]);
         $this->assertSame(3.0, app(IpcrV2StudentEvalService::class)->resolve($students->fresh()));
     }
+
+    public function test_result_finalized_after_rating_does_not_appear_when_none_existed_at_rating(): void
+    {
+        [$record, $students, , $result] = $this->ratedFixture(IpcrV2WorkflowService::STATUS_FOR_RATING);
+        $result->delete();
+        app(IpcrV2WorkflowService::class)->transition($record, IpcrV2WorkflowService::STATUS_RATED);
+        $this->assertNull(app(IpcrV2StudentEvalService::class)->resolve($students->fresh()));
+
+        Result::create([
+            'period_id' => $result->period_id, 'teacher_id' => $result->teacher_id, 'subject_id' => $result->subject_id, 'grade_level' => 10,
+            'respondent_count' => 20, 'enrolled_count' => 20, 'gwa' => 5.0, 'item_scores' => [], 'section_scores' => [], 'section_breakdown' => [],
+        ]);
+
+        $this->assertNull(app(IpcrV2StudentEvalService::class)->resolve($students->fresh()));
+    }
 }
