@@ -225,7 +225,7 @@ onMounted(() => {
     onSosAlert: (payload) => sosResponderModal.value?.receiveNewAlert(payload),
   });
   if (user.value.id) {
-    realtime.start({ userId: user.value.id, canRespond: hasPerm('sos.respond') });
+    realtime.start({ userId: user.value.id, canRespond: hasPerm('sos.respond'), canChat: hasPerm('chat.access') });
   }
 
   const savedAlertId = localStorage.getItem('sos_my_active_alert_id');
