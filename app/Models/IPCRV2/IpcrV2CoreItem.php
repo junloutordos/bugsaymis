@@ -3,6 +3,7 @@
 namespace App\Models\IPCRV2;
 
 use App\Models\EmployeeFunction;
+use App\Services\IPCRV2\IpcrV2StudentEvalService;
 use Illuminate\Database\Eloquent\Model;
 
 class IpcrV2CoreItem extends Model
@@ -19,6 +20,8 @@ class IpcrV2CoreItem extends Model
         'self_supervisor_feedback_rating', 'self_im_development_rating',
         'self_timeliness_rating', 'self_row_average',
     ];
+
+    protected $appends = ['student_eval_row'];
 
     protected $casts = [
         'weight_percent' => 'decimal:2',
@@ -40,5 +43,29 @@ class IpcrV2CoreItem extends Model
     public function employeeFunction()
     {
         return $this->belongsTo(EmployeeFunction::class);
+    }
+
+    /** True for the "…Tool by Students" row, whose Quality rating comes from the CID student evaluation. */
+    public function getStudentEvalRowAttribute(): bool
+    {
+        return app(IpcrV2StudentEvalService::class)->isStudentEvalRow($this);
+    }
+
+    /** On the by-Students row Q is the (visible, finalized) student evaluation, never a typed value. */
+    public function getQualityRatingAttribute($value)
+    {
+        $service = app(IpcrV2StudentEvalService::class);
+
+        return $service->isStudentEvalRow($this) ? $service->resolve($this) : $value;
+    }
+
+    public function getRowAverageAttribute($value)
+    {
+        if (! app(IpcrV2StudentEvalService::class)->isStudentEvalRow($this)) {
+            return $value;
+        }
+        $parts = [$this->quality_rating, $this->attributes['efficiency_rating'] ?? null, $this->attributes['timeliness_rating'] ?? null];
+
+        return in_array(null, $parts, true) ? null : round(array_sum($parts) / 3, 2);
     }
 }

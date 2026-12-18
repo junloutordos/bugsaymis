@@ -7,6 +7,7 @@ use App\Models\IPCRV2\IpcrV2CoreItem;
 use App\Models\IPCRV2\IpcrV2Record;
 use App\Models\IPCRV2\IpcrV2SupportItem;
 use App\Services\DigitalSignatureService;
+use App\Services\IPCRV2\IpcrV2StudentEvalService;
 use App\Services\IPCRV2\IpcrV2WorkflowService;
 use App\Services\IPCRV2\StrategicFunctionService;
 use App\Services\PersonNameFormatter;
@@ -119,6 +120,22 @@ class DivisionChiefIpcrV2Controller extends Controller
         // A WDP-tagged materialized row (success_indicator set) is rated
         // Quality/Efficiency/Timeliness like a Support item; an untagged
         // (teaching-load) row keeps the fixed CSC 4-criteria rubric.
+        // The by-Students row takes Q from the CID student evaluation; the Division Chief rates only E and T.
+        $studentEval = app(IpcrV2StudentEvalService::class);
+        if ($studentEval->isStudentEvalRow($coreItem)) {
+            $data = $request->validate([
+                'efficiency_rating' => 'required|integer|min:1|max:5',
+                'timeliness_rating' => 'required|integer|min:1|max:5',
+                'remarks' => 'nullable|string|max:1000',
+            ]);
+            $quality = $studentEval->resolve($coreItem);
+            abort_if($quality === null, 422, 'The student evaluation result is not available yet.');
+            $data['row_average'] = round(($quality + $data['efficiency_rating'] + $data['timeliness_rating']) / 3, 2);
+            $coreItem->update($data);
+
+            return back()->with('success', 'Rated.');
+        }
+
         if ($coreItem->success_indicator !== null) {
             $data = $request->validate([
                 'quality_rating' => 'required|integer|min:1|max:5',

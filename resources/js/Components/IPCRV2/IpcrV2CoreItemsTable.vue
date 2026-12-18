@@ -93,7 +93,7 @@ function rate(item) {
 
 function rateWdpRow(item) {
   submit((opts) => router.put(route("division-chief-ipcr-v2.rateCoreItem", [props.ipcrId, item.id]), {
-    quality_rating: item.quality_rating,
+    ...(item.student_eval_row ? {} : { quality_rating: item.quality_rating }),
     efficiency_rating: item.efficiency_rating,
     timeliness_rating: item.timeliness_rating,
     remarks: item.remarks,
@@ -304,8 +304,8 @@ function selfRowAverage(item) {
             <div class="grid grid-cols-3 gap-3">
               <div>
                 <label class="text-xs font-medium text-slate-500">Quality</label>
-                <select v-if="canRate" v-model.number="activeItem.quality_rating" class="border rounded-lg text-sm px-2 py-1.5 w-full mt-1"><option v-for="n in 5" :key="n" :value="n">{{ n }}</option></select>
-                <p v-else class="text-sm mt-1">{{ activeItem.quality_rating ?? "—" }}</p>
+                <select v-if="canRate && !activeItem.student_eval_row" v-model.number="activeItem.quality_rating" class="border rounded-lg text-sm px-2 py-1.5 w-full mt-1"><option v-for="n in 5" :key="n" :value="n">{{ n }}</option></select>
+                <p v-else class="text-sm mt-1">{{ activeItem.quality_rating ?? "—" }}<span v-if="activeItem.student_eval_row" class="block text-xs text-slate-400">From the CID student evaluation</span></p>
               </div>
               <div>
                 <label class="text-xs font-medium text-slate-500">Efficiency</label>
