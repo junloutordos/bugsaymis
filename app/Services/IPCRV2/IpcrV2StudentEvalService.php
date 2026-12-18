@@ -3,6 +3,7 @@
 namespace App\Services\IPCRV2;
 
 use App\Models\IPCRV2\IpcrV2CoreItem;
+use App\Models\IPCRV2\IpcrV2Record;
 use App\Models\TeacherEvaluation\Period;
 use App\Models\TeacherEvaluation\Result;
 use App\Services\TeacherEvaluation\ResultService;
@@ -69,5 +70,22 @@ class IpcrV2StudentEvalService
         $overall = $this->results->rollup($results)['overall'];
 
         return $overall === null ? null : round($overall, 2);
+    }
+
+    /** Save the live value on every "by Students" row; called when the IPCR becomes Rated. */
+    public function freeze(IpcrV2Record $record): void
+    {
+        foreach ($record->coreItems()->get() as $item) {
+            if ($this->isStudentEvalRow($item)) {
+                $item->setRelation('ipcr', $record);
+                $item->update(['student_eval_q' => $this->liveValue($item)]);
+            }
+        }
+    }
+
+    /** Forget the saved value so the row reads live again; called when the IPCR returns to Targets Approved. */
+    public function clear(IpcrV2Record $record): void
+    {
+        $record->coreItems()->whereNotNull('student_eval_q')->update(['student_eval_q' => null]);
     }
 }

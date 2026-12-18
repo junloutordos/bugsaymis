@@ -121,6 +121,12 @@ class IpcrV2WorkflowService
 
             $fresh->update(array_merge($extra, ['status' => $to, 'remarks' => $remarks]));
 
+            if ($to === self::STATUS_RATED) {
+                app(IpcrV2StudentEvalService::class)->freeze($fresh);
+            } elseif ($to === self::STATUS_TARGETS_APPROVED) {
+                app(IpcrV2StudentEvalService::class)->clear($fresh);
+            }
+
             AuditLogger::log([
                 'action' => $auditAction ?? 'ipcr_v2_status_changed',
                 'auditable_type' => IpcrV2Record::class,
