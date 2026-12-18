@@ -109,6 +109,7 @@ function keepCurrent() {
           <option value="">None</option>
           <option value="medical_certificate">Medical Certificate</option>
           <option value="parent_letter">Letter from parent/guardian</option>
+          <option value="other">Others</option>
         </select>
       </div>
       <div>

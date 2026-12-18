@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Assessments — Student Portal + AtlasGo mockup</title>
+<style>
+  :root{
+    --ink:#0F172A; --muted:#64748B; --line:#E3E8EF; --soft:#F8FAFC; --atlas:#0867DB; --atlas-d:#0054B0;
+    --atlas-bg:#EAF2FD; --amber:#B45309; --amber-bg:#FEF5E1; --green:#047857; --green-bg:#E7F6EE; --blue:#0867DB;
+  }
+  *{box-sizing:border-box} html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:#EEF1F6;color:var(--ink);font:14px/20px Inter,-apple-system,"Segoe UI",system-ui,sans-serif}
+  h1.page{font-size:22px;line-height:28px;margin:0;font-weight:600}
+  .wrap{max-width:1280px;margin:0 auto;padding:32px 24px 80px}
+  .lede{color:var(--muted);margin:6px 0 28px;max-width:760px}
+  h2.sec{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:44px 0 14px;font-weight:600}
+  .row{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}
+  .cap{font-size:12px;color:var(--muted);margin:8px 2px 0}
+
+  /* ───────── Student portal ───────── */
+  .portal{background:#F1F5F9;border-radius:16px;overflow:hidden;border:1px solid var(--line);flex:1 1 760px;min-width:0}
+  .portal.phone{flex:none;width:390px}
+  .pbar{background:#fff;border-bottom:1px solid var(--line);padding:12px 20px;display:flex;align-items:center;gap:12px}
+  .logo{width:28px;height:28px;border-radius:8px;background:var(--atlas);display:grid;place-items:center;color:#fff;font-weight:700;font-size:13px}
+  .pbar b{font-weight:600}.pbar .sp{flex:1}.pbar .nav{color:var(--muted);font-size:13px;display:flex;gap:18px}
+  .pbar .nav .on{color:var(--atlas);font-weight:600}
+  .pbody{padding:24px 24px 32px}
+  .phone .pbody{padding:16px 16px 24px}
+  .phead{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:16px}
+  .phead h3{margin:0;font-size:22px;line-height:28px;font-weight:600}
+  .phead p{margin:2px 0 0;color:var(--muted);font-size:13px}
+  .weeknav{display:flex;align-items:center;gap:8px}
+  .wbtn{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:#fff;display:grid;place-items:center;color:var(--ink)}
+  .wbtn.dis{color:#CBD5E1}
+  .wlabel{padding:0 14px;height:36px;border-radius:10px;border:1px solid var(--line);background:#fff;display:flex;align-items:center;font-weight:600;font-variant-numeric:tabular-nums}
+  .thisweek{height:36px;padding:0 14px;border-radius:10px;background:var(--atlas-bg);color:var(--atlas-d);font-weight:600;display:flex;align-items:center}
+  .card{background:#fff;border-radius:16px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 0 0 1px rgba(15,23,42,.05)}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);margin-bottom:16px}
+  .stat{padding:16px 18px}.stat+.stat{border-left:1px solid var(--line)}
+  .stat .n{font-size:26px;line-height:32px;font-weight:600;font-variant-numeric:tabular-nums}
+  .stat .l{font-size:12px;color:var(--muted);font-weight:500}
+  .stat .n.amber{color:var(--amber)}.stat .n.green{color:var(--green)}
+  .ok{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--green);font-weight:600}
+  .ok i{width:6px;height:6px;border-radius:50%;background:var(--green);display:inline-block}
+  .banner{display:flex;gap:10px;align-items:flex-start;background:var(--amber-bg);color:#92400E;border-radius:12px;padding:12px 14px;margin-bottom:16px;font-size:13px}
+  .day{margin-top:20px}
+  .dayh{display:flex;align-items:baseline;gap:10px;margin:0 0 8px 2px}
+  .dayh b{font-size:15px;font-weight:600}.dayh span{color:var(--muted);font-size:12px}
+  .dayh .today{background:var(--atlas);color:#fff;border-radius:999px;padding:1px 9px;font-size:11px;font-weight:600}
+  .item{display:flex}.item+.item{border-top:1px solid #EEF2F6}
+  .t{width:92px;flex:none;padding:14px 12px 14px 16px;background:var(--soft);font-size:12px;font-weight:600;color:#1E293B;font-variant-numeric:tabular-nums}
+  .phone .t{width:74px;padding:12px 8px 12px 12px}
+  .b{flex:1;padding:13px 16px;border-left:3px solid var(--atlas);min-width:0}
+  .b.major{border-left-color:#F59E0B}
+  .b .ti{font-size:15px;line-height:22px;font-weight:600}
+  .b .su{color:var(--muted);font-size:13px;margin:1px 0 8px}
+  .chip{display:inline-block;margin:0 6px 4px 0;padding:1px 9px;border-radius:999px;font-size:11px;line-height:18px;font-weight:600;background:#EEF2F6;color:#475569}
+  .chip.type{background:var(--atlas-bg);color:var(--atlas-d)}.chip.major{background:var(--amber-bg);color:#92400E}.chip.g{background:var(--green-bg);color:var(--green)}
+  .daycard{overflow:hidden}
+  .empty{border:1px dashed #D5DCE6;border-radius:12px;padding:14px 16px;color:#94A3B8;font-size:13px;background:rgba(255,255,255,.6)}
+  .nope{padding:44px 24px;text-align:center}
+  .nope .ic{width:48px;height:48px;border-radius:50%;background:var(--atlas-bg);margin:0 auto 14px;display:grid;place-items:center;color:var(--atlas)}
+  .nope b{font-size:16px;display:block;margin-bottom:4px}.nope p{color:var(--muted);margin:0 auto;max-width:360px}
+
+  /* ───────── AtlasGo phone ───────── */
+  .atlas{width:390px;flex:none}
+  .scr{width:390px;height:844px;border-radius:44px;border:10px solid #0b0f19;overflow:hidden;position:relative;background:#F5F7FA;color:#0F172A}
+  .scr.dark{background:#0D1015;color:#E8ECF2;border-color:#05070b}
+  .stat-bar{height:44px;display:flex;justify-content:space-between;align-items:flex-end;padding:0 26px 6px;font-size:13px;font-weight:600}
+  .a-body{padding:6px 20px 120px;height:760px;overflow:hidden}
+  .a-title{font-size:30px;line-height:36px;font-weight:600;letter-spacing:-.03em;margin:8px 0 4px}
+  .a-sub{font-size:13px;color:#627083;display:flex;align-items:center;gap:6px;margin-bottom:14px}
+  .dark .a-sub{color:#98A2B3}
+  .a-sub i{width:6px;height:6px;border-radius:50%;background:#047857;display:inline-block}.dark .a-sub i{background:#34D399}
+  .a-nav{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+  .a-nav .btn{width:44px;height:44px;border-radius:14px;background:#fff;display:grid;place-items:center;box-shadow:0 1px 2px rgba(15,23,42,.06)}
+  .dark .a-nav .btn{background:#161A21;box-shadow:none}
+  .a-nav .mid{flex:1;height:44px;border-radius:14px;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 1px 2px rgba(15,23,42,.06)}
+  .dark .a-nav .mid{background:#161A21;box-shadow:none}
+  .a-nav .mid b{font-size:14px;line-height:18px;font-weight:600}.a-nav .mid small{font-size:11px;line-height:14px;color:#627083}.dark .a-nav .mid small{color:#98A2B3}
+  .chips{display:flex;gap:8px;margin-bottom:14px}
+  .dchip{flex:1;height:56px;border-radius:16px;background:#E6EBF2;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:#44546A;position:relative}
+  .dark .dchip{background:#1D222B;color:#98A2B3}
+  .dchip b{font-size:16px;line-height:20px;color:inherit}
+  .dchip.sel{background:#0867DB;color:#fff}.dark .dchip.sel{background:#6AA9FF;color:#06182F}
+  .dchip .dot{position:absolute;bottom:6px;width:5px;height:5px;border-radius:50%;background:#0867DB}.dchip.sel .dot{background:#fff}.dark .dchip .dot{background:#6AA9FF}.dark .dchip.sel .dot{background:#06182F}
+  .a-card{background:#fff;border-radius:24px;box-shadow:0 1px 2px rgba(15,23,42,.05),0 8px 24px rgba(15,23,42,.04);padding:4px 0;margin-bottom:12px}
+  .dark .a-card{background:#161A21;box-shadow:none}
+  .a-row{display:flex;gap:14px;padding:14px 18px;position:relative}
+  .a-row+.a-row{border-top:1px solid #EEF2F6}.dark .a-row+.a-row{border-top-color:#232833}
+  .a-time{width:52px;flex:none;font-size:13px;line-height:18px;font-weight:600;font-variant-numeric:tabular-nums}
+  .a-time small{display:block;font-weight:500;color:#627083;font-size:12px}.dark .a-time small{color:#98A2B3}
+  .a-main{flex:1;min-width:0}
+  .a-main .ti{font-size:16px;line-height:22px;font-weight:600}
+  .a-main .su{font-size:13px;line-height:18px;color:#627083;margin:1px 0 6px}.dark .a-main .su{color:#98A2B3}
+  .tag{font-size:12px;line-height:16px;font-weight:600;margin-right:10px;display:inline-flex;align-items:center;gap:5px}
+  .tag.major{color:#B45309}.dark .tag.major{color:#FBBF24}.tag.type{color:#627083}.dark .tag.type{color:#98A2B3}.tag.g{color:#047857}.dark .tag.g{color:#34D399}
+  .tag i{width:6px;height:6px;border-radius:50%;background:currentColor;display:inline-block}
+  .a-row.now::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:2px;background:#0867DB}.dark .a-row.now::before{background:#6AA9FF}
+  .lab{font-size:13px;line-height:18px;font-weight:600;color:#627083;margin:16px 4px 8px}.dark .lab{color:#98A2B3}
+  .sum{display:flex;gap:10px;margin-bottom:14px}
+  .sum .s{flex:1;background:#fff;border-radius:20px;padding:12px 14px;box-shadow:0 1px 2px rgba(15,23,42,.05)}.dark .sum .s{background:#161A21;box-shadow:none}
+  .sum .s b{display:block;font-size:20px;line-height:26px;font-weight:600}.sum .s span{font-size:12px;color:#627083}.dark .sum .s span{color:#98A2B3}
+  .a-banner{border-radius:16px;background:#FEF5E1;color:#92400E;padding:12px 14px;font-size:13px;line-height:18px;margin-bottom:14px}
+  .dark .a-banner{background:#2A2110;color:#FBBF24}
+  .a-stale{font-size:12px;color:#627083;display:flex;gap:6px;align-items:center;margin-bottom:10px}.dark .a-stale{color:#98A2B3}
+  .a-empty{text-align:center;padding:60px 24px}.a-empty .ic{width:56px;height:56px;border-radius:50%;background:#E6EBF2;margin:0 auto 14px}
+  .dark .a-empty .ic{background:#1D222B}.a-empty b{font-size:16px;display:block;margin-bottom:4px}.a-empty p{color:#627083;margin:0;font-size:14px}.dark .a-empty p{color:#98A2B3}
+  .nav-fake{position:absolute;left:14px;right:14px;bottom:16px;height:68px;border-radius:28px;background:#fff;box-shadow:0 8px 30px rgba(15,23,42,.14);display:flex;align-items:center;justify-content:space-around;font-size:11px;color:#627083;font-weight:500}
+  .dark .nav-fake{background:#161A21;box-shadow:none;border:1px solid #232833;color:#98A2B3}
+  .nav-fake .on{color:#0867DB;font-weight:600}.dark .nav-fake .on{color:#6AA9FF}
+  .sos{width:52px;height:52px;border-radius:50%;background:#E5484D;margin-top:-26px;box-shadow:0 6px 16px rgba(229,72,77,.4)}
+  .notes{background:#fff;border-radius:14px;padding:18px 22px;border:1px solid var(--line);max-width:820px;margin-top:8px}
+  .notes li{margin:4px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 class="page">My Assessments — mockup</h1>
+  <p class="lede">The approved Weekly Assessment Tracker, shown to each student in the Student Portal and in AtlasGo. Same data as the email: only weeks the CID Chief has approved, only the student's own classes, schedule facts only (no scores). Sample data; nothing here is built yet.</p>
+
+  <!-- ═════════════ STUDENT PORTAL ═════════════ -->
+  <h2 class="sec">Student Portal · desktop and 390px phone</h2>
+  <div class="row">
+
+    <div class="portal">
+      <div class="pbar"><div class="logo">A</div><b>Student Portal</b><div class="nav"><span>Dashboard</span><span>Grades</span><span class="on">Assessments</span><span>Attendance</span></div><div class="sp"></div><span style="color:var(--muted);font-size:13px">Juan Dela Cruz</span></div>
+      <div class="pbody">
+        <div class="phead">
+          <div><h3>My Assessments</h3><p>Grade 9 – Newton · S.Y. 2026-2027</p></div>
+          <div class="weeknav">
+            <div class="wbtn" aria-label="Previous week">‹</div>
+            <div class="wlabel">Dec 21 – 25, 2026</div>
+            <div class="wbtn dis" aria-label="Next week">›</div>
+            <div class="thisweek">This week</div>
+          </div>
+        </div>
+
+        <div class="card stats">
+          <div class="stat"><div class="n">6</div><div class="l">Assessments</div></div>
+          <div class="stat"><div class="n amber">2</div><div class="l">Major</div></div>
+          <div class="stat"><div class="n green">4</div><div class="l">Graded</div></div>
+        </div>
+        <div style="margin:-4px 2px 0"><span class="ok"><i></i>Approved by the CID Chief · Dec 18</span></div>
+
+        <div class="day"><div class="dayh"><b>Monday</b><span>Dec 21 · 1 assessment</span></div>
+          <div class="card daycard">
+            <div class="item"><div class="t">8:00 – 9:00 AM</div><div class="b"><div class="ti">Quiz 3: Quadratic Functions</div><div class="su">Mathematics 9 · Ms. Reyes</div><span class="chip type">Quiz</span><span class="chip g">Graded</span></div></div>
+          </div></div>
+
+        <div class="day"><div class="dayh"><b>Tuesday</b><span>Dec 22 · 2 assessments</span><span class="today">Today</span></div>
+          <div class="card daycard">
+            <div class="item"><div class="t">9:30 – 10:30 AM</div><div class="b major"><div class="ti">Unit Test: Newton's Laws</div><div class="su">Physics 9 · Mr. Villanueva</div><span class="chip type">Unit test</span><span class="chip major">Major</span><span class="chip g">Graded</span></div></div>
+            <div class="item"><div class="t">1:00 – 2:00 PM</div><div class="b"><div class="ti">Seatwork: Essay Outline</div><div class="su">English 9 · Ms. Santos</div><span class="chip type">Seatwork</span><span class="chip">Not graded</span></div></div>
+          </div></div>
+
+        <div class="day"><div class="dayh"><b>Wednesday</b><span>Dec 23</span></div><div class="empty">No assessments scheduled.</div></div>
+        <div class="day"><div class="dayh"><b>Thursday</b><span>Dec 24 · 2 assessments</span></div>
+          <div class="card daycard">
+            <div class="item"><div class="t">10:00 – 11:00 AM</div><div class="b major"><div class="ti">Performance Task: Lab Report</div><div class="su">Chemistry 9 · Dr. Cuajotor</div><span class="chip type">Performance task</span><span class="chip major">Major</span><span class="chip g">Graded</span></div></div>
+            <div class="item"><div class="t">2:30 – 3:30 PM</div><div class="b"><div class="ti">Quiz 2: Fractions to Decimals</div><div class="su">Mathematics 9 · Ms. Reyes</div><span class="chip type">Quiz</span><span class="chip g">Graded</span></div></div>
+          </div></div>
+        <div class="day"><div class="dayh"><b>Friday</b><span>Dec 25</span></div><div class="empty">No assessments scheduled.</div></div>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:28px">
+      <div class="portal phone">
+        <div class="pbar" style="padding:10px 14px"><div class="logo">A</div><b>Student Portal</b></div>
+        <div class="pbody">
+          <div class="phead" style="margin-bottom:12px"><div><h3 style="font-size:20px">My Assessments</h3><p>Grade 9 – Newton</p></div></div>
+          <div class="weeknav" style="margin-bottom:12px"><div class="wbtn">‹</div><div class="wlabel" style="flex:1;justify-content:center">Dec 21 – 25, 2026</div><div class="wbtn dis">›</div></div>
+          <div class="banner"><span>●</span><span><b>Update in progress.</b> A reschedule for this week is being confirmed. Dates may still change.</span></div>
+          <div class="card stats"><div class="stat"><div class="n">6</div><div class="l">Assessments</div></div><div class="stat"><div class="n amber">2</div><div class="l">Major</div></div><div class="stat"><div class="n green">4</div><div class="l">Graded</div></div></div>
+          <div class="day" style="margin-top:12px"><div class="dayh"><b>Tuesday</b><span>Dec 22</span><span class="today">Today</span></div>
+            <div class="card daycard">
+              <div class="item"><div class="t">9:30 AM</div><div class="b major"><div class="ti">Unit Test: Newton's Laws</div><div class="su">Physics 9 · Mr. Villanueva</div><span class="chip major">Major</span><span class="chip g">Graded</span></div></div>
+            </div></div>
+        </div>
+      </div>
+      <div class="portal phone">
+        <div class="pbody"><div class="card nope"><div class="ic">◔</div><b>Nothing approved for this week yet</b><p>Your assessments appear here once the CID Chief approves your section's weekly tracker. You'll get an email and an AtlasGo notification.</p></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═════════════ ATLASGO ═════════════ -->
+  <h2 class="sec">AtlasGo · new design system (Inter, 24px surfaces, one blue), light and dark</h2>
+  <div class="row">
+
+    <div class="atlas"><div class="scr">
+      <div class="stat-bar"><span>9:41</span><span>●●● ▮</span></div>
+      <div class="a-body">
+        <div class="a-title">Assessments</div>
+        <div class="a-sub"><i></i>Approved by the CID Chief · Dec 18</div>
+        <div class="a-nav"><div class="btn">‹</div><div class="mid"><b>Dec 21 – 25</b><small>This week</small></div><div class="btn" style="opacity:.35">›</div></div>
+        <div class="chips">
+          <div class="dchip sel">Mon<b>21</b><span class="dot"></span></div>
+          <div class="dchip">Tue<b>22</b><span class="dot"></span></div>
+          <div class="dchip">Wed<b>23</b></div>
+          <div class="dchip">Thu<b>24</b><span class="dot"></span></div>
+          <div class="dchip">Fri<b>25</b></div>
+        </div>
+        <div class="sum"><div class="s"><b>6</b><span>Assessments</span></div><div class="s"><b style="color:#B45309">2</b><span>Major</span></div><div class="s"><b style="color:#047857">4</b><span>Graded</span></div></div>
+        <div class="lab">Monday, Dec 21</div>
+        <div class="a-card">
+          <div class="a-row now"><div class="a-time">8:00<small>AM</small></div><div class="a-main"><div class="ti">Quiz 3: Quadratic Functions</div><div class="su">Mathematics 9 · Ms. Reyes</div><span class="tag type">Quiz</span><span class="tag g"><i></i>Graded</span></div></div>
+        </div>
+        <div class="lab">Tuesday, Dec 22 · Today</div>
+        <div class="a-card">
+          <div class="a-row"><div class="a-time">9:30<small>AM</small></div><div class="a-main"><div class="ti">Unit Test: Newton's Laws</div><div class="su">Physics 9 · Mr. Villanueva</div><span class="tag type">Unit test</span><span class="tag major"><i></i>Major</span><span class="tag g"><i></i>Graded</span></div></div>
+          <div class="a-row"><div class="a-time">1:00<small>PM</small></div><div class="a-main"><div class="ti">Seatwork: Essay Outline</div><div class="su">English 9 · Ms. Santos</div><span class="tag type">Seatwork</span></div></div>
+        </div>
+      </div>
+      <div class="nav-fake"><span>Home</span><span>Schedule</span><div class="sos"></div><span>Grades</span><span class="on">Services</span></div>
+    </div><div class="cap">Light · default view (opens on this week; day chips jump to a day; dots show days with assessments)</div></div>
+
+    <div class="atlas"><div class="scr dark">
+      <div class="stat-bar"><span>9:41</span><span>●●● ▮</span></div>
+      <div class="a-body">
+        <div class="a-title">Assessments</div>
+        <div class="a-sub"><i></i>Approved by the CID Chief · Dec 18</div>
+        <div class="a-stale">☁ Offline · Updated Dec 22, 7:48 AM</div>
+        <div class="a-nav"><div class="btn">‹</div><div class="mid"><b>Dec 21 – 25</b><small>This week</small></div><div class="btn" style="opacity:.35">›</div></div>
+        <div class="chips">
+          <div class="dchip">Mon<b>21</b><span class="dot"></span></div>
+          <div class="dchip sel">Tue<b>22</b><span class="dot"></span></div>
+          <div class="dchip">Wed<b>23</b></div>
+          <div class="dchip">Thu<b>24</b><span class="dot"></span></div>
+          <div class="dchip">Fri<b>25</b></div>
+        </div>
+        <div class="a-banner"><b>Update in progress.</b> A reschedule for this week is being confirmed. Dates may still change.</div>
+        <div class="lab">Tuesday, Dec 22 · Today</div>
+        <div class="a-card">
+          <div class="a-row now"><div class="a-time">9:30<small>AM</small></div><div class="a-main"><div class="ti">Unit Test: Newton's Laws</div><div class="su">Physics 9 · Mr. Villanueva</div><span class="tag type">Unit test</span><span class="tag major"><i></i>Major</span><span class="tag g"><i></i>Graded</span></div></div>
+          <div class="a-row"><div class="a-time">1:00<small>PM</small></div><div class="a-main"><div class="ti">Seatwork: Essay Outline</div><div class="su">English 9 · Ms. Santos</div><span class="tag type">Seatwork</span></div></div>
+        </div>
+      </div>
+      <div class="nav-fake"><span>Home</span><span>Schedule</span><div class="sos"></div><span>Grades</span><span class="on">Services</span></div>
+    </div><div class="cap">Dark · offline copy with the quiet "Offline · Updated" line, and a pending-update notice</div></div>
+
+    <div class="atlas"><div class="scr">
+      <div class="stat-bar"><span>9:41</span><span>●●● ▮</span></div>
+      <div class="a-body">
+        <div class="a-title">Assessments</div>
+        <div class="a-nav" style="margin-top:14px"><div class="btn">‹</div><div class="mid"><b>Dec 28 – Jan 1</b><small>Next week</small></div><div class="btn" style="opacity:.35">›</div></div>
+        <div class="a-empty"><div class="ic"></div><b>Nothing approved for this week yet</b><p>Your assessments appear here once the CID Chief approves your section's tracker. We'll notify you.</p></div>
+      </div>
+      <div class="nav-fake"><span>Home</span><span>Schedule</span><div class="sos"></div><span>Grades</span><span class="on">Services</span></div>
+    </div><div class="cap">Light · a week that is not approved yet (empty state, not an error)</div></div>
+  </div>
+
+  <h2 class="sec">How it behaves</h2>
+  <div class="notes"><ul>
+    <li><b>Source of truth:</b> the same approved week the email is built from, per student (their own roster, including pooled Science Core/Elective).</li>
+    <li><b>Visible weeks:</b> approved weeks of the current school year, past and the coming one if already approved. Late approvals (after Monday, no email) still show.</li>
+    <li><b>Being rescheduled:</b> the week stays visible with an "Update in progress" notice until it is re-approved.</li>
+    <li><b>Notification:</b> an AtlasGo push when a week is approved, next to the email; the email gets an "Open in Student Portal" button.</li>
+    <li><b>Never shown:</b> scores, compliance figures, review internals, other students' classes. Students only; parents are not included.</li>
+    <li><b>Accessible:</b> 44dp targets, labelled controls, works at 200% text, light and dark, offline copy in the app.</li>
+  </ul></div>
+</div>
+</body>
+</html>

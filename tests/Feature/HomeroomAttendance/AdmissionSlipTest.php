@@ -626,4 +626,52 @@ class AdmissionSlipTest extends TestCase
         $this->assertNull($excused->fresh()->unexcused_reason);
         $this->assertNull($excused->unexcused_reason_label);
     }
+
+    public function test_others_is_a_known_attachment_type_with_its_label(): void
+    {
+        $this->assertContains('other', AdmissionSlip::ATTACHMENT_TYPES);
+        $this->assertSame('Others', AdmissionSlip::ATTACHMENT_TYPE_LABELS['other']);
+        $this->assertSame(array_keys(AdmissionSlip::ATTACHMENT_TYPE_LABELS), AdmissionSlip::ATTACHMENT_TYPES);
+
+        $slip = AdmissionSlip::create([
+            'student_id' => 1, 'section_id' => 1, 'infraction_date' => '2026-08-06',
+            'infraction_type' => 'absence', 'excused_status' => 'excused',
+            'attachment_type' => 'other',
+            'issued_by' => User::factory()->create()->id, 'issued_at' => now(),
+        ]);
+        $this->assertSame('Others', $slip->fresh()->attachment_type_label);
+    }
+
+    public function test_registrar_can_issue_a_slip_with_the_others_attachment_type(): void
+    {
+        $registrar = User::factory()->create();
+        $this->grantIssuePermission($registrar);
+        $adviser = User::factory()->create();
+        $this->assignAdviser($adviser, $this->section);
+
+        $teacher = User::factory()->create();
+        $record = $this->makeClassRecord($teacher, 'PE');
+        $quarter = $this->quarterFor($record);
+        $student = $this->makeStudent();
+        $crStudent = $this->enroll($student, $quarter);
+        $date = ClassRecordAttendanceDate::create(['class_record_quarter_id' => $quarter->id, 'date' => '2026-08-14', 'sort_order' => 1]);
+        ClassRecordAttendanceRecord::create([
+            'class_record_attendance_date_id' => $date->id, 'class_record_student_id' => $crStudent->id,
+            'status' => 'cut_class', 'excused_status' => 'n_a',
+        ]);
+
+        $payload = [
+            'student_id' => $student->id, 'section_id' => $this->section->id,
+            'infraction_date' => '2026-08-14', 'infraction_type' => 'cut_class',
+            'excused_status' => 'excused', 'offense_count' => 1,
+            'inclusive_start_date' => '2026-08-14', 'inclusive_end_date' => '2026-08-14',
+        ];
+
+        $this->actingAs($registrar)->post(route('homeroom-attendance.admission-slips.store'), $payload + ['attachment_type' => 'bogus'])
+            ->assertSessionHasErrors('attachment_type');
+
+        $this->actingAs($registrar)->post(route('homeroom-attendance.admission-slips.store'), $payload + ['attachment_type' => 'other'])
+            ->assertSessionDoesntHaveErrors();
+        $this->assertDatabaseHas('class_admission_slips', ['student_id' => $student->id, 'attachment_type' => 'other']);
+    }
 }

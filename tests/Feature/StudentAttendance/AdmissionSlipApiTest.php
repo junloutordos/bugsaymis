@@ -141,4 +141,17 @@ class AdmissionSlipApiTest extends TestCase
 
         $this->getJson('/api/mobile/student/portal/dashboard')->assertOk()->assertJsonPath('admission_slip_badge', 1);
     }
+
+    public function test_store_accepts_the_others_attachment_type(): void
+    {
+        $s = $this->actingStudent();
+        $rec = $this->makeHomeroomRecord($s, '2026-08-12', 'absent');
+
+        $this->postJson(self::BASE.'/requests', [
+            'item_keys' => ['homeroom:'.$rec->id], 'reason' => 'Clinic slip',
+            'attachment_type' => 'other', 'document_base64' => 'data:image/png;base64,'.self::PNG,
+        ])->assertCreated()->assertJsonPath('has_document', true);
+
+        $this->assertSame('other', AdmissionSlipRequest::firstOrFail()->attachment_type);
+    }
 }

@@ -15,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Illuminate\Validation\Rule;
 
 /** Student Portal — file and track Class Admission Slip requests (same services as AtlasGo). */
 class AdmissionSlipController extends Controller
@@ -46,7 +47,7 @@ class AdmissionSlipController extends Controller
             'item_keys' => ['required', 'array', 'min:1', 'max:20'],
             'item_keys.*' => ['string', 'max:64'],
             'reason' => ['required', 'string', 'max:255'],
-            'attachment_type' => ['nullable', 'in:medical_certificate,parent_letter'],
+            'attachment_type' => ['nullable', Rule::in(AdmissionSlip::ATTACHMENT_TYPES)],
             'document_base64' => ['nullable', 'string', 'max:12000000'],
         ]);
 

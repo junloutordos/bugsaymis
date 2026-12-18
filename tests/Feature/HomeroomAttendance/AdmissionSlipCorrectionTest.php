@@ -260,4 +260,13 @@ class AdmissionSlipCorrectionTest extends TestCase
                 ->where('issued.0.signer_count', 2)
                 ->where('issued.0.signed_count', 0));
     }
+
+    public function test_a_correction_can_set_the_others_attachment_type(): void
+    {
+        $this->correct(['attachment_type' => 'bogus'])->assertStatus(422);
+
+        $this->correct(['reason' => 'Special Order on file', 'attachment_type' => 'other'])->assertOk();
+
+        $this->assertSame('other', $this->slip->fresh()->attachment_type);
+    }
 }

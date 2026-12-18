@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Illuminate\Validation\Rule;
 
 class AdmissionSlipController extends Controller
 {
@@ -317,7 +318,7 @@ class AdmissionSlipController extends Controller
             'offense_count'         => ['nullable', 'integer', 'min:1'],
             'inclusive_start_date'  => ['nullable', 'date'],
             'inclusive_end_date'    => ['nullable', 'date', 'after_or_equal:inclusive_start_date'],
-            'attachment_type'       => ['nullable', 'in:medical_certificate,parent_letter'],
+            'attachment_type'       => ['nullable', Rule::in(AdmissionSlip::ATTACHMENT_TYPES)],
             'document_base64'       => ['nullable', 'string'],
             'sign_now'              => ['nullable', 'boolean'],
             'pin'                   => ['nullable', 'string', 'max:12'],
@@ -368,7 +369,7 @@ class AdmissionSlipController extends Controller
             'offense_count'          => ['nullable', 'integer', 'min:1'],
             'inclusive_start_date'   => ['nullable', 'date'],
             'inclusive_end_date'     => ['nullable', 'date', 'after_or_equal:inclusive_start_date'],
-            'attachment_type'        => ['nullable', 'in:medical_certificate,parent_letter'],
+            'attachment_type'        => ['nullable', Rule::in(AdmissionSlip::ATTACHMENT_TYPES)],
             'document_base64'        => ['nullable', 'string'],
             'remove_document'        => ['nullable', 'boolean'],
             'correction_reason'      => ['required', 'string', 'min:10', 'max:500'],

@@ -9,6 +9,7 @@ use App\Services\ClassRecord\WatNotifier;
 use App\Services\ClassRecord\WatReviewService;
 use App\Services\ClassRecord\WatStudentScheduleService;
 use App\Services\NotificationService;
+use App\Services\StudentAttendance\StudentPushService;
 use Carbon\Carbon;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -21,7 +22,7 @@ use Illuminate\Support\Str;
  * Emails every student of a section their own assessment schedule for the week, right after the CID
  * Chief approves that section's Weekly Assessment Tracker.
  *
- * - Students only, email only. Sent when the approval lands on or before the Monday of the week.
+ * - Students only: email, plus an AtlasGo push to every student who has assessments. Sent when the approval lands on or before the Monday of the week.
  * - One email per student, listing only the assessments of class records the student sits in.
  * - Sends once: the claim is atomic (recorded per review cycle), so a duplicate dispatch cannot double-mail.
  *   A week returned before approval is simply mailed once, when it is finally approved.
@@ -44,7 +45,7 @@ class NotifyWatApprovedStudentsJob implements ShouldQueue
         $this->onQueue('bulk');
     }
 
-    public function handle(WatStudentScheduleService $schedules, WatNotifier $notifier): void
+    public function handle(WatStudentScheduleService $schedules, WatNotifier $notifier, StudentPushService $push): void
     {
         $review = WatReview::find($this->reviewId);
         if (! $review || $review->status !== WatReview::STATUS_APPROVED || (int) $review->cycle !== $this->cycle) {
@@ -85,6 +86,8 @@ class NotifyWatApprovedStudentsJob implements ShouldQueue
         $schoolYear = (string) \App\Models\FacultyLoading\SchoolYear::whereKey($review->school_year_id)->value('name');
         $coordinator = app(WatReviewService::class)->coordinatorFor((int) $review->section_id, (int) $review->school_year_id);
 
+        $portalUrl = route('student-portal.assessments', ['week' => Carbon::parse($review->week_start)->toDateString()]);
+
         $sent = 0;
         $noEmail = 0;
         $failed = 0;
@@ -93,25 +96,37 @@ class NotifyWatApprovedStudentsJob implements ShouldQueue
             $address = trim((string) $student->student_email);
             if ($address === '' || ! filter_var($address, FILTER_VALIDATE_EMAIL)) {
                 $noEmail++;
-
-                continue;
+            } else {
+                try {
+                    Mail::to($address)->send(new WatStudentScheduleMail(
+                        firstName: Str::title(mb_strtolower((string) ($student->firstname ?: $student->full_name))),
+                        sectionLabel: $sectionLabel,
+                        weekRange: $weekRange,
+                        schoolYear: $schoolYear,
+                        days: $entry['days'],
+                        counts: $entry['counts'],
+                        coordinatorName: $coordinator?->name,
+                        portalUrl: $portalUrl,
+                    ));
+                    $sent++;
+                } catch (\Throwable $e) {
+                    // One bad address must not stop the rest of the section being notified.
+                    $failed++;
+                    logger()->warning('NotifyWatApprovedStudentsJob: send failed', ['wat_review_id' => $review->id, 'student_id' => $student->id, 'error' => $e->getMessage()]);
+                }
             }
 
+            // AtlasGo push goes to everyone with assessments, email address or not. Never stops the loop.
             try {
-                Mail::to($address)->send(new WatStudentScheduleMail(
-                    firstName: Str::title(mb_strtolower((string) ($student->firstname ?: $student->full_name))),
-                    sectionLabel: $sectionLabel,
-                    weekRange: $weekRange,
-                    schoolYear: $schoolYear,
-                    days: $entry['days'],
-                    counts: $entry['counts'],
-                    coordinatorName: $coordinator?->name,
-                ));
-                $sent++;
+                $total = (int) $entry['counts']['total'];
+                $push->send(
+                    (int) $student->id,
+                    'Your assessments are ready',
+                    "{$total} ".Str::plural('assessment', $total)." scheduled for {$weekRange}.",
+                    ['type' => 'wat_week_approved', 'wat_review_id' => $review->id, 'week' => Carbon::parse($review->week_start)->toDateString()],
+                );
             } catch (\Throwable $e) {
-                // One bad address must not stop the rest of the section being notified.
-                $failed++;
-                logger()->warning('NotifyWatApprovedStudentsJob: send failed', ['wat_review_id' => $review->id, 'student_id' => $student->id, 'error' => $e->getMessage()]);
+                logger()->warning('NotifyWatApprovedStudentsJob: push failed', ['wat_review_id' => $review->id, 'student_id' => $student->id, 'error' => $e->getMessage()]);
             }
 
             if (static::$pauseMicroseconds > 0) {
