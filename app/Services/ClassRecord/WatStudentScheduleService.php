@@ -92,27 +92,53 @@ class WatStudentScheduleService
         $result = collect();
 
         foreach (Student::whereIn('id', $enrolled)->get() as $student) {
-            $mine = $items->filter(function (array $item) use ($quarterOf, $rosterByQuarter, $student) {
-                $quarterId = $quarterOf[$item['id']] ?? null;
-
-                return $quarterId !== null && isset($rosterByQuarter[$quarterId][(int) $student->id]);
-            });
-            if ($mine->isEmpty()) {
+            $schedule = $this->scheduleFor($items, $rosterByQuarter, $quarterOf, (int) $student->id, $monday);
+            if ($schedule['counts']['total'] === 0) {
                 continue;
             }
 
-            $result->put((int) $student->id, [
-                'student' => $student,
-                'days' => $this->groupByDay($mine, $monday),
-                'counts' => [
-                    'total' => $mine->count(),
-                    'graded' => $mine->where('is_graded', true)->count(),
-                    'major' => $mine->where('is_major', true)->count(),
-                ],
-            ]);
+            $result->put((int) $student->id, ['student' => $student] + $schedule);
         }
 
         return $result;
+    }
+
+    /**
+     * One student's approved week (what the portal and AtlasGo show) — built by exactly the same code as the
+     * email, so the three can never disagree. Always five day buckets; zero counts when nothing is rostered.
+     *
+     * @return array{days: array<int, array{date: string, label: string, items: array<int, array>}>, counts: array{total: int, graded: int, major: int}}
+     */
+    public function forStudent(WatReview $review, int $studentId): array
+    {
+        $monday = Carbon::parse($review->week_start)->startOfWeek(Carbon::MONDAY);
+        $week = WatRuleService::weekData((int) $review->section_id, (int) $review->school_year_id, $monday->toDateString());
+        $items = collect($week['days'])->flatMap(fn ($day) => collect($day['items']))->values();
+
+        return $this->scheduleFor($items, $this->rosterByQuarter($items), $this->quarterIdByItem($items), $studentId, $monday);
+    }
+
+    /**
+     * The items of the week that sit in a class record the student is on the roster of, bucketed by day.
+     *
+     * @return array{days: array<int, array>, counts: array{total: int, graded: int, major: int}}
+     */
+    private function scheduleFor(Collection $items, array $rosterByQuarter, Collection $quarterOf, int $studentId, Carbon $monday): array
+    {
+        $mine = $items->filter(function (array $item) use ($quarterOf, $rosterByQuarter, $studentId) {
+            $quarterId = $quarterOf[$item['id']] ?? null;
+
+            return $quarterId !== null && isset($rosterByQuarter[$quarterId][$studentId]);
+        });
+
+        return [
+            'days' => $this->groupByDay($mine, $monday),
+            'counts' => [
+                'total' => $mine->count(),
+                'graded' => $mine->where('is_graded', true)->count(),
+                'major' => $mine->where('is_major', true)->count(),
+            ],
+        ];
     }
 
     // ── What changed since students were told ─────────────────────────────────
