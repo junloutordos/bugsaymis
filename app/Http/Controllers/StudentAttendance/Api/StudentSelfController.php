@@ -4,7 +4,9 @@ namespace App\Http\Controllers\StudentAttendance\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\ClassRecord\ClassRecordAssessment;
+use App\Services\ClassRecord\StudentWeeklyAssessmentView;
 use App\Services\ClassRecord\WatRuleService;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use App\Models\FacultyLoading\ClassSchedule;
 use App\Models\FacultyLoading\SchoolYear;
 use App\Models\Registrar\StudentEnrollment;
@@ -357,6 +359,28 @@ class StudentSelfController extends Controller
             'this_week'   => $items->filter(fn ($i) => $i['date'] <= $weekEndDate)->values(),
             'upcoming'    => $items->filter(fn ($i) => $i['date'] > $weekEndDate)->values(),
         ]);
+    }
+
+    /**
+     * GET /api/mobile/student/weekly-assessments?week=YYYY-MM-DD
+     *
+     * The student's own APPROVED Weekly Assessment schedule for one week (default: this week) — the same
+     * data as the approval email, built by the same service. state is approved / pending_update /
+     * not_approved; prev/next are the neighbouring reachable weeks. Schedule facts only, never scores.
+     */
+    public function weeklyAssessments(Request $request, StudentWeeklyAssessmentView $view): JsonResponse
+    {
+        $studentId = $this->resolveStudentId($request);
+
+        if (! $studentId) {
+            return response()->json(['message' => 'Student account not fully set up.'], 404);
+        }
+
+        try {
+            return response()->json($view->forStudent($studentId, $request->query('week')));
+        } catch (ModelNotFoundException) {
+            return response()->json(['message' => 'That week is not available.'], 404);
+        }
     }
 
     /**
