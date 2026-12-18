@@ -43,6 +43,7 @@ const primary = [
 
 // Everything else — desktop "More" menu and the mobile "More" sheet
 const secondary = computed(() => [
+    { name: 'student-portal.assessments', label: 'Assessments', icon: ClipboardDocumentCheckIcon },
     { name: 'student-portal.profile', label: 'Guidance Profile', icon: UserCircleIcon },
     { name: 'student-portal.medical', label: 'Medical Records', icon: HeartIcon },
     ...(evaluationOpen.value

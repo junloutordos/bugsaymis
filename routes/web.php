@@ -3605,6 +3605,8 @@ Route::prefix('student-portal')->name('student-portal.')->group(function () {
     Route::middleware(['student.portal', 'student.audit'])->group(function () {
         Route::get('/dashboard', [\App\Http\Controllers\StudentPortal\DashboardController::class, 'index'])->name('dashboard');
 
+        Route::get('/assessments', [\App\Http\Controllers\StudentPortal\AssessmentController::class, 'index'])->name('assessments');
+
         Route::post('/sos/trigger', [\App\Http\Controllers\StudentPortal\SosAlertController::class, 'trigger'])->name('sos.trigger');
 
         Route::get('/praise-surveys', [\App\Http\Controllers\StudentPortal\PraiseSurveyController::class, 'index'])->name('praise-surveys.index');
