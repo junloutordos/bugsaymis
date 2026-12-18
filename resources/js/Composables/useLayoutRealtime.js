@@ -41,12 +41,13 @@ async function fetchSosActiveStatus() {
   }
 }
 
-function start({ userId, canRespond }) {
-  const key = `${userId}:${canRespond ? 1 : 0}`
+function start({ userId, canRespond, canChat = true }) {
+  const key = `${userId}:${canRespond ? 1 : 0}:${canChat ? 1 : 0}`
   if (startedFor === key) return
   startedFor = key
 
-  fetchChatUnread()
+  // The chat routes need chat.access; asking without it is a refused request on every page load.
+  if (canChat) fetchChatUnread()
   fetchEmergencyStatus()
   if (canRespond) fetchSosActiveStatus()
 
@@ -56,16 +57,18 @@ function start({ userId, canRespond }) {
 
   if (!window.Echo) return
 
-  window.Echo.private(`user.${userId}`).listen('.new.message', (e) => {
-    if (!route().current('chat.index')) chatUnreadCount.value += 1
+  if (canChat) {
+    window.Echo.private(`user.${userId}`).listen('.new.message', (e) => {
+      if (!route().current('chat.index')) chatUnreadCount.value += 1
 
-    if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
-      new Notification(`New message from ${e.message?.sender_name ?? 'Someone'}`, {
-        body: e.message?.body || '📎 Attachment',
-        icon: '/favicon.ico',
-      })
-    }
-  })
+      if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+        new Notification(`New message from ${e.message?.sender_name ?? 'Someone'}`, {
+          body: e.message?.body || '📎 Attachment',
+          icon: '/favicon.ico',
+        })
+      }
+    })
+  }
 
   window.Echo.private('emergency-alerts')
     .listen('.emergency.alert.broadcast', (payload) => {
