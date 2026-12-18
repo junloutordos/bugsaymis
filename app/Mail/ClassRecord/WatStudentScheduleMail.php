@@ -30,6 +30,7 @@ class WatStudentScheduleMail extends Mailable
         public readonly array $days,
         public readonly array $counts,
         public readonly ?string $coordinatorName = null,
+        public readonly ?string $portalUrl = null,
     ) {}
 
     public function envelope(): Envelope

@@ -40,6 +40,12 @@
     </tr>
 </table>
 
+@if($portalUrl)
+<div style="margin:18px 0 4px 0;">
+    <x-email.button href="{{ $portalUrl }}">Open in Student Portal</x-email.button>
+</div>
+@endif
+
 {{-- Day by day --}}
 @foreach($days as $day)
     <p class="section-label" style="margin-top:28px;">

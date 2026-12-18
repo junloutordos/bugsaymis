@@ -13,6 +13,7 @@ use App\Models\Registrar\StudentEnrollment;
 use App\Models\User;
 use App\Services\ClassRecord\WatReviewService;
 use App\Services\ClassRecord\WatStudentScheduleService;
+use App\Services\StudentAttendance\StudentPushService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -293,5 +294,77 @@ class WatStudentScheduleEmailTest extends TestCase
     private function review_without_items(): WatReview
     {
         return app(WatReviewService::class)->ensure($this->section->id, $this->sy->id, self::W);
+    }
+
+    // ── push + portal link (students' own view of the approved week) ─────────
+
+    /** @return \ArrayObject<int, array> every push the job sends: [studentId, title, body, data] */
+    private function capturePushes(?int $failFor = null): \ArrayObject
+    {
+        $sent = new \ArrayObject();
+        $this->mock(StudentPushService::class, function ($m) use ($sent, $failFor) {
+            $m->shouldReceive('send')->andReturnUsing(function (int $id, string $title, string $body, array $data = []) use ($sent, $failFor) {
+                if ($failFor === $id) {
+                    throw new \RuntimeException('fcm down');
+                }
+                $sent[] = [$id, $title, $body, $data];
+
+                return true;
+            });
+        });
+
+        return $sent;
+    }
+
+    public function test_approval_pushes_each_student_who_has_assessments_even_without_an_email(): void
+    {
+        $sent = $this->capturePushes();
+        $this->plot($this->teacher, $this->record, [['title' => 'Quiz 1', 'date' => '2025-09-16']])->assertOk();
+
+        $this->approveThroughTheChain();
+
+        $ids = collect($sent)->pluck(0)->sort()->values()->all();
+        $this->assertSame(collect([$this->alice, $this->carl])->sort()->values()->all(), $ids);   // carl has no email address
+        $first = collect($sent)->firstWhere(0, $this->alice);
+        $this->assertSame('Your assessments are ready', $first[1]);
+        $this->assertStringContainsString('1 assessment', $first[2]);
+        $this->assertSame('wat_week_approved', $first[3]['type']);
+        $this->assertSame($this->review()->id, $first[3]['wat_review_id']);
+        $this->assertSame(self::W, $first[3]['week']);
+        $this->assertCount(0, $this->mailsFor('bob@crc.pshs.edu.ph'));   // nobody pushes bob either
+    }
+
+    public function test_a_failing_push_does_not_stop_the_rest_or_the_email(): void
+    {
+        $sent = $this->capturePushes(failFor: $this->alice);
+        $this->plot($this->teacher, $this->record, [['title' => 'Quiz 1', 'date' => '2025-09-16']])->assertOk();
+
+        $this->approveThroughTheChain();
+
+        $this->assertSame([$this->carl], collect($sent)->pluck(0)->all());
+        $this->assertCount(1, $this->mailsFor('alice@crc.pshs.edu.ph'));
+    }
+
+    public function test_the_email_links_to_the_students_assessments_page_for_that_week(): void
+    {
+        $this->capturePushes();
+        $this->plot($this->teacher, $this->record, [['title' => 'Quiz 1', 'date' => '2025-09-16']])->assertOk();
+        $this->approveThroughTheChain();
+
+        $html = $this->mailsFor('alice@crc.pshs.edu.ph')->first()->render();
+
+        $this->assertStringContainsString(route('student-portal.assessments', ['week' => self::W]), $html);
+        $this->assertStringContainsString('Open in Student Portal', $html);
+    }
+
+    public function test_no_push_when_approval_is_after_monday_or_for_an_amended_week(): void
+    {
+        $sent = $this->capturePushes();
+        $this->plot($this->teacher, $this->record, [['title' => 'Quiz 1', 'date' => '2025-09-16']])->assertOk();
+        Carbon::setTestNow('2025-09-16 10:00:00');   // Tuesday of the week: too late for a "here is your week" notice
+
+        $this->approveThroughTheChain();
+
+        $this->assertCount(0, $sent);
     }
 }
