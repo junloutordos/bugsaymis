@@ -650,6 +650,15 @@ export const menuItems = [
         orRoles: ["HazardMember"],
       },
       {
+        label: "iHEAT",
+        routeName: "iheat.*",
+        href: route('iheat.index'),
+        icon: ShieldExclamationIcon,
+        // Committee seat holders through orRoles; employees and HR through roles. The page itself enforces the roster.
+        orRoles: ["HazardMember"],
+        roles: ["Administrator", "HR", "Faculty", "Staff", "DivisionChief", "OCD"],
+      },
+      {
         label: "My Hazard Pay",
         routeName: "my-hazard.*",
         href: route('my-hazard.index'),
