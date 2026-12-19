@@ -7,12 +7,13 @@ import AppButton from '@/Components/AppButton.vue'
 import IHeatShell from './Partials/IHeatShell.vue'
 import HowItWorks from './Partials/HowItWorks.vue'
 import StatusTracker from './Partials/StatusTracker.vue'
+import ResultCard from './Partials/ResultCard.vue'
 import OptionCard from './Partials/OptionCard.vue'
 import HazardScale from './Partials/HazardScale.vue'
 import ConditionChecklist from './Partials/ConditionChecklist.vue'
 import AnswersSummary from './Partials/AnswersSummary.vue'
 import {
-  CheckCircleIcon, ClockIcon, ExclamationTriangleIcon, XCircleIcon, PaperClipIcon, ArrowLeftIcon, ArrowRightIcon, ShieldCheckIcon,
+  CheckCircleIcon, ClockIcon, ExclamationTriangleIcon, XCircleIcon, PaperClipIcon, ArrowLeftIcon, ArrowRightIcon, ShieldCheckIcon, PencilSquareIcon,
 } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
@@ -52,6 +53,8 @@ const workstation = ref(props.assessment?.workstation ?? props.prefill.office ??
 const feedback = ref(props.assessment?.feedback ?? '')
 const consent = ref(false)
 const editing = ref(props.assessment?.status === 'draft' && props.assessment?.editable)
+// Correcting an already-submitted assessment: nothing is saved until "Save changes", so the committee never sees half-edited answers.
+const revising = ref(false)
 const step = ref(0)
 const bLeft = computed(() => (props.rubric ? props.rubric.b.filter((t) => !answers.b[t.key]).length : 7))
 const done = computed(() => ({ a: !!answers.a, b: bLeft.value === 0, c: !!answers.c, d: !!answers.d, e: true }))
@@ -85,7 +88,7 @@ async function sendDraft() {
   }
 }
 watch([answers, workstation], () => {
-  if (!editing.value) return
+  if (!editing.value || revising.value) return
   clearTimeout(timer)
   timer = setTimeout(() => sendDraft().catch(() => {}), 700)
 }, { deep: true })
@@ -108,8 +111,33 @@ function restart() {
   })
 }
 const submitting = ref(false)
-const canSubmit = computed(() => allDone.value && workstation.value.trim() !== '' && consent.value && !submitting.value)
+const canSubmit = computed(() => allDone.value && workstation.value.trim() !== '' && (consent.value || revising.value) && !submitting.value)
+function startRevising() { revising.value = true; editing.value = true; step.value = 0 }
+function cancelRevising() {
+  revising.value = false; editing.value = false
+  const saved = props.assessment?.answers ?? {}
+  answers.a = saved.a ?? null; answers.b = { ...(saved.b ?? {}) }; answers.c = saved.c ?? null; answers.d = saved.d ?? null; answers.e = [...(saved.e ?? [])]
+  workstation.value = props.assessment?.workstation ?? ''
+  feedback.value = props.assessment?.feedback ?? ''
+}
+async function saveRevision() {
+  if (!canSubmit.value) return
+  submitting.value = true
+  try {
+    await axios.put(route('iheat.my.revise'), { answers: toRaw(answers), workstation: workstation.value, feedback: feedback.value })
+  } catch (e) {
+    submitting.value = false
+    saveState.value = 'error'
+    saveError.value = e.response?.data?.message ?? 'Could not save your changes. Check your connection.'
+    return
+  }
+  submitting.value = false
+  revising.value = false
+  editing.value = false
+  router.reload({ preserveScroll: false })
+}
 async function submit() {
+  if (revising.value) return saveRevision()
   if (!canSubmit.value) return
   submitting.value = true
   clearTimeout(timer)
@@ -121,7 +149,7 @@ async function submit() {
     onFinish: () => (submitting.value = false),
   })
 }
-watch(() => props.assessment?.status, (s) => { if (s !== 'draft' && s !== 'returned') { editing.value = false; consent.value = false } })
+watch(() => props.assessment?.status, (s) => { if (s !== 'draft' && s !== 'returned' && !revising.value) { editing.value = false; consent.value = false } })
 
 const uploading = ref(false)
 const uploadError = ref('')
@@ -153,11 +181,6 @@ const view = computed(() => {
 })
 const events = computed(() => [...(props.assessment?.events ?? [])].reverse())
 const lastDeclineNote = computed(() => (props.assessment?.events ?? []).filter((e) => e.type === 'declined').pop()?.body ?? null)
-const breakdown = computed(() => {
-  const a = props.assessment
-  if (!a?.final_scores) return []
-  return ['a', 'b', 'c', 'd', 'e'].map((k) => ({ key: k, title: TITLES[k], declared: a.declared_scores?.[k], final: a.final_scores[k] }))
-})
 const answeredText = (k) => ({
   a: answers.a ? 'Answered' : 'Not yet', b: bLeft.value === 0 ? 'All 7 rated' : `${7 - bLeft.value} of 7 rated`,
   c: answers.c ? 'Answered' : 'Not yet', d: answers.d ? 'Answered' : 'Not yet', e: answers.e.length ? `${answers.e.length} checked` : 'Optional',
@@ -199,6 +222,11 @@ const answeredColor = (k) => (k === 'e' ? (answers.e.length ? 'green' : 'slate')
 
     <!-- Wizard -->
     <template v-else-if="view === 'wizard'">
+      <div v-if="revising" class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3">
+        <div class="flex gap-3"><PencilSquareIcon class="mt-0.5 h-5 w-5 shrink-0 text-sky-600" aria-hidden="true" />
+          <div><p class="text-sm font-semibold text-slate-900">You are correcting your submitted assessment</p><p class="text-[13px] text-sky-800">Nothing changes until you choose Save changes on the last step. You can do this until the committee starts reviewing.</p></div></div>
+        <AppButton variant="secondary" @click="cancelRevising">Cancel</AppButton>
+      </div>
       <nav aria-label="Assessment sections" class="overflow-x-auto">
         <ol class="flex min-w-[34rem]">
           <li v-for="(s, i) in STEPS" :key="s.key" class="relative flex-1 pt-9 text-center text-xs" :class="i === step ? 'font-semibold text-slate-900' : 'text-slate-500'">
@@ -258,8 +286,8 @@ const answeredColor = (k) => (k === 'e' ? (answers.e.length ? 'green' : 'slate')
 
           <!-- Review -->
           <template v-else>
-            <h2 class="mt-1 font-heading text-lg font-semibold text-slate-900">Check your answers and submit</h2>
-            <p class="mt-1 text-sm text-slate-500">Read through once. You can go back to any section from the steps above. After you submit, the committee reviews it.</p>
+            <h2 class="mt-1 font-heading text-lg font-semibold text-slate-900">{{ revising ? 'Check your changes and save' : 'Check your answers and submit' }}</h2>
+            <p class="mt-1 text-sm text-slate-500">Read through once. You can go back to any section from the steps above. {{ revising ? 'The committee will review the updated answers.' : 'After you submit, the committee reviews it.' }}</p>
             <div class="mt-3 rounded-xl border border-slate-200 px-4"><AnswersSummary :rubric="rubric" :answers="answers" /></div>
 
             <div class="mt-5 space-y-4">
@@ -286,7 +314,7 @@ const answeredColor = (k) => (k === 'e' ? (answers.e.length ? 'green' : 'slate')
                 <textarea id="feedback" v-model="feedback" rows="2" maxlength="2000" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
               </div>
 
-              <label class="flex cursor-pointer items-start gap-3 rounded-xl border-[1.5px] px-4 py-3" :class="consent ? 'border-indigo-600 bg-indigo-50' : 'border-slate-200'">
+              <label v-if="!revising" class="flex cursor-pointer items-start gap-3 rounded-xl border-[1.5px] px-4 py-3" :class="consent ? 'border-indigo-600 bg-indigo-50' : 'border-slate-200'">
                 <input v-model="consent" type="checkbox" class="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
                 <span class="text-[13px] leading-relaxed text-slate-600">
                   <b class="flex items-center gap-1.5 text-slate-900"><ShieldCheckIcon class="h-4 w-4 text-indigo-600" aria-hidden="true" /> Data Privacy Notice and consent</b>
@@ -301,7 +329,7 @@ const answeredColor = (k) => (k === 'e' ? (answers.e.length ? 'green' : 'slate')
             <AppButton variant="secondary" :disabled="step === 0" @click="back"><ArrowLeftIcon class="h-4 w-4" aria-hidden="true" /> Back</AppButton>
             <p class="hidden min-w-0 flex-1 truncate text-center text-xs sm:block" :class="saveState === 'error' ? 'text-red-600' : 'text-slate-500'" role="status">{{ !stepOk(step) && hint ? hint : saveText }}</p>
             <AppButton v-if="STEPS[step].key !== 'review'" :disabled="!stepOk(step)" @click="next">Next <ArrowRightIcon class="h-4 w-4" aria-hidden="true" /></AppButton>
-            <AppButton v-else :disabled="!canSubmit" :loading="submitting" @click="submit">Submit for review</AppButton>
+            <AppButton v-else :disabled="!canSubmit" :loading="submitting" @click="submit">{{ revising ? 'Save changes' : 'Submit for review' }}</AppButton>
           </div>
           <p v-if="!stepOk(step) && hint" class="mt-2 text-center text-xs text-slate-500 sm:hidden">{{ hint }}</p>
         </section>
@@ -339,9 +367,10 @@ const answeredColor = (k) => (k === 'e' ? (answers.e.length ? 'green' : 'slate')
           <div><p class="text-sm font-semibold text-slate-900">With the Hazard Allowance Committee</p>
             <p class="text-[13px] text-amber-800"><template v-if="assessment.progress">{{ assessment.progress.approved }} of {{ assessment.progress.of }} reviewers have approved. </template>Nothing is needed from you. You will be notified when the committee decides.</p></div>
         </div>
-        <div v-else-if="assessment.status === 'submitted'" class="mt-5 flex gap-3 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3">
+        <div v-else-if="assessment.status === 'submitted'" class="mt-5 flex flex-wrap items-center gap-3 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3">
           <ClockIcon class="mt-0.5 h-5 w-5 shrink-0 text-sky-600" aria-hidden="true" />
-          <div><p class="text-sm font-semibold text-slate-900">Submitted</p><p class="text-[13px] text-sky-800">Waiting for the committee to start the review. Nothing is needed from you.</p></div>
+          <div class="flex-1"><p class="text-sm font-semibold text-slate-900">Submitted</p><p class="text-[13px] text-sky-800">Waiting for the committee to start the review. Spotted a mistake? You can correct your answers until the review starts.</p></div>
+          <AppButton v-if="assessment.revisable" variant="secondary" @click="startRevising"><PencilSquareIcon class="h-4 w-4" aria-hidden="true" /> Edit my answers</AppButton>
         </div>
         <div v-else-if="assessment.status === 'returned'" class="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-orange-200 bg-orange-50 px-4 py-3">
           <div class="flex gap-3"><ExclamationTriangleIcon class="mt-0.5 h-5 w-5 shrink-0 text-orange-600" aria-hidden="true" />
@@ -363,27 +392,10 @@ const answeredColor = (k) => (k === 'e' ? (answers.e.length ? 'green' : 'slate')
         </div>
       </section>
 
-      <!-- Final result -->
-      <section v-if="assessment.status === 'approved'" class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
-        <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Your final result</p>
-        <div class="mt-2 flex flex-wrap items-baseline gap-3">
-          <span class="font-heading text-4xl font-bold tabular-nums text-slate-900">{{ index2(assessment.final_index) }}</span>
-          <AppBadge :color="assessment.category === 'High Risk' ? 'red' : 'green'">{{ assessment.category }}</AppBadge>
-          <span v-if="assessment.final_index !== assessment.declared_index" class="text-xs text-slate-500">You declared {{ index2(assessment.declared_index) }}; the committee adjusted a score.</span>
-        </div>
-        <table class="mt-4 w-full text-sm">
-          <thead><tr class="text-left text-xs font-semibold uppercase tracking-wide text-slate-500"><th class="py-2 pr-3">Component</th><th class="py-2 pr-3 text-center">You</th><th class="py-2 text-center">Final</th></tr></thead>
-          <tbody>
-            <tr v-for="r in breakdown" :key="r.key" class="border-t border-slate-100">
-              <td class="py-2 pr-3 text-slate-700">{{ r.title }}</td>
-              <td class="py-2 pr-3 text-center tabular-nums text-slate-500">{{ r.declared }}</td>
-              <td class="py-2 text-center font-semibold tabular-nums" :class="r.declared !== r.final ? 'text-orange-700' : 'text-slate-900'">{{ r.final }}</td>
-            </tr>
-          </tbody>
-        </table>
-        <p class="mt-3 text-xs text-slate-500">Index above 3.00 is High Risk; 3.00 or below is Low Risk.</p>
-        <a v-if="route().has('iheat.reports.assessment')" :href="route('iheat.reports.assessment', assessment.id)" target="_blank" rel="noopener" class="mt-3 inline-flex text-sm font-medium text-indigo-700 hover:underline">Download my result (PDF)</a>
-      </section>
+      <!-- Result: declared after submitting, provisional once a score is adjusted, final after approval -->
+      <ResultCard v-if="['submitted', 'under_review', 'approved'].includes(assessment.status)" :assessment="assessment">
+        <a v-if="assessment.status === 'approved' && route().has('iheat.reports.assessment')" :href="route('iheat.reports.assessment', assessment.id)" target="_blank" rel="noopener" class="mt-3 inline-flex text-sm font-medium text-indigo-700 hover:underline">Download my result (PDF)</a>
+      </ResultCard>
 
       <div class="grid gap-5 lg:grid-cols-[1fr_22rem] lg:items-start">
         <section class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">

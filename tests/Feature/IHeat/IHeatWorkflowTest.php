@@ -136,7 +136,7 @@ class IHeatWorkflowTest extends TestCase
         $this->assertSame(25, $a->rubric_snapshot['weights']['a']);
         $this->assertSame(['started', 'submitted'], $a->events->pluck('type')->all());
         $this->assertSame(1, $this->chair->notifications()->count());
-        $this->assertSame(0, $this->employee->notifications()->count());
+        $this->assertSame(1, $this->employee->notifications()->count()); // the receipt with their declared result
         $this->assertTrue(AuditLog::where('action', 'iheat_submitted')->exists());
     }
 
@@ -206,7 +206,8 @@ class IHeatWorkflowTest extends TestCase
         $this->assertSame(Assessment::APPROVED, $a->status);
         $this->assertNotNull($a->decided_at);
         $this->assertCount(3, $a->signatories);
-        $this->assertSame(1, $this->employee->notifications()->count());
+        // submitted + review started + two partial approvals + the final approval
+        $this->assertSame(5, $this->employee->notifications()->count());
         $this->assertTrue(AuditLog::where('action', 'iheat_approved')->exists());
     }
 
@@ -218,7 +219,7 @@ class IHeatWorkflowTest extends TestCase
         $a = $this->decide($a, $this->m1, 'returned', 'Please recheck the chemical rating.', ['b' => 'Chemicals are only used in the prep room.']);
 
         $this->assertSame(Assessment::RETURNED, $a->status);
-        $this->assertSame(1, $this->employee->notifications()->count());
+        $this->assertSame(3, $this->employee->notifications()->count()); // submitted + review started + returned
         $this->assertSame('Chemicals are only used in the prep room.', $a->events->last()->meta['comments']['b']);
 
         // Employee edits and resubmits.
