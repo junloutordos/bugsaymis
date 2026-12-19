@@ -2632,6 +2632,21 @@ Route::middleware(['auth', 'verified'])->prefix('my-hazard')->name('my-hazard.')
 // ══════════════════════════════════════════════════════════════════════════════
 // HR Module Routes
 // ══════════════════════════════════════════════════════════════════════════════
+// ── iHEAT — DOST Hazard Exposure Assessment Tool (self-assessment, committee review, reports) ──
+Route::middleware(['auth', 'verified', 'iheat.access:view'])->prefix('iheat')->name('iheat.')->group(function () {
+    $my = \App\Http\Controllers\IHeat\MyAssessmentController::class;
+
+    Route::get('/', [$my, 'index'])->name('index');
+    Route::get('/evidence/{assessment}', [$my, 'evidence'])->name('evidence');
+
+    Route::middleware('iheat.access:self')->group(function () use ($my) {
+        Route::post('/start', [$my, 'start'])->name('my.start');
+        Route::put('/draft', [$my, 'draft'])->name('my.draft');
+        Route::post('/submit', [$my, 'submit'])->name('my.submit');
+        Route::post('/evidence', [$my, 'storeEvidence'])->name('my.evidence.store');
+    });
+});
+
 // ── Hazard Pay (HR) ───────────────────────────────────────────────────────────
 // hazard.view / hazard.manage permission, or a seat on the linked Hazard Allowance Committee.
 Route::middleware(['auth', 'verified', 'hazard.access:view'])->prefix('hazard')->name('hazard.')->group(function () {

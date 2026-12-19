@@ -38,6 +38,11 @@ return [
         'my-hazard.confirm',
         'my-hazard.concern',
         'my-hazard.reply',
+        // A self-assessment is the employee's own statement.
+        'iheat.my.start',
+        'iheat.my.draft',
+        'iheat.my.submit',
+        'iheat.my.evidence.store',
         // Irreversible or real-world actions a student's portal can trigger.
         'student-portal.sos.trigger',
         'student-portal.teacher-evaluations.accept',

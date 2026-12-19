@@ -134,7 +134,7 @@ class IHeatWorkflowTest extends TestCase
         $this->assertNotNull($a->consent_at);
         $this->assertNotNull($a->submitted_at);
         $this->assertSame(25, $a->rubric_snapshot['weights']['a']);
-        $this->assertSame(['submitted'], $a->events->pluck('type')->all());
+        $this->assertSame(['started', 'submitted'], $a->events->pluck('type')->all());
         $this->assertSame(1, $this->chair->notifications()->count());
         $this->assertSame(0, $this->employee->notifications()->count());
         $this->assertTrue(AuditLog::where('action', 'iheat_submitted')->exists());

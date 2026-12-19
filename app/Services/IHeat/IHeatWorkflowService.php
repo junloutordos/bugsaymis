@@ -27,6 +27,7 @@ class IHeatWorkflowService
     public function __construct(
         private Scorer $scorer,
         private HazardCommitteeService $committee,
+        private EvidenceStore $evidence,
     ) {}
 
     // ── Employee side ───────────────────────────────────────────────────────
@@ -41,7 +42,24 @@ class IHeatWorkflowService
             throw new DomainException('This assessment cycle is closed.');
         }
 
-        return Assessment::create(['cycle_id' => $cycle->id, 'user_id' => $employee->id, 'status' => Assessment::DRAFT]);
+        return DB::transaction(function () use ($employee, $cycle) {
+            $a = Assessment::create(['cycle_id' => $cycle->id, 'user_id' => $employee->id, 'status' => Assessment::DRAFT]);
+            $this->record($a, $employee, 'started');
+
+            return $a;
+        });
+    }
+
+    /** Store one supporting file (JPG, PNG, WebP or PDF, 5 MB max) for an assessment still in the employee's hands. */
+    public function attachEvidence(Assessment $a, User $by, string $dataUri): Assessment
+    {
+        return DB::transaction(function () use ($a, $by, $dataUri) {
+            $a = $this->lock($a);
+            $this->assertOwnerCanEdit($a, $by);
+            $a->update(['evidence_key' => $this->evidence->store($a->id, $dataUri)]);
+
+            return $a->fresh();
+        });
     }
 
     public function saveDraft(Assessment $a, User $by, array $answers, ?string $workstation): Assessment
