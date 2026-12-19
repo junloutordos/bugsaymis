@@ -142,4 +142,24 @@ class ReportTest extends TestCase
         $this->assertSame('3.15', $data['declared_index']);
         $this->assertCount(5, $data['components']);
     }
+
+    public function test_free_text_in_the_excel_roster_is_never_treated_as_a_formula(): void
+    {
+        $who = $this->plantilla('Ev Il');
+        $a = $this->flow()->startOrGet($who, $this->cycle);
+        $this->flow()->saveDraft($a, $who, [
+            'a' => 4, 'b' => ['biological' => 2, 'chemical' => 5, 'physical' => 2, 'radiological' => 1, 'mechanical_electrical' => 1, 'environmental' => 1, 'disaster_emergency' => 1],
+            'c' => 5, 'd' => 1, 'e' => [],
+        ], '=HYPERLINK("http://example.test","Click")');
+        $this->flow()->submit($a->fresh(), $who, true, null);
+
+        $stored = sys_get_temp_dir().'/iheat-'.uniqid().'.xlsx';
+        file_put_contents($stored, \Maatwebsite\Excel\Facades\Excel::raw(new \App\Exports\IHeatRosterExport(app(ReportService::class)->roster($this->cycle)), \Maatwebsite\Excel\Excel::XLSX));
+        $sheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($stored)->getActiveSheet();
+        @unlink($stored);
+
+        $cell = $sheet->getCell('D2'); // workstation
+        $this->assertSame(\PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING, $cell->getDataType());
+        $this->assertSame('=HYPERLINK("http://example.test","Click")', $cell->getValue());
+    }
 }
