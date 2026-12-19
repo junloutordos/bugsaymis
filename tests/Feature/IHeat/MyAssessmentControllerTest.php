@@ -175,8 +175,20 @@ class MyAssessmentControllerTest extends TestCase
     public function test_mutating_routes_are_blocked_while_viewing_as_someone_else(): void
     {
         $blocked = config('impersonation.blocked_routes');
-        foreach (['iheat.my.start', 'iheat.my.draft', 'iheat.my.submit', 'iheat.my.evidence.store'] as $name) {
+        foreach (['iheat.my.start', 'iheat.my.draft', 'iheat.my.submit', 'iheat.my.evidence.store', 'iheat.my.restart'] as $name) {
             $this->assertContains($name, $blocked, $name);
         }
+    }
+
+    public function test_restart_route_reopens_a_declined_assessment(): void
+    {
+        $this->actingAs($this->employee)->post('/iheat/restart')->assertRedirect()->assertSessionHasErrors('_error'); // nothing to restart
+
+        $this->actingAs($this->employee)->post('/iheat/start');
+        $a = Assessment::first();
+        $a->update(['status' => Assessment::DECLINED, 'decided_at' => now()]);
+
+        $this->actingAs($this->employee)->post('/iheat/restart')->assertRedirect()->assertSessionDoesntHaveErrors();
+        $this->assertSame(Assessment::DRAFT, $a->fresh()->status);
     }
 }

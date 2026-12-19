@@ -11,6 +11,7 @@ class AssessmentPresenter
 {
     private const EMPLOYEE_LABELS = [
         'started'         => 'You started your assessment',
+        'restarted'       => 'You started a new assessment',
         'submitted'       => 'You submitted your assessment',
         'resubmitted'     => 'You submitted your assessment again',
         'review_started'  => 'Committee review started',

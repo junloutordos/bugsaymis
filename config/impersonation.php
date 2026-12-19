@@ -42,6 +42,7 @@ return [
         'iheat.my.start',
         'iheat.my.draft',
         'iheat.my.submit',
+        'iheat.my.restart',
         'iheat.my.evidence.store',
         // Irreversible or real-world actions a student's portal can trigger.
         'student-portal.sos.trigger',

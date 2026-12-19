@@ -77,6 +77,11 @@ class MyAssessmentController extends IHeatController
             'Submitted. The committee will review it, and you can follow its status on this page.');
     }
 
+    public function restart(Request $request)
+    {
+        return $this->respond($request, fn () => $this->flow->restart($this->mine(), Auth::user()), 'You can edit and submit again.');
+    }
+
     public function storeEvidence(Request $request)
     {
         $data = $request->validate(['evidence_base64' => 'required|string|max:7500000']);

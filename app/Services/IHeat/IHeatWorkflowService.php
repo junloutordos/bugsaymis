@@ -132,6 +132,34 @@ class IHeatWorkflowService
         return $a->fresh(['events']);
     }
 
+    /** A declined assessment goes back to draft (answers kept) so the employee can try again within the same open cycle. */
+    public function restart(Assessment $a, User $by): Assessment
+    {
+        return DB::transaction(function () use ($a, $by) {
+            $a = $this->lock($a);
+            if ($a->user_id !== $by->id) {
+                throw new DomainException('You can only change your own assessment.');
+            }
+            if ($a->status !== Assessment::DECLINED) {
+                throw new DomainException('Only a declined assessment can be started over.');
+            }
+            if (! $a->cycle->isOpen()) {
+                throw new DomainException('This assessment cycle is closed.');
+            }
+
+            $a->signoffs()->delete();
+            $a->update([
+                'status' => Assessment::DRAFT, 'revision' => $a->revision + 1,
+                'declared_scores' => null, 'final_scores' => null, 'declared_index' => null, 'final_index' => null,
+                'category' => null, 'adjustments' => null, 'rubric_snapshot' => null, 'signatories' => null,
+                'consent_at' => null, 'submitted_at' => null, 'decided_at' => null,
+            ]);
+            $this->record($a, $by, 'restarted');
+
+            return $a->fresh(['events']);
+        });
+    }
+
     // ── Committee side ──────────────────────────────────────────────────────
 
     public function beginReview(Assessment $a, User $reviewer): Assessment

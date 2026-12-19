@@ -371,4 +371,36 @@ class IHeatWorkflowTest extends TestCase
         $this->service()->beginReview($staleSubmitted, $this->m1);
         $this->assertSame(3, $a->signoffs()->count());
     }
+
+    public function test_a_declined_employee_can_start_over_while_the_cycle_is_open(): void
+    {
+        $a = $this->underReview();
+        $a = $this->decide($a, $this->chair, 'declined', 'Duties are not hazardous.');
+
+        $a = $this->service()->restart($a, $this->employee);
+
+        $this->assertSame(Assessment::DRAFT, $a->status);
+        $this->assertSame(4, $a->answers['a']); // answers kept to edit
+        $this->assertNull($a->decided_at);
+        $this->assertSame(0, $a->signoffs()->count());
+        $this->assertSame('restarted', $a->events->last()->type);
+        $this->assertGreaterThan(1, $a->revision);
+
+        $this->refused(fn () => $this->service()->restart($a, $this->employee), 'declined');          // only a declined one
+        $this->refused(fn () => $this->service()->restart($this->decideAgain(), $this->m1), 'your own'); // only the owner
+    }
+
+    public function test_restart_is_refused_after_the_cycle_closes(): void
+    {
+        $a = $this->underReview();
+        $a = $this->decide($a, $this->chair, 'declined', 'Duties are not hazardous.');
+        $this->service()->closeCycle($this->cycle, $this->chair);
+
+        $this->refused(fn () => $this->service()->restart($a, $this->employee), 'closed');
+    }
+
+    private function decideAgain(): Assessment
+    {
+        return Assessment::where('user_id', $this->employee->id)->firstOrFail();
+    }
 }
