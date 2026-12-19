@@ -24,11 +24,21 @@ class AssessmentPresenter
         'approved'        => 'Approved by the committee',
     ];
 
+    public const COMPONENT_TITLES = ['a' => 'A · Nature of work', 'b' => 'B · Workplace hazard level', 'c' => 'C · Severity of potential harm', 'd' => 'D · Residual risk', 'e' => 'E · Other hazard conditions'];
+
     public function forEmployee(Assessment $a): array
     {
         $a->loadMissing('cycle', 'events', 'signoffs');
         $approved = $a->status === Assessment::APPROVED;
         $done     = $a->signoffs->where('decision', Signoff::APPROVED)->count();
+        $adjusted = collect((array) $a->adjustments)->map(function ($adj, $component) use ($a) {
+            $event = $a->events->where('type', 'adjusted')->filter(fn ($e) => ($e->meta['component'] ?? null) === $component)->last();
+
+            // Reviewer names are never shown to the employee: only what changed and why.
+            return ['reason' => $adj['reason'], 'from' => $event?->meta['score_from'] ?? $a->declared_scores[$component] ?? null, 'to' => ($a->final_scores ?? [])[$component] ?? null];
+        })->all();
+        // The employee sees the committee's numbers once approved, and provisionally as soon as a score has been adjusted.
+        $showFinal = $approved || $adjusted !== [];
 
         return [
             'id'              => $a->id,
@@ -42,10 +52,12 @@ class AssessmentPresenter
             'has_evidence'    => $a->evidence_key !== null,
             'declared_scores' => $a->declared_scores,
             'declared_index'  => $a->declared_index,
-            // The committee's final numbers are the employee's only once approved.
-            'final_scores'    => $approved ? $a->final_scores : null,
-            'final_index'     => $approved ? $a->final_index : null,
-            'category'        => $approved ? $a->category : null,
+            'declared_category' => (float) $a->declared_index > 3 ? 'High Risk' : 'Low Risk',
+            'final_scores'    => $showFinal ? $a->final_scores : null,
+            'final_index'     => $showFinal ? $a->final_index : null,
+            'category'        => $showFinal ? $a->category : null,
+            'provisional'     => ! $approved && $adjusted !== [],
+            'adjusted'        => $adjusted,
             'submitted_at'    => $a->submitted_at?->toIso8601String(),
             'decided_at'      => $a->decided_at?->toIso8601String(),
             'tracker'         => $this->tracker($a),
@@ -150,7 +162,7 @@ class AssessmentPresenter
             'label'    => self::EMPLOYEE_LABELS[$e->type] ?? 'Update',
             'body'     => in_array($e->type, ['returned', 'declined', 'adjusted'], true) ? $e->body : null,
             'comments' => $e->type === 'returned' ? ($meta['comments'] ?? null) : null,
-            'change'   => $e->type === 'adjusted' ? ['component' => $meta['component'] ?? null, 'from' => $meta['from'] ?? null, 'to' => $meta['to'] ?? null] : null,
+            'change'   => $e->type === 'adjusted' ? ['component' => $meta['component'] ?? null, 'from' => $meta['score_from'] ?? $meta['from'] ?? null, 'to' => $meta['score_to'] ?? $meta['to'] ?? null] : null,
             'mine'     => $e->actor_id === $a->user_id,
             'at'       => $e->created_at?->toIso8601String(),
         ];

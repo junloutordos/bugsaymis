@@ -129,6 +129,9 @@ class IHeatWorkflowService
 
         $this->notify($this->reviewerIds($a), $a, $resubmitted ? 'Resubmitted for your review' : 'For your review', url('/iheat/review/'.$a->id));
 
+        $declared = $this->resultText($a->declared_index);
+        $this->tellOwner($a, 'submitted', ($resubmitted ? 'Resubmitted for review' : 'Submitted for review').' · declared '.$declared, null);
+
         return $a->fresh(['events']);
     }
 
@@ -168,7 +171,8 @@ class IHeatWorkflowService
             throw new DomainException('You cannot review your own assessment.');
         }
 
-        return DB::transaction(function () use ($a, $reviewer) {
+        $began = false;
+        $started = DB::transaction(function () use ($a, $reviewer, &$began) {
             $a = $this->lock($a);
 
             if ($a->status === Assessment::UNDER_REVIEW) {
@@ -190,9 +194,16 @@ class IHeatWorkflowService
                 $a->signoffs()->create(['user_id' => $id, 'decision' => Signoff::PENDING]);
             }
             $this->record($a, $reviewer, 'review_started');
+            $began = true;
 
             return $a->fresh(['signoffs']);
         });
+
+        if ($began) {
+            $this->tellOwner($started, 'review_started', 'The committee has started reviewing your assessment', null);
+        }
+
+        return $started;
     }
 
     /**
@@ -208,10 +219,12 @@ class IHeatWorkflowService
             throw new DomainException('Unknown component.');
         }
 
-        return DB::transaction(function () use ($a, $reviewer, $component, $newValue, $reason, $revision) {
+        $note = [];
+        $result = DB::transaction(function () use ($a, $reviewer, $component, $newValue, $reason, $revision, &$note) {
             $a = $this->lock($a);
             $this->assertReviewer($a, $reviewer);
             $this->assertRevision($a, $revision);
+            $scoreBefore = ($a->final_scores ?? $a->declared_scores)[$component] ?? null;
 
             $rubric = $a->rubric_snapshot;
             $before = $this->effectiveAnswers($a);
@@ -236,7 +249,9 @@ class IHeatWorkflowService
             ]);
             // The members approved different numbers: everyone signs off again.
             $a->signoffs()->update(['decision' => Signoff::PENDING, 'remarks' => null, 'decided_at' => null]);
-            $this->record($a, $reviewer, 'adjusted', $reason, ['component' => $component, 'from' => $before[$component] ?? null, 'to' => $newValue, 'index' => $result['index']]);
+            $scoreAfter = $this->scoresOf($result)[$component];
+            $this->record($a, $reviewer, 'adjusted', $reason, ['component' => $component, 'from' => $before[$component] ?? null, 'to' => $newValue, 'score_from' => $scoreBefore, 'score_to' => $scoreAfter, 'index' => $result['index']]);
+            $note = ['component' => $component, 'from' => $scoreBefore, 'to' => $scoreAfter];
 
             AuditLogger::log([
                 'action' => 'iheat_adjusted', 'auditable_type' => Assessment::class, 'auditable_id' => $a->id,
@@ -245,6 +260,11 @@ class IHeatWorkflowService
 
             return $a->fresh(['signoffs', 'events']);
         });
+
+        $title = AssessmentPresenter::COMPONENT_TITLES[$note['component']];
+        $this->tellOwner($result, 'adjusted', "Score adjusted · {$title}: {$note['from']} to {$note['to']} · provisional index ".$this->resultText($result->final_index, $result->category), $reason, ['change' => $note]);
+
+        return $result;
     }
 
     /**
@@ -295,14 +315,25 @@ class IHeatWorkflowService
             return $a->fresh(['signoffs', 'events']);
         });
 
+        if ($result->status === Assessment::UNDER_REVIEW && $decision === Signoff::APPROVED) {
+            $of   = $result->signoffs->count();
+            $done = $result->signoffs->where('decision', Signoff::APPROVED)->count();
+            $this->tellOwner($result, 'progress', "{$done} of {$of} reviewers have approved", null, [], false);
+        }
+
         $action = ['approved' => 'iheat_approved', 'returned' => 'iheat_returned', 'declined' => 'iheat_declined'][$result->status] ?? null;
         if ($action) {
             AuditLogger::log([
                 'action' => $action, 'auditable_type' => Assessment::class, 'auditable_id' => $result->id,
                 'new_values' => ['reference' => $result->reference(), 'remarks' => $remarks ?: null],
             ]);
-            $message = ['approved' => 'Approved by the committee', 'returned' => 'Returned for your corrections', 'declined' => 'Declined by the committee'][$result->status];
-            $this->notify(collect([$result->user_id]), $result, $message, url('/iheat'), $remarks ?: null);
+            $message = [
+                'approved' => 'Approved by the committee · final '.$this->resultText($result->final_index, $result->category)
+                    .($result->final_index !== $result->declared_index ? ' · you declared '.number_format((float) $result->declared_index, 2) : ''),
+                'returned' => 'Returned for your corrections',
+                'declined' => 'Declined by the committee',
+            ][$result->status];
+            $this->tellOwner($result, $result->status, $message, $remarks ?: null, ['comments' => $comments]);
         }
 
         return $result;
@@ -511,6 +542,35 @@ class IHeatWorkflowService
     private function record(Assessment $a, ?User $by, string $type, ?string $body = null, array $meta = []): Event
     {
         return $a->events()->create(['actor_id' => $by?->id, 'type' => $type, 'body' => $body, 'meta' => $meta ?: null]);
+    }
+
+    /** "3.15 (High Risk)" — the category is worked out from the index when it is not given. */
+    private function resultText(string|float|null $index, ?string $category = null): string
+    {
+        $category ??= (float) $index > 3 ? 'High Risk' : 'Low Risk';
+
+        return number_format((float) $index, 2).' ('.$category.')';
+    }
+
+    /**
+     * Tells the assessment's owner: always the bell (and push), and an email for the milestones. The email is queued
+     * after the change is committed, so a mail problem can never undo a decision.
+     *
+     * @param array<string,mixed> $context  extra facts for the email (changed component, per-component comments)
+     */
+    private function tellOwner(Assessment $a, string $stage, string $headline, ?string $remarks, array $context = [], bool $email = true): void
+    {
+        $this->notify(collect([$a->user_id]), $a, $headline, url('/iheat'), $remarks);
+
+        if (! $email) {
+            return;
+        }
+
+        try {
+            \App\Jobs\IHeat\SendIHeatStatusEmail::dispatch($a->id, $stage, $headline, $remarks, $context);
+        } catch (\Throwable $e) {
+            logger()->warning('iHEAT status email could not be queued', ['assessment_id' => $a->id, 'stage' => $stage, 'error' => $e->getMessage()]);
+        }
     }
 
     private function notify(iterable $userIds, Assessment $a, string $message, string $url, ?string $remarks = null): void
