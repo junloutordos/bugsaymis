@@ -18,6 +18,7 @@ use Tests\TestCase;
 class IHeatWorkflowTest extends TestCase
 {
     use RefreshDatabase;
+    use \Tests\Support\AssumesSignerPin;
 
     private User $employee;
     private User $chair;

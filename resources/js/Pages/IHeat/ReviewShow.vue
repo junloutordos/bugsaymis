@@ -2,13 +2,15 @@
 import { computed, reactive, ref } from 'vue'
 import { Link, router, usePage } from '@inertiajs/vue3'
 import AppBadge from '@/Components/AppBadge.vue'
+import DigitalSignaturePin from '@/Components/DigitalSignaturePin.vue'
+import { usePinConfirm } from '@/Composables/usePinConfirm'
 import IHeatShell from './Partials/IHeatShell.vue'
 import HowItWorks from './Partials/HowItWorks.vue'
 import StatusTracker from './Partials/StatusTracker.vue'
 import HazardScale from './Partials/HazardScale.vue'
 import ConditionChecklist from './Partials/ConditionChecklist.vue'
 import { STATUS, TITLES, categoryColor, dateText, index2, timeText } from './Partials/labels.js'
-import { ArrowLeftIcon, PaperClipIcon, ChatBubbleLeftEllipsisIcon, PencilSquareIcon } from '@heroicons/vue/24/outline'
+import { ArrowLeftIcon, PaperClipIcon, ChatBubbleLeftEllipsisIcon, PencilSquareIcon, PrinterIcon } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
   abilities:  { type: Object, required: true },
@@ -70,9 +72,22 @@ function saveAdjust() {
   post('iheat.review.adjust', { revision: a.value.revision, component: k, value, reason: draft.reason.trim() }, () => { adjusting.value = null })
 }
 const needsRemarks = computed(() => confirming.value && confirming.value !== 'approved')
+// Approving is a signature, so it asks for the reviewer's PIN (or passkey). Returning or declining is not signed.
+const { showPinModal, requestPin, confirmPin, cancelPin } = usePinConfirm()
+const pinError = ref('')
 function decide() {
+  if (confirming.value === 'approved') { pinError.value = ''; return requestPin(sendDecision) }
+  sendDecision(null)
+}
+function sendDecision(pin) {
   const cleaned = Object.fromEntries(Object.entries(comments).filter(([, v]) => v.trim()))
-  post('iheat.review.decide', { revision: a.value.revision, decision: confirming.value, remarks: remarks.value.trim() || null, comments: cleaned }, () => { confirming.value = null })
+  busy.value = true
+  router.post(route('iheat.review.decide', a.value.id), { revision: a.value.revision, decision: confirming.value, remarks: remarks.value.trim() || null, comments: cleaned, pin }, {
+    preserveScroll: true,
+    onSuccess: () => { confirming.value = null },
+    onError: (errors) => { if (errors.pin) { pinError.value = errors.pin; requestPin(sendDecision) } },
+    onFinish: () => { busy.value = false },
+  })
 }
 const labels = { approved: 'Approve', returned: 'Return to employee', declined: 'Decline' }
 const decided = computed(() => ['approved', 'returned', 'declined'].includes(a.value.status))
@@ -81,6 +96,7 @@ const decided = computed(() => ['approved', 'returned', 'declined'].includes(a.v
 <template>
   <IHeatShell active="review" :abilities="abilities" :title="a.employee.name" :subtitle="`${a.employee.position ?? ''} · ${a.cycle}`">
     <template #actions>
+      <a :href="route('iheat.reports.assessment', a.id)" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"><PrinterIcon class="h-4 w-4" aria-hidden="true" /> Print / PDF</a>
       <Link :href="route('iheat.review.index')" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"><ArrowLeftIcon class="h-4 w-4" aria-hidden="true" /> Queue</Link>
     </template>
 
@@ -223,5 +239,6 @@ const decided = computed(() => ['approved', 'returned', 'declined'].includes(a.v
           </ol>
         </section>
     </div>
+    <DigitalSignaturePin v-if="showPinModal" :show="showPinModal" :loading="busy" :server-error="pinError" confirm-label="Sign and approve" @confirm="confirmPin" @cancel="cancelPin" />
   </IHeatShell>
 </template>

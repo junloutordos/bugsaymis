@@ -97,9 +97,10 @@ class ReviewController extends IHeatController
             'remarks'    => 'nullable|string|max:2000',
             'comments'   => 'nullable|array',
             'comments.*' => 'nullable|string|max:1000',
+            'pin'        => 'nullable|string|max:64',
         ]);
 
-        return $this->respond($request, fn () => $this->flow->decide($assessment, Auth::user(), (int) $data['revision'], $data['decision'], $data['remarks'] ?? null, $data['comments'] ?? []),
+        return $this->respond($request, fn () => $this->flow->decide($assessment, Auth::user(), (int) $data['revision'], $data['decision'], $data['remarks'] ?? null, $data['comments'] ?? [], $data['pin'] ?? null),
             ['approved' => 'Your approval is recorded.', 'returned' => 'Returned to the employee.', 'declined' => 'Declined.'][$data['decision']]);
     }
 }

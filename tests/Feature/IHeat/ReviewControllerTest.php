@@ -15,6 +15,7 @@ use Tests\TestCase;
 class ReviewControllerTest extends TestCase
 {
     use RefreshDatabase;
+    use \Tests\Support\AssumesSignerPin;
 
     private User $employee;
     private User $chair;

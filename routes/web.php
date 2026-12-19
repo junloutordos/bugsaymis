@@ -2652,6 +2652,7 @@ Route::middleware(['auth', 'verified', 'iheat.access:view'])->prefix('iheat')->n
     Route::prefix('reports')->name('reports.')->group(function () use ($reports) {
         Route::get('/', [$reports, 'index'])->name('index');
         Route::get('/roster', [$reports, 'roster'])->name('roster');
+        Route::post('/roster/{cycle}/sign', [$reports, 'signRoster'])->name('roster.sign');
         Route::get('/assessment/{assessment}', [$reports, 'assessment'])->name('assessment');
     });
 

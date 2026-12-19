@@ -18,6 +18,7 @@ use Tests\TestCase;
 class IHeatNotificationsTest extends TestCase
 {
     use RefreshDatabase;
+    use \Tests\Support\AssumesSignerPin;
 
     private User $employee;
     private User $chair;

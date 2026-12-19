@@ -17,6 +17,7 @@ use Tests\TestCase;
 class ReportTest extends TestCase
 {
     use RefreshDatabase;
+    use \Tests\Support\AssumesSignerPin;
 
     private User $chair;
     private User $m1;
@@ -111,14 +112,21 @@ class ReportTest extends TestCase
         $this->assertStringContainsString('spreadsheetml', (string) $xlsx->headers->get('Content-Type'));
     }
 
-    public function test_the_person_pdf_is_for_the_owner_and_reviewers_and_only_once_approved(): void
+    public function test_the_person_pdf_is_for_the_owner_and_reviewers_from_submission_on(): void
     {
         $owner = $this->plantilla('Ow Ner');
+        $draft = $this->flow()->startOrGet($owner, $this->cycle);
+
+        // A draft has nothing to print.
+        $this->actingAs($owner)->get("/iheat/reports/assessment/{$draft->id}")->assertNotFound();
+
         $a = $this->submitted($owner);
 
-        // Not final yet: nobody gets a "final report".
-        $this->actingAs($owner)->get("/iheat/reports/assessment/{$a->id}")->assertNotFound();
-        $this->actingAs($this->chair)->get("/iheat/reports/assessment/{$a->id}")->assertNotFound();
+        // Submitted but not final: it prints as a provisional copy.
+        $early = $this->actingAs($owner)->get("/iheat/reports/assessment/{$a->id}");
+        $early->assertOk();
+        $this->assertStringStartsWith('%PDF', $early->streamedContent());
+        $this->actingAs($this->chair)->get("/iheat/reports/assessment/{$a->id}")->assertOk();
 
         $this->approve($a);
 
