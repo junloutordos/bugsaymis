@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 /** One employee's iHEAT self-assessment for a cycle. */
 class Assessment extends Model
@@ -54,6 +55,11 @@ class Assessment extends Model
     public function events(): HasMany
     {
         return $this->hasMany(Event::class)->orderBy('created_at')->orderBy('id');
+    }
+
+    public function signatures(): MorphMany
+    {
+        return $this->morphMany(\App\Models\DigitalSignature::class, 'signable');
     }
 
     public function signoffs(): HasMany

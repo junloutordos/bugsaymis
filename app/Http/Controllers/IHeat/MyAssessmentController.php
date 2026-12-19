@@ -84,17 +84,18 @@ class MyAssessmentController extends IHeatController
             'answers'     => 'required|array',
             'workstation' => 'required|string|max:190',
             'feedback'    => 'nullable|string|max:2000',
+            'pin'         => 'nullable|string|max:64',
         ]);
 
-        return $this->respond($request, fn () => $this->flow->revise($this->mine(), Auth::user(), $data['answers'], $data['workstation'], $data['feedback'] ?? null),
+        return $this->respond($request, fn () => $this->flow->revise($this->mine(), Auth::user(), $data['answers'], $data['workstation'], $data['feedback'] ?? null, $data['pin'] ?? null),
             'Your changes were saved. The committee will review the updated answers.');
     }
 
     public function submit(Request $request)
     {
-        $data = $request->validate(['consent' => 'required|boolean', 'feedback' => 'nullable|string|max:2000']);
+        $data = $request->validate(['consent' => 'required|boolean', 'feedback' => 'nullable|string|max:2000', 'pin' => 'nullable|string|max:64']);
 
-        return $this->respond($request, fn () => $this->flow->submit($this->mine(), Auth::user(), (bool) $data['consent'], $data['feedback'] ?? null),
+        return $this->respond($request, fn () => $this->flow->submit($this->mine(), Auth::user(), (bool) $data['consent'], $data['feedback'] ?? null, $data['pin'] ?? null),
             'Submitted. The committee will review it, and you can follow its status on this page.');
     }
 

@@ -28,6 +28,7 @@ class IHeatWorkflowService
         private Scorer $scorer,
         private HazardCommitteeService $committee,
         private EvidenceStore $evidence,
+        private IHeatSigningService $signing,
     ) {}
 
     // ── Employee side ───────────────────────────────────────────────────────
@@ -81,8 +82,10 @@ class IHeatWorkflowService
      * Corrects a SUBMITTED assessment before the committee has started reviewing it. All-or-nothing: the answers are
      * re-scored and replaced in one step, so reviewers never see half-edited numbers. Once a reviewer opens it, it is locked.
      */
-    public function revise(Assessment $a, User $by, array $answers, ?string $workstation, ?string $feedback): Assessment
+    public function revise(Assessment $a, User $by, array $answers, ?string $workstation, ?string $feedback, ?string $pin = null): Assessment
     {
+        $this->signing->assertPin($by, $pin); // before anything changes: a correction is signed again
+
         $a = DB::transaction(function () use ($a, $by, $answers, $workstation, $feedback) {
             $a = $this->lock($a);
             if ($a->user_id !== $by->id) {
@@ -121,6 +124,7 @@ class IHeatWorkflowService
                 'revision'        => $a->revision + 1,
             ]);
             $this->record($a, $by, 'edited', null, ['index' => $result['index']]);
+            $this->signing->signSubmission($a->fresh(), $by);
 
             AuditLogger::log([
                 'action' => 'iheat_edited', 'auditable_type' => Assessment::class, 'auditable_id' => $a->id,
@@ -136,8 +140,10 @@ class IHeatWorkflowService
         return $a;
     }
 
-    public function submit(Assessment $a, User $by, bool $consent, ?string $feedback): Assessment
+    public function submit(Assessment $a, User $by, bool $consent, ?string $feedback, ?string $pin = null): Assessment
     {
+        $this->signing->assertPin($by, $pin); // before anything changes: nothing is submitted and left unsigned
+
         [$a, $resubmitted] = DB::transaction(function () use ($a, $by, $consent, $feedback) {
             $a = $this->lock($a);
             $this->assertOwnerCanEdit($a, $by);
@@ -177,6 +183,7 @@ class IHeatWorkflowService
                 'decided_at'      => null,
             ]);
             $this->record($a, $by, $resubmitted ? 'resubmitted' : 'submitted', null, ['index' => $result['index']]);
+            $this->signing->signSubmission($a->fresh(), $by);
 
             return [$a, $resubmitted];
         });
@@ -330,7 +337,7 @@ class IHeatWorkflowService
      * @param array<string,string> $componentComments  component letter => comment shown to the employee
      * @param int $revision  The revision the reviewer was looking at; refused if the assessment has changed since.
      */
-    public function decide(Assessment $a, User $reviewer, int $revision, string $decision, ?string $remarks, array $componentComments = []): Assessment
+    public function decide(Assessment $a, User $reviewer, int $revision, string $decision, ?string $remarks, array $componentComments = [], ?string $pin = null): Assessment
     {
         if (! in_array($decision, [Signoff::APPROVED, Signoff::RETURNED, Signoff::DECLINED], true)) {
             throw new DomainException('Unknown decision.');
@@ -341,6 +348,10 @@ class IHeatWorkflowService
         }
         $comments = collect($componentComments)
             ->only(self::COMPONENTS)->map(fn ($c) => trim((string) $c))->filter()->all();
+
+        if ($decision === Signoff::APPROVED) {
+            $this->signing->assertPin($reviewer, $pin); // approving is a signature; returning or declining is not
+        }
 
         $result = DB::transaction(function () use ($a, $reviewer, $decision, $remarks, $comments, $revision) {
             $a = $this->lock($a);
@@ -361,6 +372,7 @@ class IHeatWorkflowService
                 $this->record($a, $reviewer, 'declined', $remarks, $meta);
             } else {
                 $this->record($a, $reviewer, 'member_approved', $remarks ?: null, $meta);
+                $this->signing->signApproval($a->fresh(), $reviewer);
                 if (! $a->signoffs()->where('decision', '<>', Signoff::APPROVED)->exists()) {
                     $a->update([
                         'status'      => Assessment::APPROVED,

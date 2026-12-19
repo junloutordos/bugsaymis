@@ -25,7 +25,7 @@ class ReportService
 
             return [
                 'id' => $a->id, 'division' => $divisions[$a->user->division_id] ?? 'No division assigned',
-                'name' => $a->user->name, 'position' => $a->user->position, 'workstation' => $a->workstation,
+                'name' => $a->user->name, 'position' => $a->user->position, 'workstation' => $a->workstation, 'revision' => $a->revision,
                 'a' => $scores['a'] ?? null, 'b' => $scores['b'] ?? null, 'c' => $scores['c'] ?? null, 'd' => $scores['d'] ?? null, 'e' => $scores['e'] ?? null,
                 'index' => $a->final_index ?? $a->declared_index,
                 'category' => $final ? $a->category : null,
@@ -92,11 +92,14 @@ class ReportService
             'declared_index' => $a->declared_index, 'final_index' => $a->final_index ?? $a->declared_index, 'category' => $a->category,
             'signatories' => (array) $a->signatories,
             'decided_at'  => $a->decided_at,
+            'submitted_at' => $a->submitted_at,
+            'is_final'    => $a->status === Assessment::APPROVED,
+            'status_label' => ['submitted' => 'waiting for the committee', 'under_review' => 'under committee review', 'returned' => 'returned to the employee for corrections', 'declined' => 'declined by the committee', 'draft' => 'draft'][$a->status] ?? $a->status,
         ];
     }
 
     /** Renders a view to PDF bytes inside the campus letterhead: the portrait banner, or the landscape one (full page width) for landscape pages. */
-    public function pdf(string $view, array $data, string $title, bool $landscape = false): string
+    public function pdf(string $view, array $data, string $title, bool $landscape = false, ?string $watermark = null): string
     {
         $headerPath = public_path($landscape ? 'images/report_header_landscape.jpg' : 'images/report_header.jpeg');
         $footerPath = public_path($landscape ? 'images/report_footer_landscape.jpg' : 'images/report_footer.jpeg');
@@ -118,6 +121,10 @@ class ReportService
         $mpdf->SetHTMLHeader($banner($headerPath));
         $mpdf->SetHTMLFooter($pageNo.$banner($footerPath));
         $mpdf->SetTitle($title);
+        if ($watermark) {
+            $mpdf->SetWatermarkText($watermark, 0.07);
+            $mpdf->showWatermarkText = true;
+        }
         $html = view($view, $data)->render();
         $mpdf->WriteHTML($landscape ? str_replace('<body>', '<body><div style="padding:0 12mm;">', str_replace('</body>', '</div></body>', $html)) : $html);
 

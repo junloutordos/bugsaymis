@@ -4,6 +4,8 @@ import { router } from '@inertiajs/vue3'
 import axios from 'axios'
 import AppBadge from '@/Components/AppBadge.vue'
 import AppButton from '@/Components/AppButton.vue'
+import DigitalSignaturePin from '@/Components/DigitalSignaturePin.vue'
+import { usePinConfirm } from '@/Composables/usePinConfirm'
 import IHeatShell from './Partials/IHeatShell.vue'
 import HowItWorks from './Partials/HowItWorks.vue'
 import StatusTracker from './Partials/StatusTracker.vue'
@@ -120,13 +122,22 @@ function cancelRevising() {
   workstation.value = props.assessment?.workstation ?? ''
   feedback.value = props.assessment?.feedback ?? ''
 }
-async function saveRevision() {
+// Submitting or saving a correction is signed: the employee confirms with their PIN (or passkey) first.
+const { showPinModal, requestPin, confirmPin, cancelPin } = usePinConfirm()
+const pinError = ref('')
+function saveRevision() {
   if (!canSubmit.value) return
+  pinError.value = ''
+  requestPin(doRevision)
+}
+async function doRevision(pin) {
   submitting.value = true
   try {
-    await axios.put(route('iheat.my.revise'), { answers: toRaw(answers), workstation: workstation.value, feedback: feedback.value })
+    await axios.put(route('iheat.my.revise'), { answers: toRaw(answers), workstation: workstation.value, feedback: feedback.value, pin })
   } catch (e) {
     submitting.value = false
+    const pinMsg = e.response?.data?.errors?.pin?.[0]
+    if (pinMsg) { pinError.value = pinMsg; requestPin(doRevision); return }
     saveState.value = 'error'
     saveError.value = e.response?.data?.message ?? 'Could not save your changes. Check your connection.'
     return
@@ -139,13 +150,18 @@ async function saveRevision() {
 async function submit() {
   if (revising.value) return saveRevision()
   if (!canSubmit.value) return
+  pinError.value = ''
+  requestPin(doSubmit)
+}
+async function doSubmit(pin) {
   submitting.value = true
   clearTimeout(timer)
   try {
     await sendDraft()
   } catch { submitting.value = false; return }
-  router.post(route('iheat.my.submit'), { consent: true, feedback: feedback.value }, {
+  router.post(route('iheat.my.submit'), { consent: true, feedback: feedback.value, pin }, {
     preserveScroll: false,
+    onError: (errors) => { if (errors.pin) { pinError.value = errors.pin; requestPin(doSubmit) } },
     onFinish: () => (submitting.value = false),
   })
 }
@@ -394,7 +410,7 @@ const answeredColor = (k) => (k === 'e' ? (answers.e.length ? 'green' : 'slate')
 
       <!-- Result: declared after submitting, provisional once a score is adjusted, final after approval -->
       <ResultCard v-if="['submitted', 'under_review', 'approved'].includes(assessment.status)" :assessment="assessment">
-        <a v-if="assessment.status === 'approved' && route().has('iheat.reports.assessment')" :href="route('iheat.reports.assessment', assessment.id)" target="_blank" rel="noopener" class="mt-3 inline-flex text-sm font-medium text-indigo-700 hover:underline">Download my result (PDF)</a>
+        <a v-if="route().has('iheat.reports.assessment')" :href="route('iheat.reports.assessment', assessment.id)" target="_blank" rel="noopener" class="mt-3 inline-flex text-sm font-medium text-indigo-700 hover:underline">{{ assessment.status === 'approved' ? 'Download my result (PDF)' : 'Print my assessment (PDF)' }}</a>
       </ResultCard>
 
       <div class="grid gap-5 lg:grid-cols-[1fr_22rem] lg:items-start">
@@ -433,5 +449,7 @@ const answeredColor = (k) => (k === 'e' ? (answers.e.length ? 'green' : 'slate')
         </aside>
       </div>
     </template>
+    <DigitalSignaturePin v-if="showPinModal" :show="showPinModal" :loading="submitting" :server-error="pinError"
+    :confirm-label="revising ? 'Sign and save changes' : 'Sign and submit'" @confirm="confirmPin" @cancel="cancelPin" />
   </IHeatShell>
 </template>

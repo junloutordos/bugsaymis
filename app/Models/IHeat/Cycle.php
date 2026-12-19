@@ -5,6 +5,7 @@ namespace App\Models\IHeat;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 /** An assessment round (usually yearly), opened and closed by HR. */
 class Cycle extends Model
@@ -26,6 +27,11 @@ class Cycle extends Model
     public function assessments(): HasMany
     {
         return $this->hasMany(Assessment::class);
+    }
+
+    public function signatures(): MorphMany
+    {
+        return $this->morphMany(\App\Models\DigitalSignature::class, 'signable');
     }
 
     /** The latest open cycle, if any. */
