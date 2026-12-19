@@ -2639,6 +2639,23 @@ Route::middleware(['auth', 'verified', 'iheat.access:view'])->prefix('iheat')->n
     Route::get('/', [$my, 'index'])->name('index');
     Route::get('/evidence/{assessment}', [$my, 'evidence'])->name('evidence');
 
+    $review = \App\Http\Controllers\IHeat\ReviewController::class;
+    Route::middleware('iheat.access:review')->prefix('review')->name('review.')->group(function () use ($review) {
+        Route::get('/', [$review, 'index'])->name('index');
+        Route::get('/{assessment}', [$review, 'show'])->name('show');
+        Route::post('/{assessment}/begin', [$review, 'begin'])->name('begin');
+        Route::post('/{assessment}/adjust', [$review, 'adjust'])->name('adjust');
+        Route::post('/{assessment}/decide', [$review, 'decide'])->name('decide');
+    });
+
+    $admin = \App\Http\Controllers\IHeat\AdminController::class;
+    Route::middleware('iheat.access:manage')->prefix('admin')->name('admin.')->group(function () use ($admin) {
+        Route::get('/', [$admin, 'index'])->name('index');
+        Route::post('/cycles', [$admin, 'storeCycle'])->name('cycles.store');
+        Route::post('/cycles/{cycle}/close', [$admin, 'closeCycle'])->name('cycles.close');
+        Route::put('/rubric', [$admin, 'updateRubric'])->name('rubric.update');
+    });
+
     Route::middleware('iheat.access:self')->group(function () use ($my) {
         Route::post('/start', [$my, 'start'])->name('my.start');
         Route::put('/draft', [$my, 'draft'])->name('my.draft');

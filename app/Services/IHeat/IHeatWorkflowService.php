@@ -353,6 +353,57 @@ class IHeatWorkflowService
         ]);
     }
 
+
+    /**
+     * Saves a NEW rubric version (the old one is never edited): new weights and, optionally, new wording for the
+     * options of components A, C and D. Cycles opened afterwards use it; submitted assessments keep their snapshot.
+     *
+     * @param array<string,int|float|string> $weights  a–e whole-number percents totalling 100
+     * @param array<string,list<array<string,mixed>>> $texts  component (a|c|d) => [{score, label?, description?, examples?, interpretation?}]
+     */
+    public function saveRubric(User $by, array $weights, array $texts = []): Rubric
+    {
+        try {
+            $this->scorer->validateWeights($weights);
+        } catch (InvalidArgumentException $e) {
+            throw new DomainException($e->getMessage());
+        }
+
+        return DB::transaction(function () use ($by, $weights, $texts) {
+            $latest = Rubric::query()->orderByDesc('version')->lockForUpdate()->firstOrFail();
+            $data   = $latest->data;
+            $data['weights'] = collect(['a', 'b', 'c', 'd', 'e'])->mapWithKeys(fn ($k) => [$k => (int) $weights[$k]])->all();
+
+            foreach (['a', 'c', 'd'] as $component) {
+                foreach ((array) ($texts[$component] ?? []) as $edit) {
+                    foreach ($data[$component] as $i => $option) {
+                        if ((int) ($edit['score'] ?? 0) !== $option['score']) {
+                            continue;
+                        }
+                        foreach (['label', 'description', 'examples', 'interpretation'] as $field) {
+                            if (array_key_exists($field, $option) && isset($edit[$field])) {
+                                $value = trim((string) $edit[$field]);
+                                if ($value === '' && in_array($field, ['label', 'description'], true)) {
+                                    throw new DomainException('Every option needs a title and a description.');
+                                }
+                                $data[$component][$i][$field] = $value;
+                            }
+                        }
+                    }
+                }
+            }
+
+            $rubric = Rubric::create(['version' => $latest->version + 1, 'data' => $data, 'created_by' => $by->id]);
+
+            AuditLogger::log([
+                'action' => 'iheat_rubric_updated', 'auditable_type' => Rubric::class, 'auditable_id' => $rubric->id,
+                'new_values' => ['version' => $rubric->version, 'weights' => $data['weights']],
+            ]);
+
+            return $rubric;
+        });
+    }
+
     // ── Helpers ─────────────────────────────────────────────────────────────
 
     /** The answers the committee's final scores are computed from: declared, overlaid with adjustments. */

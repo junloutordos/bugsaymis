@@ -44,6 +44,13 @@ return [
         'iheat.my.submit',
         'iheat.my.restart',
         'iheat.my.evidence.store',
+        // A committee decision is the member's own.
+        'iheat.review.begin',
+        'iheat.review.adjust',
+        'iheat.review.decide',
+        'iheat.admin.cycles.store',
+        'iheat.admin.cycles.close',
+        'iheat.admin.rubric.update',
         // Irreversible or real-world actions a student's portal can trigger.
         'student-portal.sos.trigger',
         'student-portal.teacher-evaluations.accept',

@@ -25,7 +25,15 @@ class MyAssessmentController extends IHeatController
     public function index()
     {
         $user = Auth::user();
-        abort_unless($this->access->canSelfAssess($user), 403, 'iHEAT self-assessment is for Plantilla employees.');
+        if (! $this->access->canSelfAssess($user)) {
+            // Reviewers and HR who are not on the roster land on the first tab they can use.
+            if ($this->access->canReview($user)) {
+                return redirect()->route('iheat.review.index');
+            }
+            abort_unless($this->access->canManage($user), 403, 'iHEAT self-assessment is for Plantilla employees.');
+
+            return redirect()->route('iheat.admin.index');
+        }
 
         $cycle      = $this->cycle();
         $assessment = $cycle ? Assessment::with('cycle.rubric')->where('cycle_id', $cycle->id)->where('user_id', $user->id)->first() : null;
@@ -38,7 +46,7 @@ class MyAssessmentController extends IHeatController
             ] : null,
             'assessment' => $assessment ? $this->presenter->forEmployee($assessment) : null,
             'rubric'     => $cycle ? ($assessment?->rubric_snapshot ?? $cycle->rubric->data) : null,
-            'prefill'    => ['name' => $user->name, 'position' => $user->position, 'category' => $user->emp_category, 'office' => $user->office ?? null],
+            'prefill'    => ['name' => $user->name, 'position' => $user->position, 'category' => $user->emp_category, 'office' => $user->officeName()],
             'history'    => Assessment::with('cycle')->where('user_id', $user->id)->when($cycle, fn ($q) => $q->where('cycle_id', '<>', $cycle->id))
                 ->latest('id')->get()->map(fn (Assessment $h) => [
                     'id' => $h->id, 'cycle' => $h->cycle->name, 'status' => $h->status,
