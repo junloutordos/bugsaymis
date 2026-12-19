@@ -98,6 +98,30 @@ class AlpOfficerResolverTest extends TestCase
         $this->assertNull($this->resolver->officerFor($cycle->fresh(), 'president'));
     }
 
+    public function test_an_exact_match_beats_an_earlier_near_miss_and_real_words_are_not_near_misses(): void
+    {
+        $cycle = $this->alpCycle();
+        $this->officer($cycle, 'Treasury', 'Treasury Auditor', false, 'active', 0);
+        $this->officer($cycle, 'Presiding', 'Presiding Officer', false, 'active', 1);
+        $this->assertNull($this->resolver->officerFor($cycle->fresh(), 'treasurer'));
+        $this->assertNull($this->resolver->officerFor($cycle->fresh(), 'president'));
+
+        [, $treas] = $this->officer($cycle, 'Real', 'Treasurer', false, 'active', 2);
+        [, $pres] = $this->officer($cycle, 'Prez', 'President', false, 'active', 3);
+        $this->assertSame($treas->id, $this->resolver->officerFor($cycle->fresh(), 'treasurer')->id);
+        $this->assertSame($pres->id, $this->resolver->officerFor($cycle->fresh(), 'president')->id);
+    }
+
+    public function test_a_near_miss_is_used_only_when_no_exact_match_exists(): void
+    {
+        $cycle = $this->alpCycle();
+        [, $typo] = $this->officer($cycle, 'Typo', 'Tresurer', false, 'active', 0);
+        [, $exact] = $this->officer($cycle, 'Exact', 'Treasurer', false, 'active', 1);
+
+        $this->assertSame($exact->id, $this->resolver->officerFor($cycle->fresh(), 'treasurer')->id);
+        $this->assertNotSame($typo->id, $exact->id);
+    }
+
     public function test_an_unknown_slot_is_rejected(): void
     {
         $this->expectException(\InvalidArgumentException::class);
