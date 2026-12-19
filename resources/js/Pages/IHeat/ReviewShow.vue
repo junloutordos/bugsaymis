@@ -112,7 +112,7 @@ const decided = computed(() => ['approved', 'returned', 'declined'].includes(a.v
 
     <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <!-- Components: the employee's answer beside the rubric wording -->
-      <div class="space-y-4">
+      <div class="space-y-4 lg:col-start-1">
         <article v-for="c in components" :key="c.key" class="rounded-xl border border-slate-200 bg-white p-5">
           <header class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="text-sm font-semibold text-slate-900">{{ c.title }}</h3>
@@ -122,7 +122,7 @@ const decided = computed(() => ['approved', 'returned', 'declined'].includes(a.v
             </div>
           </header>
 
-          <p v-if="c.key === 'a'" class="mt-2 text-[13px] leading-relaxed text-slate-600"><b class="text-slate-800">{{ pick(rubric.a, effective.a)?.label }}.</b> {{ pick(rubric.a, effective.a)?.description }}<template v-if="pick(rubric.a, effective.a)?.examples"> <span class="text-slate-500">Examples: {{ pick(rubric.a, effective.a)?.examples }}</span></template></p>
+          <p v-if="c.key === 'a'" class="mt-2 text-[13px] leading-relaxed text-slate-600"><b class="text-slate-800">{{ pick(rubric.a, effective.a)?.label }}.</b> {{ pick(rubric.a, effective.a)?.description }}<template v-if="pick(rubric.a, effective.a)?.examples"> <span class="ml-1 text-slate-500">Examples: {{ pick(rubric.a, effective.a)?.examples }}</span></template></p>
           <ul v-else-if="c.key === 'b'" class="mt-2 grid gap-x-6 gap-y-1 text-[13px] text-slate-600 sm:grid-cols-2">
             <li v-for="t in rubric.b" :key="t.key" class="flex items-baseline justify-between gap-3"><span>{{ t.label }}</span><b class="text-slate-800">{{ effective.b[t.key] ? `${effective.b[t.key]} · ${NAMES[effective.b[t.key]]}` : '—' }}</b></li>
           </ul>
@@ -132,12 +132,12 @@ const decided = computed(() => ['approved', 'returned', 'declined'].includes(a.v
 
           <p v-if="c.adj" class="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-[12.5px] text-amber-900"><b>Adjusted by {{ c.adj.by }}:</b> {{ c.adj.reason }}</p>
 
-          <div v-if="a.can_decide || a.can_adjust" class="mt-3 flex flex-wrap items-start gap-3">
+          <div v-if="a.can_decide || a.can_adjust" class="mt-3 flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-3">
             <label class="min-w-0 flex-1">
               <span class="sr-only">Comment on {{ c.title }}</span>
-              <textarea v-model="comments[c.key]" rows="1" placeholder="Comment for the employee (optional)" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <textarea v-model="comments[c.key]" rows="2" placeholder="Comment for the employee (optional)" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
             </label>
-            <button v-if="a.can_adjust" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500" :aria-expanded="adjusting === c.key" @click="openAdjust(c.key)"><PencilSquareIcon class="h-4 w-4" aria-hidden="true" /> Adjust</button>
+            <button v-if="a.can_adjust" type="button" class="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500" :aria-expanded="adjusting === c.key" @click="openAdjust(c.key)"><PencilSquareIcon class="h-4 w-4" aria-hidden="true" /> Adjust</button>
           </div>
 
           <div v-if="adjusting === c.key" class="mt-3 space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
@@ -159,21 +159,10 @@ const decided = computed(() => ['approved', 'returned', 'declined'].includes(a.v
           </div>
         </article>
 
-        <section class="rounded-xl border border-slate-200 bg-white p-5">
-          <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">History</h3>
-          <ol class="mt-3 space-y-3 border-l border-slate-200 pl-4">
-            <li v-for="e in [...a.events].reverse()" :key="e.id" class="relative">
-              <span class="absolute -left-[1.4rem] top-1.5 h-2 w-2 rounded-full bg-indigo-600" aria-hidden="true" />
-              <p class="text-sm font-medium text-slate-900">{{ e.label }}<span v-if="e.actor" class="font-normal text-slate-500"> · {{ e.actor }}</span></p>
-              <p class="text-xs text-slate-500">{{ timeText(e.at) }}</p>
-              <p v-if="e.body" class="mt-1 flex gap-1.5 rounded-lg bg-slate-50 px-3 py-2 text-[13px] text-slate-600"><ChatBubbleLeftEllipsisIcon class="mt-0.5 h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" /> {{ e.body }}</p>
-            </li>
-          </ol>
-        </section>
       </div>
 
       <!-- Result and decision -->
-      <aside class="space-y-4 lg:sticky lg:top-4 lg:self-start">
+      <aside class="space-y-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:sticky lg:top-4 lg:self-start">
         <section class="rounded-xl border border-slate-200 bg-white p-5">
           <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Result</p>
           <div class="mt-2 flex items-baseline gap-2">
@@ -220,6 +209,18 @@ const decided = computed(() => ['approved', 'returned', 'declined'].includes(a.v
         <p v-else-if="a.status === 'under_review' && a.my_signoff" class="rounded-xl border border-slate-200 bg-white p-4 text-[13px] text-slate-600">You have already recorded your decision. You can still adjust a score; that resets everyone’s sign-off.</p>
         <p v-else-if="decided" class="rounded-xl border border-slate-200 bg-white p-4 text-[13px] text-slate-600">This assessment is closed: {{ STATUS[a.status].label.toLowerCase() }}<template v-if="a.decided_at"> on {{ dateText(a.decided_at) }}</template>.</p>
       </aside>
+
+      <section class="lg:col-start-1 rounded-xl border border-slate-200 bg-white p-5">
+          <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">History</h3>
+          <ol class="mt-3 space-y-3 border-l border-slate-200 pl-4">
+            <li v-for="e in [...a.events].reverse()" :key="e.id" class="relative">
+              <span class="absolute -left-[1.4rem] top-1.5 h-2 w-2 rounded-full bg-indigo-600" aria-hidden="true" />
+              <p class="text-sm font-medium text-slate-900">{{ e.label }}<span v-if="e.actor" class="font-normal text-slate-500"> · {{ e.actor }}</span></p>
+              <p class="text-xs text-slate-500">{{ timeText(e.at) }}</p>
+              <p v-if="e.body" class="mt-1 flex gap-1.5 rounded-lg bg-slate-50 px-3 py-2 text-[13px] text-slate-600"><ChatBubbleLeftEllipsisIcon class="mt-0.5 h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" /> {{ e.body }}</p>
+            </li>
+          </ol>
+        </section>
     </div>
   </IHeatShell>
 </template>

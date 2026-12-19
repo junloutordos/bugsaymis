@@ -76,7 +76,7 @@ const result = (r) => (r.final_index ?? r.declared_index)
             <td class="px-4 py-3"><p class="font-semibold text-slate-900">{{ r.employee }}</p><p class="text-xs text-slate-500">{{ r.position }}<template v-if="r.division"> · {{ r.division }}</template></p></td>
             <td class="px-4 py-3 text-slate-700">{{ r.workstation }}</td>
             <td class="px-4 py-3"><b class="tabular-nums text-slate-900">{{ index2(result(r)) }}</b> <AppBadge v-if="r.category" :color="categoryColor(r.category)">{{ r.category }}</AppBadge></td>
-            <td class="px-4 py-3"><AppBadge :color="STATUS[r.status].color">{{ STATUS[r.status].label }}</AppBadge><span v-if="r.needs_me" class="ml-2 text-xs font-medium text-amber-700">Needs you</span></td>
+            <td class="px-4 py-3"><AppBadge :color="STATUS[r.status].color">{{ STATUS[r.status].label }}</AppBadge><span v-if="r.needs_me" class="ml-2 whitespace-nowrap text-xs font-medium text-amber-700">Needs you</span></td>
             <td class="px-4 py-3 text-xs text-slate-500">{{ r.submitted_at ? dateText(r.submitted_at) : '—' }}</td>
             <td class="px-4 py-3 text-right"><Link :href="route('iheat.review.show', r.id)" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">Open</Link></td>
           </tr>

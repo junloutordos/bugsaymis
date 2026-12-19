@@ -90,7 +90,7 @@ function saveRubric() {
         <label class="text-sm font-medium text-slate-700">Closes on
           <input v-model="cycle.closes_on" type="date" required class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-indigo-500">
         </label>
-        <p class="text-xs text-slate-500 sm:col-span-3">Uses rubric version {{ rubric.version }}. Plantilla employees are notified when the cycle opens.</p>
+        <p class="text-xs text-slate-500 sm:col-span-3">Uses rubric version {{ rubric.version }}.</p>
         <div class="flex gap-2 sm:col-span-3">
           <button type="submit" :disabled="busy" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60">Open cycle</button>
           <button type="button" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50" @click="showForm = false">Cancel</button>
