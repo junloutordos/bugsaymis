@@ -24,9 +24,7 @@ class AlpOfficerResolver
         }
 
         $officers = ($cycle->relationLoaded('officers') ? $cycle->officers : $cycle->officers()->get())->sortBy('sort_order');
-        $find = fn (string $needle) => $officers->first(
-            fn ($o) => str_contains(strtolower($o->position), $needle) && ! str_contains(strtolower($o->position), 'vice')
-        );
+        $find = fn (string $needle) => $officers->first(fn ($o) => $this->positionSays((string) $o->position, $needle));
 
         $norm = fn ($value) => mb_strtolower(preg_replace('/\s+/', ' ', trim((string) $value)));
         $headTitle = $norm($cycle->program?->head_officer_title);
@@ -36,6 +34,30 @@ class AlpOfficerResolver
             'president' => $officers->firstWhere('is_president', true) ?? $byHeadTitle() ?? $find('president'),
             'treasurer' => $find('treasurer'),
         };
+    }
+
+    /**
+     * Whether a free-text position names the role. "Vice ..." never counts. A word counts when it is the role
+     * itself or a near miss of it (same first letter, length within one, at most two edits), so a typo such as
+     * "Tresurer" or "Presidnet" still resolves (ERR-2026-0228).
+     */
+    private function positionSays(string $position, string $needle): bool
+    {
+        $text = strtolower(trim($position));
+        if (str_contains($text, 'vice')) {
+            return false;
+        }
+        if (str_contains($text, $needle)) {
+            return true;
+        }
+
+        foreach (preg_split('/[^a-z]+/', $text, -1, PREG_SPLIT_NO_EMPTY) as $word) {
+            if ($word[0] === $needle[0] && abs(strlen($word) - strlen($needle)) <= 1 && levenshtein($word, $needle) <= 2) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** @return string[] the slots this student currently holds in the cycle (membership must be active). */

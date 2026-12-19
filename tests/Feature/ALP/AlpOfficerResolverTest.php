@@ -64,6 +64,40 @@ class AlpOfficerResolverTest extends TestCase
         $this->assertSame($treas->id, $this->resolver->officerFor($cycle->fresh(), 'treasurer')->id);
     }
 
+    public function test_a_misspelled_treasurer_position_still_resolves_and_the_slot_is_held(): void
+    {
+        $cycle = $this->alpCycle();
+        [$student, $treas] = $this->officer($cycle, 'Typo', 'Tresurer', false, 'active', 0); // ERR-2026-0228
+
+        $this->assertSame($treas->id, $this->resolver->officerFor($cycle->fresh(), 'treasurer')->id);
+        $this->assertSame(['treasurer'], $this->resolver->slotsHeldBy($student, $cycle->fresh()));
+    }
+
+    public function test_case_spacing_and_a_prefix_do_not_stop_a_treasurer_or_president_match(): void
+    {
+        foreach (['TREASURER', '  Treasurer ', 'Club Treasurer', 'Treasurer/Auditor'] as $i => $position) {
+            $cycle = $this->alpCycle();
+            [, $officer] = $this->officer($cycle, 'Case'.$i, $position, false, 'active', 0);
+            $this->assertSame($officer->id, $this->resolver->officerFor($cycle->fresh(), 'treasurer')->id, $position);
+        }
+
+        $cycle = $this->alpCycle();
+        [, $pres] = $this->officer($cycle, 'Prez', 'Presidnet', false, 'active', 0);
+        $this->assertSame($pres->id, $this->resolver->officerFor($cycle->fresh(), 'president')->id);
+    }
+
+    public function test_vice_and_unrelated_positions_never_match_even_with_a_typo(): void
+    {
+        $cycle = $this->alpCycle();
+        $this->officer($cycle, 'ViceT', 'Vice-Tresurer', false, 'active', 0);
+        $this->officer($cycle, 'ViceP', 'Vice-Presidnt', false, 'active', 1);
+        $this->officer($cycle, 'Sec', 'Secretary', false, 'active', 2);
+        $this->officer($cycle, 'Rep', 'Grade 7 Representative', false, 'active', 3);
+
+        $this->assertNull($this->resolver->officerFor($cycle->fresh(), 'treasurer'));
+        $this->assertNull($this->resolver->officerFor($cycle->fresh(), 'president'));
+    }
+
     public function test_an_unknown_slot_is_rejected(): void
     {
         $this->expectException(\InvalidArgumentException::class);
