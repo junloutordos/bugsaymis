@@ -46,42 +46,46 @@ class IHeatWorkflowService
 
     public function saveDraft(Assessment $a, User $by, array $answers, ?string $workstation): Assessment
     {
-        $this->assertOwnerCanEdit($a, $by);
+        return DB::transaction(function () use ($a, $by, $answers, $workstation) {
+            $a = $this->lock($a);
+            $this->assertOwnerCanEdit($a, $by);
 
-        $rubric = $a->cycle->rubric->data;
-        $a->update([
-            'answers'     => $this->cleanAnswers($rubric, $answers),
-            'workstation' => $workstation !== null ? trim($workstation) : null,
-        ]);
+            $a->update([
+                'answers'     => $this->cleanAnswers($a->cycle->rubric->data, $answers),
+                'workstation' => $workstation !== null ? trim($workstation) : null,
+            ]);
 
-        return $a->fresh();
+            return $a->fresh();
+        });
     }
 
     public function submit(Assessment $a, User $by, bool $consent, ?string $feedback): Assessment
     {
-        $this->assertOwnerCanEdit($a, $by);
+        [$a, $resubmitted] = DB::transaction(function () use ($a, $by, $consent, $feedback) {
+            $a = $this->lock($a);
+            $this->assertOwnerCanEdit($a, $by);
 
-        if (! $consent) {
-            throw new DomainException('Please accept the Data Privacy Notice before submitting.');
-        }
-        if (trim((string) $a->workstation) === '') {
-            throw new DomainException('Please enter your specific workstation.');
-        }
+            if (! $consent) {
+                throw new DomainException('Please accept the Data Privacy Notice before submitting.');
+            }
+            if (trim((string) $a->workstation) === '') {
+                throw new DomainException('Please enter your specific workstation.');
+            }
 
-        $rubric = $a->cycle->rubric->data;
-        try {
-            $result = $this->scorer->score($rubric, (array) $a->answers);
-        } catch (InvalidArgumentException $e) {
-            throw new DomainException($e->getMessage());
-        }
+            $rubric = $a->cycle->rubric->data;
+            try {
+                $result = $this->scorer->score($rubric, (array) $a->answers);
+            } catch (InvalidArgumentException $e) {
+                throw new DomainException($e->getMessage());
+            }
 
-        $resubmitted = $a->status === Assessment::RETURNED;
-        $scores      = $this->scoresOf($result);
+            $resubmitted = $a->status === Assessment::RETURNED;
+            $scores      = $this->scoresOf($result);
 
-        DB::transaction(function () use ($a, $by, $rubric, $result, $scores, $feedback, $resubmitted) {
             $a->signoffs()->delete();
             $a->update([
                 'status'          => Assessment::SUBMITTED,
+                'revision'        => $a->revision + 1,
                 'declared_scores' => $scores,
                 'final_scores'    => $scores,
                 'declared_index'  => $result['index'],
@@ -96,6 +100,8 @@ class IHeatWorkflowService
                 'decided_at'      => null,
             ]);
             $this->record($a, $by, $resubmitted ? 'resubmitted' : 'submitted', null, ['index' => $result['index']]);
+
+            return [$a, $resubmitted];
         });
 
         AuditLogger::log([
@@ -115,35 +121,38 @@ class IHeatWorkflowService
         if ($a->user_id === $reviewer->id) {
             throw new DomainException('You cannot review your own assessment.');
         }
-        if ($a->status === Assessment::UNDER_REVIEW) {
-            return $a;
-        }
-        if ($a->status !== Assessment::SUBMITTED) {
-            throw new DomainException('This assessment is not waiting for review.');
-        }
-        if (! $this->committee->isLinked() || $this->committee->isRevoked()) {
-            throw new DomainException('No active committee is linked to review iHEAT assessments. Link the Hazard Allowance Committee in Hazard Pay first.');
-        }
-        $reviewerIds = $this->reviewerIds($a);
-        if ($reviewerIds->isEmpty()) {
-            throw new DomainException('The linked committee has no other active members to review this assessment.');
-        }
 
-        DB::transaction(function () use ($a, $reviewer, $reviewerIds) {
+        return DB::transaction(function () use ($a, $reviewer) {
+            $a = $this->lock($a);
+
+            if ($a->status === Assessment::UNDER_REVIEW) {
+                return $a;
+            }
+            if ($a->status !== Assessment::SUBMITTED) {
+                throw new DomainException('This assessment is not waiting for review.');
+            }
+            if (! $this->committee->isLinked() || $this->committee->isRevoked()) {
+                throw new DomainException('No active committee is linked to review iHEAT assessments. Link the Hazard Allowance Committee in Hazard Pay first.');
+            }
+            $reviewerIds = $this->reviewerIds($a);
+            if ($reviewerIds->isEmpty()) {
+                throw new DomainException('The linked committee has no other active members to review this assessment.');
+            }
+
             $a->update(['status' => Assessment::UNDER_REVIEW]);
             foreach ($reviewerIds as $id) {
                 $a->signoffs()->create(['user_id' => $id, 'decision' => Signoff::PENDING]);
             }
             $this->record($a, $reviewer, 'review_started');
-        });
 
-        return $a->fresh(['signoffs']);
+            return $a->fresh(['signoffs']);
+        });
     }
 
     /**
      * @param int|array $newValue  A, C, D: 1–5. B: [hazardKey => 1–5] for all seven types. E: [conditionKey, …].
      */
-    public function adjust(Assessment $a, User $reviewer, string $component, int|array $newValue, string $reason): Assessment
+    public function adjust(Assessment $a, User $reviewer, string $component, int|array $newValue, string $reason, ?int $revision = null): Assessment
     {
         $reason = trim($reason);
         if (mb_strlen($reason) < 5) {
@@ -153,9 +162,10 @@ class IHeatWorkflowService
             throw new DomainException('Unknown component.');
         }
 
-        return DB::transaction(function () use ($a, $reviewer, $component, $newValue, $reason) {
-            $a = Assessment::whereKey($a->id)->lockForUpdate()->firstOrFail();
+        return DB::transaction(function () use ($a, $reviewer, $component, $newValue, $reason, $revision) {
+            $a = $this->lock($a);
             $this->assertReviewer($a, $reviewer);
+            $this->assertRevision($a, $revision);
 
             $rubric = $a->rubric_snapshot;
             $before = $this->effectiveAnswers($a);
@@ -172,6 +182,7 @@ class IHeatWorkflowService
             $adjustments[$component] = ['value' => $newValue, 'reason' => $reason, 'by' => $reviewer->id, 'at' => now()->toIso8601String()];
 
             $a->update([
+                'revision'     => $a->revision + 1,
                 'adjustments'  => $adjustments,
                 'final_scores' => $this->scoresOf($result),
                 'final_index'  => $result['index'],
@@ -192,8 +203,9 @@ class IHeatWorkflowService
 
     /**
      * @param array<string,string> $componentComments  component letter => comment shown to the employee
+     * @param int|null $revision  The revision the reviewer was looking at; refused if the assessment has changed since.
      */
-    public function decide(Assessment $a, User $reviewer, string $decision, ?string $remarks, array $componentComments = []): Assessment
+    public function decide(Assessment $a, User $reviewer, string $decision, ?string $remarks, array $componentComments = [], ?int $revision = null): Assessment
     {
         if (! in_array($decision, [Signoff::APPROVED, Signoff::RETURNED, Signoff::DECLINED], true)) {
             throw new DomainException('Unknown decision.');
@@ -205,9 +217,10 @@ class IHeatWorkflowService
         $comments = collect($componentComments)
             ->only(self::COMPONENTS)->map(fn ($c) => trim((string) $c))->filter()->all();
 
-        $result = DB::transaction(function () use ($a, $reviewer, $decision, $remarks, $comments) {
-            $a = Assessment::whereKey($a->id)->lockForUpdate()->firstOrFail();
+        $result = DB::transaction(function () use ($a, $reviewer, $decision, $remarks, $comments, $revision) {
+            $a = $this->lock($a);
             $signoff = $this->assertReviewer($a, $reviewer);
+            $this->assertRevision($a, $revision);
             if ($signoff->decision !== Signoff::PENDING) {
                 throw new DomainException('You have already decided on this assessment.');
             }
@@ -227,7 +240,7 @@ class IHeatWorkflowService
                     $a->update([
                         'status'      => Assessment::APPROVED,
                         'decided_at'  => now(),
-                        'signatories' => $this->committee->signatories()->all(),
+                        'signatories' => $this->approvedSignatories($a),
                     ]);
                     $this->record($a, null, 'approved');
                 }
@@ -305,6 +318,35 @@ class IHeatWorkflowService
         }
 
         return $answers;
+    }
+
+    private function lock(Assessment $a): Assessment
+    {
+        return Assessment::with('cycle.rubric')->whereKey($a->id)->lockForUpdate()->firstOrFail();
+    }
+
+    private function assertRevision(Assessment $a, ?int $revision): void
+    {
+        if ($revision !== null && $revision !== $a->revision) {
+            throw new DomainException('This assessment changed while you were reviewing it. Please read it again before deciding.');
+        }
+    }
+
+    /** The reviewers who actually approved (never the assessed employee), with their committee role. */
+    private function approvedSignatories(Assessment $a): array
+    {
+        $roster = $this->committee->signatories()->keyBy('user_id');
+
+        return $a->signoffs()->with('user:id,name,position')
+            ->where('decision', Signoff::APPROVED)->where('user_id', '<>', $a->user_id)
+            ->orderBy('decided_at')->orderBy('id')->get()
+            ->map(fn (Signoff $s) => [
+                'user_id'    => $s->user_id,
+                'name'       => $roster[$s->user_id]['name'] ?? $s->user->name,
+                'position'   => $roster[$s->user_id]['position'] ?? $s->user->position,
+                'role'       => $roster[$s->user_id]['role'] ?? 'member',
+                'decided_at' => $s->decided_at?->toIso8601String(),
+            ])->values()->all();
     }
 
     private function assertOwnerCanEdit(Assessment $a, User $by): void

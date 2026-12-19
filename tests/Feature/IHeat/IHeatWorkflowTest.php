@@ -300,4 +300,53 @@ class IHeatWorkflowTest extends TestCase
         $this->assertTrue($next->isOpen());
         $this->assertSame(Rubric::latestVersion()->id, $next->rubric_id);
     }
+
+    public function test_signatories_are_the_approving_reviewers_and_never_the_employee(): void
+    {
+        Committee::first()->members()->attach($this->employee->id, ['role' => 'member']);
+        $a = $this->underReview();
+        foreach ([$this->chair, $this->m1, $this->m2] as $member) {
+            $a = $this->service()->decide($a, $member, 'approved', null);
+        }
+
+        $this->assertSame(Assessment::APPROVED, $a->status);
+        $ids = collect($a->signatories)->pluck('user_id')->all();
+        $this->assertEqualsCanonicalizing([$this->chair->id, $this->m1->id, $this->m2->id], $ids);
+        $this->assertNotContains($this->employee->id, $ids);
+        $this->assertNotEmpty($a->signatories[0]['decided_at']);
+    }
+
+    public function test_a_decision_on_a_stale_revision_is_refused(): void
+    {
+        $a = $this->underReview();
+        $seen = $a->revision;
+
+        $this->service()->adjust($a, $this->chair, 'd', 4, 'Controls are limited.');
+
+        $this->refused(fn () => $this->service()->decide($a->fresh(), $this->m1, 'approved', null, [], $seen), 'changed');
+        $fresh = $a->fresh();
+        $this->assertGreaterThan($seen, $fresh->revision);
+        $this->service()->decide($fresh, $this->m1, 'approved', null, [], $fresh->revision);
+        $this->addToAssertionCount(1);
+    }
+
+    public function test_stale_models_cannot_write_over_a_newer_status(): void
+    {
+        $a = $this->service()->startOrGet($this->employee, $this->cycle);
+        $this->service()->saveDraft($a, $this->employee, $this->answers(), 'Lab');
+        $stale = $a->fresh();
+
+        $this->service()->submit($a->fresh(), $this->employee, true, null);
+
+        // The stale copy still says "draft", the database says "submitted".
+        $this->refused(fn () => $this->service()->saveDraft($stale, $this->employee, ['a' => 1], 'Other'), 'cannot be edited');
+        $this->refused(fn () => $this->service()->submit($stale, $this->employee, true, null), 'cannot be edited');
+        $this->assertSame(4, $a->fresh()->answers['a']);
+
+        // Two reviewers opening the same submitted assessment never double-create signoffs.
+        $staleSubmitted = $a->fresh();
+        $this->service()->beginReview($a->fresh(), $this->chair);
+        $this->service()->beginReview($staleSubmitted, $this->m1);
+        $this->assertSame(3, $a->signoffs()->count());
+    }
 }

@@ -22,7 +22,7 @@ class Assessment extends Model
     protected $table = 'iheat_assessments';
 
     protected $fillable = [
-        'cycle_id', 'user_id', 'status', 'workstation', 'answers', 'declared_scores', 'final_scores', 'adjustments',
+        'cycle_id', 'user_id', 'status', 'revision', 'workstation', 'answers', 'declared_scores', 'final_scores', 'adjustments',
         'declared_index', 'final_index', 'category', 'rubric_snapshot', 'signatories', 'consent_at', 'feedback',
         'evidence_key', 'submitted_at', 'decided_at',
     ];

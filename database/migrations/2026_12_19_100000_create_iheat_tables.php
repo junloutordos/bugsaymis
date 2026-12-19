@@ -34,6 +34,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('cycle_id')->constrained('iheat_cycles')->restrictOnDelete();
             $table->foreignId('user_id')->constrained('users')->restrictOnDelete();
+            $table->unsignedInteger('revision')->default(0)->comment('Bumped on submit and on every adjustment; a decision must name the revision the reviewer saw');
             $table->string('status', 15)->default('draft')->comment('draft|submitted|under_review|returned|approved|declined');
             $table->string('workstation', 190)->nullable();
             $table->json('answers')->nullable();

@@ -1,0 +1,65 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>iHEAT wizard</title><style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--ind:#4f46e5;--ind-d:#4338ca;--ind-t:#eef2ff;--line:#e2e8f0;--ink:#0f172a;--mut:#64748b;--page:#f8fafc}
+body{font-family:Inter,-apple-system,'Segoe UI',sans-serif;background:var(--page);color:var(--ink);font-size:14px;line-height:1.5}
+.top{height:56px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:0 24px;font-size:13px;color:var(--mut)}
+.top b{color:var(--ink);font-size:14px}.top .sp{margin-left:auto}
+.wrap{max-width:1120px;margin:0 auto;padding:24px}
+h1{font-size:24px;font-weight:650;letter-spacing:-.01em}h2{font-size:14px;font-weight:650}.sub{color:var(--mut);margin-top:2px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:16px 0 20px;overflow-x:auto}
+.tabs a{padding:10px 14px;font-weight:550;font-size:14px;color:var(--mut);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.tabs a.on{color:var(--ind-d);border-color:var(--ind)}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px}
+.cap{font-size:11px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:38px;padding:0 16px;border-radius:8px;font-weight:600;font-size:13px;border:1px solid var(--line);background:#fff;color:var(--ink);white-space:nowrap}
+.pri{background:var(--ind);border-color:var(--ind);color:#fff}.sm{height:30px;padding:0 12px;font-size:12px}
+.badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap}
+.sl{background:#f1f5f9;color:#475569}.sky{background:#e0f2fe;color:#0369a1}.am{background:#fffbeb;color:#b45309}.or{background:#fff7ed;color:#c2410c}.gr{background:#ecfdf5;color:#047857}.rd{background:#fef2f2;color:#b91c1c}.ib{background:var(--ind-t);color:var(--ind-d)}
+.grid2{display:grid;grid-template-columns:1fr 320px;gap:20px;align-items:start}
+.how{border:1px solid #c7d2fe;background:var(--ind-t);border-radius:12px;padding:16px 20px;margin-bottom:20px}
+.how h2{color:var(--ind-d);display:flex;justify-content:space-between}
+.how .cols{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:10px;font-size:13px;color:#334155}
+.how .cols b{display:block;color:var(--ink);margin-bottom:2px}
+.steps{display:flex;gap:0;margin-bottom:20px}
+.steps div{flex:1;text-align:center;font-size:12px;color:var(--mut);position:relative;padding-top:34px}
+.steps div:before{content:attr(data-n);position:absolute;top:0;left:50%;margin-left:-14px;width:28px;height:28px;border-radius:50%;border:2px solid var(--line);background:#fff;font-weight:650;line-height:24px;color:var(--mut)}
+.steps div:after{content:"";position:absolute;top:13px;left:calc(50% + 18px);right:calc(-50% + 18px);height:2px;background:var(--line)}
+.steps div:last-child:after{display:none}
+.steps .done:before{background:var(--ind);border-color:var(--ind);color:#fff;content:"\2713"}.steps .done:after{background:var(--ind)}
+.steps .cur:before{border-color:var(--ind);color:var(--ind-d);box-shadow:0 0 0 4px var(--ind-t)}.steps .cur{color:var(--ink);font-weight:600}
+.opt{display:block;border:1.5px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:10px;background:#fff}
+.opt .t{font-weight:600}.opt .d{color:#475569;font-size:13px;margin-top:2px}.opt .e{color:var(--mut);font-size:12px;margin-top:6px}
+.opt.sel{border-color:var(--ind);background:var(--ind-t)}
+.opt .n{display:inline-flex;width:22px;height:22px;border-radius:6px;background:#f1f5f9;color:#475569;font-size:12px;font-weight:650;align-items:center;justify-content:center;margin-right:8px}
+.opt.sel .n{background:var(--ind);color:#fff}
+.scale{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px}
+.scale span{border:1.5px solid var(--line);border-radius:8px;text-align:center;padding:7px 2px;font-size:12px;font-weight:600;color:#475569;background:#fff}
+.scale span small{display:block;font-weight:500;color:var(--mut);font-size:11px}
+.scale .sel{border-color:var(--ind);background:var(--ind);color:#fff}.scale .sel small{color:#c7d2fe}
+.hz{border-top:1px solid var(--line);padding:14px 0}.hz:first-of-type{border-top:0}
+.hz .name{font-weight:600;display:flex;justify-content:space-between}
+.hz .desc{font-size:12.5px;color:#475569;margin-top:8px;background:#f8fafc;border-radius:8px;padding:8px 10px}
+.sum li{list-style:none;display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line);font-size:13px}.sum li:first-child{border-top:0}
+.nav{display:flex;justify-content:space-between;margin-top:20px}
+.tl{list-style:none;position:relative;margin-left:6px}
+.tl li{position:relative;padding:0 0 18px 26px;border-left:2px solid var(--line);margin-left:7px}.tl li:last-child{border-color:transparent;padding-bottom:0}
+.tl li:before{content:"";position:absolute;left:-8px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;border:2px solid #94a3b8}
+.tl li.ok:before{background:var(--ind);border-color:var(--ind)}.tl li.now:before{border-color:var(--ind);box-shadow:0 0 0 4px var(--ind-t)}
+.tl .when{font-size:12px;color:var(--mut)}
+table{width:100%;border-collapse:collapse}th{text-align:left;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);font-weight:650;padding:10px 12px;border-bottom:1px solid var(--line)}td{padding:12px;border-bottom:1px solid #f1f5f9;vertical-align:top}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}.chip{border:1px solid var(--line);background:#fff;border-radius:99px;padding:4px 12px;font-size:12.5px;font-weight:550;color:#475569}.chip.on{background:var(--ind);border-color:var(--ind);color:#fff}
+.cmp{border:1px solid var(--line);border-radius:10px;margin-bottom:12px;overflow:hidden}.cmp .h{display:flex;justify-content:space-between;align-items:center;background:#f8fafc;padding:10px 14px;font-weight:600}
+.cmp .b{padding:12px 14px;font-size:13px;color:#334155}.sc{display:inline-flex;min-width:30px;height:26px;border-radius:7px;background:var(--ind-t);color:var(--ind-d);font-weight:700;align-items:center;justify-content:center;padding:0 8px}
+textarea,.in{width:100%;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit;font-size:13px;background:#fff;color:#64748b}
+.big{font-size:34px;font-weight:700;letter-spacing:-.02em}
+.banner{border-radius:12px;padding:14px 18px;display:flex;gap:12px;align-items:flex-start}
+.note{font-size:12px;color:var(--mut)}.lbl{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#92400e;background:#fef3c7;display:inline-block;padding:2px 8px;border-radius:6px;margin:0 0 10px}
+@media(max-width:820px){.grid2{grid-template-columns:1fr}.how .cols{grid-template-columns:1fr}}
+</style><body><div class="top"><b>Human Resource</b> / iHEAT<span class="sp">Maria Santos · Faculty</span></div><div class="wrap"><h1>iHEAT</h1><p class="sub">Hazard Exposure Assessment Tool · self-assessment, committee review and final result</p><div class="tabs"><a class="on">My Assessment</a><a class="">Review</a><a class="">Reports</a><a class="">Rubric &amp; Cycles</a></div><div class="how"><h2>How iHEAT works <span class="note" style="color:#4338ca">Hide</span></h2>
+<div class="cols"><div><b>1 &middot; You answer five short sections</b>Describe your actual work, where you work, how serious harm could be, how well you are protected, and any special deployments this year. Each option has an example, so pick the one closest to your real situation.</div>
+<div><b>2 &middot; The committee reviews it</b>The Hazard Allowance Committee checks your answers. They can approve, send it back to you with comments, or decline it with a reason. You can follow every step on this page.</div>
+<div><b>3 &middot; You get a final result</b>Your result is a score from 1 to 5 and a category: Low Risk or High Risk. Approval here does not change your pay by itself; hazard pay still follows DOST&rsquo;s final certification.</div></div></div><div class="steps"><div class="done" data-n="1">A &middot; Your work</div><div class="cur" data-n="2">B &middot; Work place hazards</div><div class="" data-n="3">C &middot; Severity</div><div class="" data-n="4">D &middot; Safety controls</div><div class="" data-n="5">E &middot; Special conditions</div><div class="" data-n="6">Review &amp; submit</div></div><div class="grid2"><div class="card"><div class="cap">Step 2 of 6 &middot; Section B</div><h2 style="font-size:18px;margin-top:4px">How hazardous is your work place?</h2>
+<p class="sub">Rate each type of hazard in the place where you actually work. Think about normal days, and ignore the safety equipment you use (you will rate that in section D). If a hazard is not there, choose 1.</p><div class="hz"><div class="name">Biological<span class="badge ib">2 &middot; Low</span></div><div class="scale"><span class="">1<small>Minimal</small></span><span class="sel">2<small>Low</small></span><span class="">3<small>Moderate</small></span><span class="">4<small>High</small></span><span class="">5<small>Very High</small></span></div><div class="desc">Work involves biological materials with minimal biosafety requirements.</div></div><div class="hz"><div class="name">Chemical<span class="badge ib">5 &middot; Very High</span></div><div class="scale"><span class="">1<small>Minimal</small></span><span class="">2<small>Low</small></span><span class="">3<small>Moderate</small></span><span class="">4<small>High</small></span><span class="sel">5<small>Very High</small></span></div><div class="desc">Work involves highly hazardous chemical processes requiring specialized facilities, advanced engineering controls, and stringent chemical management systems.</div></div><div class="hz"><div class="name">Physical<span class="badge ib">2 &middot; Low</span></div><div class="scale"><span class="">1<small>Minimal</small></span><span class="sel">2<small>Low</small></span><span class="">3<small>Moderate</small></span><span class="">4<small>High</small></span><span class="">5<small>Very High</small></span></div><div class="desc">Work involves minor physical hazards requiring basic workplace precautions.</div></div><div class="hz"><div class="name">Radiological<span class="badge ib">1 &middot; Minimal</span></div><div class="scale"><span class="sel">1<small>Minimal</small></span><span class="">2<small>Low</small></span><span class="">3<small>Moderate</small></span><span class="">4<small>High</small></span><span class="">5<small>Very High</small></span></div><div class="desc">No radiation sources are present in the work area.</div></div><div class="hz"><div class="name">Mechanical / Electrical<span class="note">3 more to rate &darr;</span></div></div>
+<div class="nav"><a class="btn">&larr; Back</a><span class="note" style="align-self:center">Saved automatically &middot; just now</span><a class="btn pri">Next: Severity &rarr;</a></div></div>
+<div><div class="card"><div class="cap">Your answers so far</div><ul class="sum" style="margin-top:6px"><li><span>A &middot; Your work</span><span class="badge gr">Answered</span></li><li><span>B &middot; Work place hazards</span><span class="badge am">4 of 7 rated</span></li><li><span>C &middot; Severity</span><span class="badge sl">Not yet</span></li><li><span>D &middot; Safety controls</span><span class="badge sl">Not yet</span></li><li><span>E &middot; Special conditions</span><span class="badge sl">Not yet</span></li></ul></div>
+<div class="card" style="margin-top:16px"><div class="cap">Good to know</div><p style="margin-top:6px;font-size:13px;color:#475569">Section B takes the <b>highest</b> of your seven ratings, so one very hazardous area counts fully. Be honest: the committee reviews every answer and may ask for evidence.</p></div></div></div></div></body></html>
