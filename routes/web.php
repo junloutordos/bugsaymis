@@ -2632,6 +2632,46 @@ Route::middleware(['auth', 'verified'])->prefix('my-hazard')->name('my-hazard.')
 // ══════════════════════════════════════════════════════════════════════════════
 // HR Module Routes
 // ══════════════════════════════════════════════════════════════════════════════
+// ── iHEAT — DOST Hazard Exposure Assessment Tool (self-assessment, committee review, reports) ──
+Route::middleware(['auth', 'verified', 'iheat.access:view'])->prefix('iheat')->name('iheat.')->group(function () {
+    $my = \App\Http\Controllers\IHeat\MyAssessmentController::class;
+
+    Route::get('/', [$my, 'index'])->name('index');
+    Route::get('/evidence/{assessment}', [$my, 'evidence'])->name('evidence');
+
+    $review = \App\Http\Controllers\IHeat\ReviewController::class;
+    Route::middleware('iheat.access:review')->prefix('review')->name('review.')->group(function () use ($review) {
+        Route::get('/', [$review, 'index'])->name('index');
+        Route::get('/{assessment}', [$review, 'show'])->name('show');
+        Route::post('/{assessment}/begin', [$review, 'begin'])->name('begin');
+        Route::post('/{assessment}/adjust', [$review, 'adjust'])->name('adjust');
+        Route::post('/{assessment}/decide', [$review, 'decide'])->name('decide');
+    });
+
+    $reports = \App\Http\Controllers\IHeat\ReportController::class;
+    Route::prefix('reports')->name('reports.')->group(function () use ($reports) {
+        Route::get('/', [$reports, 'index'])->name('index');
+        Route::get('/roster', [$reports, 'roster'])->name('roster');
+        Route::get('/assessment/{assessment}', [$reports, 'assessment'])->name('assessment');
+    });
+
+    $admin = \App\Http\Controllers\IHeat\AdminController::class;
+    Route::middleware('iheat.access:manage')->prefix('admin')->name('admin.')->group(function () use ($admin) {
+        Route::get('/', [$admin, 'index'])->name('index');
+        Route::post('/cycles', [$admin, 'storeCycle'])->name('cycles.store');
+        Route::post('/cycles/{cycle}/close', [$admin, 'closeCycle'])->name('cycles.close');
+        Route::put('/rubric', [$admin, 'updateRubric'])->name('rubric.update');
+    });
+
+    Route::middleware('iheat.access:self')->group(function () use ($my) {
+        Route::post('/start', [$my, 'start'])->name('my.start');
+        Route::put('/draft', [$my, 'draft'])->name('my.draft');
+        Route::post('/submit', [$my, 'submit'])->name('my.submit');
+        Route::post('/restart', [$my, 'restart'])->name('my.restart');
+        Route::post('/evidence', [$my, 'storeEvidence'])->name('my.evidence.store');
+    });
+});
+
 // ── Hazard Pay (HR) ───────────────────────────────────────────────────────────
 // hazard.view / hazard.manage permission, or a seat on the linked Hazard Allowance Committee.
 Route::middleware(['auth', 'verified', 'hazard.access:view'])->prefix('hazard')->name('hazard.')->group(function () {

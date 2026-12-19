@@ -91,6 +91,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'maintenance'   => \App\Http\Middleware\EnforceMaintenance::class,
             'dyna.access'   => \App\Http\Middleware\EnsureDynaAccess::class,
             'hazard.access' => \App\Http\Middleware\EnsureHazardAccess::class,
+            'iheat.access' => \App\Http\Middleware\EnsureIHeatAccess::class,
             'no-self-approval' => \App\Http\Middleware\NoSelfApproval::class,
             'pshs.email'    => \App\Http\Middleware\EnsurePshsEmail::class,
             'employee'      => \App\Http\Middleware\EnsureEmployeeAccount::class,
