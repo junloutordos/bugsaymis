@@ -1161,9 +1161,11 @@ return [
                 'title' => 'Understand my status and what to do next',
                 'who'   => 'Plantilla employees',
                 'steps' => [
-                    'Submitted: it is waiting for the committee. Under review: the committee has started.',
+                    'Submitted: it is waiting for the committee. You see your declared score right away. Under review: the committee has started.',
+                    'If the committee adjusts a score during the review, you see the provisional result straight away, with which component changed and why. It becomes final only when every reviewer has approved.',
                     'Returned: read the committee’s comments, change your answers and submit again before the cycle closes.',
-                    'Approved: your final result and a PDF are on the page. The committee may adjust a score; you can see your declared score and the final one side by side.',
+                    'Approved: your final result and a PDF are on the page. If a score was adjusted, your declared score and the final one are shown side by side.',
+                    'You are notified in Atlas and by email when you submit, when the review starts, when a score is adjusted, and when the committee returns, declines or approves it. When one reviewer approves, you get a notification in Atlas only. You can switch these on or off under Profile, Notifications.',
                     'Declined: read the reason. If the cycle is still open you can start a new assessment.',
                 ],
             ],

@@ -7,6 +7,7 @@ import AppButton from '@/Components/AppButton.vue'
 import IHeatShell from './Partials/IHeatShell.vue'
 import HowItWorks from './Partials/HowItWorks.vue'
 import StatusTracker from './Partials/StatusTracker.vue'
+import ResultCard from './Partials/ResultCard.vue'
 import OptionCard from './Partials/OptionCard.vue'
 import HazardScale from './Partials/HazardScale.vue'
 import ConditionChecklist from './Partials/ConditionChecklist.vue'
@@ -153,11 +154,6 @@ const view = computed(() => {
 })
 const events = computed(() => [...(props.assessment?.events ?? [])].reverse())
 const lastDeclineNote = computed(() => (props.assessment?.events ?? []).filter((e) => e.type === 'declined').pop()?.body ?? null)
-const breakdown = computed(() => {
-  const a = props.assessment
-  if (!a?.final_scores) return []
-  return ['a', 'b', 'c', 'd', 'e'].map((k) => ({ key: k, title: TITLES[k], declared: a.declared_scores?.[k], final: a.final_scores[k] }))
-})
 const answeredText = (k) => ({
   a: answers.a ? 'Answered' : 'Not yet', b: bLeft.value === 0 ? 'All 7 rated' : `${7 - bLeft.value} of 7 rated`,
   c: answers.c ? 'Answered' : 'Not yet', d: answers.d ? 'Answered' : 'Not yet', e: answers.e.length ? `${answers.e.length} checked` : 'Optional',
@@ -363,27 +359,10 @@ const answeredColor = (k) => (k === 'e' ? (answers.e.length ? 'green' : 'slate')
         </div>
       </section>
 
-      <!-- Final result -->
-      <section v-if="assessment.status === 'approved'" class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
-        <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Your final result</p>
-        <div class="mt-2 flex flex-wrap items-baseline gap-3">
-          <span class="font-heading text-4xl font-bold tabular-nums text-slate-900">{{ index2(assessment.final_index) }}</span>
-          <AppBadge :color="assessment.category === 'High Risk' ? 'red' : 'green'">{{ assessment.category }}</AppBadge>
-          <span v-if="assessment.final_index !== assessment.declared_index" class="text-xs text-slate-500">You declared {{ index2(assessment.declared_index) }}; the committee adjusted a score.</span>
-        </div>
-        <table class="mt-4 w-full text-sm">
-          <thead><tr class="text-left text-xs font-semibold uppercase tracking-wide text-slate-500"><th class="py-2 pr-3">Component</th><th class="py-2 pr-3 text-center">You</th><th class="py-2 text-center">Final</th></tr></thead>
-          <tbody>
-            <tr v-for="r in breakdown" :key="r.key" class="border-t border-slate-100">
-              <td class="py-2 pr-3 text-slate-700">{{ r.title }}</td>
-              <td class="py-2 pr-3 text-center tabular-nums text-slate-500">{{ r.declared }}</td>
-              <td class="py-2 text-center font-semibold tabular-nums" :class="r.declared !== r.final ? 'text-orange-700' : 'text-slate-900'">{{ r.final }}</td>
-            </tr>
-          </tbody>
-        </table>
-        <p class="mt-3 text-xs text-slate-500">Index above 3.00 is High Risk; 3.00 or below is Low Risk.</p>
-        <a v-if="route().has('iheat.reports.assessment')" :href="route('iheat.reports.assessment', assessment.id)" target="_blank" rel="noopener" class="mt-3 inline-flex text-sm font-medium text-indigo-700 hover:underline">Download my result (PDF)</a>
-      </section>
+      <!-- Result: declared after submitting, provisional once a score is adjusted, final after approval -->
+      <ResultCard v-if="['submitted', 'under_review', 'approved'].includes(assessment.status)" :assessment="assessment">
+        <a v-if="assessment.status === 'approved' && route().has('iheat.reports.assessment')" :href="route('iheat.reports.assessment', assessment.id)" target="_blank" rel="noopener" class="mt-3 inline-flex text-sm font-medium text-indigo-700 hover:underline">Download my result (PDF)</a>
+      </ResultCard>
 
       <div class="grid gap-5 lg:grid-cols-[1fr_22rem] lg:items-start">
         <section class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
