@@ -36,7 +36,8 @@ const COPY = {
 
 const key = `iheat.how.${props.variant}`
 const stored = typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null
-const open = ref(stored === null ? true : stored === 'open')
+// First visit: open on larger screens, collapsed on phones so the form is not pushed down.
+const open = ref(stored === null ? (typeof window === 'undefined' || window.innerWidth >= 640) : stored === 'open')
 function toggle() {
   open.value = !open.value
   try { localStorage.setItem(key, open.value ? 'open' : 'closed') } catch { /* private mode */ }
