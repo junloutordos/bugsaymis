@@ -17,6 +17,9 @@ class AlpOfficerResolver
 {
     public const SLOTS = ['president', 'treasurer'];
 
+    /** Genuine words that are close to a role name but are not a typo of it. */
+    private const REAL_WORDS = ['treasury', 'treasure', 'presiding', 'presidency', 'presidential', 'resident'];
+
     public function officerFor(AlpProgramCycle $cycle, string $slot): ?AlpOfficer
     {
         if (! in_array($slot, self::SLOTS, true)) {
@@ -24,7 +27,9 @@ class AlpOfficerResolver
         }
 
         $officers = ($cycle->relationLoaded('officers') ? $cycle->officers : $cycle->officers()->get())->sortBy('sort_order');
-        $find = fn (string $needle) => $officers->first(fn ($o) => $this->positionSays((string) $o->position, $needle));
+        // An exact role match anywhere wins; a near miss (a typo) is used only when nobody matches exactly.
+        $find = fn (string $needle) => $officers->first(fn ($o) => $this->positionSays((string) $o->position, $needle, false))
+            ?? $officers->first(fn ($o) => $this->positionSays((string) $o->position, $needle, true));
 
         $norm = fn ($value) => mb_strtolower(preg_replace('/\s+/', ' ', trim((string) $value)));
         $headTitle = $norm($cycle->program?->head_officer_title);
@@ -41,7 +46,7 @@ class AlpOfficerResolver
      * itself or a near miss of it (same first letter, length within one, at most two edits), so a typo such as
      * "Tresurer" or "Presidnet" still resolves (ERR-2026-0228).
      */
-    private function positionSays(string $position, string $needle): bool
+    private function positionSays(string $position, string $needle, bool $allowTypos): bool
     {
         $text = strtolower(trim($position));
         if (str_contains($text, 'vice')) {
@@ -50,8 +55,14 @@ class AlpOfficerResolver
         if (str_contains($text, $needle)) {
             return true;
         }
+        if (! $allowTypos) {
+            return false;
+        }
 
         foreach (preg_split('/[^a-z]+/', $text, -1, PREG_SPLIT_NO_EMPTY) as $word) {
+            if (in_array($word, self::REAL_WORDS, true)) {
+                continue;
+            }
             if ($word[0] === $needle[0] && abs(strlen($word) - strlen($needle)) <= 1 && levenshtein($word, $needle) <= 2) {
                 return true;
             }
