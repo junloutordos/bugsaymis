@@ -2648,6 +2648,13 @@ Route::middleware(['auth', 'verified', 'iheat.access:view'])->prefix('iheat')->n
         Route::post('/{assessment}/decide', [$review, 'decide'])->name('decide');
     });
 
+    $reports = \App\Http\Controllers\IHeat\ReportController::class;
+    Route::prefix('reports')->name('reports.')->group(function () use ($reports) {
+        Route::get('/', [$reports, 'index'])->name('index');
+        Route::get('/roster', [$reports, 'roster'])->name('roster');
+        Route::get('/assessment/{assessment}', [$reports, 'assessment'])->name('assessment');
+    });
+
     $admin = \App\Http\Controllers\IHeat\AdminController::class;
     Route::middleware('iheat.access:manage')->prefix('admin')->name('admin.')->group(function () use ($admin) {
         Route::get('/', [$admin, 'index'])->name('index');
