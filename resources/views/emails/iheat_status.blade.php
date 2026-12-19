@@ -10,6 +10,7 @@
 <p class="lead">
 @switch($stage)
     @case('submitted') We received your {{ $cycle }} iHEAT assessment. It is now waiting for the Hazard Allowance Committee. @break
+    @case('edited') Your changes were saved. The committee will review your updated answers; nothing else is needed from you. @break
     @case('review_started') The Hazard Allowance Committee has started reviewing your {{ $cycle }} iHEAT assessment. @break
     @case('adjusted') While reviewing your assessment, the committee adjusted a score. The result below is <strong>provisional</strong> until every reviewer has signed off. @break
     @case('returned') The committee sent your {{ $cycle }} assessment back so you can correct it and submit again. @break
@@ -18,11 +19,11 @@
 @endswitch
 </p>
 
-@if(in_array($stage, ['submitted', 'adjusted', 'approved'], true))
+@if(in_array($stage, ['submitted', 'edited', 'adjusted', 'approved'], true))
 <table class="details" role="presentation">
     <tr><td class="lbl">{{ $stage === 'approved' ? 'Final index' : ($stage === 'adjusted' ? 'Provisional index' : 'Your declared index') }}</td>
-        <td class="val"><strong style="font-size:22px;">{{ $stage === 'submitted' ? $declaredIndex : $finalIndex }}</strong> &nbsp; {{ $stage === 'submitted' ? $declaredCat : $finalCat }}</td></tr>
-    @if($differs && $stage !== 'submitted')
+        <td class="val"><strong style="font-size:22px;">{{ in_array($stage, ['submitted', 'edited'], true) ? $declaredIndex : $finalIndex }}</strong> &nbsp; {{ in_array($stage, ['submitted', 'edited'], true) ? $declaredCat : $finalCat }}</td></tr>
+    @if($differs && ! in_array($stage, ['submitted', 'edited'], true))
     <tr><td class="lbl">You declared</td><td class="val">{{ $declaredIndex }} ({{ $declaredCat }})</td></tr>
     @endif
     <tr><td class="lbl">Scale</td><td class="val">Above 3.00 is High Risk; 3.00 or below is Low Risk</td></tr>

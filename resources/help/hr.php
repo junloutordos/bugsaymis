@@ -1153,6 +1153,7 @@ return [
                     'Go through sections A to E. Your answers save by themselves, so you can leave and come back.',
                     'On the last step, enter your specific workstation, attach a supporting photo or PDF if you like, and tick the Data Privacy consent.',
                     'Choose Submit for review. You can then follow every step on the same page.',
+                    'Made a mistake? While the status is still Submitted, choose Edit my answers, correct them and choose Save changes. Once the committee starts reviewing, your answers are locked.',
                 ],
                 'tip' => 'For section B, rate each hazard as it is in your work place on a normal day, ignoring the safety equipment you rate in section D. If a hazard is not there, choose 1.',
             ],

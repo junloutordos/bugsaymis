@@ -15,6 +15,7 @@ class IHeatStatusMail extends Mailable
 
     private const SUBJECTS = [
         'submitted'      => 'We received your iHEAT assessment',
+        'edited'         => 'You updated your iHEAT assessment',
         'review_started' => 'The committee is reviewing your iHEAT assessment',
         'adjusted'       => 'The committee adjusted a score in your iHEAT assessment',
         'returned'       => 'Your iHEAT assessment was returned for corrections',

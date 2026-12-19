@@ -55,7 +55,7 @@ class IHeatWorkflowService
     {
         return DB::transaction(function () use ($a, $by, $dataUri) {
             $a = $this->lock($a);
-            $this->assertOwnerCanEdit($a, $by);
+            $this->assertOwnerCanEdit($a, $by, allowSubmitted: true);
             $a->update(['evidence_key' => $this->evidence->store($a->id, $dataUri)]);
 
             return $a->fresh();
@@ -75,6 +75,65 @@ class IHeatWorkflowService
 
             return $a->fresh();
         });
+    }
+
+    /**
+     * Corrects a SUBMITTED assessment before the committee has started reviewing it. All-or-nothing: the answers are
+     * re-scored and replaced in one step, so reviewers never see half-edited numbers. Once a reviewer opens it, it is locked.
+     */
+    public function revise(Assessment $a, User $by, array $answers, ?string $workstation, ?string $feedback): Assessment
+    {
+        $a = DB::transaction(function () use ($a, $by, $answers, $workstation, $feedback) {
+            $a = $this->lock($a);
+            if ($a->user_id !== $by->id) {
+                throw new DomainException('You can only change your own assessment.');
+            }
+            if ($a->status !== Assessment::SUBMITTED) {
+                throw new DomainException($a->status === Assessment::UNDER_REVIEW
+                    ? 'The committee has already started reviewing this assessment, so it can no longer be edited.'
+                    : 'This assessment cannot be edited in its current status.');
+            }
+            if (! $a->cycle->isOpen()) {
+                throw new DomainException('This assessment cycle is closed.');
+            }
+            if (trim((string) $workstation) === '') {
+                throw new DomainException('Please enter your specific workstation.');
+            }
+
+            $rubric = $a->rubric_snapshot;
+            $clean  = $this->cleanAnswers($rubric, $answers);
+            try {
+                $result = $this->scorer->score($rubric, $clean);
+            } catch (InvalidArgumentException $e) {
+                throw new DomainException($e->getMessage());
+            }
+            $scores = $this->scoresOf($result);
+
+            $a->update([
+                'answers'         => $clean,
+                'workstation'     => trim((string) $workstation),
+                'declared_scores' => $scores,
+                'final_scores'    => $scores,
+                'declared_index'  => $result['index'],
+                'final_index'     => $result['index'],
+                'category'        => $result['category'],
+                'feedback'        => $feedback !== null && trim($feedback) !== '' ? trim($feedback) : null,
+                'revision'        => $a->revision + 1,
+            ]);
+            $this->record($a, $by, 'edited', null, ['index' => $result['index']]);
+
+            AuditLogger::log([
+                'action' => 'iheat_edited', 'auditable_type' => Assessment::class, 'auditable_id' => $a->id,
+                'new_values' => ['reference' => $a->reference(), 'declared_index' => $result['index']],
+            ]);
+
+            return $a->fresh(['events']);
+        });
+
+        $this->notify($this->reviewerIds($a), $a, 'Updated by the employee', url('/iheat/review/'.$a->id));
+        $this->tellOwner($a, 'edited', 'You updated your assessment · declared '.$this->resultText($a->declared_index), null);
+
+        return $a;
     }
 
     public function submit(Assessment $a, User $by, bool $consent, ?string $feedback): Assessment
@@ -477,12 +536,12 @@ class IHeatWorkflowService
             ])->values()->all();
     }
 
-    private function assertOwnerCanEdit(Assessment $a, User $by): void
+    private function assertOwnerCanEdit(Assessment $a, User $by, bool $allowSubmitted = false): void
     {
         if ($a->user_id !== $by->id) {
             throw new DomainException('You can only change your own assessment.');
         }
-        if (! $a->isEditableByOwner()) {
+        if (! $a->isEditableByOwner() && ! ($allowSubmitted && $a->status === Assessment::SUBMITTED)) {
             throw new DomainException('This assessment cannot be edited in its current status.');
         }
         if (! $a->cycle->isOpen()) {
