@@ -95,11 +95,14 @@ class ErrorRendererTest extends TestCase
         $r->assertStatus(419);
     }
 
-    public function test_renderer_does_not_throw_when_building_the_payload_fails(): void
+    public function test_renderer_falls_back_to_the_static_page_when_building_the_payload_fails(): void
     {
         $request = new class extends \Illuminate\Http\Request {
             public function user($guard = null) { throw new \RuntimeException('db down'); }
         };
-        $this->assertNull(\App\Support\Errors\ErrorRenderer::render(new \RuntimeException('x'), $request));
+        // Nothing can render the Inertia page, so a browser visit gets the self-contained static page instead of Laravel's bare default.
+        $res = \App\Support\Errors\ErrorRenderer::render(new \RuntimeException('x'), $request);
+        $this->assertSame(503, $res->getStatusCode());
+        $this->assertStringContainsString('Atlas is restarting', $res->getContent());
     }
 }

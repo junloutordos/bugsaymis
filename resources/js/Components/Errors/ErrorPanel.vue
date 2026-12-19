@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { router } from '@inertiajs/vue3'
 import { XMarkIcon } from '@heroicons/vue/24/outline'
-import ErrorIllustration from '@/Components/Errors/ErrorIllustration.vue'
+import ErrorScene from '@/Components/Errors/ErrorScene.vue'
 import { openReport } from '@/Composables/useReportDrawer'
 import { useErrorHandler } from '@/Composables/useErrorHandler'
 
@@ -44,7 +44,7 @@ const report = () => {
   >
     <div v-if="error" class="fixed bottom-4 right-4 z-[9998] w-[calc(100vw-2rem)] max-w-sm rounded-xl border border-slate-200 bg-white p-4 shadow-lg" role="alert">
       <div class="flex items-start gap-3">
-        <ErrorIllustration :code="error.code" class="h-14 w-14 shrink-0" />
+        <ErrorScene :code="error.code" class="w-[4.5rem] shrink-0 rounded-lg" />
         <div class="min-w-0 flex-1">
           <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{{ error.status ? `Error ${error.status}` : 'Connection' }}</p>
           <h2 class="text-sm font-semibold text-slate-800">{{ error.title }}</h2>
