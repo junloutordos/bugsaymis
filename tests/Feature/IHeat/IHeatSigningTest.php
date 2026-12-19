@@ -77,6 +77,11 @@ class IHeatSigningTest extends TestCase
         return $this->flow()->submit($this->draft()->fresh(), $this->employee, true, null, '123456');
     }
 
+    private function hash(): string
+    {
+        return $this->signing()->rosterBlock($this->cycle)['hash'];
+    }
+
     private function refusedPin(callable $fn): void
     {
         try {
@@ -162,7 +167,7 @@ class IHeatSigningTest extends TestCase
         $this->submitted();
 
         $this->expectException(HttpException::class);
-        $this->signing()->signRoster($this->cycle, $this->outsider, '123456');
+        $this->signing()->signRoster($this->cycle, $this->outsider, '123456', $this->hash());
     }
 
     public function test_roster_goes_from_draft_to_certified_as_each_member_signs(): void
@@ -170,22 +175,22 @@ class IHeatSigningTest extends TestCase
         $this->submitted();
         $this->assertSame('draft', $this->signing()->rosterBlock($this->cycle)['state']);
 
-        $this->refusedPin(fn () => $this->signing()->signRoster($this->cycle, $this->chair, null));
+        $this->refusedPin(fn () => $this->signing()->signRoster($this->cycle, $this->chair, null, $this->hash()));
         $this->assertSame(0, DigitalSignature::where('signable_type', Cycle::class)->count());
 
-        $this->signing()->signRoster($this->cycle, $this->chair, '123456');
+        $this->signing()->signRoster($this->cycle, $this->chair, '123456', $this->hash());
         $block = $this->signing()->rosterBlock($this->cycle);
         $this->assertSame('partial', $block['state']);
         $this->assertSame([1, 2], [$block['signed'], $block['of']]);
 
-        $this->signing()->signRoster($this->cycle, $this->m1, '123456');
+        $this->signing()->signRoster($this->cycle, $this->m1, '123456', $this->hash());
         $this->assertSame('certified', $this->signing()->rosterBlock($this->cycle)['state']);
     }
 
     public function test_roster_signatures_go_stale_when_the_roster_changes(): void
     {
         $first = $this->submitted();
-        $this->signing()->signRoster($this->cycle, $this->chair, '123456');
+        $this->signing()->signRoster($this->cycle, $this->chair, '123456', $this->hash());
 
         $other = $this->person('Late Comer');
         $b = $this->flow()->startOrGet($other, $this->cycle);
@@ -214,9 +219,9 @@ class IHeatSigningTest extends TestCase
         $this->submitted();
         $url = "/iheat/reports/roster/{$this->cycle->id}/sign";
 
-        $this->actingAs($this->outsider)->postJson($url, ['pin' => '123456'])->assertForbidden();
-        $this->actingAs($this->chair)->postJson($url, [])->assertStatus(422)->assertJsonValidationErrors('pin');
-        $this->actingAs($this->chair)->postJson($url, ['pin' => '123456'])->assertOk()->assertJsonPath('sign.signed', 1);
+        $this->actingAs($this->outsider)->postJson($url, ['pin' => '123456', 'roster_hash' => $this->hash()])->assertForbidden();
+        $this->actingAs($this->chair)->postJson($url, ['roster_hash' => $this->hash()])->assertStatus(422)->assertJsonValidationErrors('pin');
+        $this->actingAs($this->chair)->postJson($url, ['pin' => '123456', 'roster_hash' => $this->hash()])->assertOk()->assertJsonPath('sign.signed', 1);
     }
 
     public function test_the_printable_assessment_and_roster_render_in_every_signing_state(): void
@@ -225,7 +230,61 @@ class IHeatSigningTest extends TestCase
 
         $this->actingAs($this->employee)->get("/iheat/reports/assessment/{$a->id}")->assertOk();
         $this->actingAs($this->chair)->get("/iheat/reports/roster?format=pdf")->assertOk(); // unsigned draft
-        $this->signing()->signRoster($this->cycle, $this->chair, '123456');
+        $this->signing()->signRoster($this->cycle, $this->chair, '123456', $this->hash());
         $this->actingAs($this->chair)->get("/iheat/reports/roster?format=pdf")->assertOk(); // partly signed
+    }
+
+    public function test_signing_a_roster_that_changed_since_it_was_opened_is_refused(): void
+    {
+        $this->submitted();
+        $opened = $this->hash();
+
+        $other = $this->person('Late Comer');
+        $b = $this->flow()->startOrGet($other, $this->cycle);
+        $this->flow()->saveDraft($b, $other, Assessment::first()->answers, 'Library');
+        $this->flow()->submit($b->fresh(), $other, true, null, '123456');
+
+        try {
+            $this->signing()->signRoster($this->cycle, $this->chair, '123456', $opened);
+            $this->fail('Expected the stale roster to be refused.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('roster', $e->errors());
+        }
+        $this->assertSame(0, DigitalSignature::where('signable_type', Cycle::class)->count());
+    }
+
+    public function test_an_attachment_added_after_submitting_is_not_covered_by_the_old_signature(): void
+    {
+        $a = $this->submitted();
+        $a->update(['evidence_key' => 'iheat/evidence/'.$a->id.'/new.pdf']);
+
+        $this->assertSame('changed', $this->signing()->assessmentBlock($a->fresh())['employee']['state']);
+    }
+
+    public function test_standing_tells_current_from_changed_and_superseded(): void
+    {
+        $a = $this->submitted();
+        $first = DigitalSignature::where('signable_id', $a->id)->first();
+        $this->assertSame('current', $this->signing()->standing($first));
+
+        $answers = array_merge($a->answers, ['a' => 3]);
+        $this->flow()->revise($a->fresh(), $this->employee, $answers, 'Chemistry Laboratory', null, '123456');
+        $this->assertSame('superseded', $this->signing()->standing($first->fresh()));
+
+        $latest = DigitalSignature::where('signable_id', $a->id)->orderByDesc('id')->first();
+        $this->assertSame('current', $this->signing()->standing($latest));
+        $a->fresh()->update(['workstation' => 'Moved']);
+        $this->assertSame('changed', $this->signing()->standing($latest->fresh()));
+        $this->assertNull($this->signing()->footer(Assessment::class, $a->id), 'a footer with no current signature is not printed');
+    }
+
+    public function test_the_verify_page_shows_only_the_scanned_signer_and_whether_it_still_matches(): void
+    {
+        $a = $this->flow()->beginReview($this->submitted(), $this->chair);
+        $this->flow()->decide($a->fresh(), $this->chair, $a->fresh()->revision, 'approved', null, [], '123456');
+        $token = DigitalSignature::where('signer_id', $this->employee->id)->value('verification_token');
+
+        $this->get(route('document.verify', $token))->assertOk()->assertInertia(fn ($page) => $page
+            ->has('signatures', 1)->where('signatures.0.name', 'Emp Loyee')->where('signatures.0.valid', true)->where('signatures.0.image', null));
     }
 }

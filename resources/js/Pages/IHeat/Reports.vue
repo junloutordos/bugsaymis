@@ -32,11 +32,12 @@ function startSign() { pinError.value = ''; signFailure.value = ''; requestPin(d
 async function doSign(pin) {
   signing.value = true
   try {
-    await axios.post(route('iheat.reports.roster.sign', props.cycle.id), { pin }, { headers: { Accept: 'application/json' } })
+    await axios.post(route('iheat.reports.roster.sign', props.cycle.id), { pin, roster_hash: props.sign.hash }, { headers: { Accept: 'application/json' } })
     router.reload({ only: ['sign'] })
   } catch (e) {
     const msg = e.response?.data?.errors?.pin?.[0]
-    if (msg) { pinError.value = msg; requestPin(doSign) } else signFailure.value = e.response?.data?.message || 'Could not sign the roster.'
+    const stale = e.response?.data?.errors?.roster?.[0]
+    if (msg) { pinError.value = msg; requestPin(doSign) } else if (stale) { signFailure.value = stale; router.reload() } else signFailure.value = e.response?.data?.message || 'Could not sign the roster.'
   } finally { signing.value = false }
 }
 const stateText = { signed: 'Signed', pending: 'Waiting', changed: 'Changed, sign again', unsigned: 'Not signed' }

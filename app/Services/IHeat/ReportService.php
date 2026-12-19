@@ -25,7 +25,7 @@ class ReportService
 
             return [
                 'id' => $a->id, 'division' => $divisions[$a->user->division_id] ?? 'No division assigned',
-                'name' => $a->user->name, 'position' => $a->user->position, 'workstation' => $a->workstation,
+                'name' => $a->user->name, 'position' => $a->user->position, 'workstation' => $a->workstation, 'revision' => $a->revision,
                 'a' => $scores['a'] ?? null, 'b' => $scores['b'] ?? null, 'c' => $scores['c'] ?? null, 'd' => $scores['d'] ?? null, 'e' => $scores['e'] ?? null,
                 'index' => $a->final_index ?? $a->declared_index,
                 'category' => $final ? $a->category : null,

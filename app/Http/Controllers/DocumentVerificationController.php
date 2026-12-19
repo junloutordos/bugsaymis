@@ -41,6 +41,9 @@ class DocumentVerificationController extends Controller
         'ocd_approval'=> 'OCD Approval',
         'mis_acted'   => 'MIS Action',
         'completion'  => 'Completion',
+        'employee_submitted' => 'Submitted by employee',
+        'reviewer_approved'  => 'Committee approval',
+        'roster_certified'   => 'Roster certification',
     ];
 
     /**
@@ -178,6 +181,10 @@ class DocumentVerificationController extends Controller
             return $this->showPds($record);
         }
 
+        if (in_array($record->signable_type, [\App\Models\IHeat\Assessment::class, \App\Models\IHeat\Cycle::class], true)) {
+            return $this->showIHeat($record);
+        }
+
         $signerSignatureUri = $this->svc->getSignatureDataUri($record->signer);
 
         // Every signature on the same document (the scanned one included), so one QR
@@ -219,6 +226,42 @@ class DocumentVerificationController extends Controller
             ],
             'signerSignatureUri' => $signerSignatureUri,
             'pdfRef' => $record->signable_id ? PdfCheckController::refFor($record->signable_type, (int) $record->signable_id) : null,
+        ]);
+    }
+
+    /**
+     * Verification page for an iHEAT signature: only the scanned signer, and whether it still matches the document. It
+     * never lists the other signers or shows an assessment's content (a hazard self-assessment is personal).
+     */
+    private function showIHeat(DigitalSignature $record)
+    {
+        $standing = app(\App\Services\IHeat\IHeatSigningService::class)->standing($record);
+        $statusText = match ($standing) {
+            'current'    => 'Matches the document the signer signed',
+            'changed'    => 'The document changed after this was signed. This signature no longer matches it.',
+            default      => 'Superseded. The signer signed a newer version, or the approval was reset.',
+        };
+
+        return Inertia::render('Verify/Show', [
+            'valid' => true,
+            'signatures' => [[
+                'stage' => self::STAGE_LABELS[$record->metadata['stage'] ?? ''] ?? null,
+                'name' => $record->signer?->name,
+                'position' => $record->signer?->position,
+                'signed_at' => $record->signed_at->toIso8601String(),
+                'image' => null,
+                'valid' => $standing === 'current',
+                'scanned' => true,
+            ]],
+            'record' => [
+                'document_title' => $record->document_title,
+                'verification_token' => $record->verification_token,
+                'signed_at' => $record->signed_at->toIso8601String(),
+                'metadata' => ['Status' => $statusText],
+                'signer' => ['name' => $record->signer?->name, 'position' => $record->signer?->position, 'badge_id' => null],
+            ],
+            'signerSignatureUri' => null,
+            'pdfRef' => PdfCheckController::refFor($record->signable_type, (int) $record->signable_id),
         ]);
     }
 

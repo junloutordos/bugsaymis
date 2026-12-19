@@ -5,7 +5,6 @@ namespace App\Http\Controllers\IHeat;
 use App\Exports\IHeatRosterExport;
 use App\Models\IHeat\Assessment;
 use App\Models\IHeat\Cycle;
-use App\Services\DigitalSignatureService;
 use App\Services\IHeat\IHeatAccess;
 use App\Services\IHeat\IHeatSigningService;
 use App\Services\IHeat\ReportService;
@@ -17,7 +16,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportController extends IHeatController
 {
-    public function __construct(private ReportService $reports, private IHeatAccess $access, private IHeatSigningService $signing, private DigitalSignatureService $signatures) {}
+    public function __construct(private ReportService $reports, private IHeatAccess $access, private IHeatSigningService $signing) {}
 
     public function index(Request $request)
     {
@@ -52,7 +51,7 @@ class ReportController extends IHeatController
         $certified = $block['state'] === 'certified';
         $pdf = $this->reports->pdf('pdf.iheat-roster', [
             'report' => $report, 'sign_block' => $block, 'certified' => $certified,
-            'sig_footer' => $this->signatures->documentFooter(Cycle::class, $cycle->id),
+            'sig_footer' => $this->signing->footer(Cycle::class, $cycle->id),
         ], 'iHEAT roster — '.$cycle->name, true, $certified ? null : 'UNSIGNED DRAFT');
 
         return $this->pdfResponse($pdf, $slug.'.pdf');
@@ -65,9 +64,15 @@ class ReportController extends IHeatController
         abort_unless($assessment->user_id === $me->id || $this->access->canReview($me) || $this->access->canManage($me), 403);
         abort_if($assessment->status === Assessment::DRAFT, 404, 'Submit the assessment first; there is nothing to print yet.');
 
+        $block = $this->signing->assessmentBlock($assessment);
+        // While the committee is still deciding, the employee sees their own signature only: who has approved is the committee's business until the result is final.
+        $anonymous = $assessment->user_id === $me->id && $assessment->status !== Assessment::APPROVED;
+        if ($anonymous) {
+            $block['committee'] = [];
+        }
         $data = $this->reports->assessment($assessment) + [
-            'signatures' => $this->signing->assessmentBlock($assessment),
-            'sig_footer' => $this->signatures->documentFooter(Assessment::class, $assessment->id),
+            'signatures' => $block,
+            'sig_footer' => $this->signing->footer(Assessment::class, $assessment->id),
         ];
         $pdf = $this->reports->pdf('pdf.iheat-assessment', $data, ($data['is_final'] ? 'iHEAT final result — ' : 'iHEAT assessment (provisional) — ').$assessment->reference());
 
@@ -77,8 +82,8 @@ class ReportController extends IHeatController
     /** A committee member certifies the cycle roster with their PIN or passkey. */
     public function signRoster(Request $request, Cycle $cycle)
     {
-        $data = $request->validate(['pin' => 'nullable|string|max:64']);
-        $this->signing->signRoster($cycle, Auth::user(), $data['pin'] ?? null);
+        $data = $request->validate(['pin' => 'nullable|string|max:64', 'roster_hash' => 'required|string|size:64']);
+        $this->signing->signRoster($cycle, Auth::user(), $data['pin'] ?? null, $data['roster_hash']);
 
         return $request->wantsJson() ? response()->json(['ok' => true, 'sign' => $this->signing->rosterBlock($cycle)]) : back()->with('success', 'You signed the roster.');
     }

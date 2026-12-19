@@ -9,6 +9,7 @@ use App\Models\IHeat\Signoff;
 use App\Models\User;
 use App\Services\DigitalSignatureService;
 use App\Services\HR\HazardCommitteeService;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Digital signatures in iHEAT. Three things are signed, each sealing a hash of what the signer actually saw:
@@ -57,12 +58,18 @@ class IHeatSigningService
     }
 
     /** One committee member certifies the cycle roster. Only seats on the linked committee may. */
-    public function signRoster(Cycle $cycle, User $by, ?string $pin): DigitalSignature
+    public function signRoster(Cycle $cycle, User $by, ?string $pin, string $expectedHash): DigitalSignature
     {
         abort_unless($this->committee->isMember($by), 403, 'Only members of the Hazard Allowance Committee sign the roster.');
+
+        // What is sealed is exactly what the signer was looking at: the same content string is compared, then signed.
+        $content = $this->rosterContent($cycle);
+        if (! hash_equals(hash('sha256', $content), $expectedHash)) {
+            throw ValidationException::withMessages(['roster' => 'The roster changed since you opened it. Reload the page and read it again before signing.']);
+        }
         $this->assertPin($by, $pin);
 
-        return $this->signatures->sign($by, Cycle::class, $cycle->id, 'iHEAT roster '.$cycle->name, $this->rosterContent($cycle), [
+        return $this->signatures->sign($by, Cycle::class, $cycle->id, 'iHEAT roster '.$cycle->name, $content, [
             'stage' => self::ROSTER,
         ]);
     }
@@ -74,6 +81,7 @@ class IHeatSigningService
         return $this->canonical([
             'ref' => $a->reference(), 'revision' => $a->revision, 'workstation' => $a->workstation,
             'answers' => $a->answers, 'declared_scores' => $a->declared_scores, 'declared_index' => (string) $a->declared_index,
+            'feedback' => $a->feedback, 'evidence' => $a->evidence_key,
         ]);
     }
 
@@ -85,6 +93,7 @@ class IHeatSigningService
             'ref' => $a->reference(), 'revision' => $a->revision, 'reviewer' => $reviewerId, 'workstation' => $a->workstation,
             'answers' => $a->answers, 'adjustments' => $a->adjustments, 'final_scores' => $a->final_scores,
             'final_index' => (string) $a->final_index, 'category' => $a->category, 'remarks' => $remarks,
+            'feedback' => $a->feedback, 'evidence' => $a->evidence_key,
         ]);
     }
 
@@ -95,7 +104,8 @@ class IHeatSigningService
         return $this->canonical([
             'cycle' => $cycle->id, 'name' => $cycle->name, 'totals' => $report['totals'],
             'rows' => collect($report['divisions'])->flatMap(fn ($d) => collect($d['rows'])->map(fn ($r) => [
-                $r['id'], $r['status'], $r['a'], $r['b'], $r['c'], $r['d'], $r['e'], (string) $r['index'], $r['category'],
+                $r['id'], $r['status'], $r['revision'], $r['division'], $r['name'], $r['position'], $r['workstation'],
+                $r['a'], $r['b'], $r['c'], $r['d'], $r['e'], (string) $r['index'], $r['category'],
             ]))->sortBy(0)->values()->all(),
         ]);
     }
@@ -149,7 +159,7 @@ class IHeatSigningService
         $signed = collect($slots)->where('state', self::SIGNED)->count();
 
         return [
-            'slots' => $slots, 'signed' => $signed, 'of' => count($slots),
+            'slots' => $slots, 'signed' => $signed, 'of' => count($slots), 'hash' => hash('sha256', $content),
             'state' => $signed === 0 ? 'draft' : ($signed === count($slots) ? 'certified' : 'partial'),
         ];
     }
@@ -179,6 +189,52 @@ class IHeatSigningService
             'signed_at' => DigitalSignatureService::formatSignedAt($sig->signed_at),
             'token'     => $sig->verification_token,
         ]);
+    }
+
+    /**
+     * Whether a signature still vouches for the document: 'current', 'changed' (the content moved on after it was
+     * given, and it is the signer's latest) or 'superseded' (the signer signed again, or their approval was reset).
+     */
+    public function standing(DigitalSignature $sig): string
+    {
+        $stage = $sig->metadata['stage'] ?? null;
+        $latest = DigitalSignature::where('signable_type', $sig->signable_type)->where('signable_id', $sig->signable_id)
+            ->where('signer_id', $sig->signer_id)->get()->filter(fn ($s) => ($s->metadata['stage'] ?? null) === $stage)
+            ->sortByDesc(fn ($s) => [$s->signed_at, $s->id])->first();
+
+        $content = null;
+        if ($sig->signable_type === Assessment::class && ($a = Assessment::find($sig->signable_id))) {
+            $content = match ($stage) {
+                self::SUBMITTED => $this->submissionContent($a),
+                self::APPROVED  => Signoff::where('assessment_id', $a->id)->where('user_id', $sig->signer_id)->where('decision', Signoff::APPROVED)->exists()
+                    ? $this->approvalContent($a, $sig->signer_id) : null,
+                default => null,
+            };
+        } elseif ($sig->signable_type === Cycle::class && ($c = Cycle::find($sig->signable_id)) && $stage === self::ROSTER) {
+            $content = $this->rosterContent($c);
+        }
+
+        if ($latest?->id !== $sig->id) {
+            return 'superseded';
+        }
+        if ($content === null) {
+            return $stage === self::APPROVED ? 'superseded' : 'changed';
+        }
+
+        return hash_equals($sig->document_hash, hash('sha256', $content)) && $this->signatures->verify($sig->verification_token) !== null ? 'current' : 'changed';
+    }
+
+    /** The QR footer for a printed iHEAT document: counts only signatures that still vouch for it, or null when none do. */
+    public function footer(string $signableType, int $signableId): ?array
+    {
+        $footer = $this->signatures->documentFooter($signableType, $signableId);
+        if (! $footer) {
+            return null;
+        }
+        $current = DigitalSignature::where('signable_type', $signableType)->where('signable_id', $signableId)->get()
+            ->filter(fn (DigitalSignature $s) => $this->standing($s) === 'current')->count();
+
+        return $current > 0 ? array_merge($footer, ['count' => $current]) : null;
     }
 
     private function canonical(array $data): string
