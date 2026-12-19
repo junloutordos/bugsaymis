@@ -21,7 +21,7 @@ final class ErrorRenderer
         try {
             return self::build($e, $request);
         } catch (Throwable) {
-            return null;
+            return self::lastResort($e, $request);
         }
     }
 
@@ -67,5 +67,20 @@ final class ErrorRenderer
         return Inertia::render('Errors/ErrorScreen', ['error' => $payload])
             ->toResponse($request)
             ->setStatusCode($status);
+    }
+
+    /** The error page itself failed (database or Redis down): a static page that needs nothing from the app, for browser visits only. */
+    private static function lastResort(Throwable $e, Request $request): ?Response
+    {
+        $file = public_path('errors/unavailable.html');
+        if ($request->is('api/*') || $request->expectsJson() || ! is_file($file)) {
+            return null;
+        }
+        $status = $e instanceof HttpExceptionInterface ? $e->getStatusCode() : 500;
+        if ($status < 500) {
+            return null;
+        }
+
+        return new Response((string) file_get_contents($file), 503, ['Content-Type' => 'text/html; charset=UTF-8', 'Cache-Control' => 'no-store', 'Retry-After' => '30']);
     }
 }

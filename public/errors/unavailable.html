@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Atlas is restarting</title>
+<!-- Served by nginx when the application cannot answer (502, 503, 504) and by Laravel as a last resort when even the
+     error page cannot render. Self-contained on purpose: no scripts or styles from the app, only one logo image. -->
+<style>
+  :root { --bg:#f8fafc; --card:#fff; --ink:#0f1f3d; --text:#475569; --muted:#94a3b8; --line:#e2e8f0; --brand:#0068d6; --tint:#eff8ff; --tint2:#d9eeff; --paper:#fff; --lamp:#0088f0; --warn:#fbbf24; --dot:#d9eeff; --sline:#cbd5e1; --sink:#0a2a5e; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#101113; --card:#1d2024; --ink:#f1f5f9; --text:#a1a7b0; --muted:#7c818b; --line:#36393f; --brand:#3fa8f6; --tint:#17191c; --tint2:#22252a; --paper:#1d2024; --lamp:#3fa8f6; --warn:#f59e0b; --dot:#22252a; --sline:#36393f; --sink:#e6e8eb; } }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; background: var(--bg); color: var(--text); font: 16px/1.6 Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  header, main, footer { width: 100%; max-width: 64rem; margin: 0 auto; padding-left: 1.25rem; padding-right: 1.25rem; }
+  header { padding-top: 1.5rem; display: flex; align-items: center; justify-content: space-between; }
+  header img { height: 2rem; width: auto; }
+  .tag { font-size: .75rem; font-weight: 600; letter-spacing: .02em; color: var(--text); border: 1px solid var(--line); background: var(--card); border-radius: .375rem; padding: .25rem .625rem; }
+  main { flex: 1; display: grid; gap: 2rem; align-items: center; padding-top: 2rem; padding-bottom: 2rem; }
+  .art { max-width: 24rem; margin: 0 auto; width: 100%; }
+  svg { display: block; width: 100%; height: auto; }
+  h1 { margin: 0; font-size: 2rem; line-height: 1.2; letter-spacing: -.011em; color: var(--ink); }
+  p { margin: .75rem 0 0; max-width: 28rem; }
+  .row { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.5rem; }
+  a.btn { display: inline-flex; align-items: center; height: 2.75rem; padding: 0 1.25rem; border-radius: .5rem; font-size: .875rem; font-weight: 500; text-decoration: none; }
+  a.primary { background: #0068d6; color: #fff; } a.primary:hover { background: #0054b0; }
+  a.ghost { border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+  a.btn:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
+  .note { margin-top: 1.25rem; font-size: .8125rem; color: var(--muted); }
+  footer { padding-bottom: 1.5rem; text-align: center; font-size: .75rem; color: var(--muted); }
+  .pulse { animation: pulse 1.8s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  @media (min-width: 768px) { main { grid-template-columns: 1.05fr 1fr; gap: 3rem; } header, main, footer { padding-left: 2rem; padding-right: 2rem; } h1 { font-size: 2.5rem; } .art { max-width: none; } }
+  @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
+</style>
+</head>
+<body>
+  <header>
+    <img src="/images/atlas-logo-compact.png?v=2" alt="Atlas">
+    <span class="tag">Please wait</span>
+  </header>
+  <main>
+    <div>
+      <h1>Atlas is restarting</h1>
+      <p>The system is being updated or is catching its breath. This page checks again by itself and opens Atlas the moment it is ready.</p>
+      <div class="row">
+        <a class="btn primary" href="/">Try again</a>
+        <a class="btn ghost" href="https://status.bugsaymis.online" rel="noopener">System status</a>
+      </div>
+      <p class="note" id="note" aria-live="polite">Checking again in <span id="s">15</span> seconds.</p>
+    </div>
+    <div class="art">
+      <svg viewBox="0 0 400 300" role="img" aria-label="A server with a warning light" xmlns="http://www.w3.org/2000/svg">
+        <defs><pattern id="d" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.1" fill="var(--dot)"/></pattern></defs>
+        <rect width="400" height="300" rx="20" fill="var(--tint)"/><rect width="400" height="300" rx="20" fill="url(#d)"/>
+        <ellipse cx="200" cy="262" rx="124" ry="9" fill="var(--tint2)"/>
+        <g fill="var(--paper)" stroke="var(--sline)" stroke-width="1.5">
+          <rect x="104" y="56" width="192" height="52" rx="10"/><rect x="104" y="116" width="192" height="52" rx="10"/><rect x="104" y="176" width="192" height="52" rx="10"/>
+        </g>
+        <g fill="var(--sline)"><rect x="122" y="76" width="70" height="9" rx="4.5"/><rect x="122" y="136" width="94" height="9" rx="4.5"/><rect x="122" y="196" width="58" height="9" rx="4.5"/></g>
+        <g fill="var(--muted)"><circle cx="256" cy="82" r="6"/><circle cx="256" cy="142" r="6"/><circle cx="256" cy="202" r="6"/></g>
+        <g fill="var(--lamp)"><circle cx="274" cy="82" r="6"/><circle cx="274" cy="202" r="6"/></g>
+        <circle class="pulse" cx="274" cy="142" r="6" fill="#dc2626"/>
+        <path d="M316 112l24 42h-48z" fill="var(--warn)" stroke="var(--warn)" stroke-width="9" stroke-linejoin="round"/>
+        <path d="M316 128v12" stroke="var(--sink)" stroke-width="5" stroke-linecap="round"/><circle cx="316" cy="148" r="2.8" fill="var(--sink)"/>
+      </svg>
+    </div>
+  </main>
+  <footer>© 2026 Philippine Science High School – Caraga Region Campus</footer>
+  <script>
+    (function () {
+      var left = 15, out = document.getElementById('s'), note = document.getElementById('note');
+      setInterval(function () {
+        left -= 1;
+        if (left > 0) { out.textContent = left; return; }
+        left = 15; out.textContent = left;
+        // Only leave this page once the app answers; a cached copy of this very page would otherwise reload forever.
+        fetch('/_status', { cache: 'no-store' }).then(function (r) { if (r.ok) location.assign('/'); }).catch(function () {});
+      }, 1000);
+    })();
+  </script>
+</body>
+</html>
