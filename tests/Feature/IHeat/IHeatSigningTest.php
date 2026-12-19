@@ -287,4 +287,18 @@ class IHeatSigningTest extends TestCase
         $this->get(route('document.verify', $token))->assertOk()->assertInertia(fn ($page) => $page
             ->has('signatures', 1)->where('signatures.0.name', 'Emp Loyee')->where('signatures.0.valid', true)->where('signatures.0.image', null));
     }
+
+    public function test_the_owner_footer_points_at_their_own_signature_while_reviewers_are_still_deciding(): void
+    {
+        $a = $this->flow()->beginReview($this->submitted(), $this->chair);
+        $this->flow()->decide($a->fresh(), $this->chair, $a->fresh()->revision, 'approved', null, [], '123456');
+        $own = DigitalSignature::where('signer_id', $this->employee->id)->value('verification_token');
+        $chairs = DigitalSignature::where('signer_id', $this->chair->id)->value('verification_token');
+
+        $own_footer = $this->signing()->footer(Assessment::class, $a->id, $this->employee->id);
+        $this->assertSame(1, $own_footer['count']);
+        $this->assertStringContainsString($own, $own_footer['url']);
+        $this->assertStringNotContainsString($chairs, $own_footer['url']);
+        $this->assertSame(2, $this->signing()->footer(Assessment::class, $a->id)['count']);
+    }
 }

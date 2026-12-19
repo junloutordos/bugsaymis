@@ -72,7 +72,7 @@ class ReportController extends IHeatController
         }
         $data = $this->reports->assessment($assessment) + [
             'signatures' => $block,
-            'sig_footer' => $this->signing->footer(Assessment::class, $assessment->id),
+            'sig_footer' => $this->signing->footer(Assessment::class, $assessment->id, $anonymous ? $assessment->user_id : null),
         ];
         $pdf = $this->reports->pdf('pdf.iheat-assessment', $data, ($data['is_final'] ? 'iHEAT final result — ' : 'iHEAT assessment (provisional) — ').$assessment->reference());
 

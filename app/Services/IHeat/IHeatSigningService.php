@@ -225,16 +225,20 @@ class IHeatSigningService
     }
 
     /** The QR footer for a printed iHEAT document: counts only signatures that still vouch for it, or null when none do. */
-    public function footer(string $signableType, int $signableId): ?array
+    public function footer(string $signableType, int $signableId, ?int $onlySigner = null): ?array
     {
-        $footer = $this->signatures->documentFooter($signableType, $signableId);
-        if (! $footer) {
+        $current = DigitalSignature::where('signable_type', $signableType)->where('signable_id', $signableId)
+            ->when($onlySigner, fn ($q) => $q->where('signer_id', $onlySigner))
+            ->orderByDesc('signed_at')->orderByDesc('id')->get()
+            ->filter(fn (DigitalSignature $s) => $this->standing($s) === 'current');
+        if ($current->isEmpty()) {
             return null;
         }
-        $current = DigitalSignature::where('signable_type', $signableType)->where('signable_id', $signableId)->get()
-            ->filter(fn (DigitalSignature $s) => $this->standing($s) === 'current')->count();
 
-        return $current > 0 ? array_merge($footer, ['count' => $current]) : null;
+        // The QR points at a signature that is part of this print, never at someone who is not shown on it.
+        $footer = $this->signatures->documentFooter($signableType, $signableId, route('document.verify', $current->first()->verification_token));
+
+        return $footer ? array_merge($footer, ['count' => $current->count()]) : null;
     }
 
     private function canonical(array $data): string
