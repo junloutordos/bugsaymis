@@ -207,7 +207,8 @@ const decided = computed(() => ['approved', 'returned', 'declined'].includes(a.v
           </div>
         </section>
         <p v-else-if="a.status === 'under_review' && a.my_signoff" class="rounded-xl border border-slate-200 bg-white p-4 text-[13px] text-slate-600">You have already recorded your decision. You can still adjust a score; that resets everyone’s sign-off.</p>
-        <p v-else-if="decided" class="rounded-xl border border-slate-200 bg-white p-4 text-[13px] text-slate-600">This assessment is closed: {{ STATUS[a.status].label.toLowerCase() }}<template v-if="a.decided_at"> on {{ dateText(a.decided_at) }}</template>.</p>
+        <p v-else-if="decided" class="rounded-xl border border-slate-200 bg-white p-4 text-[13px] text-slate-600">This assessment is closed: {{ STATUS[a.status].label.toLowerCase() }}<template v-if="a.decided_at"> on {{ dateText(a.decided_at) }}</template>.
+          <a v-if="a.status === 'approved'" :href="route('iheat.reports.assessment', a.id)" target="_blank" rel="noopener" class="mt-2 block font-medium text-indigo-700 hover:underline">Open the final result (PDF)</a></p>
       </aside>
 
       <section class="lg:col-start-1 rounded-xl border border-slate-200 bg-white p-5">
