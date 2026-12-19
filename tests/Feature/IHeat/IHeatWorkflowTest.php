@@ -82,6 +82,17 @@ class IHeatWorkflowTest extends TestCase
         return $this->service()->beginReview($a, $this->chair);
     }
 
+    /** Decide as a reviewer who is looking at the current version of the assessment. */
+    private function decide(Assessment $a, User $by, string $decision, ?string $remarks, array $comments = []): Assessment
+    {
+        return $this->service()->decide($a, $by, $a->fresh()->revision, $decision, $remarks, $comments);
+    }
+
+    private function adjust(Assessment $a, User $by, string $component, int|array $value, string $reason): Assessment
+    {
+        return $this->service()->adjust($a, $by, $a->fresh()->revision, $component, $value, $reason);
+    }
+
     private function refused(callable $fn, string $contains): void
     {
         try {
@@ -172,7 +183,7 @@ class IHeatWorkflowTest extends TestCase
             [$this->chair->id, $this->m1->id, $this->m2->id],
             $a->signoffs()->pluck('user_id')->all()
         );
-        $this->refused(fn () => $this->service()->decide($a, $this->employee, 'approved', null), 'not a reviewer');
+        $this->refused(fn () => $this->decide($a, $this->employee, 'approved', null), 'not a reviewer');
     }
 
     public function test_begin_review_needs_a_linked_committee_with_reviewers(): void
@@ -187,11 +198,11 @@ class IHeatWorkflowTest extends TestCase
     {
         $a = $this->underReview();
 
-        $a = $this->service()->decide($a, $this->chair, 'approved', null);
-        $a = $this->service()->decide($a, $this->m1, 'approved', null);
+        $a = $this->decide($a, $this->chair, 'approved', null);
+        $a = $this->decide($a, $this->m1, 'approved', null);
         $this->assertSame(Assessment::UNDER_REVIEW, $a->status);
 
-        $a = $this->service()->decide($a, $this->m2, 'approved', 'Looks right.');
+        $a = $this->decide($a, $this->m2, 'approved', 'Looks right.');
         $this->assertSame(Assessment::APPROVED, $a->status);
         $this->assertNotNull($a->decided_at);
         $this->assertCount(3, $a->signatories);
@@ -203,8 +214,8 @@ class IHeatWorkflowTest extends TestCase
     {
         $a = $this->underReview();
 
-        $this->refused(fn () => $this->service()->decide($a, $this->m1, 'returned', 'no'), 'what needs');
-        $a = $this->service()->decide($a, $this->m1, 'returned', 'Please recheck the chemical rating.', ['b' => 'Chemicals are only used in the prep room.']);
+        $this->refused(fn () => $this->decide($a, $this->m1, 'returned', 'no'), 'what needs');
+        $a = $this->decide($a, $this->m1, 'returned', 'Please recheck the chemical rating.', ['b' => 'Chemicals are only used in the prep room.']);
 
         $this->assertSame(Assessment::RETURNED, $a->status);
         $this->assertSame(1, $this->employee->notifications()->count());
@@ -224,8 +235,8 @@ class IHeatWorkflowTest extends TestCase
     {
         $a = $this->underReview();
 
-        $this->refused(fn () => $this->service()->decide($a, $this->chair, 'declined', ''), 'what needs');
-        $a = $this->service()->decide($a, $this->chair, 'declined', 'Duties are not hazardous.');
+        $this->refused(fn () => $this->decide($a, $this->chair, 'declined', ''), 'what needs');
+        $a = $this->decide($a, $this->chair, 'declined', 'Duties are not hazardous.');
 
         $this->assertSame(Assessment::DECLINED, $a->status);
         $this->assertNotNull($a->decided_at);
@@ -235,10 +246,10 @@ class IHeatWorkflowTest extends TestCase
     public function test_adjust_keeps_declared_and_resets_signoffs(): void
     {
         $a = $this->underReview();
-        $a = $this->service()->decide($a, $this->chair, 'approved', null);
+        $a = $this->decide($a, $this->chair, 'approved', null);
 
-        $this->refused(fn () => $this->service()->adjust($a, $this->m1, 'd', 4, 'no'), 'reason');
-        $a = $this->service()->adjust($a, $this->m1, 'd', 4, 'Controls are limited in the prep room.');
+        $this->refused(fn () => $this->adjust($a, $this->m1, 'd', 4, 'no'), 'reason');
+        $a = $this->adjust($a, $this->m1, 'd', 4, 'Controls are limited in the prep room.');
 
         $this->assertSame('3.15', $a->declared_index);
         // D 1 → 4 adds 3 × 15% = 0.45.
@@ -253,9 +264,9 @@ class IHeatWorkflowTest extends TestCase
     public function test_adjusting_down_can_change_the_category(): void
     {
         $a = $this->underReview();
-        $a = $this->service()->adjust($a, $this->chair, 'c', 1, 'Exposure here is only a minor irritation.');
-        $a = $this->service()->adjust($a, $this->chair, 'a', 1, 'Primarily administrative.');
-        $a = $this->service()->adjust($a, $this->chair, 'b', ['biological' => 1, 'chemical' => 1, 'physical' => 1, 'radiological' => 1, 'mechanical_electrical' => 1, 'environmental' => 1, 'disaster_emergency' => 1], 'No hazards on site.');
+        $a = $this->adjust($a, $this->chair, 'c', 1, 'Exposure here is only a minor irritation.');
+        $a = $this->adjust($a, $this->chair, 'a', 1, 'Primarily administrative.');
+        $a = $this->adjust($a, $this->chair, 'b', ['biological' => 1, 'chemical' => 1, 'physical' => 1, 'radiological' => 1, 'mechanical_electrical' => 1, 'environmental' => 1, 'disaster_emergency' => 1], 'No hazards on site.');
 
         $this->assertSame('Low Risk', $a->category);
         $this->assertSame('1.00', $a->final_index);
@@ -265,15 +276,15 @@ class IHeatWorkflowTest extends TestCase
     public function test_second_decision_by_the_same_member_and_late_decisions_are_refused(): void
     {
         $a = $this->underReview();
-        $this->service()->decide($a, $this->chair, 'approved', null);
+        $this->decide($a, $this->chair, 'approved', null);
 
-        $this->refused(fn () => $this->service()->decide($a->fresh(), $this->chair, 'approved', null), 'already decided');
+        $this->refused(fn () => $this->decide($a->fresh(), $this->chair, 'approved', null), 'already decided');
 
         $outsider = $this->plantilla('Out Sider');
-        $this->refused(fn () => $this->service()->decide($a->fresh(), $outsider, 'approved', null), 'not a reviewer');
+        $this->refused(fn () => $this->decide($a->fresh(), $outsider, 'approved', null), 'not a reviewer');
 
-        $a = $this->service()->decide($a->fresh(), $this->m1, 'declined', 'Not applicable.');
-        $this->refused(fn () => $this->service()->decide($a, $this->m2, 'approved', null), 'not open');
+        $a = $this->decide($a->fresh(), $this->m1, 'declined', 'Not applicable.');
+        $this->refused(fn () => $this->decide($a, $this->m2, 'approved', null), 'not open');
     }
 
     public function test_a_later_rubric_version_does_not_change_a_submitted_assessment(): void
@@ -284,7 +295,7 @@ class IHeatWorkflowTest extends TestCase
         $data['weights'] = ['a' => 10, 'b' => 10, 'c' => 10, 'd' => 10, 'e' => 60];
         Rubric::create(['version' => 2, 'data' => $data]);
 
-        $a = $this->service()->adjust($a, $this->chair, 'd', 4, 'Controls are limited.');
+        $a = $this->adjust($a, $this->chair, 'd', 4, 'Controls are limited.');
 
         $this->assertSame('3.60', $a->final_index); // still scored on the frozen v1 weights
     }
@@ -306,7 +317,7 @@ class IHeatWorkflowTest extends TestCase
         Committee::first()->members()->attach($this->employee->id, ['role' => 'member']);
         $a = $this->underReview();
         foreach ([$this->chair, $this->m1, $this->m2] as $member) {
-            $a = $this->service()->decide($a, $member, 'approved', null);
+            $a = $this->decide($a, $member, 'approved', null);
         }
 
         $this->assertSame(Assessment::APPROVED, $a->status);
@@ -321,13 +332,24 @@ class IHeatWorkflowTest extends TestCase
         $a = $this->underReview();
         $seen = $a->revision;
 
-        $this->service()->adjust($a, $this->chair, 'd', 4, 'Controls are limited.');
+        $this->adjust($a, $this->chair, 'd', 4, 'Controls are limited.');
 
-        $this->refused(fn () => $this->service()->decide($a->fresh(), $this->m1, 'approved', null, [], $seen), 'changed');
+        $this->refused(fn () => $this->service()->decide($a->fresh(), $this->m1, $seen, 'approved', null), 'changed');
+        $this->refused(fn () => $this->service()->adjust($a->fresh(), $this->m1, $seen, 'c', 2, 'Minor exposure only.'), 'changed');
         $fresh = $a->fresh();
         $this->assertGreaterThan($seen, $fresh->revision);
-        $this->service()->decide($fresh, $this->m1, 'approved', null, [], $fresh->revision);
+        $this->service()->decide($fresh, $this->m1, $fresh->revision, 'approved', null);
         $this->addToAssertionCount(1);
+    }
+
+    public function test_the_revision_is_a_required_argument(): void
+    {
+        foreach (['decide', 'adjust'] as $method) {
+            $param = collect((new \ReflectionMethod(IHeatWorkflowService::class, $method))->getParameters())->firstWhere('name', 'revision');
+            $this->assertNotNull($param, $method);
+            $this->assertFalse($param->isOptional(), $method.' must not allow skipping the revision check');
+            $this->assertFalse($param->allowsNull(), $method);
+        }
     }
 
     public function test_stale_models_cannot_write_over_a_newer_status(): void

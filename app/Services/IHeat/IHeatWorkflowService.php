@@ -152,7 +152,7 @@ class IHeatWorkflowService
     /**
      * @param int|array $newValue  A, C, D: 1–5. B: [hazardKey => 1–5] for all seven types. E: [conditionKey, …].
      */
-    public function adjust(Assessment $a, User $reviewer, string $component, int|array $newValue, string $reason, ?int $revision = null): Assessment
+    public function adjust(Assessment $a, User $reviewer, int $revision, string $component, int|array $newValue, string $reason): Assessment
     {
         $reason = trim($reason);
         if (mb_strlen($reason) < 5) {
@@ -203,9 +203,9 @@ class IHeatWorkflowService
 
     /**
      * @param array<string,string> $componentComments  component letter => comment shown to the employee
-     * @param int|null $revision  The revision the reviewer was looking at; refused if the assessment has changed since.
+     * @param int $revision  The revision the reviewer was looking at; refused if the assessment has changed since.
      */
-    public function decide(Assessment $a, User $reviewer, string $decision, ?string $remarks, array $componentComments = [], ?int $revision = null): Assessment
+    public function decide(Assessment $a, User $reviewer, int $revision, string $decision, ?string $remarks, array $componentComments = []): Assessment
     {
         if (! in_array($decision, [Signoff::APPROVED, Signoff::RETURNED, Signoff::DECLINED], true)) {
             throw new DomainException('Unknown decision.');
@@ -325,9 +325,9 @@ class IHeatWorkflowService
         return Assessment::with('cycle.rubric')->whereKey($a->id)->lockForUpdate()->firstOrFail();
     }
 
-    private function assertRevision(Assessment $a, ?int $revision): void
+    private function assertRevision(Assessment $a, int $revision): void
     {
-        if ($revision !== null && $revision !== $a->revision) {
+        if ($revision !== $a->revision) {
             throw new DomainException('This assessment changed while you were reviewing it. Please read it again before deciding.');
         }
     }
