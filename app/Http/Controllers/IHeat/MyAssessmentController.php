@@ -77,6 +77,19 @@ class MyAssessmentController extends IHeatController
         return $this->respond($request, fn () => $this->flow->saveDraft($this->mine(), Auth::user(), $data['answers'], $data['workstation'] ?? null), 'Saved.');
     }
 
+    /** Corrects a submitted assessment before the committee starts reviewing it. */
+    public function revise(Request $request)
+    {
+        $data = $request->validate([
+            'answers'     => 'required|array',
+            'workstation' => 'required|string|max:190',
+            'feedback'    => 'nullable|string|max:2000',
+        ]);
+
+        return $this->respond($request, fn () => $this->flow->revise($this->mine(), Auth::user(), $data['answers'], $data['workstation'], $data['feedback'] ?? null),
+            'Your changes were saved. The committee will review the updated answers.');
+    }
+
     public function submit(Request $request)
     {
         $data = $request->validate(['consent' => 'required|boolean', 'feedback' => 'nullable|string|max:2000']);

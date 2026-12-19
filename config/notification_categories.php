@@ -45,6 +45,11 @@ return [
             'description' => 'Your monthly hazard pay computation and feedback on it.',
             'mandatory' => false,
         ],
+        'iheat' => [
+            'label' => 'Hazard Exposure Assessment (iHEAT)',
+            'description' => 'Updates on your iHEAT self-assessment, from submission to the committee’s final result.',
+            'mandatory' => false,
+        ],
         'announcements' => [
             'label' => 'Announcements',
             'description' => 'Campus-wide announcements and bulletins.',
@@ -77,6 +82,7 @@ return [
         'Dorm Nightly Monitoring' => 'reminders',
         'IPCR Progress Reminder' => 'reminders',
         'Calendar Reminder' => 'calendar',
+        'iHEAT' => 'iheat',
         'Hazard Pay Statement' => 'hazard',
         'Hazard Pay Feedback' => 'hazard',
     ],

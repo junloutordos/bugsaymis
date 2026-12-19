@@ -95,27 +95,31 @@ class ReportService
         ];
     }
 
-    /** Renders a view to PDF bytes inside the campus letterhead (same approach as the Hazard report). */
+    /** Renders a view to PDF bytes inside the campus letterhead: the portrait banner, or the landscape one (full page width) for landscape pages. */
     public function pdf(string $view, array $data, string $title, bool $landscape = false): string
     {
-        $headerPath = public_path('images/report_header.jpeg');
-        $footerPath = public_path('images/report_footer.jpeg');
-        $printableWidthMm = $landscape ? 140 : 186;
+        $headerPath = public_path($landscape ? 'images/report_header_landscape.jpg' : 'images/report_header.jpeg');
+        $footerPath = public_path($landscape ? 'images/report_footer_landscape.jpg' : 'images/report_footer.jpeg');
+        $pageWidthMm = $landscape ? 297 : 210;
+        $bannerWidthMm = $landscape ? 297 : 186;
         $hInfo = @getimagesize($headerPath);
         $fInfo = @getimagesize($footerPath);
-        $headerMm = $hInfo ? round(($hInfo[1] / $hInfo[0]) * $printableWidthMm) + 3 : 28;
-        $footerMm = $fInfo ? round(($fInfo[1] / $fInfo[0]) * $printableWidthMm) + 3 : 28;
+        $headerMm = $hInfo ? round(($hInfo[1] / $hInfo[0]) * $bannerWidthMm) + 3 : 28;
+        $footerMm = $fInfo ? round(($fInfo[1] / $fInfo[0]) * $bannerWidthMm) + 3 : 28;
+        $side = $landscape ? 0 : 12; // landscape banners run edge to edge, so the content gets its own side padding below
 
         $mpdf = new Mpdf([
             'mode' => 'utf-8', 'format' => $landscape ? 'A4-L' : 'A4',
-            'margin_left' => 12, 'margin_right' => 12, 'margin_top' => $headerMm, 'margin_bottom' => $footerMm + 5,
+            'margin_left' => $side, 'margin_right' => $side, 'margin_top' => $headerMm, 'margin_bottom' => $footerMm + 5,
             'margin_header' => 0, 'margin_footer' => 0, 'tempDir' => sys_get_temp_dir(),
         ]);
-        $banner = fn (string $path) => '<div style="text-align:center;"><img src="'.$path.'" style="width:'.$printableWidthMm.'mm;"></div>';
+        $banner = fn (string $path) => '<div style="text-align:center;"><img src="'.$path.'" style="width:'.$bannerWidthMm.'mm;"></div>';
+        $pageNo = '<div style="text-align:right;font-family:Arial,sans-serif;font-size:7pt;color:#64748b;padding:0 '.($landscape ? 12 : 0).'mm;">Page {PAGENO} of {nbpg}</div>';
         $mpdf->SetHTMLHeader($banner($headerPath));
-        $mpdf->SetHTMLFooter('<div style="text-align:right;font-family:Arial,sans-serif;font-size:7pt;color:#64748b;">Page {PAGENO} of {nbpg}</div>'.$banner($footerPath));
+        $mpdf->SetHTMLFooter($pageNo.$banner($footerPath));
         $mpdf->SetTitle($title);
-        $mpdf->WriteHTML(view($view, $data)->render());
+        $html = view($view, $data)->render();
+        $mpdf->WriteHTML($landscape ? str_replace('<body>', '<body><div style="padding:0 12mm;">', str_replace('</body>', '</div></body>', $html)) : $html);
 
         return $mpdf->Output('', 'S');
     }

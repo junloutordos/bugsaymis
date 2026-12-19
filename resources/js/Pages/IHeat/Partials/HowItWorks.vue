@@ -12,8 +12,8 @@ const COPY = {
     title: 'How iHEAT works',
     cols: [
       { h: '1 · You answer five short sections', p: 'Describe your actual work, where you work, how serious harm could be, how well you are protected, and any special deployments this year. Every option has an example, so pick the one closest to your real situation.' },
-      { h: '2 · The committee reviews it', p: 'The Hazard Allowance Committee checks your answers. They can approve, send it back to you with comments, or decline it with a reason. You can follow every step on this page.' },
-      { h: '3 · You get a final result', p: 'Your result is a score from 1 to 5 and a category: Low Risk or High Risk. Approval here does not change your pay by itself; hazard pay still follows DOST’s final certification.' },
+      { h: '2 · The committee reviews it', p: 'The Hazard Allowance Committee checks your answers. They can approve, send it back to you with comments, or decline it with a reason. You can correct your answers until the committee starts reviewing. You can follow every step on this page, and you are notified in Atlas and by email at each step.' },
+      { h: '3 · You get a final result', p: 'Your result is a score from 1 to 5 and a category: Low Risk or High Risk. If the committee changes a score, you see what changed and why. Approval here does not change your pay by itself; hazard pay still follows DOST’s final certification.' },
     ],
   },
   committee: {

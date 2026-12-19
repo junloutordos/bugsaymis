@@ -2667,6 +2667,7 @@ Route::middleware(['auth', 'verified', 'iheat.access:view'])->prefix('iheat')->n
         Route::post('/start', [$my, 'start'])->name('my.start');
         Route::put('/draft', [$my, 'draft'])->name('my.draft');
         Route::post('/submit', [$my, 'submit'])->name('my.submit');
+        Route::put('/revise', [$my, 'revise'])->name('my.revise');
         Route::post('/restart', [$my, 'restart'])->name('my.restart');
         Route::post('/evidence', [$my, 'storeEvidence'])->name('my.evidence.store');
     });
