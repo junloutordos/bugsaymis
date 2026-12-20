@@ -6,11 +6,10 @@
         <h3 class="text-sm font-semibold text-slate-800">{{ title }}</h3>
         <p v-if="description" class="text-xs text-slate-500 mt-0.5">{{ description }}</p>
       </div>
-      <button v-if="canAdd" type="button" @click="$emit('add')"
-        class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg transition-colors shrink-0">
+      <AppButton size="sm" class="shrink-0" v-if="canAdd" type="button" @click="$emit('add')">
         <PlusIcon class="h-3.5 w-3.5" />
         Add
-      </button>
+      </AppButton>
     </div>
 
     <!-- If a custom #table slot is provided, render it directly -->
@@ -72,6 +71,7 @@
 </template>
 
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { PlusIcon, PencilIcon, TrashIcon, FolderOpenIcon } from '@heroicons/vue/24/outline'
 import AppActionCell from '@/Components/AppActionCell.vue'
 import AppIconButton from '@/Components/AppIconButton.vue'

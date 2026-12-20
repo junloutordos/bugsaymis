@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { ref, computed, watch } from 'vue'
 import axios from 'axios'
 
@@ -97,10 +98,10 @@ const otherErrors = computed(() => Object.entries(errors.value).filter(([k]) => 
 
         <div class="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button type="button" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50" :disabled="busy" @click="emit('close')">Cancel</button>
-          <button v-if="isUnsuspend && !confirmingUnsuspend" type="button" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700" @click="confirmingUnsuspend = true">Unsuspend</button>
-          <button v-else type="button" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50" :disabled="busy || (!isUnsuspend && !reason.trim())" @click="submit">
+          <AppButton v-if="isUnsuspend && !confirmingUnsuspend" type="button" @click="confirmingUnsuspend = true">Unsuspend</AppButton>
+          <AppButton v-else type="button" :disabled="busy || (!isUnsuspend && !reason.trim())" @click="submit">
             {{ busy ? 'Working…' : (isUnsuspend ? 'Confirm unsuspend' : 'Confirm suspend') }}
-          </button>
+          </AppButton>
         </div>
       </div>
     </div>

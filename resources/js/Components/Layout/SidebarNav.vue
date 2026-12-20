@@ -213,7 +213,7 @@ defineExpose({ rememberScroll })
           :aria-haspopup="collapsed ? 'true' : null"
           :title="collapsed ? item.label : null"
           class="group relative flex w-full items-center rounded-lg px-3 py-2.5 text-sm font-medium transition-colors duration-150 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 md:py-2"
-          :class="groupHasActive(item) ? 'text-indigo-700' : 'text-slate-600 hover:text-slate-900'"
+          :class="groupHasActive(item) ? 'font-semibold text-slate-900' : 'text-slate-600 hover:text-slate-900'"
           @click="collapsed ? toggleFlyout(item, $event) : toggleGroup(item)"
           @mouseenter="collapsed && openFlyout(item, $event)"
           @mouseleave="collapsed && scheduleFlyoutClose()"
@@ -222,9 +222,9 @@ defineExpose({ rememberScroll })
           <component
             v-if="item.icon"
             :is="item.icon"
-            class="h-4 w-4 shrink-0 transition-colors"
+            class="h-[18px] w-[18px] shrink-0 transition-colors"
             :class="[
-              collapsed ? 'mx-auto' : 'mr-2.5',
+              collapsed ? 'mx-auto' : 'mr-3',
               groupHasActive(item) ? 'text-indigo-600' : 'text-slate-400 group-hover:text-slate-600',
             ]"
           />

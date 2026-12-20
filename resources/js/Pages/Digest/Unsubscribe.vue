@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { ref } from 'vue'
 import { Head } from '@inertiajs/vue3'
 import axios from 'axios'
@@ -47,24 +48,12 @@ async function send(action) {
       </p>
 
       <div class="mt-6 flex flex-col gap-3">
-        <button
-          v-if="subscribed"
-          type="button"
-          :disabled="busy"
-          class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-60"
-          @click="send('unsubscribe')"
-        >
+        <AppButton v-if="subscribed" type="button" :disabled="busy" @click="send('unsubscribe')">
           Unsubscribe from this email
-        </button>
-        <button
-          v-else
-          type="button"
-          :disabled="busy"
-          class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-60"
-          @click="send('resubscribe')"
-        >
+        </AppButton>
+        <AppButton v-else type="button" :disabled="busy" @click="send('resubscribe')">
           Subscribe again
-        </button>
+        </AppButton>
         <button
           type="button"
           :disabled="busy"

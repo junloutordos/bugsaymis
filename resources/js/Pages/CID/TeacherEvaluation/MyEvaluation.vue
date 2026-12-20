@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { ref } from 'vue'
 import { Head, Link, router } from '@inertiajs/vue3'
 import axios from 'axios'
@@ -92,7 +93,7 @@ const progress = (a, status) => call('progress', () => axios.put(route('my-evalu
           <div v-if="followup.conference.notes" class="whitespace-pre-line rounded-lg bg-slate-50 p-3 text-sm text-slate-700"><span class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">Conference notes (visible only to you, your Academic Unit Head and the CID)</span>{{ followup.conference.notes }}</div>
           <div v-if="!followup.conference.acknowledged" class="space-y-2">
             <textarea v-model="comment" rows="2" maxlength="2000" placeholder="Optional comment…" class="app-input" />
-            <button :disabled="!!busy" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50" @click="ack">I acknowledge this conference</button>
+            <AppButton :disabled="!!busy" @click="ack">I acknowledge this conference</AppButton>
           </div>
           <p v-else class="text-sm text-emerald-700">You acknowledged this conference.</p>
         </template>
@@ -113,7 +114,7 @@ const progress = (a, status) => call('progress', () => axios.put(route('my-evalu
         </ul>
         <div v-if="followup.plan.status === 'awaiting_teacher'" class="space-y-2">
           <div class="flex gap-2">
-            <button :disabled="!!busy" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50" @click="agree">I agree to this plan</button>
+            <AppButton :disabled="!!busy" @click="agree">I agree to this plan</AppButton>
             <button :disabled="!!busy" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm text-slate-700 hover:bg-slate-50" @click="showReturn = !showReturn">Ask for changes</button>
           </div>
           <div v-if="showReturn" class="space-y-2">

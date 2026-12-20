@@ -45,7 +45,7 @@ const sizeMap = {
 
         <!-- Panel -->
         <div
-          :class="['app-modal-panel relative w-full bg-white rounded-t-2xl sm:rounded-xl shadow-xl ring-1 ring-slate-200/60 z-10 flex flex-col max-h-[92vh] max-h-[92dvh] sm:max-h-[90vh]', sizeMap[size] ?? sizeMap.md, panelClass]"
+          :class="['app-modal-panel relative w-full bg-white rounded-t-2xl sm:rounded-xl shadow-2xl ring-1 ring-slate-200/60 z-10 flex flex-col max-h-[92vh] max-h-[92dvh] sm:max-h-[90vh]', sizeMap[size] ?? sizeMap.md, panelClass]"
         >
           <!-- Phone bottom-sheet grabber -->
           <div class="flex justify-center pt-2 sm:hidden shrink-0" aria-hidden="true">

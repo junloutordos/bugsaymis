@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { computed, ref } from 'vue'
 import { router } from '@inertiajs/vue3'
 import { XMarkIcon } from '@heroicons/vue/24/outline'
@@ -76,7 +77,7 @@ const report = () => {
           <span class="font-mono font-semibold text-indigo-600">{{ error.reference }}</span> · {{ copied ? 'copied' : 'copy' }}
         </button>
         <div class="flex gap-2">
-          <button v-if="retryable" type="button" class="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700" @click="retry">Retry</button>
+          <AppButton size="sm" v-if="retryable" type="button" @click="retry">Retry</AppButton>
           <button type="button" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50" @click="report">Report this</button>
         </div>
       </div>

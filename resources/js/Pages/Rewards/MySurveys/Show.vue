@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { Head, useForm } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import { confirmAction } from '@/Composables/useConfirm.js'
@@ -48,13 +49,9 @@ async function submit() {
           <p v-for="(msg, key) in form.errors" :key="key">{{ msg }}</p>
         </div>
 
-        <button
-          type="submit"
-          :disabled="form.processing || form.item_scores.includes(null)"
-          class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50"
-        >
+        <AppButton type="submit" :disabled="form.processing || form.item_scores.includes(null)">
           Submit
-        </button>
+        </AppButton>
       </form>
     </div>
   </AdminLayout>

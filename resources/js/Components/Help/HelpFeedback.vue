@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 // "Was this helpful?" — thumbs up sends right away; thumbs down asks what was missing.
 import { computed, ref } from 'vue'
 import { CheckCircleIcon, HandThumbDownIcon, HandThumbUpIcon } from '@heroicons/vue/24/outline'
@@ -59,11 +60,7 @@ async function send(rating) {
         ></textarea>
         <div class="flex items-center justify-between">
           <span class="text-xs text-slate-400">{{ comment.length }}/500</span>
-          <button
-            type="button" :disabled="busy"
-            class="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-1 disabled:opacity-50"
-            @click="send('not_helpful')"
-          >Send feedback</button>
+          <AppButton size="sm" type="button" :disabled="busy" @click="send('not_helpful')">Send feedback</AppButton>
         </div>
       </div>
       <p v-if="failed" class="mt-2 text-xs text-rose-600" role="alert">Could not send right now. Please try again.</p>

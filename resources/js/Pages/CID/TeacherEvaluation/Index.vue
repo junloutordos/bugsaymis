@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { ref } from 'vue'
 import { Head, Link, useForm } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -39,9 +40,9 @@ function submit() {
         </div>
         <div class="flex gap-2">
           <Link :href="route('cid.teacher-evaluation-forms.index')" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Forms</Link>
-          <button class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700" @click="showCreate = true">
+          <AppButton type="submit" @click="showCreate = true">
             <PlusIcon class="h-4 w-4" /> New period
-          </button>
+          </AppButton>
         </div>
       </div>
 
@@ -90,7 +91,7 @@ function submit() {
         <p v-if="form.errors.form_id || form.errors.closes_on" class="text-sm text-rose-600">{{ form.errors.form_id || form.errors.closes_on }}</p>
         <div class="flex justify-end gap-2">
           <button type="button" class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100" @click="showCreate = false">Cancel</button>
-          <button type="submit" :disabled="form.processing" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60">Create</button>
+          <AppButton type="submit" :disabled="form.processing">Create</AppButton>
         </div>
       </form>
     </div>

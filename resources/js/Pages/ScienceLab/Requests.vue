@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { computed, ref } from 'vue'
 import { Head, router, useForm } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -150,7 +151,7 @@ const prettyDate = value => value ? new Date(`${value}T00:00:00`).toLocaleDateSt
     <div class="space-y-6">
       <AppPageHeader title="Request and Reservation" :subtitle="`LRF → Equipment Accountability → Reagent Request · SY ${schoolYear?.name || '—'}`">
         <template #actions>
-          <button @click="openCreate" :disabled="hasOutstandingCsm" class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"><PlusIcon class="h-4 w-4" /> New Request</button>
+          <AppButton @click="openCreate" :disabled="hasOutstandingCsm"><PlusIcon class="h-4 w-4" /> New Request</AppButton>
         </template>
       </AppPageHeader>
 

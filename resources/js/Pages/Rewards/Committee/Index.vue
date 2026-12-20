@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { ref } from 'vue'
 import { Head, useForm } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -45,9 +46,9 @@ async function remove(member) {
     <div class="max-w-5xl mx-auto">
       <div class="flex items-center justify-between mb-6">
         <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">PRAISE Committee Membership</h1>
-        <button @click="openModal" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-1">
+        <AppButton type="submit" @click="openModal">
           <PlusIcon class="w-4 h-4" /> Add Member
-        </button>
+        </AppButton>
       </div>
 
       <div class="bg-white rounded-xl ring-1 ring-slate-200/70 overflow-hidden shadow-sm">
@@ -102,7 +103,7 @@ async function remove(member) {
             <input v-model="form.active_until" type="date" class="app-input" placeholder="Active until (optional)" />
             <div class="flex justify-end gap-2 pt-2">
               <button type="button" @click="showModal = false" class="px-4 py-2 text-sm text-slate-600">Cancel</button>
-              <button type="submit" :disabled="form.processing" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium">Save</button>
+              <AppButton type="submit" :disabled="form.processing">Save</AppButton>
             </div>
           </form>
         </div>

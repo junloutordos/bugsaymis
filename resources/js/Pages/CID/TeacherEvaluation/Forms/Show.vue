@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { ref, computed } from 'vue'
 import { Head, Link, router } from '@inertiajs/vue3'
 import axios from 'axios'
@@ -36,7 +37,7 @@ const publish = async () => (await confirmAction({ title: 'Publish this form?', 
           <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">{{ form.code }} · {{ form.version }}</h1>
           <p class="text-sm text-slate-500">{{ editable ? 'Draft — editable. Section weight equals its number of items.' : 'Published — locked.' }}</p>
         </div>
-        <button v-if="editable" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700" @click="publish">Publish form</button>
+        <AppButton type="submit" v-if="editable" @click="publish">Publish form</AppButton>
       </div>
       <p v-if="error" class="rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700">{{ error }}</p>
 

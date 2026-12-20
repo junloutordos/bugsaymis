@@ -24,6 +24,14 @@ const TINT = {
 // Dark text on a light page becomes light text on a dark one.
 const TEXT_SHADE = { 600: 400, 700: 300, 800: 200, 900: 100 }
 
+// Light-theme neutrals lean slightly toward the Atlas navy, so text, borders and fills read as one family with
+// the brand blue. Primary text (900) is the logo navy, never near-black. Dark values are untouched.
+const LIGHT_NEUTRAL = {
+  tx: { 900: '#0A2A5E', 800: '#1B3358', 700: '#34476B', 600: '#4F6180' },
+  bg: { 50: '#F6F9FD', 100: '#EBF1F8', 200: '#DAE3EE' },
+  bd: { 100: '#E8EEF6', 200: '#DAE3EE', 300: '#C6D3E3' },
+}
+
 const rgb = (hex) => {
   let h = hex.slice(1)
   if (h.length === 3) h = [...h].map((c) => c + c).join('')
@@ -53,7 +61,7 @@ export function buildTheme(custom = {}) {
       maps[kind][family] = {}
       for (const [shade, hex] of Object.entries(palette[family])) {
         const name = `--${kind}-${family}-${shade}`
-        light[name] = channels(hex)
+        light[name] = channels((NEUTRALS.includes(family) && LIGHT_NEUTRAL[kind][shade]) || hex)
         dark[name] = darkValue(kind, family, Number(shade), hex)
         maps[kind][family][shade] = `rgb(var(${name}) / <alpha-value>)`
       }

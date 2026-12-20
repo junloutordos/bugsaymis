@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { ref, computed, onMounted, nextTick } from 'vue'
 import { Head, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -241,12 +242,7 @@ onMounted(async () => {
       />
       <template #footer>
         <button type="button" class="rounded-lg px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100" @click="highlightsEntry = null">Close</button>
-        <button
-          v-if="highlightsCurrent?.route"
-          type="button"
-          class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
-          @click="showMe(highlightsCurrent)"
-        >{{ highlightsCurrent.cta || 'Show me' }}</button>
+        <AppButton v-if="highlightsCurrent?.route" type="button" @click="showMe(highlightsCurrent)">{{ highlightsCurrent.cta || 'Show me' }}</AppButton>
       </template>
     </AppModal>
   </AdminLayout>

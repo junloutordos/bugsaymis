@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { ref } from 'vue'
 import { Head, useForm, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -45,7 +46,7 @@ function act(r, verb) { router.post(route(`science-lab.reservations.${verb}`, r.
   <AdminLayout title="Laboratory Reservations">
     <div class="mb-4 flex items-center justify-between">
       <p class="text-sm text-slate-500">CID-05 · SY {{ schoolYear?.name || '—' }}</p>
-      <button @click="showCreate = true" class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"><PlusIcon class="h-4 w-4" /> File Reservation</button>
+      <AppButton @click="showCreate = true"><PlusIcon class="h-4 w-4" /> File Reservation</AppButton>
     </div>
 
     <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
@@ -93,7 +94,7 @@ function act(r, verb) { router.post(route(`science-lab.reservations.${verb}`, r.
       </div>
       <template #footer>
         <button @click="showCreate = false" class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">Cancel</button>
-        <button @click="submitCreate" :disabled="form.processing" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">File</button>
+        <AppButton @click="submitCreate" :disabled="form.processing">File</AppButton>
       </template>
     </AppModal>
 
@@ -107,7 +108,7 @@ function act(r, verb) { router.post(route(`science-lab.reservations.${verb}`, r.
       </template>
       <template #footer>
         <button @click="signFor = null" class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">Cancel</button>
-        <button v-if="hasPin" @click="submitSign" :disabled="signForm.processing" class="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"><CheckBadgeIcon class="h-4 w-4" /> Sign</button>
+        <AppButton v-if="hasPin" @click="submitSign" :disabled="signForm.processing"><CheckBadgeIcon class="h-4 w-4" /> Sign</AppButton>
       </template>
     </AppModal>
 

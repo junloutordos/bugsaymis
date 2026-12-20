@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import axios from 'axios'
 import { router } from '@inertiajs/vue3'
@@ -241,9 +242,9 @@ const label = 'text-xs font-semibold text-slate-500 uppercase tracking-wide'
 
       <div class="flex justify-end gap-2 pt-1">
         <button type="button" class="rounded-lg px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-50" :disabled="busy" @click="emit('close')">Cancel</button>
-        <button type="submit" :disabled="!canSubmit || noQuota" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">
+        <AppButton type="submit" :disabled="!canSubmit || noQuota">
           {{ busy ? 'Uploading…' : 'Upload & process' }}
-        </button>
+        </AppButton>
       </div>
     </form>
   </AppModal>

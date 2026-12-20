@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { Head, Link, useForm } from '@inertiajs/vue3'
 import StudentPortalLayout from '@/Layouts/StudentPortalLayout.vue'
 import { LockClosedIcon } from '@heroicons/vue/24/outline'
@@ -64,13 +65,9 @@ function start() {
 
         <div class="flex items-center justify-end gap-3">
           <Link :href="route('student-portal.teacher-evaluations.index')" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Back</Link>
-          <button
-            type="submit"
-            :disabled="!form.agree || form.processing"
-            class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
-          >
+          <AppButton type="submit" :disabled="!form.agree || form.processing">
             Start evaluation
-          </button>
+          </AppButton>
         </div>
       </form>
     </div>

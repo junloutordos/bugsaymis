@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { ref } from 'vue'
 import { Head, useForm } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -80,9 +81,9 @@ async function destroy(type) {
     <div class="max-w-5xl mx-auto">
       <div class="flex items-center justify-between mb-6">
         <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">Award Types</h1>
-        <button @click="openCreate" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-1">
+        <AppButton type="submit" @click="openCreate">
           <PlusIcon class="w-4 h-4" /> New Award Type
-        </button>
+        </AppButton>
       </div>
 
       <div class="space-y-3">
@@ -149,7 +150,7 @@ async function destroy(type) {
 
             <div class="flex justify-end gap-2 pt-2">
               <button type="button" @click="showModal = false" class="px-4 py-2 text-sm text-slate-600">Cancel</button>
-              <button type="submit" :disabled="form.processing" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium">Save</button>
+              <AppButton type="submit" :disabled="form.processing">Save</AppButton>
             </div>
           </form>
         </div>

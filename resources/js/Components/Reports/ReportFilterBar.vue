@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { reactive, watch } from 'vue'
 
 const props = defineProps({
@@ -67,7 +68,7 @@ const firstError = (name) => (props.errors?.[name] || [])[0]
     </div>
 
     <div class="mt-4 flex justify-end">
-      <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">Apply filters</button>
+      <AppButton type="submit">Apply filters</AppButton>
     </div>
   </form>
 </template>

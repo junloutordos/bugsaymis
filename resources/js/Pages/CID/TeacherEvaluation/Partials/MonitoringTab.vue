@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { ref, computed, onMounted, watch } from 'vue'
 import axios from 'axios'
 
@@ -194,7 +195,7 @@ async function confirmExcuse() {
         <p v-if="error" class="text-sm text-rose-600">{{ error }}</p>
         <div class="flex justify-end gap-2">
           <button type="button" class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100" @click="lateFor = null">Cancel</button>
-          <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">Allow</button>
+          <AppButton type="submit">Allow</AppButton>
         </div>
       </form>
     </div>
@@ -207,7 +208,7 @@ async function confirmExcuse() {
         <p v-if="error" class="text-sm text-rose-600">{{ error }}</p>
         <div class="flex justify-end gap-2">
           <button type="button" class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100" @click="excusing = null">Cancel</button>
-          <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">Excuse</button>
+          <AppButton type="submit">Excuse</AppButton>
         </div>
       </form>
     </div>

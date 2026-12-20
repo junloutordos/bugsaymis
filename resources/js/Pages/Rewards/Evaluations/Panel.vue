@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { reactive } from 'vue'
 import { Head, useForm } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -48,9 +49,9 @@ function submit(nomination) {
           </div>
         </div>
 
-        <button @click="submit(n)" :disabled="formFor(n).processing" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium mt-2">
+        <AppButton class="mt-2" @click="submit(n)" :disabled="formFor(n).processing">
           Submit My Scores
-        </button>
+        </AppButton>
       </div>
 
       <p v-if="!nominations.length" class="text-sm text-slate-500">No nominations awaiting evaluation.</p>

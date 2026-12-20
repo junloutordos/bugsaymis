@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { ref } from 'vue'
 import { Head, useForm } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -41,7 +42,7 @@ function submitRelease() { releaseForm.post(route('science-lab.reagent-requests.
   <AdminLayout title="Reagent Requests">
     <div class="mb-4 flex items-center justify-between">
       <p class="text-sm text-slate-500">CID-19 · SY {{ schoolYear?.name || '—' }}</p>
-      <button @click="showCreate = true" class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"><PlusIcon class="h-4 w-4" /> New Request</button>
+      <AppButton @click="showCreate = true"><PlusIcon class="h-4 w-4" /> New Request</AppButton>
     </div>
 
     <div class="space-y-3">
@@ -94,7 +95,7 @@ function submitRelease() { releaseForm.post(route('science-lab.reagent-requests.
       </div>
       <template #footer>
         <button @click="showCreate = false" class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">Cancel</button>
-        <button @click="submitCreate" :disabled="form.processing" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">File</button>
+        <AppButton @click="submitCreate" :disabled="form.processing">File</AppButton>
       </template>
     </AppModal>
 
@@ -108,7 +109,7 @@ function submitRelease() { releaseForm.post(route('science-lab.reagent-requests.
       </template>
       <template #footer>
         <button @click="signFor = null" class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">Cancel</button>
-        <button v-if="hasPin" @click="submitSign" class="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"><CheckBadgeIcon class="h-4 w-4" /> Sign</button>
+        <AppButton v-if="hasPin" @click="submitSign"><CheckBadgeIcon class="h-4 w-4" /> Sign</AppButton>
       </template>
     </AppModal>
 

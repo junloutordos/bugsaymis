@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { ref, computed } from 'vue'
 import { Head, Link, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -52,9 +53,9 @@ const fmtDur = (ms) => {
         <button type="button" class="rounded-lg border px-3 py-2 text-sm font-medium" :class="showing_archived ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'" @click="router.get(route('meetings.index'), showing_archived ? {} : { archived: 1 })">
           {{ showing_archived ? 'Showing archived' : 'Archived' }}
         </button>
-        <button v-if="can_record" type="button" class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700" @click="showUpload = true">
+        <AppButton v-if="can_record" type="button" @click="showUpload = true">
           <ArrowUpTrayIcon class="h-4 w-4" /> Upload a recording
-        </button>
+        </AppButton>
       </div>
 
       <div v-if="!filtered.length" class="rounded-xl border border-dashed border-slate-300 bg-white p-12 text-center">
