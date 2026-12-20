@@ -98,7 +98,7 @@ const flattenedActions = computed(() => {
 
   const documents = (props.documentsForAction || []).map(item => ({
     id: `document-${item.id}`,
-    label: item.is_overdue ? 'Overdue Document' : 'Document Routing',
+    label: item.is_overdue ? 'Overdue document' : 'Document routing',
     title: item.title,
     meta: [item.reference, item.status, item.due_at ? `Due ${formatDate(item.due_at)}` : null].filter(Boolean).join(' · '),
     date: item.due_at,
@@ -120,7 +120,7 @@ const flattenedActions = computed(() => {
 
   const evaluations = (props.activityEvaluations || []).map(item => ({
     id: `eval-${item.id}`,
-    label: 'Activity Evaluation',
+    label: 'Activity evaluation',
     title: item.title,
     meta: item.reference,
     date: item.date,
@@ -150,7 +150,7 @@ function openCalendarDay(d) {
 
 const summaryCards = computed(() => [
   {
-    label: 'Needs Action',
+    label: 'Needs action',
     value: props.summary?.needs_action ?? 0,
     sub: `${props.summary?.approval_items ?? 0} approval item(s)`,
     icon: InboxStackIcon,
@@ -158,21 +158,21 @@ const summaryCards = computed(() => [
     accent: true,
   },
   {
-    label: 'Documents Due',
+    label: 'Documents due',
     value: props.summary?.documents_due ?? 0,
     sub: `${props.summary?.overdue_documents ?? 0} overdue`,
     icon: DocumentTextIcon,
     tone: (props.summary?.overdue_documents ?? 0) > 0 ? 'danger' : 'warning',
   },
   {
-    label: 'Unread Alerts',
+    label: 'Unread alerts',
     value: props.summary?.unread_notifications ?? 0,
     sub: 'Notifications for you',
     icon: BellAlertIcon,
     tone: 'indigo',
   },
   {
-    label: 'Active Requests',
+    label: 'Active requests',
     value: props.summary?.active_requests ?? 0,
     sub: 'Recent personal requests',
     icon: ClipboardDocumentCheckIcon,
@@ -350,11 +350,11 @@ function statusClass(status) {
             <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3">
               <div class="flex min-w-0 items-center gap-2.5">
                 <div class="min-w-0">
-                  <h2 class="font-heading text-base font-semibold text-indigo-900">Needs Action</h2>
+                  <h2 class="font-heading text-base font-semibold text-indigo-900">Needs action</h2>
                 </div>
               </div>
               <Link v-if="approvalTabs.length" :href="route('approvals.inbox')" class="hidden shrink-0 text-sm font-medium text-indigo-600 hover:text-indigo-800 sm:inline">
-                Open Inbox
+                Open inbox
               </Link>
             </div>
 
@@ -390,7 +390,7 @@ function statusClass(status) {
             <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3">
               <div class="flex min-w-0 items-center gap-2.5">
                 <div class="min-w-0">
-                  <h2 class="font-heading text-base font-semibold text-indigo-900">My Requests</h2>
+                  <h2 class="font-heading text-base font-semibold text-indigo-900">My requests</h2>
                 </div>
               </div>
             </div>
@@ -398,7 +398,7 @@ function statusClass(status) {
             <div v-if="myRequests.length" class="overflow-x-auto">
               <table class="w-full min-w-[760px] text-sm">
                 <thead>
-                  <tr class="border-b border-slate-100 bg-slate-50/80 text-left text-xs font-semibold text-slate-500">
+                  <tr class="border-b border-slate-100 bg-slate-50/80 text-left text-xs font-semibold text-slate-600">
                     <th class="px-4 py-3">Request</th>
                     <th class="px-4 py-3">Module</th>
                     <th class="px-4 py-3">Reference</th>
@@ -420,7 +420,7 @@ function statusClass(status) {
                         {{ request.status }}
                       </span>
                     </td>
-                    <td class="px-4 py-3 text-right text-slate-500">{{ formatDateTime(request.updated_at) }}</td>
+                    <td class="px-4 py-3 text-right tabular-nums text-slate-500">{{ formatDateTime(request.updated_at) }}</td>
                   </tr>
                 </tbody>
               </table>
@@ -432,8 +432,8 @@ function statusClass(status) {
 
         <aside class="space-y-5">
           <div data-help="dashboard-calendar" class="rounded-xl bg-white p-4 ring-1 ring-slate-200/70">
-            <div class="mb-3 flex items-center justify-between">
-              <h2 class="font-heading text-base font-semibold text-indigo-900">My Calendar</h2>
+            <div class="-mx-4 -mt-4 mb-3 flex items-center justify-between border-b border-slate-100 px-4 py-3">
+              <h2 class="font-heading text-base font-semibold text-indigo-900">My calendar</h2>
               <Link :href="route('calendar.index')" class="inline-flex items-center gap-1 text-sm font-medium text-indigo-600 hover:text-indigo-700">
                 Open full calendar <ChevronRightIcon class="h-4 w-4" />
               </Link>
@@ -538,7 +538,7 @@ function statusClass(status) {
           <div v-if="moreLinks.length" class="rounded-xl bg-white ring-1 ring-slate-200/70">
             <div class="flex items-center gap-2.5 border-b border-slate-100 px-4 py-3">
               <div class="min-w-0">
-                <h2 class="font-heading text-base font-semibold text-indigo-900">Quick Links</h2>
+                <h2 class="font-heading text-base font-semibold text-indigo-900">Quick links</h2>
               </div>
             </div>
             <div class="grid grid-cols-1 gap-2 p-4">
