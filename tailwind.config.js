@@ -84,6 +84,15 @@ export default {
       },
       colors: brand,
       ...theme.extend,
+      // Navy-tinted depth: one hairline-soft step for cards, a mid step for menus, deeper steps for modals.
+      boxShadow: {
+        sm: '0 1px 2px 0 rgba(10, 42, 94, 0.06), 0 1px 1px 0 rgba(10, 42, 94, 0.03)',
+        DEFAULT: '0 1px 3px 0 rgba(10, 42, 94, 0.08), 0 1px 2px -1px rgba(10, 42, 94, 0.06)',
+        md: '0 4px 10px -2px rgba(10, 42, 94, 0.08), 0 2px 4px -2px rgba(10, 42, 94, 0.05)',
+        lg: '0 10px 24px -6px rgba(10, 42, 94, 0.12), 0 4px 8px -4px rgba(10, 42, 94, 0.06)',
+        xl: '0 20px 40px -12px rgba(10, 42, 94, 0.16), 0 8px 16px -8px rgba(10, 42, 94, 0.08)',
+        '2xl': '0 32px 64px -16px rgba(10, 42, 94, 0.24)',
+      },
       borderRadius: {
         xl: '1rem',
         '2xl': '1.5rem',

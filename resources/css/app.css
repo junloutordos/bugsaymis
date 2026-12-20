@@ -23,6 +23,14 @@
 /* Inter at heading sizes reads best slightly tightened. */
 .font-heading { letter-spacing: -0.011em; }
 
+/* Crisper type, and figures that line up in columns (money, counts, dates in tables). */
+@layer base {
+  html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
+  td, th, .tabular-nums { font-variant-numeric: tabular-nums; }
+  /* Zero specificity, so any component that sets its own focus ring still wins. */
+  :where(a, button, summary, [role='button'], [tabindex]):focus-visible { outline: 2px solid #0088F0; outline-offset: 2px; }
+}
+
 /* ============================= */
 /* Atlas form + surface primitives */
 /* ============================= */
