@@ -40,7 +40,7 @@
  */
 import { ref, onMounted, onBeforeUnmount, nextTick, useSlots } from 'vue'
 import { labelTable } from '@/Utils/stackTable'
-import { InboxIcon } from '@heroicons/vue/24/outline'
+import EmptyState from '@/Components/EmptyState.vue'
 
 const props = defineProps({
   loading:      { type: Boolean, default: false },
@@ -121,12 +121,7 @@ onBeforeUnmount(() => {
         <tbody v-else-if="isEmpty" class="bg-white">
           <tr>
             <td :colspan="skeletonCols" class="py-16 text-center">
-              <slot name="empty">
-                <span class="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-slate-50 ring-1 ring-slate-100">
-                  <InboxIcon class="h-7 w-7 text-slate-300" />
-                </span>
-                <p class="text-sm font-medium text-slate-500">No records found</p>
-              </slot>
+              <slot name="empty"><EmptyState class="!py-0" /></slot>
             </td>
           </tr>
         </tbody>
@@ -148,12 +143,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
       <div v-else-if="isEmpty" class="py-16 text-center px-4">
-        <slot name="empty">
-          <span class="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-slate-50 ring-1 ring-slate-100">
-            <InboxIcon class="h-7 w-7 text-slate-300" />
-          </span>
-          <p class="text-sm font-medium text-slate-500">No records found</p>
-        </slot>
+        <slot name="empty"><EmptyState class="!py-0" /></slot>
       </div>
       <slot v-else name="mobileCard" />
     </div>

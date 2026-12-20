@@ -9,14 +9,12 @@ defineProps({
 </script>
 
 <template>
-  <div class="py-16 text-center text-slate-400">
-    <span class="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-slate-50 ring-1 ring-slate-100">
-      <component
-        :is="icon ?? InboxIcon"
-        class="h-7 w-7 text-slate-300" />
+  <div class="py-16 text-center">
+    <span class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-indigo-50 ring-1 ring-indigo-100">
+      <component :is="icon ?? InboxIcon" class="h-6 w-6 text-indigo-400" />
     </span>
-    <p class="text-sm font-medium text-slate-500">{{ title }}</p>
-    <p v-if="subtitle" class="text-xs text-slate-400 mt-1.5">{{ subtitle }}</p>
+    <p class="text-sm font-medium text-slate-700">{{ title }}</p>
+    <p v-if="subtitle" class="mx-auto mt-1 max-w-sm text-sm text-slate-500">{{ subtitle }}</p>
     <slot />
   </div>
 </template>

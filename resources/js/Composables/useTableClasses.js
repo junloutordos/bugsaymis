@@ -14,11 +14,11 @@
 
 // ── Header cells ──────────────────────────────────────────────────────────────
 /** Standard left-aligned header */
-export const TH = 'px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap'
+export const TH = 'px-4 py-3 text-left text-[11px] font-semibold text-slate-600 uppercase tracking-wider whitespace-nowrap'
 /** Centre-aligned header (numeric / status columns) */
-export const TH_C = 'px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap'
+export const TH_C = 'px-4 py-3 text-center text-[11px] font-semibold text-slate-600 uppercase tracking-wider whitespace-nowrap'
 /** Right-aligned header (actions column) */
-export const TH_END = 'px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider'
+export const TH_END = 'px-4 py-3 text-right text-[11px] font-semibold text-slate-600 uppercase tracking-wider'
 
 // ── Body cells ────────────────────────────────────────────────────────────────
 /** Standard data cell */
