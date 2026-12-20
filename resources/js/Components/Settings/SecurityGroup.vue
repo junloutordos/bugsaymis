@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 /* Contract: prop `group`; emits `saved` with the server's fresh group (PUT /admin/settings/security). */
 import { computed, ref, watch } from 'vue'
 import { Link } from '@inertiajs/vue3'
@@ -101,9 +102,9 @@ const save = () => put({
     </Link>
 
     <div class="flex justify-end">
-      <button type="submit" :disabled="saving" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">
+      <AppButton type="submit" :disabled="saving">
         {{ saving ? 'Saving…' : 'Save changes' }}
-      </button>
+      </AppButton>
     </div>
   </form>
 </template>

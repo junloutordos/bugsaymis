@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { ref, computed, onMounted } from 'vue'
 import { Link, usePage } from '@inertiajs/vue3'
 import { MicrophoneIcon, PauseIcon, PlayIcon, StopIcon, XMarkIcon, CheckCircleIcon, ExclamationTriangleIcon } from '@heroicons/vue/24/outline'
@@ -136,7 +137,7 @@ onMounted(() => { if (canRecord.value) r.recover() })
       <p class="text-sm text-slate-600">Recording will stop and the audio will be transcribed. Draft minutes are prepared afterwards for you to review.</p>
       <div class="mt-5 flex justify-end gap-2">
         <button type="button" class="rounded-lg px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100" @click="showStop = false">Keep recording</button>
-        <button type="button" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700" @click="confirmStop">End meeting</button>
+        <AppButton type="button" @click="confirmStop">End meeting</AppButton>
       </div>
     </AppModal>
   </div>

@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { ref, computed, onMounted } from 'vue'
 import axios from 'axios'
 import { XMarkIcon, EyeSlashIcon, EyeIcon, SparklesIcon } from '@heroicons/vue/24/outline'
@@ -110,7 +111,7 @@ const STATUS = computed(() => ({ none: 'No remarks', draft: 'Draft', approved: '
           <p class="text-xs text-slate-400">Drafts are written by AI from the visible comments. Review and edit before approving.</p>
           <div class="flex justify-end gap-2">
             <button :disabled="!!busy" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-60" @click="save">Save draft</button>
-            <button :disabled="!!busy || (!positive && !suggestions)" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60" @click="approve">Approve remarks</button>
+            <AppButton :disabled="!!busy || (!positive && !suggestions)" @click="approve">Approve remarks</AppButton>
           </div>
         </section>
       </div>

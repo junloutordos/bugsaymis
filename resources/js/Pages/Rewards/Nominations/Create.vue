@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { computed, ref, watch } from 'vue'
 import { Head, useForm } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -133,9 +134,9 @@ function submit() {
             <p v-for="(msg, key) in form.errors" :key="key">{{ msg }}</p>
           </div>
 
-          <button type="submit" :disabled="form.processing" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium">
+          <AppButton type="submit" :disabled="form.processing">
             Submit Nomination
-          </button>
+          </AppButton>
         </template>
       </form>
     </div>

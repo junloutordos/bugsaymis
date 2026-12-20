@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { ref } from 'vue'
 import { Head, Link, router } from '@inertiajs/vue3'
 import axios from 'axios'
@@ -50,7 +51,7 @@ async function clone() {
         <p v-if="error" class="text-sm text-rose-600">{{ error }}</p>
         <div class="flex justify-end gap-2">
           <button type="button" class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100" @click="cloning = null">Cancel</button>
-          <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">Clone</button>
+          <AppButton type="submit">Clone</AppButton>
         </div>
       </form>
     </div>

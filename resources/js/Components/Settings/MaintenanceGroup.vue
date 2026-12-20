@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 /* Contract: prop `group`; emits `saved` with the server's fresh group (PUT /admin/settings/maintenance). */
 import { computed, ref, watch } from 'vue'
 import AppSwitch from '@/Components/AppSwitch.vue'
@@ -115,9 +116,9 @@ async function confirmEnable() {
         <p id="maint-confirm-title" class="text-sm font-semibold text-amber-900">Turn maintenance on?</p>
         <p class="mt-1 text-sm text-amber-800">Non-administrator users will be locked out immediately. Administrators and the bypass list keep access.</p>
         <div class="mt-3 flex flex-wrap gap-2">
-          <button type="button" :disabled="saving" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50" @click="confirmEnable">
+          <AppButton type="button" :disabled="saving" @click="confirmEnable">
             {{ saving ? 'Saving…' : 'Turn on and save' }}
-          </button>
+          </AppButton>
           <button type="button" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50" @click="confirming = false">Cancel</button>
         </div>
       </div>
@@ -175,9 +176,9 @@ async function confirmEnable() {
     </p>
 
     <div class="flex justify-end">
-      <button type="submit" :disabled="saving" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">
+      <AppButton type="submit" :disabled="saving">
         {{ saving ? 'Saving…' : 'Save changes' }}
-      </button>
+      </AppButton>
     </div>
   </form>
 </template>

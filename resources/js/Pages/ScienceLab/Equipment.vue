@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { ref } from 'vue'
 import { Head, useForm, router, Link } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -64,9 +65,9 @@ async function remove(e) {
           <option v-for="s in statuses" :key="s" :value="s">{{ statusLabels[s] }}</option>
         </select>
       </div>
-      <button @click="openCreate" class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">
+      <AppButton @click="openCreate">
         <PlusIcon class="h-4 w-4" /> Add Equipment
-      </button>
+      </AppButton>
     </div>
 
     <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
@@ -150,7 +151,7 @@ async function remove(e) {
       </div>
       <template #footer>
         <button @click="showModal = false" class="rounded-lg px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100">Cancel</button>
-        <button @click="submit" :disabled="form.processing" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">Save</button>
+        <AppButton @click="submit" :disabled="form.processing">Save</AppButton>
       </template>
     </AppModal>
   </AdminLayout>

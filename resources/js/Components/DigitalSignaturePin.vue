@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { computed, ref, watch } from 'vue'
 import { Link, usePage } from '@inertiajs/vue3'
 import axios from 'axios'
@@ -149,10 +150,9 @@ function cancel() {
                             class="px-4 py-2 text-sm text-slate-600 hover:text-slate-800 disabled:opacity-50">
                         Cancel
                     </button>
-                    <button v-if="!blocked && (!passkeyMode || showPinPad)" @click="confirm" :disabled="props.loading"
-                            class="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+                    <AppButton v-if="!blocked && (!passkeyMode || showPinPad)" @click="confirm" :disabled="props.loading">
                         {{ props.loading ? 'Processing…' : props.confirmLabel }}
-                    </button>
+                    </AppButton>
                 </div>
 
             </div>

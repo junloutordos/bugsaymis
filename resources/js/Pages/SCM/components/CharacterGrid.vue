@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { reactive, watch, computed } from 'vue'
 import axios from 'axios'
 import { router } from '@inertiajs/vue3'
@@ -308,8 +309,7 @@ const stateLabel = { dirty: 'unsaved…', saving: 'saving…', saved: 'saved ✓
           <span v-else></span>
           <div class="flex gap-2">
             <button type="button" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50" @click="md.open = false">Cancel</button>
-            <button type="button" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
-              :disabled="md.busy || !md.reason.trim()" @click="saveMode(false)">Save</button>
+            <AppButton type="button" :disabled="md.busy || !md.reason.trim()" @click="saveMode(false)">Save</AppButton>
           </div>
         </div>
       </div>
@@ -343,8 +343,7 @@ const stateLabel = { dirty: 'unsaved…', saving: 'saving…', saved: 'saved ✓
           <span v-else></span>
           <div class="flex gap-2">
             <button type="button" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50" @click="cd.open = false">Cancel</button>
-            <button type="button" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
-              :disabled="cd.busy || !cd.reason.trim()" @click="saveCell(false)">Save</button>
+            <AppButton type="button" :disabled="cd.busy || !cd.reason.trim()" @click="saveCell(false)">Save</AppButton>
           </div>
         </div>
       </div>

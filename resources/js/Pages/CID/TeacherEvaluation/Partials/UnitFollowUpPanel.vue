@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { ref, onMounted } from 'vue'
 import axios from 'axios'
 import { XMarkIcon, TrashIcon } from '@heroicons/vue/24/outline'
@@ -91,8 +92,8 @@ const progress = (a, status) => call('progress', () => axios.put(u('plan.progres
           </form>
 
           <div class="flex flex-wrap gap-2">
-            <button v-if="data.plan.status === 'draft'" :disabled="!!busy || !data.plan.actions.length" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50" @click="send">Send to teacher</button>
-            <button v-if="data.plan.status === 'awaiting_auh'" :disabled="!!busy" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50" @click="confirm">Confirm and forward to the CID Chief</button>
+            <AppButton type="submit" v-if="data.plan.status === 'draft'" :disabled="!!busy || !data.plan.actions.length" @click="send">Send to teacher</AppButton>
+            <AppButton type="submit" v-if="data.plan.status === 'awaiting_auh'" :disabled="!!busy" @click="confirm">Confirm and forward to the CID Chief</AppButton>
             <button v-if="data.plan.status === 'approved'" :disabled="!!busy" class="rounded-lg bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-900 disabled:opacity-50" @click="complete">Complete plan</button>
           </div>
           <div v-if="data.plan.status === 'awaiting_auh'" class="space-y-2">

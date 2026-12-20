@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { ref, computed } from 'vue'
 import { Head, Link, router } from '@inertiajs/vue3'
 import axios from 'axios'
@@ -65,11 +66,11 @@ async function act(name, payload = {}) {
           <p class="mt-1 text-sm text-slate-500">{{ period.school_year }} · {{ period.term }} · {{ period.form }} · Scheduled {{ fmt(period.opens_on) }} – {{ fmt(period.closes_on) }}</p>
         </div>
         <div class="flex flex-wrap gap-2">
-          <button v-if="period.status === 'draft'" :disabled="busy" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60" @click="act('open')">Open evaluation</button>
+          <AppButton v-if="period.status === 'draft'" :disabled="busy" @click="act('open')">Open evaluation</AppButton>
           <button v-if="period.status === 'open'" :disabled="busy" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60" @click="act('sync')">Sync students</button>
           <button v-if="period.status === 'open'" :disabled="busy" class="rounded-lg bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-900 disabled:opacity-60" @click="act('close')">Close evaluation</button>
           <button v-if="period.status === 'closed'" :disabled="busy" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60" @click="act('reopen')">Reopen</button>
-          <button v-if="period.status === 'closed'" :disabled="busy" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60" @click="act('finalize')">Finalize results</button>
+          <AppButton v-if="period.status === 'closed'" :disabled="busy" @click="act('finalize')">Finalize results</AppButton>
         </div>
       </div>
 

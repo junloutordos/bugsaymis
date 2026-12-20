@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { Head, Link, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -82,7 +83,7 @@ onBeforeUnmount(() => { if (subscribed) window.Echo.leave(`meeting.${props.meeti
         <p class="mt-1">This recording is about {{ fmtDur(meeting.duration_ms || 0) }}. Transcribing it uses about {{ meeting.billable_minutes }} of the campus's monthly minutes (≈ ₱{{ meeting.estimated_cost_php }}).
           <template v-if="meeting.audio_purge_after">If you do nothing, the audio is deleted on {{ fmtDay(meeting.audio_purge_after) }}.</template></p>
         <p v-if="meeting.quota_note" class="mt-1 text-amber-800">{{ meeting.quota_note }}</p>
-        <button v-if="meeting.can_confirm" type="button" class="mt-3 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700" @click="transcribe">Transcribe now</button>
+        <AppButton class="mt-3" v-if="meeting.can_confirm" type="button" @click="transcribe">Transcribe now</AppButton>
       </div>
       <div v-else-if="meeting.status === 'recording'" class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">This meeting is being recorded.</div>
       <div v-if="meeting.ended_reason === 'interrupted'" class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">Recording ended unexpectedly; the audio that was received was processed.</div>

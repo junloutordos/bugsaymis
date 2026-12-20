@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { computed, ref } from 'vue'
 import StudentSortToggle from '@/Components/StudentSortToggle.vue'
 import { Head, router, useForm } from '@inertiajs/vue3'
@@ -67,9 +68,9 @@ function pushToClassRecord() {
           <p class="text-xs text-slate-500 mt-1">
             {{ discussion.class_record_link.pushed_at ? `Last pushed ${new Date(discussion.class_record_link.pushed_at).toLocaleString('en-PH')}` : 'Not pushed yet' }}
           </p>
-          <button @click="pushToClassRecord" class="mt-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium">
+          <AppButton class="mt-2" @click="pushToClassRecord">
             Push graded scores
-          </button>
+          </AppButton>
         </div>
 
         <div v-else class="space-y-2">
@@ -97,7 +98,7 @@ function pushToClassRecord() {
           <p class="text-sm text-slate-700 flex-1">{{ row.name }}</p>
           <input v-model="gradeForm(row.student_id).points_earned" type="number" min="0" :max="discussion.max_score" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-20" />
           <input v-model="gradeForm(row.student_id).feedback_comment" placeholder="Feedback (optional)" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm flex-1" />
-          <button @click="saveGrade(row.student_id)" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-medium">Save</button>
+          <AppButton size="sm" @click="saveGrade(row.student_id)">Save</AppButton>
         </div>
       </div>
     </div>

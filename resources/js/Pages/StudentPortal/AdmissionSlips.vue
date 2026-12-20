@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { ref, computed } from 'vue'
 import { Head, router } from '@inertiajs/vue3'
 import axios from 'axios'
@@ -130,10 +131,9 @@ const excusedMeta = (s) => s === 'excused'
             <section class="bg-white rounded-xl ring-1 ring-slate-200 shadow-sm">
                 <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-slate-100">
                     <h2 class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Needs a slip</h2>
-                    <button v-if="available.length" :disabled="!selected.length" @click="openModal"
-                            class="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-sm font-medium">
+                    <AppButton v-if="available.length" :disabled="!selected.length" @click="openModal">
                         Request slip{{ selected.length ? ` (${selected.length})` : '' }}
-                    </button>
+                    </AppButton>
                 </div>
                 <p v-if="!needs_slip.length" class="p-8 text-center text-sm text-slate-500">Nothing needs a slip right now.</p>
                 <ul v-else class="divide-y divide-slate-100">

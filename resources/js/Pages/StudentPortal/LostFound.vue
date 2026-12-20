@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { ref } from 'vue'
 import { Head, router, usePage } from '@inertiajs/vue3'
 import StudentPortalLayout from '@/Layouts/StudentPortalLayout.vue'
@@ -83,10 +84,9 @@ function statusClass(status) {
             <!-- Header -->
             <StudentPageHeader title="Lost & Found" subtitle="Report lost items or turn over found items to the GSU office.">
                 <template #actions>
-                    <button @click="openModal"
-                        class="inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium shrink-0">
+                    <AppButton class="shrink-0" @click="openModal">
                         <PlusIcon class="w-4 h-4" /> Report Item
-                    </button>
+                    </AppButton>
                 </template>
             </StudentPageHeader>
 
@@ -252,10 +252,9 @@ function statusClass(status) {
                     <div class="px-5 py-4 border-t border-slate-100 flex justify-end gap-2">
                         <button @click="showModal = false"
                             class="px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100">Cancel</button>
-                        <button @click="submit" :disabled="submitting || !form.item_name || !form.date_lost_found"
-                            class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50">
+                        <AppButton @click="submit" :disabled="submitting || !form.item_name || !form.date_lost_found">
                             {{ submitting ? 'Submitting…' : 'Submit Report' }}
-                        </button>
+                        </AppButton>
                     </div>
                 </div>
             </div>

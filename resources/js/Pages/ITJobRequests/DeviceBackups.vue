@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { ref, computed } from 'vue'
 import { Head, usePage, router, useForm } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -175,13 +176,9 @@ const errorsDevice = ref(null)
             Google Drive, one folder per device. Only devices added to the schedule sync.
           </p>
         </div>
-        <button
-          v-if="canManage"
-          @click="openAdd"
-          class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium"
-        >
+        <AppButton type="submit" v-if="canManage" @click="openAdd">
           Add device to schedule
-        </button>
+        </AppButton>
       </div>
 
       <!-- Filters -->
@@ -410,13 +407,9 @@ const errorsDevice = ref(null)
           >
             Cancel
           </button>
-          <button
-            type="submit"
-            :disabled="form.processing"
-            class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50"
-          >
+          <AppButton type="submit" :disabled="form.processing">
             {{ editingDevice ? 'Save changes' : 'Add to schedule' }}
-          </button>
+          </AppButton>
         </div>
       </form>
     </AppModal>

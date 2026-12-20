@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { computed, reactive, ref } from 'vue'
 import { router, usePage } from '@inertiajs/vue3'
 import AppBadge from '@/Components/AppBadge.vue'
@@ -77,7 +78,7 @@ function saveRubric() {
           <h2 class="text-sm font-semibold text-slate-900">Assessment cycles</h2>
           <p class="text-[13px] text-slate-500">One cycle is open at a time. Each employee has one assessment per cycle.</p>
         </div>
-        <button v-if="!has_open && !showForm" type="button" class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2" @click="showForm = true"><PlusIcon class="h-4 w-4" aria-hidden="true" /> Open a cycle</button>
+        <AppButton v-if="!has_open && !showForm" type="button" @click="showForm = true"><PlusIcon class="h-4 w-4" aria-hidden="true" /> Open a cycle</AppButton>
       </div>
 
       <form v-if="showForm" class="mt-4 grid gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 sm:grid-cols-3" @submit.prevent="openCycle">
@@ -92,7 +93,7 @@ function saveRubric() {
         </label>
         <p class="text-xs text-slate-500 sm:col-span-3">Uses rubric version {{ rubric.version }}.</p>
         <div class="flex gap-2 sm:col-span-3">
-          <button type="submit" :disabled="busy" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60">Open cycle</button>
+          <AppButton type="submit" :disabled="busy">Open cycle</AppButton>
           <button type="button" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50" @click="showForm = false">Cancel</button>
         </div>
       </form>
@@ -147,7 +148,7 @@ function saveRubric() {
       </div>
 
       <div class="mt-5 flex flex-wrap items-center gap-3">
-        <button type="button" :disabled="busy || !dirty || !weightsOk" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2" @click="saveRubric">Save as version {{ rubric.version + 1 }}</button>
+        <AppButton type="button" :disabled="busy || !dirty || !weightsOk" @click="saveRubric">Save as version {{ rubric.version + 1 }}</AppButton>
         <span v-if="!dirty" class="text-xs text-slate-500">No changes yet.</span>
       </div>
     </section>

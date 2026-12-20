@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { ref, computed, watch } from 'vue'
 import axios from 'axios'
 import { router } from '@inertiajs/vue3'
@@ -124,7 +125,7 @@ const h = 'text-xs font-semibold text-slate-500 uppercase tracking-wide'
       <template v-if="meeting.status === 'processing'"><p class="text-sm text-slate-500">The minutes are being drafted…</p></template>
       <template v-else-if="meeting.status === 'ready'">
         <p class="text-sm font-medium text-slate-700">{{ meeting.error_message || 'No minutes yet.' }}</p>
-        <button v-if="meeting.can_manage" class="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700" @click="post('meetings.minutes.regenerate')"><SparklesIcon class="h-4 w-4" /> Draft minutes from transcript</button>
+        <AppButton class="mt-3" v-if="meeting.can_manage" @click="post('meetings.minutes.regenerate')"><SparklesIcon class="h-4 w-4" /> Draft minutes from transcript</AppButton>
       </template>
       <p v-else class="text-sm text-slate-500">Minutes will appear once processing finishes.</p>
     </div>

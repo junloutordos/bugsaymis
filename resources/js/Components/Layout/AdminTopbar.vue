@@ -28,7 +28,7 @@ const iconButton = 'relative inline-flex h-9 w-9 items-center justify-center rou
   <header
     :style="{ top: 'var(--imp-banner-h, 0px)' }"
     class="sticky top-0 z-20 h-14 border-b bg-white/80 px-4 backdrop-blur-xl backdrop-saturate-150 transition-shadow duration-200 md:px-6 lg:px-8"
-    :class="scrolled ? 'border-slate-200 shadow-[0_8px_24px_-14px_rgba(15,23,42,0.22)]' : 'border-slate-200/70'"
+    :class="scrolled ? 'border-slate-200 shadow-[0_8px_24px_-14px_rgba(10,42,94,0.25)]' : 'border-slate-200/70'"
   >
     <div class="flex h-full items-center justify-between gap-3">
       <div class="flex min-w-0 items-center gap-3">
@@ -46,7 +46,7 @@ const iconButton = 'relative inline-flex h-9 w-9 items-center justify-center rou
         <nav v-if="title" aria-label="Current location" class="hidden min-w-0 md:block">
           <ol class="flex min-w-0 items-center gap-1.5 text-sm">
             <template v-if="context && context !== title">
-              <li class="shrink-0 text-slate-400">{{ context }}</li>
+              <li class="shrink-0 text-slate-500">{{ context }}</li>
               <li class="shrink-0 text-slate-300" aria-hidden="true"><ChevronRightIcon class="h-3 w-3" /></li>
             </template>
             <li class="truncate font-heading text-[15px] font-semibold tracking-tight text-slate-900" aria-current="page">{{ title }}</li>

@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { ref, computed } from 'vue'
 import { Head, router, usePage } from '@inertiajs/vue3'
 import StudentPortalLayout from '@/Layouts/StudentPortalLayout.vue'
@@ -77,11 +78,10 @@ const canSubmit = computed(() =>
 
             <StudentPageHeader title="Leave Passes" :subtitle="`S.Y. ${schoolYear}`" :back-href="route('student-portal.dashboard')">
                 <template #actions>
-                    <button v-if="intern" @click="openModal"
-                            class="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium">
+                    <AppButton v-if="intern" @click="openModal">
                         <PlusIcon class="w-4 h-4" />
                         File Leave Pass
-                    </button>
+                    </AppButton>
                 </template>
             </StudentPageHeader>
 

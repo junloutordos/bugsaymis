@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { ref, computed } from 'vue'
 import { Head, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -80,11 +81,9 @@ function confirmSign({ pin }) {
                class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
               <DocumentArrowDownIcon class="h-4 w-4" /> PDF
             </a>
-            <button v-if="workflow.can_submit" type="button"
-                    class="inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium"
-                    @click="showSign = true">
+            <AppButton v-if="workflow.can_submit" type="button" @click="showSign = true">
               <PaperAirplaneIcon class="h-4 w-4" /> Sign &amp; send to CID Chief
-            </button>
+            </AppButton>
           </div>
         </div>
 

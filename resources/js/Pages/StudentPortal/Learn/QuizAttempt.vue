@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { Head, router } from '@inertiajs/vue3'
 import StudentPortalLayout from '@/Layouts/StudentPortalLayout.vue'
@@ -134,9 +135,9 @@ const formattedRemaining = computed(() => {
         </p>
       </div>
 
-      <button v-if="!attempt.is_submitted" @click="submitQuiz" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium">
+      <AppButton v-if="!attempt.is_submitted" @click="submitQuiz">
         Submit quiz
-      </button>
+      </AppButton>
     </div>
   </StudentPortalLayout>
 </template>

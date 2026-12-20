@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { ref } from 'vue'
 import { Head, useForm, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -99,7 +100,7 @@ const ticketTone = { open: 'bg-rose-50 text-rose-600', in_repair: 'bg-amber-50 t
     <AppModal :show="showSchedule" title="Add Equipment to PM Schedule" size="md" @close="showSchedule = false">
       <label class="text-sm">Equipment<select v-model="scheduleForm.lab_equipment_id" class="app-input mt-1"><option value="">Select…</option><option v-for="e in equipment" :key="e.id" :value="e.id">{{ e.description }} ({{ e.property_no || 'no prop' }})</option></select></label>
       <label class="mt-3 block text-sm">Frequency<select v-model="scheduleForm.frequency" class="app-input mt-1"><option v-for="f in frequencies" :key="f" :value="f">{{ f }}</option></select></label>
-      <template #footer><button @click="showSchedule = false" class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">Cancel</button><button @click="submitSchedule" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">Save</button></template>
+      <template #footer><button @click="showSchedule = false" class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">Cancel</button><AppButton @click="submitSchedule">Save</AppButton></template>
     </AppModal>
 
     <!-- New ticket modal -->
@@ -124,7 +125,7 @@ const ticketTone = { open: 'bg-rose-50 text-rose-600', in_repair: 'bg-amber-50 t
       </div>
       <label class="mt-3 block text-sm">Immediate Action<textarea v-model="ticketUpdateForm.immediate_action" rows="2" class="app-input mt-1"></textarea></label>
       <label class="mt-3 block text-sm">Remarks<textarea v-model="ticketUpdateForm.remarks" rows="2" class="app-input mt-1"></textarea></label>
-      <template #footer><button @click="ticketEdit = null" class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">Cancel</button><button @click="submitTicketUpdate" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">Update</button></template>
+      <template #footer><button @click="ticketEdit = null" class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">Cancel</button><AppButton @click="submitTicketUpdate">Update</AppButton></template>
     </AppModal>
 
     <!-- Service log modal -->
@@ -137,7 +138,7 @@ const ticketTone = { open: 'bg-rose-50 text-rose-600', in_repair: 'bg-amber-50 t
         <label class="text-sm">Serviced By<input v-model="logForm.serviced_by" class="app-input mt-1" /></label>
         <label class="col-span-2 text-sm">Particulars *<textarea v-model="logForm.particulars" rows="2" class="app-input mt-1"></textarea></label>
       </div>
-      <template #footer><button @click="showLog = false" class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">Cancel</button><button @click="submitLog" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">Add</button></template>
+      <template #footer><button @click="showLog = false" class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">Cancel</button><AppButton @click="submitLog">Add</AppButton></template>
     </AppModal>
   </AdminLayout>
 </template>

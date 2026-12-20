@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { ref, computed } from 'vue'
 import MathContent from '@/Components/MathContent.vue'
 import DOMPurify from 'dompurify'
@@ -52,7 +53,7 @@ function submitEdit() {
       <div v-else class="mt-1 space-y-2">
         <textarea v-model="editBody" class="app-input" rows="2" />
         <div class="flex gap-2">
-          <button @click="submitEdit" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-medium">Save</button>
+          <AppButton size="sm" @click="submitEdit">Save</AppButton>
           <button @click="editing = false" class="text-xs text-slate-500 underline">Cancel</button>
         </div>
       </div>
@@ -66,7 +67,7 @@ function submitEdit() {
       <div v-if="replying" class="mt-2 space-y-2">
         <textarea v-model="replyBody" placeholder="Write a reply" class="app-input" rows="2" />
         <div class="flex gap-2">
-          <button @click="submitReply" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-medium">Post reply</button>
+          <AppButton size="sm" @click="submitReply">Post reply</AppButton>
           <button @click="replying = false" class="text-xs text-slate-500 underline">Cancel</button>
         </div>
       </div>

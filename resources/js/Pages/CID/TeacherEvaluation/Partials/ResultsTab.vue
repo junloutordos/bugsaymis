@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { ref, computed, onMounted, watch } from 'vue'
 import axios from 'axios'
 import ResultDrawer from './ResultDrawer.vue'
@@ -101,9 +102,9 @@ async function release(pin) {
         </div>
         <div class="flex items-center gap-2">
           <p v-if="!canRelease" class="max-w-xs rounded-lg bg-slate-100 px-3 py-2 text-xs text-slate-600">The CID Chief signs releases. You can prepare results and approve remarks.</p>
-          <button v-else :disabled="!selectedIds.length || releasing || setupMissing" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50" @click="confirmRelease = true">
+          <AppButton v-else :disabled="!selectedIds.length || releasing || setupMissing" @click="confirmRelease = true">
             Release selected ({{ selectedIds.length }})
-          </button>
+          </AppButton>
         </div>
       </div>
       <p v-if="setupMissing" class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
@@ -118,7 +119,7 @@ async function release(pin) {
           <p class="text-sm text-slate-600">Each teacher is notified in Atlas and receives an email with their PDF. Each Academic Unit Head is also notified and emailed the consolidated summary for their unit (without student comments). You can release again after changing comments or remarks; teachers get a new version.</p>
           <div class="flex justify-end gap-2">
             <button class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100" @click="confirmRelease = false">Cancel</button>
-            <button :disabled="releasing" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60" @click="startSign">Release</button>
+            <AppButton :disabled="releasing" @click="startSign">Release</AppButton>
           </div>
         </div>
       </div>

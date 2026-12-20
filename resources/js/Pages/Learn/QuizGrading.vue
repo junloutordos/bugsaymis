@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { computed, ref } from 'vue'
 import { Head, router, useForm } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -82,9 +83,9 @@ function pushToClassRecord() {
           <p class="text-xs text-slate-500 mt-1">
             {{ quiz.class_record_link.pushed_at ? `Last pushed ${new Date(quiz.class_record_link.pushed_at).toLocaleString('en-PH')}` : 'Not pushed yet' }}
           </p>
-          <button @click="pushToClassRecord" class="mt-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium">
+          <AppButton class="mt-2" @click="pushToClassRecord">
             Push graded scores
-          </button>
+          </AppButton>
         </div>
 
         <div v-else class="space-y-2">
@@ -132,7 +133,7 @@ function pushToClassRecord() {
 
             <div v-if="answer.question_type === 'essay' && gradeForms[attempt.id]" class="flex items-center gap-2 mt-2">
               <input v-model="gradeForms[attempt.id][answer.id].points_earned" type="number" min="0" :max="answer.points_possible" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-24" />
-              <button @click="gradeEssay(attempt.id, answer.id)" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-medium">Save grade</button>
+              <AppButton size="sm" @click="gradeEssay(attempt.id, answer.id)">Save grade</AppButton>
               <span v-if="answer.points_earned !== null" class="text-xs text-emerald-600">Graded: {{ answer.points_earned }}</span>
             </div>
             <p v-else-if="answer.is_correct !== null" class="text-xs" :class="answer.is_correct ? 'text-emerald-600' : 'text-red-600'">
