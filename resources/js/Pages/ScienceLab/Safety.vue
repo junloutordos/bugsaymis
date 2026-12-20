@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { ref } from 'vue'
 import { Head, useForm } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -36,9 +37,9 @@ const tabs = [['procedures', 'Safety Procedures'], ['orientations', 'Orientation
       <div class="flex gap-1 rounded-lg bg-slate-100 p-1">
         <button v-for="[k, l] in tabs" :key="k" @click="tab = k" :class="['rounded-md px-3 py-1.5 text-sm font-medium', tab === k ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500']">{{ l }}</button>
       </div>
-      <button v-if="tab === 'procedures'" @click="showProc = true" class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"><PlusIcon class="h-4 w-4" /> Procedure</button>
-      <button v-else-if="tab === 'orientations'" @click="showOrient = true" class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"><PlusIcon class="h-4 w-4" /> Orientation</button>
-      <button v-else-if="tab === 'firstAid'" @click="showAid = true" class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"><PlusIcon class="h-4 w-4" /> First-Aid Check</button>
+      <AppButton v-if="tab === 'procedures'" @click="showProc = true"><PlusIcon class="h-4 w-4" /> Procedure</AppButton>
+      <AppButton v-else-if="tab === 'orientations'" @click="showOrient = true"><PlusIcon class="h-4 w-4" /> Orientation</AppButton>
+      <AppButton v-else-if="tab === 'firstAid'" @click="showAid = true"><PlusIcon class="h-4 w-4" /> First-Aid Check</AppButton>
     </div>
 
     <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
@@ -83,7 +84,7 @@ const tabs = [['procedures', 'Safety Procedures'], ['orientations', 'Orientation
         <label class="col-span-2 text-sm">Body<textarea v-model="procForm.body" rows="4" class="app-input mt-1"></textarea></label>
         <label class="col-span-2 text-sm">Document (PDF)<input type="file" accept="application/pdf,image/*" @change="onDoc" class="mt-1 block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-indigo-600" /></label>
       </div>
-      <template #footer><button @click="showProc = false" class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">Cancel</button><button @click="submitProc" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">Save</button></template>
+      <template #footer><button @click="showProc = false" class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">Cancel</button><AppButton @click="submitProc">Save</AppButton></template>
     </AppModal>
 
     <AppModal :show="showOrient" title="Safety Orientation" size="md" @close="showOrient = false">
@@ -95,7 +96,7 @@ const tabs = [['procedures', 'Safety Procedures'], ['orientations', 'Orientation
         <label class="col-span-2 text-sm">Document (PDF)<input type="file" accept="application/pdf,image/*" @change="onOrientDoc" class="mt-1 block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-indigo-600" /></label>
         <label class="col-span-2 text-sm">Remarks<textarea v-model="orientForm.remarks" rows="2" class="app-input mt-1"></textarea></label>
       </div>
-      <template #footer><button @click="showOrient = false" class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">Cancel</button><button @click="submitOrient" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">Log</button></template>
+      <template #footer><button @click="showOrient = false" class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">Cancel</button><AppButton @click="submitOrient">Log</AppButton></template>
     </AppModal>
 
     <AppModal :show="showAid" title="First-Aid Kit Check" size="md" @close="showAid = false">
@@ -108,7 +109,7 @@ const tabs = [['procedures', 'Safety Procedures'], ['orientations', 'Orientation
         <label class="col-span-2 flex items-center gap-2 text-sm"><input type="checkbox" v-model="aidForm.is_complete" /> Kit complete &amp; within expiry</label>
         <label class="col-span-2 text-sm">Remarks<textarea v-model="aidForm.remarks" rows="2" class="app-input mt-1"></textarea></label>
       </div>
-      <template #footer><button @click="showAid = false" class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">Cancel</button><button @click="submitAid" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">Save</button></template>
+      <template #footer><button @click="showAid = false" class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">Cancel</button><AppButton @click="submitAid">Save</AppButton></template>
     </AppModal>
   </AdminLayout>
 </template>

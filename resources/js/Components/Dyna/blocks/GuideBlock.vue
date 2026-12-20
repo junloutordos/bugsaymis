@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { router } from '@inertiajs/vue3'
 import { ArrowRightIcon, LightBulbIcon } from '@heroicons/vue/24/outline'
 
@@ -28,9 +29,9 @@ const go = (url) => router.visit(url)
     </p>
 
     <footer v-if="block.url || block.others?.length" class="flex flex-wrap items-center gap-2 border-t border-slate-100 px-4 py-3">
-      <button v-if="block.url" type="button" class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2" @click="go(block.url)">
+      <AppButton size="sm" v-if="block.url" type="button" @click="go(block.url)">
         {{ block.url_label || 'Open the page' }} <ArrowRightIcon class="h-3.5 w-3.5" aria-hidden="true" />
-      </button>
+      </AppButton>
       <template v-if="block.others?.length">
         <span class="text-xs text-slate-400">Also:</span>
         <button v-for="o in block.others" :key="o" type="button" class="rounded-full border border-slate-200 px-2.5 py-1 text-xs text-slate-600 hover:border-indigo-200 hover:bg-indigo-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500" @click="emit('ask', `Show me how to: ${o}`)">{{ o }}</button>

@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { ref } from 'vue'
 import { Head, useForm, router, Link } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -40,7 +41,7 @@ function submitAdjust() { adjustForm.post(route('science-lab.inventory.adjust', 
           <option value="">All types</option><option v-for="t in types" :key="t" :value="t" class="capitalize">{{ t }}</option>
         </select>
       </div>
-      <button @click="openCreate" class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"><PlusIcon class="h-4 w-4" /> Add Item</button>
+      <AppButton @click="openCreate"><PlusIcon class="h-4 w-4" /> Add Item</AppButton>
     </div>
 
     <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
@@ -100,7 +101,7 @@ function submitAdjust() { adjustForm.post(route('science-lab.inventory.adjust', 
       </div>
       <template #footer>
         <button @click="showModal = false" class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">Cancel</button>
-        <button @click="submit" :disabled="form.processing" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">Save</button>
+        <AppButton @click="submit" :disabled="form.processing">Save</AppButton>
       </template>
     </AppModal>
 

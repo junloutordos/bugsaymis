@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { ref } from 'vue'
 import { Head, useForm, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -27,7 +28,7 @@ async function remove(l) { if (await confirmDelete('Remove this waste log? This 
       <select v-model="typeFilter" @change="applyFilter" class="rounded-lg border border-slate-200 px-3 py-2 text-sm capitalize">
         <option value="">All types</option><option v-for="t in types" :key="t" :value="t">{{ t }}</option>
       </select>
-      <button @click="showModal = true" class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"><PlusIcon class="h-4 w-4" /> Log Disposal</button>
+      <AppButton @click="showModal = true"><PlusIcon class="h-4 w-4" /> Log Disposal</AppButton>
     </div>
 
     <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
@@ -62,7 +63,7 @@ async function remove(l) { if (await confirmDelete('Remove this waste log? This 
         <label class="text-sm">Disposal Method<input v-model="form.disposal_method" class="app-input mt-1" /></label>
         <label class="col-span-2 text-sm">Remarks<textarea v-model="form.remarks" rows="2" class="app-input mt-1"></textarea></label>
       </div>
-      <template #footer><button @click="showModal = false" class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">Cancel</button><button @click="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">Save</button></template>
+      <template #footer><button @click="showModal = false" class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">Cancel</button><AppButton @click="submit">Save</AppButton></template>
     </AppModal>
   </AdminLayout>
 </template>

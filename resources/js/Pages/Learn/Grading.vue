@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { computed, ref } from 'vue'
 import StudentSortToggle from '@/Components/StudentSortToggle.vue'
 import { Head, router, useForm } from '@inertiajs/vue3'
@@ -109,9 +110,9 @@ async function pushToClassRecord() {
           <p class="text-xs text-slate-500 mt-1">
             {{ assignment.class_record_link.pushed_at ? `Last pushed ${new Date(assignment.class_record_link.pushed_at).toLocaleString('en-PH')}` : 'Not pushed yet' }}
           </p>
-          <button @click="pushToClassRecord" class="mt-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium">
+          <AppButton class="mt-2" @click="pushToClassRecord">
             Push graded scores
-          </button>
+          </AppButton>
         </div>
 
         <div v-else class="space-y-2">
@@ -170,7 +171,7 @@ async function pushToClassRecord() {
               </div>
             </div>
             <textarea v-model="gradeForms[row.student_id].feedback_comment" placeholder="Feedback (optional)" class="app-input mt-2" rows="2" />
-            <button @click="submitGrade(row)" class="mt-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium">Save grade</button>
+            <AppButton class="mt-2" @click="submitGrade(row)">Save grade</AppButton>
           </div>
           <div v-else>
             <p class="text-sm text-slate-600">{{ row.feedback_comment }}</p>

@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 /* Contract: prop `group`; emits `saved` with the server's fresh group (PUT /admin/settings/notifications). */
 import { computed, ref, watch } from 'vue'
 import { EnvelopeIcon } from '@heroicons/vue/24/outline'
@@ -88,9 +89,9 @@ const save = () => put({ [KEY]: enabled.value })
     </div>
 
     <div class="flex justify-end">
-      <button type="submit" :disabled="saving || !dirty" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">
+      <AppButton type="submit" :disabled="saving || !dirty">
         {{ saving ? 'Saving…' : 'Save changes' }}
-      </button>
+      </AppButton>
     </div>
   </form>
 </template>

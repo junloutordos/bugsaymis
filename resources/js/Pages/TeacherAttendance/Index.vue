@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { ref, computed, watch } from 'vue'
 import { Head, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -259,12 +260,9 @@ function exportHistory() {
           </div>
 
           <div class="flex gap-2">
-            <button
-              @click="applyFilters"
-              class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium"
-            >
+            <AppButton @click="applyFilters">
               Filter
-            </button>
+            </AppButton>
             <button
               @click="clearFilters"
               class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2 rounded-lg text-sm font-medium"

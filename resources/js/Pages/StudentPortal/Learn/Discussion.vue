@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { ref } from 'vue'
 import { Head, router } from '@inertiajs/vue3'
 import StudentPortalLayout from '@/Layouts/StudentPortalLayout.vue'
@@ -44,7 +45,7 @@ async function handleDelete(postId) {
 
       <div class="border border-slate-200 rounded-lg p-4 space-y-2">
         <textarea v-model="newTopLevelBody" placeholder="Post a reply to the discussion" class="app-input" rows="3" />
-        <button @click="postTopLevel" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium">Post</button>
+        <AppButton @click="postTopLevel">Post</AppButton>
       </div>
 
       <DiscussionPostNode

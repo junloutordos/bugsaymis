@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { ref, onMounted } from 'vue'
 import axios from 'axios'
 
@@ -61,7 +62,7 @@ function pickScan(e) {
         <li :class="checklist.plan_missing.length ? 'text-amber-700' : 'text-emerald-700'">{{ checklist.plan_missing.length ? `${checklist.plan_missing.length} without an approved plan: ${checklist.plan_missing.join(', ')}` : 'Every plan approved' }}</li>
       </ul>
       <div class="mt-4 flex flex-wrap items-center gap-3">
-        <button :disabled="busy || period.status !== 'finalized'" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50" @click="file(false)">{{ filing ? 'File again (new version)' : 'File under R-13-CID-206' }}</button>
+        <AppButton :disabled="busy || period.status !== 'finalized'" @click="file(false)">{{ filing ? 'File again (new version)' : 'File under R-13-CID-206' }}</AppButton>
         <span v-if="period.status !== 'finalized'" class="text-xs text-slate-500">Finalize the results first.</span>
       </div>
       <p v-if="error" class="mt-3 rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700">{{ error }}</p>

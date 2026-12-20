@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { Head, useForm, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import { confirmAction } from '@/Composables/useConfirm.js'
@@ -87,9 +88,9 @@ async function forwardToSystem() {
 
       <div v-if="nomination.status === 'approved'" class="bg-white rounded-xl ring-1 ring-slate-200/70 p-6 shadow-sm">
         <h2 class="font-heading text-sm font-semibold text-slate-900 mb-2">System-Level Forwarding</h2>
-        <button @click="forwardToSystem" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium">
+        <AppButton @click="forwardToSystem">
           Forward to System Level
-        </button>
+        </AppButton>
       </div>
 
       <div v-if="['screened_fail', 'rejected'].includes(nomination.status)" class="bg-white rounded-xl ring-1 ring-slate-200/70 p-6 shadow-sm">

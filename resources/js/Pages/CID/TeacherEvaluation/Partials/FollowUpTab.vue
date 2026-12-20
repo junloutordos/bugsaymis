@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { ref, computed, onMounted, watch } from 'vue'
 import axios from 'axios'
 import { XMarkIcon } from '@heroicons/vue/24/outline'
@@ -132,7 +133,7 @@ const returnPlan = () => act('return', () => axios.post(plan('return'), { note: 
                 <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Venue<input v-model="sched.venue" maxlength="160" class="app-input mt-1" /></label>
               </div>
               <div class="flex gap-2">
-                <button :disabled="!sched.scheduled_at || !!busy" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50" @click="schedule">{{ detail.conference.status === 'scheduled' ? 'Reschedule' : 'Schedule' }}</button>
+                <AppButton :disabled="!sched.scheduled_at || !!busy" @click="schedule">{{ detail.conference.status === 'scheduled' ? 'Reschedule' : 'Schedule' }}</AppButton>
                 <button v-if="detail.conference.status === 'scheduled'" :disabled="!!busy" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm text-slate-700 hover:bg-slate-50" @click="cancel">Cancel conference</button>
               </div>
               <template v-if="detail.conference.status === 'scheduled'">
@@ -167,7 +168,7 @@ const returnPlan = () => act('return', () => axios.post(plan('return'), { note: 
             <div v-if="detail.plan.status === 'awaiting_chief'" class="space-y-2">
               <textarea v-model="returnNote" rows="2" placeholder="If returning, say what needs to change…" class="app-input" />
               <div class="flex gap-2">
-                <button :disabled="!!busy" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50" @click="approve">Approve plan</button>
+                <AppButton :disabled="!!busy" @click="approve">Approve plan</AppButton>
                 <button :disabled="!returnNote || !!busy" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50" @click="returnPlan">Return to draft</button>
               </div>
             </div>

@@ -19,6 +19,7 @@
  *   isEmpty      — when true shows the empty slot instead of body rows
  *   skeletonCols — number of skeleton columns while loading (default 5)
  *   card         — wrap in the standard bg-white card shell (default true)
+ *   stickyHeader — long lists: the table scrolls inside the card (max 70vh) and the header row stays visible
  *
  * Example:
  *   <AppTable :loading="loading" :is-empty="!items.length">
@@ -47,6 +48,7 @@ const props = defineProps({
   isEmpty:      { type: Boolean, default: false },
   skeletonCols: { type: Number,  default: 5 },
   card:         { type: Boolean, default: true },
+  stickyHeader: { type: Boolean, default: false }, // keep the header row visible while a long list scrolls
   stickyFirst:  { type: Boolean, default: false }, // pin the first column while scrolling sideways on phones
   stack:        { type: Boolean, default: true },  // phones: tables without a mobileCard slot render as stacked cards (set false for dense grids)
 })
@@ -100,11 +102,11 @@ onBeforeUnmount(() => {
   <div :class="card ? 'bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden' : ''">
 
     <!-- Horizontal scroll container -->
-    <div ref="scroller" :class="['overflow-x-auto', stacked ? '' : fade, $slots.mobileCard ? 'hidden sm:block' : '']">
+    <div ref="scroller" :class="['overflow-x-auto', stickyHeader ? 'max-h-[70vh] overflow-y-auto' : '', stacked ? '' : fade, $slots.mobileCard ? 'hidden sm:block' : '']">
       <table ref="tableEl" :class="['min-w-full divide-y divide-slate-100 text-sm', stickyFirst ? 'table-sticky-first' : '', stacked ? 'table-stack' : '']">
 
         <!-- Header -->
-        <thead class="bg-slate-50/80 border-b border-slate-200/60">
+        <thead :class="['border-b border-slate-200/60', stickyHeader ? 'sticky top-0 z-10 bg-slate-50' : 'bg-slate-50/80']">
           <slot name="head" />
         </thead>
 

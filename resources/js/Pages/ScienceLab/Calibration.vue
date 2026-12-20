@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { ref } from 'vue'
 import { Head, useForm, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -28,7 +29,7 @@ function submitEvent() { eventForm.post(route('science-lab.calibration.events.st
   <AdminLayout title="Calibration">
     <div class="mb-4 flex items-center justify-between">
       <p class="text-sm text-slate-500">CID-09 · SY {{ schoolYear?.name || '—' }}</p>
-      <div class="flex gap-2"><a :href="route('science-lab.calibration.schedule.pdf')" target="_blank" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"><PrinterIcon class="h-4 w-4" /> Print CID-09</a><button @click="showSchedule = true" class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"><PlusIcon class="h-4 w-4" /> Add Schedule</button></div>
+      <div class="flex gap-2"><a :href="route('science-lab.calibration.schedule.pdf')" target="_blank" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"><PrinterIcon class="h-4 w-4" /> Print CID-09</a><AppButton @click="showSchedule = true"><PlusIcon class="h-4 w-4" /> Add Schedule</AppButton></div>
     </div>
 
     <div class="space-y-3">
@@ -65,7 +66,7 @@ function submitEvent() { eventForm.post(route('science-lab.calibration.events.st
     <AppModal :show="showSchedule" title="Add Calibration Schedule" size="md" @close="showSchedule = false">
       <label class="text-sm">Instrument<select v-model="scheduleForm.lab_equipment_id" class="app-input mt-1"><option value="">Select…</option><option v-for="e in equipment" :key="e.id" :value="e.id">{{ e.description }} ({{ e.property_no || 'no prop' }})</option></select></label>
       <label class="mt-3 block text-sm">Frequency<select v-model="scheduleForm.frequency" class="app-input mt-1"><option v-for="f in frequencies" :key="f" :value="f">{{ f }}</option></select></label>
-      <template #footer><button @click="showSchedule = false" class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">Cancel</button><button @click="submitSchedule" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">Save</button></template>
+      <template #footer><button @click="showSchedule = false" class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">Cancel</button><AppButton @click="submitSchedule">Save</AppButton></template>
     </AppModal>
 
     <AppModal :show="!!eventFor" title="Calibration Record" size="lg" @close="eventFor = null">
@@ -81,7 +82,7 @@ function submitEvent() { eventForm.post(route('science-lab.calibration.events.st
         </div>
         <label class="col-span-2 text-sm">Certificate (PDF)<input type="file" accept="application/pdf,image/*" @change="onCert" class="mt-1 block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-indigo-600" /></label>
       </div>
-      <template #footer><button @click="eventFor = null" class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">Cancel</button><button @click="submitEvent" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">Save Record</button></template>
+      <template #footer><button @click="eventFor = null" class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">Cancel</button><AppButton @click="submitEvent">Save Record</AppButton></template>
     </AppModal>
   </AdminLayout>
 </template>

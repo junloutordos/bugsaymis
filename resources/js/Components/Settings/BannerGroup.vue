@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 /* Contract: prop `group`; emits `saved` with the server's fresh group (PUT /admin/settings/banner). */
 import { computed, ref, watch } from 'vue'
 import SystemBanner from '@/Components/SystemBanner.vue'
@@ -82,9 +83,9 @@ async function clearBanner() {
 
     <div class="flex flex-wrap justify-end gap-2">
       <button type="button" :disabled="saving || (!hasSaved && !draft.text)" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50" @click="clearBanner">Clear banner</button>
-      <button type="submit" :disabled="saving" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">
+      <AppButton type="submit" :disabled="saving">
         {{ saving ? 'Saving…' : 'Save changes' }}
-      </button>
+      </AppButton>
     </div>
   </form>
 </template>

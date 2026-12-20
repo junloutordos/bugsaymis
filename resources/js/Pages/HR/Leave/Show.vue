@@ -63,13 +63,9 @@
           <option v-for="u in eligibleSubstitutes" :key="u.id" :value="u.id">{{ u.name }}</option>
         </select>
         <textarea v-model="substituteForm.notes" placeholder="Handoff notes (optional)" rows="2" class="app-input" />
-        <button
-          @click="submitSubstitute"
-          :disabled="!substituteForm.substitute_user_id || substituteForm.processing"
-          class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50"
-        >
+        <AppButton @click="submitSubstitute" :disabled="!substituteForm.substitute_user_id || substituteForm.processing">
           Nominate Substitute
-        </button>
+        </AppButton>
         <p v-if="substituteForm.errors.substitution" class="text-xs text-danger-500">{{ substituteForm.errors.substitution }}</p>
       </div>
 

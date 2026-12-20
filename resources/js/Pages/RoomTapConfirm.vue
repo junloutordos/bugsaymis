@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { ref, onMounted } from 'vue'
 import { Head } from '@inertiajs/vue3'
 import axios from 'axios'
@@ -92,13 +93,9 @@ onMounted(locateAndConfirm)
           We need to confirm you're on campus before recording attendance this way.
           Allow location access and try again, or tap your phone directly on the NFC card in the room instead.
         </p>
-        <button
-          type="button"
-          class="w-full bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium"
-          @click="locateAndConfirm"
-        >
+        <AppButton class="w-full" type="button" @click="locateAndConfirm">
           Try Again
-        </button>
+        </AppButton>
       </div>
 
       <!-- Gate rejected (outside campus / too coarse) -->
@@ -108,13 +105,9 @@ onMounted(locateAndConfirm)
         </div>
         <h1 class="text-xl font-bold text-red-700 mb-2">Couldn't Confirm Attendance</h1>
         <p class="text-sm text-slate-600 mb-5">{{ errorMessage }}</p>
-        <button
-          type="button"
-          class="w-full bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium"
-          @click="locateAndConfirm"
-        >
+        <AppButton class="w-full" type="button" @click="locateAndConfirm">
           Try Again
-        </button>
+        </AppButton>
       </div>
 
       <!-- Footer note -->

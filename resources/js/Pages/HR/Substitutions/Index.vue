@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { ref } from 'vue'
 import { Head, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -80,7 +81,7 @@ function actAs(substitution) {
             <p class="text-xs text-slate-500">{{ fmtDate(s.start_date) }} – {{ fmtDate(s.end_date) }}</p>
           </div>
           <div class="flex gap-2 shrink-0">
-            <button @click="approve(s)" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-medium">Approve</button>
+            <AppButton size="sm" @click="approve(s)">Approve</AppButton>
             <button @click="reject(s)" class="bg-white border border-slate-200 text-slate-600 px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-slate-50">Reject</button>
           </div>
         </div>
@@ -98,7 +99,7 @@ function actAs(substitution) {
             <p class="text-xs text-slate-500">{{ fmtDate(s.start_date) }} – {{ fmtDate(s.end_date) }} · Status: {{ s.status }}</p>
           </div>
           <div class="flex gap-2 shrink-0">
-            <button v-if="s.can_act_as" @click="actAs(s)" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-medium">Act as {{ s.original_user?.name }}</button>
+            <AppButton size="sm" v-if="s.can_act_as" @click="actAs(s)">Act as {{ s.original_user?.name }}</AppButton>
             <button v-if="s.status === 'approved'" @click="revoke(s)" class="bg-white border border-slate-200 text-slate-600 px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-slate-50">Revoke</button>
           </div>
         </div>

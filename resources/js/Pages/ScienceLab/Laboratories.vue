@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { computed, ref } from 'vue'
 import { Head, useForm, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -126,9 +127,9 @@ async function remove(p) {
             <option v-for="s in sraStaff" :key="s.id" :value="`user:${s.id}`">{{ s.name }}</option>
           </optgroup>
         </select>
-        <button @click="openCreate" class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">
+        <AppButton type="submit" @click="openCreate">
           <PlusIcon class="h-4 w-4" /> Add Laboratory
-        </button>
+        </AppButton>
       </div>
     </div>
 
@@ -242,7 +243,7 @@ async function remove(p) {
       </form>
       <template #footer>
         <button @click="showModal = false" class="rounded-lg px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100">Cancel</button>
-        <button @click="submit" :disabled="form.processing || !!fileError" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">Save</button>
+        <AppButton type="submit" @click="submit" :disabled="form.processing || !!fileError">Save</AppButton>
       </template>
     </AppModal>
   </AdminLayout>

@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { computed, reactive, ref } from 'vue'
 import { Link, router, usePage } from '@inertiajs/vue3'
 import AppBadge from '@/Components/AppBadge.vue'
@@ -123,7 +124,7 @@ const decided = computed(() => ['approved', 'returned', 'declined'].includes(a.v
 
     <div v-if="a.can_begin" class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-200 bg-indigo-50/70 px-5 py-4">
       <p class="text-sm text-slate-700"><b class="text-slate-900">Ready for review.</b> Starting the review tells the employee it is with the committee and opens decisions for every reviewer.</p>
-      <button type="button" :disabled="busy" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2" @click="begin">Start review</button>
+      <AppButton type="button" :disabled="busy" @click="begin">Start review</AppButton>
     </div>
 
     <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -169,7 +170,7 @@ const decided = computed(() => ['approved', 'returned', 'declined'].includes(a.v
             </label>
             <p class="text-xs text-slate-500">After an adjustment every reviewer signs off again on the new numbers.</p>
             <div class="flex gap-2">
-              <button type="button" :disabled="!adjustReady || busy" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50" @click="saveAdjust">Save adjustment</button>
+              <AppButton type="button" :disabled="!adjustReady || busy" @click="saveAdjust">Save adjustment</AppButton>
               <button type="button" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50" @click="adjusting = null">Cancel</button>
             </div>
           </div>
@@ -205,7 +206,7 @@ const decided = computed(() => ['approved', 'returned', 'declined'].includes(a.v
             <textarea v-model="remarks" rows="3" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="Shown to the employee." />
           </label>
           <div v-if="!confirming" class="mt-3 grid gap-2">
-            <button type="button" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2" @click="confirming = 'approved'">Approve</button>
+            <AppButton type="button" @click="confirming = 'approved'">Approve</AppButton>
             <button type="button" class="rounded-lg border border-orange-300 bg-white px-4 py-2 text-sm font-medium text-orange-800 hover:bg-orange-50" @click="confirming = 'returned'">Return to employee</button>
             <button type="button" class="rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50" @click="confirming = 'declined'">Decline</button>
           </div>
@@ -216,7 +217,7 @@ const decided = computed(() => ['approved', 'returned', 'declined'].includes(a.v
               <template v-else> This ends the assessment. The employee can start a new one while the cycle is open.</template>
             </p>
             <div class="mt-3 flex gap-2">
-              <button type="button" :disabled="busy || (needsRemarks && !remarks.trim())" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50" @click="decide">Confirm</button>
+              <AppButton type="button" :disabled="busy || (needsRemarks && !remarks.trim())" @click="decide">Confirm</AppButton>
               <button type="button" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50" @click="confirming = null">Back</button>
             </div>
             <p v-if="needsRemarks && !remarks.trim()" class="mt-2 text-xs text-amber-700">Add remarks so the employee knows why.</p>

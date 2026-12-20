@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { ref, computed } from 'vue'
 import { Head, Link, router, useForm } from '@inertiajs/vue3'
 import DOMPurify from 'dompurify'
@@ -131,9 +132,9 @@ function continueAttempt(attemptId) {
                     <textarea v-if="item.assignment.submission_type === 'text'" v-model="submissionForm(item).text_body" placeholder="Type your submission" class="app-input" rows="3" />
                     <input v-else-if="item.assignment.submission_type === 'link'" v-model="submissionForm(item).link_url" placeholder="https://..." class="app-input" />
                     <input v-else-if="item.assignment.submission_type === 'file'" type="file" @change="e => pickFile(item, e)" class="text-sm" />
-                    <button @click="submitAssignment(item)" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium">
+                    <AppButton @click="submitAssignment(item)">
                       {{ item.assignment.submission ? 'Resubmit' : 'Submit' }}
-                    </button>
+                    </AppButton>
                   </div>
                 </div>
 
@@ -149,12 +150,12 @@ function continueAttempt(attemptId) {
                     Attempts used: {{ item.quiz.attempts_used }}<span v-if="item.quiz.max_attempts"> / {{ item.quiz.max_attempts }}</span>
                     <span v-if="item.quiz.best_score !== null"> — Best score: {{ item.quiz.best_score }} / {{ item.quiz.max_score }}</span>
                   </p>
-                  <button v-if="item.quiz.in_progress_attempt_id" @click="continueAttempt(item.quiz.in_progress_attempt_id)" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium">
+                  <AppButton v-if="item.quiz.in_progress_attempt_id" @click="continueAttempt(item.quiz.in_progress_attempt_id)">
                     Continue attempt
-                  </button>
-                  <button v-else-if="item.quiz.can_start_new_attempt" @click="startAttempt(item.quiz.id)" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium">
+                  </AppButton>
+                  <AppButton v-else-if="item.quiz.can_start_new_attempt" @click="startAttempt(item.quiz.id)">
                     Start quiz
-                  </button>
+                  </AppButton>
                   <p v-else class="text-xs text-slate-400">No attempts remaining.</p>
                 </div>
 

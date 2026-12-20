@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { computed } from 'vue'
 import { Head, Link, router, useForm } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -88,7 +89,7 @@ const FIELDS = [
           </div>
         </div>
         <p class="text-xs text-slate-500">Administrators and budget managers are not blocked by the user and campus limits, but their minutes still count.</p>
-        <div class="flex justify-end"><button type="submit" :disabled="form.processing" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">Save limits</button></div>
+        <div class="flex justify-end"><AppButton type="submit" :disabled="form.processing">Save limits</AppButton></div>
       </form>
     </div>
   </AdminLayout>

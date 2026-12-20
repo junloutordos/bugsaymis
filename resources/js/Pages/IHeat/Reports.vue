@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 import { computed, ref } from 'vue'
 import axios from 'axios'
 import { router, usePage } from '@inertiajs/vue3'
@@ -83,7 +84,7 @@ const stats = [
           <h2 class="text-sm font-semibold text-slate-900">Committee certification</h2>
           <p class="text-[13px] text-slate-500">Every member of the Hazard Allowance Committee signs the roster with their PIN. {{ sign.signed }} of {{ sign.of }} have signed. If an assessment changes afterwards, signatures read “changed” and are given again.</p>
         </div>
-        <button v-if="canSign && !iHaveSigned" type="button" :disabled="signing" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2" @click="startSign">{{ mySlot?.state === 'changed' ? 'Sign the updated roster' : 'Sign roster' }}</button>
+        <AppButton v-if="canSign && !iHaveSigned" type="button" :disabled="signing" @click="startSign">{{ mySlot?.state === 'changed' ? 'Sign the updated roster' : 'Sign roster' }}</AppButton>
         <span v-else-if="canSign" class="text-sm font-medium text-emerald-700">You signed this roster</span>
       </div>
       <p v-if="signFailure" role="alert" class="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{{ signFailure }}</p>

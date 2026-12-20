@@ -1,4 +1,5 @@
 <script setup>
+import AppButton from '@/Components/AppButton.vue'
 /*
  * Group-component contract (Tasks 8-10 components must follow it too):
  *   props: group  - the group object {key, label, settings: [...]} from the page
@@ -98,9 +99,9 @@ const inputCls = 'rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm 
       <p v-if="errors[s.key]" class="mt-1 text-xs text-red-600">{{ errors[s.key] }}</p>
     </div>
     <div class="flex justify-end">
-      <button type="submit" :disabled="saving" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50">
+      <AppButton type="submit" :disabled="saving">
         {{ saving ? 'Saving…' : 'Save changes' }}
-      </button>
+      </AppButton>
     </div>
   </form>
 </template>
