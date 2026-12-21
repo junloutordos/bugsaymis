@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from "vue"
+import { computed, nextTick, ref, watch } from "vue"
 import { Head } from "@inertiajs/vue3"
 import AdminLayout from "@/Layouts/AdminLayout.vue"
 import AppPageHeader from "@/Components/AppPageHeader.vue"
@@ -68,6 +68,10 @@ const tagDropdownOptions = computed(() => {
 
 const tagInputFocused = ref(false)
 const showDropdown = computed(() => tagInputFocused.value || tagSearch.value.length > 0)
+
+// The list sits in the normal flow (an absolute one was cut off by the modal's own scrolling body), so bring it into view when it opens.
+const tagList = ref(null)
+watch(showDropdown, (open) => { if (open) nextTick(() => tagList.value?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })) })
 
 const selectTag = (tag) => {
   addTag(tag)
@@ -249,8 +253,8 @@ const modalTitle = computed(() => {
               </AppBadge>
             </div>
 
-            <!-- Search input + dropdown -->
-            <div class="relative">
+            <!-- Search input + list (in flow, so the modal grows instead of clipping it) -->
+            <div>
               <AppInput
                 v-model="tagSearch"
                 placeholder="Search or type to add a party… (Enter for free text)"
@@ -260,8 +264,8 @@ const modalTitle = computed(() => {
               />
 
               <!-- Dropdown -->
-              <div v-if="showDropdown"
-                class="absolute z-10 mt-1 w-full bg-white border border-slate-200 rounded-xl shadow-lg max-h-60 overflow-y-auto text-sm">
+              <div v-if="showDropdown" ref="tagList"
+                class="mt-1 w-full bg-white border border-slate-200 rounded-xl shadow-lg max-h-60 overflow-y-auto text-sm">
 
                 <div v-if="!form.involved.some(t => t.type === 'all')"
                   class="px-3 py-1.5 text-xs font-semibold text-slate-500 bg-slate-50 border-b">All</div>
