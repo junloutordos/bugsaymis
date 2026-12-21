@@ -13,6 +13,7 @@ import EmptyState from '@/Components/EmptyState.vue'
 import AppIconButton from '@/Components/AppIconButton.vue'
 import AlpNoticeCard from '@/Components/ALP/AlpNoticeCard.vue'
 import AlpNoticeComposer from '@/Components/ALP/AlpNoticeComposer.vue'
+import PaginationControl from '@/Components/PaginationControl.vue'
 import { notifySuccess, promptReason } from '@/Composables/useConfirm'
 import { useErrorHandler } from '@/Composables/useErrorHandler'
 import { DocumentArrowDownIcon, MagnifyingGlassIcon, MegaphoneIcon, PlusIcon, PencilSquareIcon, ArchiveBoxIcon, TrashIcon } from '@heroicons/vue/24/outline'
@@ -157,11 +158,8 @@ const FIELD = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 te
             <AppIconButton label="Delete notice" variant="danger" @click="destroy(n)"><TrashIcon class="h-4 w-4" /></AppIconButton>
           </template>
         </AlpNoticeCard>
-        <nav v-if="totalPages > 1" class="flex items-center justify-between pt-2 text-sm text-slate-600" aria-label="Pagination">
-          <AppButton variant="secondary" size="sm" :disabled="page === 1" @click="page--">Previous</AppButton>
-          <span>Page {{ page }} of {{ totalPages }}</span>
-          <AppButton variant="secondary" size="sm" :disabled="page === totalPages" @click="page++">Next</AppButton>
-        </nav>
+        <PaginationControl :current-page="page" :total-pages="totalPages" :total="rows.length" :per-page="PER_PAGE"
+          @prev="page--" @next="page++" @page="page = $event" />
       </div>
       <div v-else class="rounded-2xl border border-dashed border-slate-200 bg-white">
         <EmptyState :title="filtered ? 'No notices match these filters' : 'No notices posted yet'" :icon="MegaphoneIcon"

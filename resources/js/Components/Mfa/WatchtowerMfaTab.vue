@@ -16,6 +16,7 @@ import AppButton from '@/Components/AppButton.vue'
 import AppModal from '@/Components/AppModal.vue'
 import AppTextarea from '@/Components/AppTextarea.vue'
 import EmptyState from '@/Components/EmptyState.vue'
+import PaginationControl from '@/Components/PaginationControl.vue'
 import WatchStatTile from '@/Components/Atlas/WatchStatTile.vue'
 import { timeAgo } from '@/Utils/watchtowerTime'
 import { notifySuccess, notifyError, errorMessage } from '@/Composables/useConfirm'
@@ -263,13 +264,8 @@ const setFilter = (v) => { status.value = v }
             </li>
           </ul>
 
-          <div v-if="totalPages > 1" class="flex items-center justify-between border-t border-slate-100 px-4 py-3 text-xs text-slate-500 sm:px-5">
-            <span>Page {{ page }} of {{ totalPages }}</span>
-            <div class="flex gap-2">
-              <button type="button" class="h-8 rounded-lg border border-slate-200 bg-white px-3 font-medium text-slate-600 disabled:opacity-40" :disabled="page === 1" @click="page--">Previous</button>
-              <button type="button" class="h-8 rounded-lg border border-slate-200 bg-white px-3 font-medium text-slate-600 disabled:opacity-40" :disabled="page === totalPages" @click="page++">Next</button>
-            </div>
-          </div>
+          <PaginationControl :current-page="page" :total-pages="totalPages" :total="rows.length" :per-page="PER_PAGE"
+            @prev="page--" @next="page++" @page="page = $event" />
         </template>
       </AppCard>
 

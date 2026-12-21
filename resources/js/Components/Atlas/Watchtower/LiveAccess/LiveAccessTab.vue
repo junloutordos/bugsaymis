@@ -108,7 +108,7 @@ const breakdown = computed(() => {
           <AppCard :title="mode === 'map' ? 'Where Atlas is being used' : 'Traffic to the cloud'" :subtitle="mode === 'map' ? 'Updates every 15 seconds' : 'From your users to the servers in Singapore'" padding="sm">
             <template #header>
               <div class="flex flex-wrap items-center justify-end gap-2">
-                <button v-if="props.canThreats" type="button" role="switch" :aria-checked="threatsOn" class="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold ring-1" :class="threatsOn ? 'bg-[#0A2A5E] text-[#FFFFFF] ring-[#0A2A5E]' : 'bg-white text-slate-600 ring-slate-200 hover:bg-slate-50'" @click="toggleThreats">
+                <button v-if="props.canThreats" type="button" role="switch" :aria-checked="threatsOn" class="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold ring-1" :class="threatsOn ? 'bg-[#0A2A5E] text-[#FFFFFF] ring-[#0A2A5E]' : 'bg-white text-slate-600 ring-slate-200 hover:bg-slate-50'" @click="toggleThreats"> <!-- theme-ok: fixed navy when on -->
                   <ShieldExclamationIcon class="h-4 w-4" /> Threats
                 </button>
                 <div class="flex rounded-lg bg-slate-100 p-0.5 text-xs font-medium">

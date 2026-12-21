@@ -7,6 +7,7 @@ import IHeatShell from './Partials/IHeatShell.vue'
 import HowItWorks from './Partials/HowItWorks.vue'
 import { dateText, timeText, STATUS } from './Partials/labels.js'
 import { PlusIcon } from '@heroicons/vue/24/outline'
+import { confirmAction } from '@/Composables/useConfirm'
 
 const props = defineProps({
   abilities: { type: Object, required: true },
@@ -28,8 +29,8 @@ function openCycle() {
   busy.value = true
   router.post(route('iheat.admin.cycles.store'), { ...cycle }, { preserveScroll: true, onSuccess: () => { showForm.value = false }, onFinish: done })
 }
-function closeCycle(c) {
-  if (!window.confirm(`Close ${c.name}? Employees will no longer be able to start, edit or submit.`)) return
+async function closeCycle(c) {
+  if (!await confirmAction({ title: `Close ${c.name}?`, text: 'Employees will no longer be able to start, edit or submit.', confirmText: 'Close cycle', icon: 'warning' })) return
   busy.value = true
   router.post(route('iheat.admin.cycles.close', c.id), {}, { preserveScroll: true, onFinish: done })
 }

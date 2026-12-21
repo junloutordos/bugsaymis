@@ -27,10 +27,10 @@ const where = (e) => (e.campus ? 'Campus network' : e.country ? countryName(e.co
 
 <template>
   <section class="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200" aria-label="Threat signals">
-    <!-- Fixed navy in both themes: hex, so night mode's colour remap leaves it alone. -->
+    <!-- theme-ok: fixed navy in both themes: hex, so night mode's colour remap leaves it alone. -->
     <header class="bg-[#0A2A5E] p-5 text-[#FFFFFF] sm:p-6">
       <p v-if="error" class="text-sm">{{ error }}</p>
-      <p v-else-if="!board" class="text-sm text-[#BADFFE]">Reading threat signals…</p>
+      <p v-else-if="!board" class="text-sm text-[#BADFFE]">Reading threat signals…</p> <!-- theme-ok -->
       <div v-else class="flex flex-col gap-5 lg:flex-row lg:items-center">
         <div class="flex items-center gap-4">
           <span class="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl" :style="{ background: `${level.colour}26`, color: level.colour }">
@@ -39,12 +39,12 @@ const where = (e) => (e.campus ? 'Campus network' : e.country ? countryName(e.co
           </span>
           <div>
             <p class="text-2xl font-semibold leading-tight" :style="{ color: level.colour }">{{ level.word }}</p>
-            <p class="text-sm text-[#BADFFE]">{{ level.line }}</p>
+            <p class="text-sm text-[#BADFFE]">{{ level.line }}</p> <!-- theme-ok -->
           </div>
         </div>
         <dl class="grid flex-1 grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4 lg:justify-items-end">
           <div v-for="[label, value] in stats" :key="label">
-            <dt class="text-[11px] uppercase tracking-wide text-[#84C8FB]">{{ label }}</dt>
+            <dt class="text-[11px] uppercase tracking-wide text-[#84C8FB]">{{ label }}</dt> <!-- theme-ok -->
             <dd class="text-2xl font-semibold tabular-nums">{{ value ?? '—' }}</dd>
           </div>
         </dl>
@@ -52,11 +52,11 @@ const where = (e) => (e.campus ? 'Campus network' : e.country ? countryName(e.co
 
       <template v-if="board">
         <div class="mt-5 flex h-10 items-end gap-1" role="img" :aria-label="`Signals over the last hour: ${board.timeline.join(', ')}`">
-          <span v-for="(n, i) in board.timeline" :key="i" class="flex-1 rounded-sm" :class="n ? 'bg-[#3FA8F6]' : 'bg-[#FFFFFF1A]'" :style="{ height: n ? `${Math.max(12, (n / peak) * 100)}%` : '4px' }" :title="`${n} signals`" />
+          <span v-for="(n, i) in board.timeline" :key="i" class="flex-1 rounded-sm" :class="n ? 'bg-[#3FA8F6]' : 'bg-[#FFFFFF1A]'" :style="{ height: n ? `${Math.max(12, (n / peak) * 100)}%` : '4px' }" :title="`${n} signals`" /> <!-- theme-ok -->
         </div>
-        <div class="mt-1 flex justify-between text-[10px] text-[#84C8FB]"><span>60 min ago</span><span>now</span></div>
+        <div class="mt-1 flex justify-between text-[10px] text-[#84C8FB]"><span>60 min ago</span><span>now</span></div> <!-- theme-ok -->
         <div class="mt-3 flex flex-wrap gap-2">
-          <span v-for="(ok, key) in board.sources" :key="key" class="inline-flex items-center gap-1.5 rounded-full bg-[#FFFFFF14] px-2.5 py-1 text-[11px]">
+          <span v-for="(ok, key) in board.sources" :key="key" class="inline-flex items-center gap-1.5 rounded-full bg-[#FFFFFF14] px-2.5 py-1 text-[11px]"> <!-- theme-ok -->
             <span class="h-1.5 w-1.5 rounded-full" :class="ok ? 'bg-[#34D399]' : 'bg-[#FBBF24]'" />{{ SOURCES[key] }}{{ ok ? '' : ': not readable' }}
           </span>
         </div>

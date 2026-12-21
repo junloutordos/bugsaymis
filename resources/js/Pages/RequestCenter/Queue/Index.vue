@@ -6,6 +6,7 @@ import AppPageHeader from '@/Components/AppPageHeader.vue'
 import AppButton from '@/Components/AppButton.vue'
 import AppBadge from '@/Components/AppBadge.vue'
 import AppModal from '@/Components/AppModal.vue'
+import PaginationControl from '@/Components/PaginationControl.vue'
 import DocumentPicker from '../Components/DocumentPicker.vue'
 import Requirements from '../Components/Requirements.vue'
 import { input, label, peso, day, stamp, statusColor } from '../Components/format'
@@ -76,11 +77,7 @@ const addWalkIn = () => walkForm.post(route('request-center.queue.walk-in'), { o
           <span><AppBadge :color="statusColor[r.status]">{{ r.status_label }}</AppBadge></span>
           <span><AppBadge :color="tone[r.arta.tone]">{{ r.arta.label }}</AppBadge></span>
         </button>
-        <div v-if="rows.last_page > 1" class="flex justify-between p-3 text-sm">
-          <Link v-if="rows.prev_page_url" :href="rows.prev_page_url" class="font-medium text-indigo-600">Previous</Link><span v-else />
-          <span class="text-slate-500">Page {{ rows.current_page }} of {{ rows.last_page }}</span>
-          <Link v-if="rows.next_page_url" :href="rows.next_page_url" class="font-medium text-indigo-600">Next</Link><span v-else />
-        </div>
+        <PaginationControl :links="rows.links" :current-page="rows.current_page" :total-pages="rows.last_page" :total="rows.total" />
       </div>
 
       <aside v-if="selected" class="space-y-4 rounded-2xl border border-slate-200 bg-white p-4">

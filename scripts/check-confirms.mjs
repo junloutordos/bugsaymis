@@ -26,7 +26,7 @@ const BASELINE = join(ROOT, 'scripts/check-confirms.baseline.json')
 
 const DELETE_CALL = /\b(?:[A-Za-z_$][\w$]*)\.delete\(/
 const NATIVE = /(?:^|[^\w.$])(?:window\.)?(confirm|prompt)\(|window\.(?:confirm|prompt)\(/
-const CONFIRMED = /confirmDelete|confirmAction|confirmThen|Swal\.fire|ConfirmModal|requestPin|confirmPin|showPinModal/
+const CONFIRMED = /confirmDelete|confirmAction|confirmThen|promptReason|Swal\.fire|ConfirmModal|requestPin|confirmPin|showPinModal/
 const OK_MARK = /confirm-ok/
 
 function walk(dir, out = []) {
