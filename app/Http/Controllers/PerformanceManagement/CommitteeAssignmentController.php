@@ -10,6 +10,7 @@ use App\Models\FacultyLoading\FacultyCommitteeAssignment;
 use App\Models\FacultyLoading\FacultyLoad;
 use App\Models\FacultyLoading\LoadAssignment;
 use App\Models\CommitteeTask;
+use App\Models\SystemSetting;
 use App\Models\User;
 use App\Models\WorkDistributionPlan;
 use App\Services\FacultyLoading\CommitteeRosterService;
@@ -173,6 +174,7 @@ class CommitteeAssignmentController extends Controller
             'committees'  => $committees,
             'catalog'     => $catalog,
             'plans'       => $plans,
+            'defaultPlanId' => self::defaultPlanId(),
             'currentTerm' => $currentTerm ? ['id' => $currentTerm->id, 'label' => $currentTerm->full_label] : null,
             'filters'     => $request->only(['term_id', 'faculty_id']),
             'users'       => User::employees()->select('id', 'name', 'position')->orderBy('name')->get(),
@@ -188,6 +190,14 @@ class CommitteeAssignmentController extends Controller
     }
 
     // ── Committee catalog CRUD (folded in from the retired CommitteePerformanceController) ──
+
+    /** The plan every new committee starts with (system setting `committee.default_plan_id`), if it still exists. */
+    public static function defaultPlanId(): ?int
+    {
+        $id = SystemSetting::find('committee.default_plan_id')?->value;
+
+        return is_numeric($id) && WorkDistributionPlan::whereKey((int) $id)->exists() ? (int) $id : null;
+    }
 
     public function storeCommittee(Request $request)
     {
@@ -213,7 +223,12 @@ class CommitteeAssignmentController extends Controller
             'default_submission_frequency' => $validated['default_submission_frequency'] ?? null,
         ]);
 
-        $committee->workDistributionPlans()->sync($validated['plan_ids'] ?? []);
+        // A form that sent no plan_ids at all (an API caller, an old tab) gets the default plan. An explicit empty
+        // list means the person unticked it on purpose, and stays empty.
+        $planIds = array_key_exists('plan_ids', $validated)
+            ? $validated['plan_ids']
+            : array_filter([self::defaultPlanId()]);
+        $committee->workDistributionPlans()->sync($planIds ?? []);
 
         if (!empty($validated['has_subcommittees'])) {
             foreach ($validated['sub_committees'] ?? [] as $subData) {
