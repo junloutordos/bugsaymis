@@ -91,4 +91,96 @@ class IpcrV2SummaryServiceTest extends TestCase
         $this->assertSame('Administrative', $rows['support'][0]['label']);
         $this->assertEquals(3.0, $rows['support'][0]['average']); // avg(4.0, 2.0)
     }
+
+    private function committeeFunction(User $user, int $seat, string $type): EmployeeFunction
+    {
+        return EmployeeFunction::create([
+            'user_id' => $user->id, 'function_type' => $type, 'source_type' => EmployeeFunction::SOURCE_LOAD_ASSIGNMENT,
+            'label' => "Committee {$seat}", 'sync_source_key' => "committee_assignment:{$seat}",
+        ]);
+    }
+
+    public function test_all_committee_assignments_fold_into_one_weighted_row_per_band(): void
+    {
+        $period = IPCRRatingPeriod::create(['label' => 'x', 'year' => 2026, 'semester' => 1, 'status' => 'open', 'is_current' => true]);
+        $user = User::factory()->create();
+        $record = IpcrV2Record::create(['user_id' => $user->id, 'rating_period_id' => $period->id]);
+
+        $subject = EmployeeFunction::create(['user_id' => $user->id, 'function_type' => 'core', 'source_type' => 'manual', 'label' => 'Subject 1']);
+        $record->coreItems()->create(['employee_function_id' => $subject->id, 'label' => 'Subject 1', 'weight_percent' => 50, 'quality_rating' => 5, 'efficiency_rating' => 5, 'timeliness_rating' => 5, 'row_average' => 5.0]);
+        // two committees with load units sit in Core, weighted 30 and 20
+        $record->coreItems()->create(['employee_function_id' => $this->committeeFunction($user, 1, 'core')->id, 'label' => 'A COMMITTEE', 'weight_percent' => 30, 'quality_rating' => 4, 'efficiency_rating' => 4, 'timeliness_rating' => 4, 'row_average' => 4.0]);
+        $record->coreItems()->create(['employee_function_id' => $this->committeeFunction($user, 2, 'core')->id, 'label' => 'B COMMITTEE', 'weight_percent' => 20, 'quality_rating' => 3, 'efficiency_rating' => 5, 'timeliness_rating' => 4, 'row_average' => 4.0]);
+        // three committees without units sit in Support
+        foreach ([3, 4, 5] as $seat) {
+            $record->supportItems()->create(['employee_function_id' => $this->committeeFunction($user, $seat, 'support')->id, 'label' => "C{$seat}", 'quality_rating' => 4, 'efficiency_rating' => 4, 'timeliness_rating' => 4, 'row_average' => 4.0]);
+        }
+
+        $rows = (new IpcrV2SummaryService())->buildRows($record->fresh());
+
+        $this->assertSame(['Subject 1', 'Committee Assignments (2)'], array_column($rows['core'], 'label'));
+        $committee = $rows['core'][1];
+        $this->assertEqualsWithDelta(3.6, $committee['quality'], 0.001);        // (4*30 + 3*20) / 50
+        $this->assertEqualsWithDelta(4.4, $committee['efficiency'], 0.001);     // (4*30 + 5*20) / 50
+        $this->assertEqualsWithDelta(4.0, $committee['timeliness'], 0.001);
+        $this->assertEqualsWithDelta(4.0, $committee['average'], 0.001);
+        $this->assertSame('Very Satisfactory', $committee['equivalent']);
+
+        $this->assertSame(['Committee Assignments (3)'], array_column($rows['support'], 'label'));
+        $this->assertEqualsWithDelta(4.0, $rows['support'][0]['average'], 0.001);
+    }
+
+    public function test_committee_row_sits_where_the_first_committee_was_and_other_rows_are_untouched(): void
+    {
+        $period = IPCRRatingPeriod::create(['label' => 'x', 'year' => 2026, 'semester' => 1, 'status' => 'open', 'is_current' => true]);
+        $user = User::factory()->create();
+        $record = IpcrV2Record::create(['user_id' => $user->id, 'rating_period_id' => $period->id]);
+
+        $make = fn (string $label, ?EmployeeFunction $fn = null) => $record->supportItems()->create([
+            'employee_function_id' => $fn?->id, 'label' => $label, 'quality_rating' => 4, 'efficiency_rating' => 4, 'timeliness_rating' => 4, 'row_average' => 4.0,
+        ]);
+        $make('First Duty');
+        $make('X1', $this->committeeFunction($user, 1, 'support'));
+        $make('Middle Duty');
+        $make('X2', $this->committeeFunction($user, 2, 'support'));
+
+        $labels = array_column((new IpcrV2SummaryService())->buildRows($record->fresh())['support'], 'label');
+
+        $this->assertSame(['First Duty', 'Committee Assignments (2)', 'Middle Duty'], $labels);
+    }
+
+    public function test_unweighted_committee_items_use_a_plain_average_and_the_final_rating_is_untouched(): void
+    {
+        $period = IPCRRatingPeriod::create(['label' => 'x', 'year' => 2026, 'semester' => 1, 'status' => 'open', 'is_current' => true]);
+        $user = User::factory()->create();
+        $record = IpcrV2Record::create(['user_id' => $user->id, 'rating_period_id' => $period->id]);
+        foreach ([[1, 5.0], [2, 3.0]] as [$seat, $rating]) {
+            $record->supportItems()->create(['employee_function_id' => $this->committeeFunction($user, $seat, 'support')->id, 'label' => "C{$seat}",
+                'quality_rating' => $rating, 'efficiency_rating' => $rating, 'timeliness_rating' => $rating, 'row_average' => $rating]);
+        }
+        $before = (new \App\Services\IPCRV2\IpcrV2RatingService())->computeFinalRating($record->fresh());
+
+        $rows = (new IpcrV2SummaryService())->buildRows($record->fresh());
+
+        $this->assertEqualsWithDelta(4.0, $rows['support'][0]['average'], 0.001);
+        $this->assertSame($before, (new \App\Services\IPCRV2\IpcrV2RatingService())->computeFinalRating($record->fresh()));
+    }
+
+    public function test_the_printout_has_one_committee_row_in_the_rating_summary(): void
+    {
+        $period = IPCRRatingPeriod::create(['label' => 'x', 'year' => 2026, 'semester' => 1, 'status' => 'open', 'is_current' => true]);
+        $user = User::factory()->create();
+        $record = IpcrV2Record::create(['user_id' => $user->id, 'rating_period_id' => $period->id]);
+        foreach ([1, 2, 3] as $seat) {
+            $record->supportItems()->create(['employee_function_id' => $this->committeeFunction($user, $seat, 'support')->id, 'label' => "Committee {$seat}",
+                'quality_rating' => 4, 'efficiency_rating' => 4, 'timeliness_rating' => 4, 'row_average' => 4.0]);
+        }
+
+        $html = app(\App\Services\IPCRV2\IpcrV2PdfService::class)->renderHtml($record->fresh());
+        $summary = substr($html, strpos($html, 'Rating Summary'));
+
+        $this->assertSame(1, substr_count($summary, 'Committee Assignments (3)'));
+        $this->assertSame(0, substr_count($summary, '>Committee 1<'));
+        $this->assertStringContainsString('>Committee 1<', substr($html, 0, strpos($html, 'Rating Summary')));   // the item table above still lists each one
+    }
 }
