@@ -5,6 +5,7 @@ import AppButton from "@/Components/AppButton.vue"
 import AppBadge from "@/Components/AppBadge.vue"
 import IpcrV2EvidenceList from "@/Components/IPCRV2/IpcrV2EvidenceList.vue"
 import { PaperClipIcon } from "@heroicons/vue/24/outline"
+import IpcrV2FunctionRowAction from "@/Components/IPCRV2/IpcrV2FunctionRowAction.vue"
 import { TD } from "@/Composables/useTableClasses.js"
 import { router } from "@inertiajs/vue3"
 import { computed, ref } from "vue"
@@ -12,7 +13,9 @@ import Swal from "sweetalert2"
 import { useSubmit } from "@/Composables/useSubmit"
 import { groupConsecutiveByFunction } from "@/Composables/ipcrV2FunctionGrouping.js"
 
+const emit = defineEmits(["request-removal"])
 const props = defineProps({
+  requestMeta: { type: Object, default: null },
   ipcrId: [Number, String],
   items: { type: Array, default: () => [] },
   isOwner: Boolean,
@@ -113,7 +116,7 @@ function rateSelf(item) {
       </td>
     </tr>
     <tr v-for="row in rows" :key="row.item.id" :class="canOpenModal ? 'hover:bg-indigo-50/40 cursor-pointer' : ''" @click="openModal(row.item)">
-      <td v-if="row.isFirst" :rowspan="row.groupSize" :class="TD" class="border border-slate-200 align-top font-medium">{{ row.item.label }}</td>
+      <td v-if="row.isFirst" :rowspan="row.groupSize" :class="TD" class="border border-slate-200 align-top font-medium">{{ row.item.label }}<IpcrV2FunctionRowAction :item="row.item" function-type="support" :meta="requestMeta" @request-removal="emit('request-removal', $event)" /></td>
       <td v-if="row.isFirst" :rowspan="row.groupSize" colspan="2" class="border border-slate-200 px-4 py-3 text-sm text-slate-500 align-top">{{ row.item.output_outcome ?? "—" }}</td>
       <td :class="TD" class="border border-slate-200 align-top text-slate-500">{{ row.item.success_indicator ?? "—" }}</td>
       <td :class="TD" class="border border-slate-200 align-top">

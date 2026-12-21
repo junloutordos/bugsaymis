@@ -56,6 +56,7 @@ class ApprovalInboxController extends Controller
         'class_schedules',
         'computer_lab_schedules',
         'assessment_deletion_requests',
+        'employee_function_requests',
         'class_record_quarters',
         'class_record_unlock_requests',
         'wat_reviews',
@@ -385,7 +386,8 @@ class ApprovalInboxController extends Controller
     public function bulkApprove(Request $request)
     {
         $validated = $request->validate([
-            'type' => 'required|string|in:'.implode(',', self::VALID_TYPES),
+            // A function request is decided one at a time: the approver may change its plans first.
+            'type' => 'required|string|in:'.implode(',', self::VALID_TYPES).'|not_in:employee_function_requests',
             'ids' => 'required|array|min:1|max:50',
             'ids.*' => 'integer',
             'pin' => 'nullable|string',
@@ -719,6 +721,14 @@ class ApprovalInboxController extends Controller
                 }
 
                 return [ComputerLabScheduleApproval::class, $record];
+
+            case 'employee_function_requests':
+                $record = \App\Models\EmployeeFunctionRequest::find($id);
+                if (! $record) {
+                    abort(404);
+                }
+
+                return [\App\Models\EmployeeFunctionRequest::class, $record];
 
             case 'assessment_deletion_requests':
                 $record = ClassRecordAssessmentDeletionRequest::find($id);
@@ -1128,6 +1138,13 @@ class ApprovalInboxController extends Controller
                 }
                 abort(403);
 
+            case 'employee_function_requests':
+                // A finished request falls through so checkPending() answers 409 "already acted upon".
+                if (! $record->isPending() || app(\App\Services\EmployeeFunctionRequestService::class)->canDecide($user, $record)) {
+                    break;
+                }
+                abort(403);
+
             case 'assessment_deletion_requests':
                 if ($this->holdsAcidaaDesignation($user) || $user->isSuperAdmin()) {
                     break;
@@ -1266,6 +1283,7 @@ class ApprovalInboxController extends Controller
             'class_schedules' => ['pending_ocd'],
             'computer_lab_schedules' => ['pending_approval'],
             'assessment_deletion_requests' => ['pending'],
+            'employee_function_requests' => ['pending'],
             'class_record_quarters' => ClassRecordQuarterApproval::OPEN_STATUSES,
             'class_record_unlock_requests' => ClassRecordQuarterApproval::OPEN_STATUSES,
             'wat_reviews' => \App\Models\ClassRecord\WatReview::OPEN_STATUSES,
@@ -1418,6 +1436,12 @@ class ApprovalInboxController extends Controller
             case 'computer_lab_schedules':
                 return app(ComputerLabScheduleApprovalController::class)
                     ->approve($request, $record);
+
+            case 'employee_function_requests':
+                $request->validate(['plan_ids' => 'nullable|array', 'plan_ids.*' => 'integer']);
+                app(\App\Services\EmployeeFunctionRequestService::class)->approve($user, $record, $request->input('plan_ids'));
+
+                return back()->with('success', 'Request approved.');
 
             case 'assessment_deletion_requests':
                 return app(ClassRecordAssessmentController::class)
@@ -1652,6 +1676,11 @@ class ApprovalInboxController extends Controller
 
                 return app(ComputerLabScheduleApprovalController::class)
                     ->returnForRevision($request, $record);
+
+            case 'employee_function_requests':
+                app(\App\Services\EmployeeFunctionRequestService::class)->decline($user, $record, (string) $request->input('reason'));
+
+                return back()->with('success', 'Request declined.');
 
             case 'assessment_deletion_requests':
                 return app(ClassRecordAssessmentController::class)

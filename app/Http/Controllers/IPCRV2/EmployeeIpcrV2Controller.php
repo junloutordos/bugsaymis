@@ -72,6 +72,7 @@ class EmployeeIpcrV2Controller extends Controller
             'summary' => $this->summaryService->buildRows($record),
             'isOwner' => $isOwner,
             'isMutable' => $record->isMutable(),
+            ...$this->functionRequestProps($record, $isOwner),
             'hasPin' => ! empty($request->user()->signature_pin),
             'signatureUri' => $this->sigService->getSignatureDataUri($request->user()),
         ]);
@@ -259,5 +260,33 @@ class EmployeeIpcrV2Controller extends Controller
         $record->delete();
 
         return back()->with('success', 'IPCR V2 record deleted.');
+    }
+
+    /** What the employee needs to ask for a function to be added or removed, and what they already asked. */
+    private function functionRequestProps(IpcrV2Record $record, bool $isOwner): array
+    {
+        if (! $isOwner) {
+            return ['functionRequests' => [], 'functionRequestMeta' => ['canRequest' => false, 'approverName' => null, 'lockedFunctions' => (object) []]];
+        }
+
+        $service = app(\App\Services\EmployeeFunctionRequestService::class);
+        $requests = \App\Models\EmployeeFunctionRequest::with('decider:id,name')->where('ipcr_v2_id', $record->id)->latest('id')->get();
+        $plans = \App\Models\WorkDistributionPlan::whereIn('id', $requests->flatMap(fn ($r) => $r->work_distribution_plan_ids ?? [])->unique()->all())
+            ->pluck('success_indicator', 'id');
+
+        return [
+            'functionRequests' => $requests->map(fn ($r) => [
+                'id' => $r->id, 'action' => $r->action, 'label' => $r->label, 'function_type' => $r->function_type, 'employee_function_id' => $r->employee_function_id,
+                'status' => $r->status, 'reason' => $r->reason, 'decision_note' => $r->decision_note,
+                'decided_by_name' => $r->decider?->name, 'decided_at' => $r->decided_at?->toISOString(), 'created_at' => $r->created_at?->toISOString(),
+                'plans' => collect($r->approved_plan_ids ?? $r->work_distribution_plan_ids ?? [])->map(fn ($pid) => ['id' => $pid, 'success_indicator' => $plans[$pid] ?? null])->values()->all(),
+            ])->values()->all(),
+            'functionRequestMeta' => [
+                'canRequest' => $record->targetsEditable(),
+                'approverName' => $service->approverFor($record->user)?->name,
+                'lockedFunctions' => (object) \App\Models\EmployeeFunction::where('user_id', $record->user_id)->whereNotNull('sync_source_key')->get()
+                    ->mapWithKeys(fn ($f) => [$f->id => $service->lockReason($f)])->filter()->all(),
+            ],
+        ];
     }
 }

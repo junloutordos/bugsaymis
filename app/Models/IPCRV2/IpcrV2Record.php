@@ -99,4 +99,10 @@ class IpcrV2Record extends Model
     {
         return ! $this->isFinalized() && ! $this->isPeriodClosed();
     }
+
+    /** Targets can still be changed: only before they are approved, and while the record itself is open. */
+    public function targetsEditable(): bool
+    {
+        return $this->isMutable() && in_array($this->status, ['New Target', 'For Review', 'Returned for Revision'], true);
+    }
 }
