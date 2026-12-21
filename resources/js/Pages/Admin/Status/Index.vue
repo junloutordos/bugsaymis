@@ -8,6 +8,7 @@ import AppBadge from '@/Components/AppBadge.vue'
 import AppButton from '@/Components/AppButton.vue'
 import IncidentForm from './IncidentForm.vue'
 import MaintenanceForm from './MaintenanceForm.vue'
+import { confirmDelete } from '@/Composables/useConfirm'
 
 const props = defineProps({
   incidents: { type: Array, default: () => [] },
@@ -30,8 +31,8 @@ const form = ref({ show: false, mode: 'create', incident: null })
 const maintenanceOpen = ref(false)
 const open = (mode, incident = null) => { form.value = { show: true, mode, incident } }
 
-function cancelMaintenance(m) {
-  if (!window.confirm(`Cancel "${m.title}"? It will be removed from the public page.`)) return
+async function cancelMaintenance(m) {
+  if (!await confirmDelete(`Cancel "${m.title}"? It will be removed from the public page.`, { title: 'Cancel this maintenance?', confirmText: 'Cancel maintenance' })) return
   router.delete(route('admin.status.maintenances.destroy', m.id), { preserveScroll: true })
 }
 

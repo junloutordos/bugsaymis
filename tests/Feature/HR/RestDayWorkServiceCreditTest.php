@@ -42,7 +42,8 @@ class RestDayWorkServiceCreditTest extends TestCase
         $sun = now()->previous('Sunday')->toDateString();
         $this->dtr($me, $sat, ['hours_worked' => 8.4]);
         $this->dtr($me, $sun);
-        $this->dtr($me, now()->subDays(3)->toDateString(), ['is_rest_day_work' => false]);          // ordinary day
+        // A fixed weekday: subDays(3) landed on the Sat/Sun rows above on Tue/Wed.
+        $this->dtr($me, now()->previous('Wednesday')->toDateString(), ['is_rest_day_work' => false]); // ordinary day
         $this->dtr($me, now()->subDays(40)->toDateString(), ['hours_worked' => 3]);                  // under 4 h
 
         ServiceCreditRecord::create([

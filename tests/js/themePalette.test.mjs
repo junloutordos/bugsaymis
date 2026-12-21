@@ -5,7 +5,7 @@ import postcss from 'postcss'
 import tailwindcss from 'tailwindcss'
 import colors from 'tailwindcss/colors.js'
 import config from '../../tailwind.config.js'
-import { buildTheme } from '../../tailwind.theme.js'
+import { buildTheme, LIGHT_NEUTRAL } from '../../tailwind.theme.js'
 
 const theme = buildTheme(config.theme.extend.colors)
 const rgb = (hex) => { let h = hex.slice(1); if (h.length === 3) h = [...h].map((c) => c + c).join(''); return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)).join(' ') }
@@ -17,14 +17,16 @@ const compile = async (raw) => (await postcss([tailwindcss({ ...config, content:
   .process('@tailwind base; @tailwind utilities;', { from: undefined })).css
 const rule = (css, selector) => css.slice(css.indexOf(selector), css.indexOf('}', css.indexOf(selector)))
 
-test('light values equal the original hex', () => {
+test('light values equal the original hex, except the tinted neutrals', () => {
   const custom = config.theme.extend.colors
   assert.ok(Object.keys(theme.light).length > 500)
   for (const [name, value] of Object.entries(theme.light)) {
     if (name === '--bg-white') { assert.equal(value, '255 255 255'); continue }
     if (name === '--bg-canvas') { assert.equal(value, rgb('#F4F8FC')); continue }
-    const [, family, shade] = name.match(/^--(?:bg|tx|bd)-([a-z]+)-(\d+)$/)
-    assert.equal(value, rgb(custom[family]?.[shade] ?? colors[family][shade]), name)
+    const [, kind, family, shade] = name.match(/^--(bg|tx|bd)-([a-z]+)-(\d+)$/)
+    // Light neutrals are deliberately tinted toward the brand navy.
+    const tint = ['slate', 'gray'].includes(family) && LIGHT_NEUTRAL[kind][shade]
+    assert.equal(value, rgb(tint || (custom[family]?.[shade] ?? colors[family][shade])), name)
   }
 })
 

@@ -1,0 +1,445 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Called ''env'' outside of the config directory which returns null when the config is cached, use ''config''\.$#'
+			identifier: larastan.noEnvCallsOutsideOfConfig
+			count: 4
+			path: app/Console/Commands/BackupDatabase.php
+
+		-
+			message: '#^Called ''env'' outside of the config directory which returns null when the config is cached, use ''config''\.$#'
+			identifier: larastan.noEnvCallsOutsideOfConfig
+			count: 2
+			path: app/Console/Commands/BackupVerify.php
+
+		-
+			message: '#^Called ''first'' on Laravel collection, but could have been retrieved as a query\.$#'
+			identifier: larastan.noUnnecessaryCollectionCall
+			count: 2
+			path: app/Console/Commands/FacultyLoading/SyncLoadingPlan.php
+
+		-
+			message: '#^Anonymous function has an unused use \$skipped\.$#'
+			identifier: closure.unusedUse
+			count: 1
+			path: app/Console/Commands/HR/BackfillLeaveApprovalSnapshots.php
+
+		-
+			message: '#^Class App\\Models\\IctPmsHistory referenced with incorrect case\: App\\Models\\ICTPMSHistory\.$#'
+			identifier: class.nameCase
+			count: 3
+			path: app/Console/Commands/ImportNetworkDevicePmsHistoryFromItjrSql.php
+
+		-
+			message: '#^Called ''env'' outside of the config directory which returns null when the config is cached, use ''config''\.$#'
+			identifier: larastan.noEnvCallsOutsideOfConfig
+			count: 2
+			path: app/Console/Commands/PruneDriveBackups.php
+
+		-
+			message: '#^Variable \$entries on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: app/Console/Commands/ScmBackfillTeacherRosters.php
+
+		-
+			message: '#^Variable \$type on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: app/Http/Controllers/GuidanceConsultationController.php
+
+		-
+			message: '#^Class App\\Models\\IctPmsHistory referenced with incorrect case\: App\\Models\\ICTPMSHistory\.$#'
+			identifier: class.nameCase
+			count: 2
+			path: app/Http/Controllers/ICTEquipmentController.php
+
+		-
+			message: '#^Class App\\Models\\IctPmsHistory referenced with incorrect case\: App\\Models\\ICTPMSHistory\.$#'
+			identifier: class.nameCase
+			count: 2
+			path: app/Http/Controllers/ICTPMSHistoryController.php
+
+		-
+			message: '#^Class App\\Models\\IctPmsHistory referenced with incorrect case\: App\\Models\\ICTPMSHistory\.$#'
+			identifier: class.nameCase
+			count: 2
+			path: app/Http/Controllers/ITJobRequestController.php
+
+		-
+			message: '#^Called ''env'' outside of the config directory which returns null when the config is cached, use ''config''\.$#'
+			identifier: larastan.noEnvCallsOutsideOfConfig
+			count: 1
+			path: app/Http/Controllers/PushSubscriptionController.php
+
+		-
+			message: '#^Called ''env'' outside of the config directory which returns null when the config is cached, use ''config''\.$#'
+			identifier: larastan.noEnvCallsOutsideOfConfig
+			count: 1
+			path: app/Http/Controllers/RequestCenter/LineController.php
+
+		-
+			message: '#^Parameter \$jobRequest of method App\\Mail\\ITJobRequestCreatedMail\:\:__construct\(\) has invalid type App\\Mail\\ITJobRequest\.$#'
+			identifier: class.notFound
+			count: 1
+			path: app/Mail/ITJobRequestCreatedMail.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Accomplishment\:\:\$coreItem\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/Accomplishment.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Accomplishment\:\:\$supportItem\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/Accomplishment.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\AgencyOutcome\:\:\$dostStrategies\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Models/AgencyOutcome.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\AgencyOutcome\:\:\$parent\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/AgencyOutcome.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\ClassRecord\\ClassRecordCharacterRating\:\:\$trait_a\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/ClassRecord/ClassRecordCharacterRating.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\ClassRecord\\ClassRecordCharacterRating\:\:\$trait_b\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/ClassRecord/ClassRecordCharacterRating.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\ClassRecord\\ClassRecordCharacterRating\:\:\$trait_c\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/ClassRecord/ClassRecordCharacterRating.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\ClassRecord\\ClassRecordCharacterRating\:\:\$trait_d\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/ClassRecord/ClassRecordCharacterRating.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\ClassRecord\\ClassRecordCharacterRating\:\:\$trait_e\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/ClassRecord/ClassRecordCharacterRating.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\ClassRecord\\ClassRecordCharacterRating\:\:\$trait_f\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/ClassRecord/ClassRecordCharacterRating.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\ClassRecord\\ClassRecordCharacterRating\:\:\$trait_g\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/ClassRecord/ClassRecordCharacterRating.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\EmployeeIPCR\:\:\$period\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/EmployeeIPCR.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Models/HR/HazardSetting.php
+
+		-
+			message: '#^Property ''audience_label'' does not exist in model\.$#'
+			identifier: rules.modelAppends
+			count: 1
+			path: app/Models/HR/Holiday.php
+
+		-
+			message: '#^Property ''coverage_label'' does not exist in model\.$#'
+			identifier: rules.modelAppends
+			count: 1
+			path: app/Models/HR/Holiday.php
+
+		-
+			message: '#^Offset ''absence''\|''cutting''\|''tardy'' on array\{flag_ceremony_absence\: array\{''flag_ceremony'', ''absent''\}, flag_ceremony_tardy\: array\{''flag_ceremony'', ''tardy''\}, flag_retreat_absence\: array\{''flag_retreat'', ''absent''\}, flag_retreat_tardy\: array\{''flag_retreat'', ''tardy''\}\} on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Models/HomeroomAttendance/AdmissionSlip.php
+
+		-
+			message: '#^Class App\\Models\\IctPmsHistory referenced with incorrect case\: App\\Models\\ICTPMSHistory\.$#'
+			identifier: class.nameCase
+			count: 2
+			path: app/Models/ICTEquipment.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\IPCRV2\\IpcrV2Record\:\:\$period\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/IPCRV2/IpcrV2Record.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\ITJobRequest\:\:\$assignedTo\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/ITJobRequest.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\JobItem\:\:\$plantillaNumbers\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/JobItem.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Meetings\\Meeting\:\:\$archived_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/Meetings/Meeting.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\OPCR\\OpcrIndicator\:\:\$actuals\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/OPCR/OpcrIndicator.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\OedIssuance\:\:\$acknowledgments\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/OedIssuance.php
+
+		-
+			message: '#^Class App\\Models\\Pds referenced with incorrect case\: App\\Models\\PDS\.$#'
+			identifier: class.nameCase
+			count: 1
+			path: app/Models/PDSChild.php
+
+		-
+			message: '#^Class App\\Models\\Pds referenced with incorrect case\: App\\Models\\PDS\.$#'
+			identifier: class.nameCase
+			count: 1
+			path: app/Models/PDSEducation.php
+
+		-
+			message: '#^Class App\\Models\\Pds referenced with incorrect case\: App\\Models\\PDS\.$#'
+			identifier: class.nameCase
+			count: 1
+			path: app/Models/PDSEligibility.php
+
+		-
+			message: '#^Class App\\Models\\Pds referenced with incorrect case\: App\\Models\\PDS\.$#'
+			identifier: class.nameCase
+			count: 1
+			path: app/Models/PDSFamilyBackground.php
+
+		-
+			message: '#^Class App\\Models\\Pds referenced with incorrect case\: App\\Models\\PDS\.$#'
+			identifier: class.nameCase
+			count: 1
+			path: app/Models/PDSMembershipOrganization.php
+
+		-
+			message: '#^Class App\\Models\\Pds referenced with incorrect case\: App\\Models\\PDS\.$#'
+			identifier: class.nameCase
+			count: 1
+			path: app/Models/PDSNonAcademicRecognition.php
+
+		-
+			message: '#^Class App\\Models\\Pds referenced with incorrect case\: App\\Models\\PDS\.$#'
+			identifier: class.nameCase
+			count: 1
+			path: app/Models/PDSOtherInfo.php
+
+		-
+			message: '#^Class App\\Models\\Pds referenced with incorrect case\: App\\Models\\PDS\.$#'
+			identifier: class.nameCase
+			count: 1
+			path: app/Models/PDSPersonalInfo.php
+
+		-
+			message: '#^Class App\\Models\\Pds referenced with incorrect case\: App\\Models\\PDS\.$#'
+			identifier: class.nameCase
+			count: 1
+			path: app/Models/PDSQuestions.php
+
+		-
+			message: '#^Class App\\Models\\Pds referenced with incorrect case\: App\\Models\\PDS\.$#'
+			identifier: class.nameCase
+			count: 1
+			path: app/Models/PDSReference.php
+
+		-
+			message: '#^Class App\\Models\\Pds referenced with incorrect case\: App\\Models\\PDS\.$#'
+			identifier: class.nameCase
+			count: 1
+			path: app/Models/PDSSkillsHobbies.php
+
+		-
+			message: '#^Class App\\Models\\Pds referenced with incorrect case\: App\\Models\\PDS\.$#'
+			identifier: class.nameCase
+			count: 1
+			path: app/Models/PDSTraining.php
+
+		-
+			message: '#^Class App\\Models\\Pds referenced with incorrect case\: App\\Models\\PDS\.$#'
+			identifier: class.nameCase
+			count: 1
+			path: app/Models/PDSVoluntaryWork.php
+
+		-
+			message: '#^Class App\\Models\\Pds referenced with incorrect case\: App\\Models\\PDS\.$#'
+			identifier: class.nameCase
+			count: 1
+			path: app/Models/PDSWorkExperience.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Payroll\\PayrollBatch\:\:\$disbursement_type\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/Payroll/PayrollBatch.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\ResidenceHall\\RhIntern\:\:\$room\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/ResidenceHall/RhIntern.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Role\:\:\$permissions\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/Role.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\User\:\:\$roles\.$#'
+			identifier: property.notFound
+			count: 5
+			path: app/Models/User.php
+
+		-
+			message: '#^Variable \$divisionIds in empty\(\) always exists and is always falsy\.$#'
+			identifier: empty.variable
+			count: 1
+			path: app/Services/ApprovalInboxService.php
+
+		-
+			message: '#^Called ''count'' on Laravel collection, but could have been retrieved as a query\.$#'
+			identifier: larastan.noUnnecessaryCollectionCall
+			count: 1
+			path: app/Services/Atlas/Dyna/Tools/GetLibraryStatsTool.php
+
+		-
+			message: '#^Static method Illuminate\\Database\\Eloquent\\Builder\<App\\Models\\Atlas\\WorkspaceSyncProposal\>\:\:updateOrCreate\(\) invoked with 3 parameters, 1\-2 required\.$#'
+			identifier: arguments.count
+			count: 2
+			path: app/Services/Atlas/WorkspaceSyncService.php
+
+		-
+			message: '#^Class App\\Models\\IctPmsHistory referenced with incorrect case\: App\\Models\\ICTPMSHistory\.$#'
+			identifier: class.nameCase
+			count: 3
+			path: app/Services/AtlasSentinelHealthEvaluator.php
+
+		-
+			message: '#^Variable \$slots in empty\(\) always exists and is not falsy\.$#'
+			identifier: empty.variable
+			count: 1
+			path: app/Services/FacultyLoading/GeneticSchedulingService.php
+
+		-
+			message: '#^Called ''env'' outside of the config directory which returns null when the config is cached, use ''config''\.$#'
+			identifier: larastan.noEnvCallsOutsideOfConfig
+			count: 2
+			path: app/Services/HR/FaceRecognitionService.php
+
+		-
+			message: '#^Called ''pluck'' on Laravel collection, but could have been retrieved as a query\.$#'
+			identifier: larastan.noUnnecessaryCollectionCall
+			count: 1
+			path: app/Services/HomeroomAttendance/SubjectComplianceService.php
+
+		-
+			message: '#^Anonymous function has an unused use \$segments\.$#'
+			identifier: closure.unusedUse
+			count: 1
+			path: app/Services/Meetings/MeetingTranscriptionService.php
+
+		-
+			message: '#^Anonymous function has an unused use \$words\.$#'
+			identifier: closure.unusedUse
+			count: 1
+			path: app/Services/Meetings/MeetingTranscriptionService.php
+
+		-
+			message: '#^Called ''env'' outside of the config directory which returns null when the config is cached, use ''config''\.$#'
+			identifier: larastan.noEnvCallsOutsideOfConfig
+			count: 3
+			path: app/Services/NotificationService.php
+
+		-
+			message: '#^Anonymous function has an unused use \$fiscalYear\.$#'
+			identifier: closure.unusedUse
+			count: 1
+			path: app/Services/PPMP/PPMPDashboardService.php
+
+		-
+			message: '#^Anonymous function has an unused use \$parsed\.$#'
+			identifier: closure.unusedUse
+			count: 1
+			path: app/Services/Payroll/Workbench/PayrollHistoryImporter.php
+
+		-
+			message: '#^Anonymous function has an unused use \$requester\.$#'
+			identifier: closure.unusedUse
+			count: 1
+			path: app/Services/Procurement/PRService.php
+
+		-
+			message: '#^Variable \$lineH might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: app/Services/Recruitment/ArtCardService.php
+
+		-
+			message: '#^Variable \$lines might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: app/Services/Recruitment/ArtCardService.php
+
+		-
+			message: '#^Called ''env'' outside of the config directory which returns null when the config is cached, use ''config''\.$#'
+			identifier: larastan.noEnvCallsOutsideOfConfig
+			count: 3
+			path: app/Services/RequestCenter/QueuePush.php
+
+		-
+			message: '#^Offset ''cells'' on array\{ratings\?\: array\<int, array\<string, list\<string\>\>\>, by\?\: array\<int, array\<string, list\<string\>\>\>\} on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Services/SCM/Documents/BehaviorDocuments.php
+
+		-
+			message: '#^Offset ''raters'' on array\{ratings\?\: array\<int, array\<string, list\<string\>\>\>, by\?\: array\<int, array\<string, list\<string\>\>\>\} on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Services/SCM/Documents/BehaviorDocuments.php
+
+		-
+			message: '#^Offset ''roster'' on array\{ratings\?\: array\<int, array\<string, list\<string\>\>\>, by\?\: array\<int, array\<string, list\<string\>\>\>\} on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Services/SCM/Documents/BehaviorDocuments.php

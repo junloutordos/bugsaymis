@@ -7,6 +7,8 @@ import AppPageHeader from '@/Components/AppPageHeader.vue'
 import AppFilterBar from '@/Components/AppFilterBar.vue'
 import AppTable from '@/Components/AppTable.vue'
 import AppBadge from '@/Components/AppBadge.vue'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 import AppButton from '@/Components/AppButton.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
 import EmptyState from '@/Components/EmptyState.vue'
@@ -162,7 +164,7 @@ async function lock() {
             <p>{{ e.method === 'not_recorded' ? 'Not recorded' : e.device }}</p>
             <p v-if="e.ip_address" class="text-slate-400">{{ e.ip_address }}</p>
           </td>
-          <td class="px-4 py-3"><AppButton size="sm" variant="secondary" @click="selected = e">View</AppButton></td>
+          <td class="px-4 py-3"><AppActionCell><AppIconButton intent="view" @click="selected = e" /></AppActionCell></td>
         </tr>
 
         <template #mobileCard>

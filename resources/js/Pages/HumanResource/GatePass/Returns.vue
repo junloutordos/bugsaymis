@@ -146,7 +146,10 @@ function submitReason() {
   }
 }
 
-const undo = (pass) => router.delete(route('gatepass.returns.unresolve', pass.gatepass_id), { preserveScroll: true })
+const undo = async (pass) => {
+  if (!await confirmAction({ title: 'Undo this resolution?', text: 'The gate pass goes back to not received.', confirmText: 'Undo' })) return
+  router.delete(route('gatepass.returns.unresolve', pass.gatepass_id), { preserveScroll: true })
+}
 
 const settingsOpen = ref(false)
 </script>
