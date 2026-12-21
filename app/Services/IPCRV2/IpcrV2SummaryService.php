@@ -13,7 +13,7 @@ class IpcrV2SummaryService
 
     public function buildRows(IpcrV2Record $record): array
     {
-        $record->loadMissing(['coreItems', 'supportItems']);
+        $record->loadMissing(['coreItems.employeeFunction', 'supportItems.employeeFunction']);
 
         return [
             'strategic' => $this->strategicRows(),
@@ -29,22 +29,33 @@ class IpcrV2SummaryService
      * Summary (screen and print) reports at the function level, same as
      * v1. Items with no employee_function_id (e.g. ad-hoc rows with no
      * linked function) are never merged with each other.
+     *
+     * Every committee seat is a function of its own, so a person with many committees would get a line per
+     * committee: all of them are folded into ONE "Committee Assignments (N)" row, weighted by item weight (the same
+     * rule the final rating uses), sitting where the first committee was. The item tables above still list each one.
      */
     private function functionRows($items): array
     {
         $rows = [];
         $groupIndexByFunctionId = [];
+        $committeeKey = null;
 
         foreach ($items as $item) {
             $functionId = $item->employee_function_id;
-            $key = $functionId !== null && isset($groupIndexByFunctionId[$functionId])
-                ? $groupIndexByFunctionId[$functionId]
-                : null;
+            $isCommittee = str_starts_with((string) $item->employeeFunction?->sync_source_key, 'committee_assignment:');
+
+            $key = match (true) {
+                $isCommittee => $committeeKey,
+                $functionId !== null && isset($groupIndexByFunctionId[$functionId]) => $groupIndexByFunctionId[$functionId],
+                default => null,
+            };
 
             if ($key === null) {
-                $rows[] = ['label' => $item->label, 'items' => collect()];
+                $rows[] = ['label' => $isCommittee ? 'Committee Assignments' : $item->label, 'items' => collect(), 'committee' => $isCommittee];
                 $key = array_key_last($rows);
-                if ($functionId !== null) {
+                if ($isCommittee) {
+                    $committeeKey = $key;
+                } elseif ($functionId !== null) {
                     $groupIndexByFunctionId[$functionId] = $key;
                 }
             }
@@ -53,6 +64,10 @@ class IpcrV2SummaryService
         }
 
         return collect($rows)->map(function ($row) {
+            if ($row['committee']) {
+                return $this->committeeRow($row['items']);
+            }
+
             $avg = fn ($field) => $row['items']->pluck($field)->filter(fn ($v) => $v !== null)->avg();
             $average = $avg('row_average');
 
@@ -65,6 +80,37 @@ class IpcrV2SummaryService
                 'equivalent' => $this->rating->adjectivalRating($average !== null ? (float) $average : null),
             ];
         })->values()->all();
+    }
+
+    private function committeeRow($items): array
+    {
+        $average = $this->weightedAverage($items, 'row_average');
+        $count = $items->pluck('employee_function_id')->filter()->unique()->count() ?: $items->count();
+
+        return [
+            'label' => "Committee Assignments ({$count})",
+            'quality' => $this->weightedAverage($items, 'quality_rating'),
+            'efficiency' => $this->weightedAverage($items, 'efficiency_rating'),
+            'timeliness' => $this->weightedAverage($items, 'timeliness_rating'),
+            'average' => $average,
+            'equivalent' => $this->rating->adjectivalRating($average),
+        ];
+    }
+
+    /** Weighted by each item's weight when every rated item has one, otherwise a plain average (as IpcrV2RatingService does). */
+    private function weightedAverage($items, string $field): ?float
+    {
+        $rated = $items->filter(fn ($i) => $i->{$field} !== null);
+        if ($rated->isEmpty()) {
+            return null;
+        }
+
+        $weight = (float) $rated->sum('weight_percent');
+        if ($rated->contains(fn ($i) => $i->weight_percent === null) || $weight <= 0) {
+            return round((float) $rated->avg($field), 2);
+        }
+
+        return round($rated->sum(fn ($i) => (float) $i->{$field} * (float) $i->weight_percent) / $weight, 2);
     }
 
     private function strategicRows(): array
