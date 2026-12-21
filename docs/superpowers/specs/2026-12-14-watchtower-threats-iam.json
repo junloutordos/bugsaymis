@@ -2,10 +2,19 @@
   "Version": "2012-10-17",
   "Statement": [
     {
+      "Sid": "ListGuardDutyDetectors",
+      "Effect": "Allow",
+      "Action": "guardduty:ListDetectors",
+      "Resource": "*"
+    },
+    {
       "Sid": "ReadGuardDutyFindings",
       "Effect": "Allow",
-      "Action": ["guardduty:ListDetectors", "guardduty:ListFindings", "guardduty:GetFindings"],
-      "Resource": "*"
+      "Action": ["guardduty:ListFindings", "guardduty:GetFindings"],
+      "Resource": [
+        "arn:aws:guardduty:ap-southeast-1:971422671747:detector/26d11ccfff07e166fb0dbda98ced3260/findings",
+        "arn:aws:guardduty:ap-southeast-1:971422671747:detector/26d11ccfff07e166fb0dbda98ced3260/findings/get"
+      ]
     },
     {
       "Sid": "ReadAtlasAccessLog",
