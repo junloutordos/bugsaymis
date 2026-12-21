@@ -83,7 +83,7 @@ async function withdraw(request) {
 
         <ol class="mt-2 flex items-center gap-2 text-[11px] text-slate-500" :aria-label="`Progress of the request to ${r.action} ${r.label}`">
           <li v-for="(s, i) in trackerSteps(r)" :key="s.key" class="flex items-center gap-2">
-            <span :class="DOT[s.state]" class="inline-flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold">
+            <span :class="DOT[s.state]" class="inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-semibold">
               <CheckIcon v-if="s.state === 'done'" class="h-3 w-3" aria-hidden="true" /><XMarkIcon v-else-if="s.state === 'stopped'" class="h-3 w-3" aria-hidden="true" /><template v-else>{{ i + 1 }}</template>
             </span>
             <span :class="s.state === 'current' ? 'font-semibold text-slate-800' : ''">{{ s.label }}</span>

@@ -169,4 +169,23 @@ class EmployeeFunctionRequestHttpTest extends TestCase
         $this->actingAs($this->employee)->getJson(route('function-requests.decision-plans', ['functionRequest' => $r->id, 'q' => 'stocktake']))->assertForbidden();
         $this->actingAs(User::factory()->create())->getJson(route('function-requests.decision-plans', ['functionRequest' => $r->id, 'q' => 'stocktake']))->assertForbidden();
     }
+
+    public function test_the_rater_sees_the_pending_request_on_the_division_chief_page_with_its_weight_effect(): void
+    {
+        $this->chief->update(['division_id' => $this->employee->division_id]);   // the page is limited to the chief's own division
+        $match = $this->plan('Quarterly stocktake reports');
+        $this->actingAs($this->employee)->post(route('employee-ipcr-v2.function-requests.store', $this->ipcr->id), $this->payload(['label' => 'Stocktake', 'work_distribution_plan_ids' => [$match->id]]));
+        $this->actingAs($this->employee)->post(route('employee-ipcr-v2.function-requests.store', $this->ipcr->id), $this->payload(['label' => 'Filing', 'work_distribution_plan_ids' => [$match->id]]));
+        Req::where('label', 'Filing')->update(['status' => 'declined']);   // decided ones are not shown
+
+        $this->actingAs($this->chief)->get(route('division-chief-ipcr-v2.show', $this->ipcr->id))
+            ->assertOk()
+            ->assertInertia(fn (Assert $p) => $p
+                ->has('functionRequests', 1)
+                ->where('functionRequests.0.extra.is_add', true)
+                ->where('functionRequests.0.extra.plans.0.id', $match->id)
+                ->has('functionRequests.0.extra.preview.rows')
+                ->where('functionRequests.0.reason', 'Weekly work')
+                ->where('functionRequests.0.summary', 'Add "Stocktake" (Support)'));
+    }
 }

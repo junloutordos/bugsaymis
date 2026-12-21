@@ -20,7 +20,7 @@ const total = computed(() => Math.min(100, Math.max(0, Number(props.preview.tota
       <li v-for="r in rows" :key="r.id" :class="r.is_target ? 'bg-indigo-50/70' : ''" class="flex items-start justify-between gap-3 px-3 py-2">
         <span class="min-w-0 break-words" :class="r.is_target ? 'font-semibold text-indigo-900' : 'text-slate-700'">
           {{ r.label }}
-          <span v-if="r.is_target" class="ml-1 rounded-full bg-indigo-600 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-white">{{ isAdd ? "New" : "Removed" }}</span>
+          <span v-if="r.is_target" class="ml-1 rounded-full bg-indigo-600 px-1.5 py-0.5 text-[11px] font-semibold uppercase text-white">{{ isAdd ? "New" : "Removed" }}</span>
         </span>
         <span class="shrink-0 whitespace-nowrap tabular-nums text-slate-600">
           <template v-if="r.is_target && !isAdd"><span class="line-through">{{ pct(r.before) }}</span> → gone</template>
