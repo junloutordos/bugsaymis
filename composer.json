@@ -1,7 +1,7 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
     "name": "laravel/laravel",
-    "version": "2.250.452",
+    "version": "2.252.458",
     "type": "project",
     "description": "The skeleton application for the Laravel framework.",
     "keywords": [
