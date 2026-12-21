@@ -579,6 +579,9 @@ class ApprovalInboxService
             $this->mergeOrAddTab($tabs, 'leave_applications', 'Leave Applications', $laHR);
         }
 
+        // ── Function requests: an employee asks to add/remove a Core/Support function on their IPCR ──
+        $this->addFunctionRequestTab($tabs, $user);
+
         // ── Cancellation requests (leave / gate pass) ─────────────────────────
         $this->addCancellationTabs($tabs, $user);
         $this->addRecallTab($tabs, $user);
@@ -662,6 +665,51 @@ class ApprovalInboxService
                 $items !== [] && $this->addTab($tabs, $tab['type'], $tab['label'], $items);
             }
         }
+    }
+
+    /** Pending function requests this person may decide (their rater or a head in scope; never the employee). */
+    private function addFunctionRequestTab(array &$tabs, User $user): void
+    {
+        $service = app(\App\Services\EmployeeFunctionRequestService::class);
+        $items = \App\Models\EmployeeFunctionRequest::pending()->with(['employee:id,name', 'ipcr.period', 'employeeFunction'])
+            ->oldest('id')->get()
+            ->filter(fn ($r) => $service->canDecide($user, $r))
+            ->map(fn ($r) => $this->normaliseFunctionRequest($r, $service))->values()->all();
+
+        $this->addTab($tabs, 'employee_function_requests', 'Function Requests', $items);
+    }
+
+    private function normaliseFunctionRequest(\App\Models\EmployeeFunctionRequest $r, \App\Services\EmployeeFunctionRequestService $service): array
+    {
+        $isAdd = $r->action === \App\Models\EmployeeFunctionRequest::ACTION_ADD;
+        $planIds = $r->work_distribution_plan_ids ?? [];
+        $plans = \App\Models\WorkDistributionPlan::whereIn('id', $planIds)->get(['id', 'success_indicator'])
+            ->map(fn ($p) => ['id' => $p->id, 'success_indicator' => $p->success_indicator])->all();
+        $preview = $service->preview($r);
+        $type = ucfirst((string) $r->function_type);
+
+        return [
+            'id' => $r->id,
+            'type' => 'employee_function_requests',
+            'details' => InboxDetails::rows(['Request' => ($isAdd ? 'Add ' : 'Remove ').$type.' function', 'Function' => $r->label, 'Period' => $r->ipcr?->period?->label]),
+            'scheduled_at' => null,
+            'reference_no' => "#{$r->id}",
+            'requester_name' => $r->employee?->name ?? '—',
+            'filed_at' => $r->created_at?->toISOString(),
+            'status' => $r->status,
+            'summary' => ($isAdd ? 'Add' : 'Remove')." \"{$r->label}\" ({$type})",
+            'view_url' => $r->ipcr_v2_id ? route('employee-ipcr-v2.show', $r->ipcr_v2_id) : null,
+            'ipcr_v2_id' => $r->ipcr_v2_id,
+            'extra' => ['plans' => $plans, 'preview' => $preview, 'is_add' => $isAdd],
+            'sections' => [
+                ['title' => 'Function', 'fields' => array_values(array_filter([
+                    ['label' => 'Request', 'value' => ($isAdd ? 'Add a ' : 'Remove a ').$type.' function'],
+                    ['label' => 'Function', 'value' => $r->label],
+                    $isAdd ? ['label' => 'Success indicator(s)', 'value' => collect($plans)->pluck('success_indicator')->filter()->implode("\n") ?: '—', 'full' => true] : null,
+                    ['label' => 'Why', 'value' => $r->reason, 'full' => true],
+                ]))],
+            ],
+        ];
     }
 
     private function addTab(array &$tabs, string $type, string $label, array $items): void

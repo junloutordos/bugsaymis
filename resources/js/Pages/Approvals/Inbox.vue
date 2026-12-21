@@ -154,6 +154,9 @@
       :detail-loading="detailLoading" :busy="isSubmitting || pinModalLoading"
       @close="closeModal" @prev="goTo(-1)" @next="goTo(1)" @approve="confirmApprove" @decline="submitDecline" />
 
+    <FunctionRequestChangePlanModal :show="!!functionRequestItem" :item="functionRequestItem" :busy="isSubmitting"
+      @close="functionRequestItem = null" @confirm="approveFunctionRequest" />
+
     <!-- Digital Signature PIN modal for approvals -->
     <DigitalSignaturePin
       :show="showPinModal"
@@ -186,6 +189,7 @@ import WatInboxPanel from './WatInboxPanel.vue'
 import ApprovalBulkBar from './ApprovalBulkBar.vue'
 import InboxTabs from './InboxTabs.vue'
 import InboxDrawer from './InboxDrawer.vue'
+import FunctionRequestChangePlanModal from '@/Components/IPCRV2/FunctionRequestChangePlanModal.vue'
 import KeyDetails from './KeyDetails.vue'
 import { skippedListNode } from './skippedList.js'
 import { formatDate, ageLabel, statusColor } from './inboxFormat.js'
@@ -256,7 +260,8 @@ const activeTabData = computed(() => localTabs.value.find(t => t.type === active
 const CANCELLATION_TYPES = ['leave_cancellations', 'gate_pass_cancellations', 'delegation_requests', 'leave_recalls']
 const MIN_CANCELLATION_TEXT = 10
 const pendingRemarks = ref('')
-const bulkAllowed = computed(() => !CANCELLATION_TYPES.includes(activeTab.value))
+// A function request is decided one at a time: the approver may change its plans first.
+const bulkAllowed = computed(() => !CANCELLATION_TYPES.includes(activeTab.value) && activeTab.value !== 'employee_function_requests')
 
 const pendingTotal = computed(() => localTabs.value.reduce((n, t) => n + t.count, 0))
 const overdueTotal = computed(() => localTabs.value.reduce((n, t) => n + t.items.filter(i => i.overdue).length, 0))
@@ -418,6 +423,11 @@ async function confirmApprove(item) {
     return handlePinConfirm(null)
   }
 
+  if (item.type === 'employee_function_requests') {
+    functionRequestItem.value = item   // not a signature: no PIN, just the decision step
+    return
+  }
+
   pendingRemarks.value = ''
   if (item.takes_remarks) {
     const { isConfirmed, value } = await Swal.fire({
@@ -435,6 +445,27 @@ async function confirmApprove(item) {
   pendingApproveItem.value = item
   pinModalError.value = ''
   showPinModal.value = true
+}
+
+// ── Function requests (decided in their own modal, never with a signing PIN) ──
+const functionRequestItem = ref(null)
+
+function approveFunctionRequest(planIds) {
+  const item = functionRequestItem.value
+  if (!item) return
+  isSubmitting.value = true
+  router.post(route('approvals.approve', { type: item.type, id: item.id }), planIds ? { plan_ids: planIds } : {}, {
+    onSuccess: () => {
+      functionRequestItem.value = null
+      advanceFrom(item)
+      toast.fire({ icon: 'success', title: `${item.reference_no} approved` })
+    },
+    onError: (errors) => {
+      functionRequestItem.value = null
+      Swal.fire({ icon: 'error', title: 'Could not approve', text: errors?.request ?? errors?.message ?? 'It may have already been acted upon.' })
+    },
+    onFinish: () => { isSubmitting.value = false },
+  })
 }
 
 function confirmBulk() {
@@ -564,7 +595,7 @@ function submitDecline({ item, reason }) {
         Swal.fire({
           icon: 'error',
           title: 'Error',
-          text: errors?.revision ?? errors?.message ?? errors?.reason ?? 'Could not decline this request. It may have already been acted upon.',
+          text: errors?.revision ?? errors?.request ?? errors?.message ?? errors?.reason ?? 'Could not decline this request. It may have already been acted upon.',
         })
         // The open item is the old version: close it so the edited one has to be opened.
         if (errors?.revision) { closeModal(); refreshFromServer() }

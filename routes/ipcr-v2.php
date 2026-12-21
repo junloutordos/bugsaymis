@@ -10,9 +10,15 @@ Route::middleware(['web', 'auth', 'pshs.email'])->group(function () {
         Route::get('/ipcr-v2/{id}/pdf', [\App\Http\Controllers\IPCRV2\IpcrV2PdfController::class, 'show'])->name('ipcr-v2-pdf.show');
     });
 
+    // The approver's plan picker for a function request; canDecide() is the real guard.
+    Route::get('/function-requests/{functionRequest}/plans', [\App\Http\Controllers\IPCRV2\EmployeeFunctionRequestController::class, 'decisionPlans'])->name('function-requests.decision-plans');
+
     Route::middleware('permission:ipcr.v2.create')->group(function () {
         Route::post('/employee-ipcr-v2/generate-targets', [EmployeeIpcrV2Controller::class, 'generateTargets'])->name('employee-ipcr-v2.generateTargets');
         Route::post('/employee-ipcr-v2/{id}/sync-functions', [EmployeeIpcrV2Controller::class, 'syncFunctions'])->name('employee-ipcr-v2.syncFunctions');
+        Route::get('/employee-ipcr-v2/{id}/function-request-plans', [\App\Http\Controllers\IPCRV2\EmployeeFunctionRequestController::class, 'plans'])->name('employee-ipcr-v2.function-request-plans');
+        Route::post('/employee-ipcr-v2/{id}/function-requests', [\App\Http\Controllers\IPCRV2\EmployeeFunctionRequestController::class, 'store'])->name('employee-ipcr-v2.function-requests.store');
+        Route::post('/employee-ipcr-v2/function-requests/{functionRequest}/withdraw', [\App\Http\Controllers\IPCRV2\EmployeeFunctionRequestController::class, 'withdraw'])->name('employee-ipcr-v2.function-requests.withdraw');
     });
 
     Route::middleware('permission:ipcr.v2.submit')->group(function () {

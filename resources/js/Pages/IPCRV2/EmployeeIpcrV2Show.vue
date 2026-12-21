@@ -11,6 +11,9 @@ import IpcrV2DocumentHeader from "@/Components/IPCRV2/IpcrV2DocumentHeader.vue"
 import IpcrV2StrategicSection from "@/Components/IPCRV2/IpcrV2StrategicSection.vue"
 import IpcrV2CoreItemsTable from "@/Components/IPCRV2/IpcrV2CoreItemsTable.vue"
 import IpcrV2SupportItemsTable from "@/Components/IPCRV2/IpcrV2SupportItemsTable.vue"
+import IpcrV2FunctionRequestPanel from "@/Components/IPCRV2/IpcrV2FunctionRequestPanel.vue"
+import IpcrV2FunctionRequestForm from "@/Components/IPCRV2/IpcrV2FunctionRequestForm.vue"
+import { pendingRemovalIds } from "@/Utils/ipcrFunctionRequests.js"
 import IpcrV2SummarySection from "@/Components/IPCRV2/IpcrV2SummarySection.vue"
 import IpcrV2StatusTimeline from "@/Components/IPCRV2/IpcrV2StatusTimeline.vue"
 import DigitalSignaturePin from "@/Components/DigitalSignaturePin.vue"
@@ -28,11 +31,24 @@ const props = defineProps({
   summary: Object,
   isOwner: Boolean,
   isMutable: Boolean,
+  functionRequests: { type: Array, default: () => [] },
+  functionRequestMeta: { type: Object, default: () => ({ canRequest: false, approverName: null, lockedFunctions: {} }) },
   hasPin: Boolean,
   signatureUri: String,
 })
 
 const { isSubmitting, submit } = useSubmit()
+
+// Function requests: the form is opened from the panel (add) or from a row's "Request removal".
+const requestForm = ref({ show: false, mode: "add", target: null })
+function openRequestForm(mode, target = null) {
+  requestForm.value = { show: true, mode, target }
+}
+const requestMeta = computed(() => ({
+  canRequest: props.isOwner && props.functionRequestMeta.canRequest,
+  locked: props.functionRequestMeta.lockedFunctions ?? {},
+  pendingRemoval: pendingRemovalIds(props.functionRequests),
+}))
 const { showPinModal, requestPin, confirmPin, cancelPin } = usePinConfirm()
 
 const page = usePage()
@@ -92,6 +108,23 @@ function onJourneyAction(key) {
       @action="onJourneyAction"
     />
 
+    <IpcrV2FunctionRequestPanel
+      v-if="isOwner"
+      class="mb-4"
+      :requests="functionRequests"
+      :meta="functionRequestMeta"
+      @new-request="openRequestForm('add')"
+    />
+    <IpcrV2FunctionRequestForm
+      v-if="isOwner"
+      :show="requestForm.show"
+      :ipcr-id="ipcr.id"
+      :mode="requestForm.mode"
+      :target="requestForm.target"
+      :approver-name="functionRequestMeta.approverName"
+      @close="requestForm.show = false"
+    />
+
     <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70">
       <IpcrV2DocumentHeader :employee="ipcr.user" :period="ipcr.period" :supervisor="supervisor" :ocd-user="ocdUser" :submitted-for-review-at="ipcr.submitted_for_review_at" :target-approved-at="ipcr.target_approved_at" />
       <div class="overflow-x-auto">
@@ -116,8 +149,8 @@ function onJourneyAction(key) {
             </tr>
           </thead>
           <IpcrV2StrategicSection :indicators="strategicIndicators" />
-          <IpcrV2CoreItemsTable :evidence="evidence.core" :ipcr-id="ipcr.id" :items="ipcr.core_items" :is-owner="isOwner" :is-mutable="isMutable" :ipcr-status="ipcr.status" />
-          <IpcrV2SupportItemsTable :evidence="evidence.support" :ipcr-id="ipcr.id" :items="ipcr.support_items" :is-owner="isOwner" :is-mutable="isMutable" :ipcr-status="ipcr.status" />
+          <IpcrV2CoreItemsTable :evidence="evidence.core" :ipcr-id="ipcr.id" :items="ipcr.core_items" :is-owner="isOwner" :is-mutable="isMutable" :ipcr-status="ipcr.status" :request-meta="requestMeta" @request-removal="openRequestForm('remove', $event)" />
+          <IpcrV2SupportItemsTable :evidence="evidence.support" :ipcr-id="ipcr.id" :items="ipcr.support_items" :is-owner="isOwner" :is-mutable="isMutable" :ipcr-status="ipcr.status" :request-meta="requestMeta" @request-removal="openRequestForm('remove', $event)" />
         </table>
       </div>
     </div>

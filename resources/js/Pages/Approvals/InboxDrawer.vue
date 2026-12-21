@@ -7,6 +7,7 @@ import AppBadge from '@/Components/AppBadge.vue'
 import AppButton from '@/Components/AppButton.vue'
 import ApprovalTimeline from '@/Pages/ClassRecord/components/ApprovalTimeline.vue'
 import WatStepper from '@/Pages/ClassRecord/Wat/components/WatStepper.vue'
+import FunctionRequestWeightEffect from '@/Components/IPCRV2/FunctionRequestWeightEffect.vue'
 import { formatDate, ageLabel, statusColor, eventWhenClass } from './inboxFormat.js'
 
 const props = defineProps({
@@ -103,6 +104,10 @@ const needsDetail = computed(() => props.detailLoading && !props.item?.timeline 
                   <dd class="mt-0.5 whitespace-pre-wrap break-words text-slate-700">{{ field.value ?? '—' }}</dd>
                 </div>
               </dl>
+            </section>
+
+            <section v-if="item.extra?.preview" class="mt-5 border-t border-slate-100 pt-4">
+              <FunctionRequestWeightEffect :preview="item.extra.preview" :is-add="item.extra.is_add !== false" />
             </section>
 
             <!-- Detail loads after the drawer opens -->

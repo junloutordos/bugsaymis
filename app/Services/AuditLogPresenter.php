@@ -33,6 +33,10 @@ class AuditLogPresenter
 
     /** Plain phrases for action codes that do not read well when auto-humanised. */
     public const PHRASES = [
+        'ipcr.function_request.filed' => 'Asked to add or remove a function on an IPCR',
+        'ipcr.function_request.approved' => 'Approved a function request on an IPCR',
+        'ipcr.function_request.declined' => 'Declined a function request on an IPCR',
+        'ipcr.function_request.cancelled' => 'Withdrew a function request on an IPCR',
         'request_center.catalogue_saved' => 'Changed a requestable document or its workflow',
         'committee_issuance_drafted' => 'Drafted a committee issuance',
         'committee_issuance_returned' => 'Returned a committee issuance',

@@ -161,22 +161,13 @@ class EmployeeFunctionController extends Controller
         $weight = $this->resolveWeight($request, $user, $data['function_type'], null);
         $planIds = $data['work_distribution_plan_ids'] ?? [];
 
-        $function = DB::transaction(function () use ($request, $user, $data, $weight, $planIds) {
-            $function = EmployeeFunction::create([
-                'user_id' => $user->id,
-                'function_type' => $data['function_type'],
-                'source_type' => $planIds ? EmployeeFunction::SOURCE_WDP : EmployeeFunction::SOURCE_MANUAL,
-                'label' => $data['label'],
-                'output_outcome' => $data['output_outcome'] ?? null,
-                'weight_percent' => $weight['weight_percent'],
-                'weight_mode' => $weight['weight_mode'],
-                'created_by' => $request->user()->id,
-            ]);
-            $function->workDistributionPlans()->sync($planIds);
-            FunctionWeightBalancer::rebalance($user->id);
-
-            return $function;
-        });
+        $function = app(\App\Services\EmployeeFunctionMutator::class)->create($user, $request->user()->id, [
+            'function_type' => $data['function_type'],
+            'label' => $data['label'],
+            'output_outcome' => $data['output_outcome'] ?? null,
+            'weight_percent' => $weight['weight_percent'],
+            'weight_mode' => $weight['weight_mode'],
+        ], $planIds);
 
         return back()->with('success', 'Function added. ' . $this->balanceNote($user, $function->function_type));
     }
@@ -310,34 +301,7 @@ class EmployeeFunctionController extends Controller
 
         abort_if($employeeFunction->user_id !== $user->id, 404);
 
-        // If this row was auto-synced from Faculty Loading, remember that
-        // its specific source is dismissed BEFORE deleting it — otherwise
-        // the very next re-sync (which runs automatically on committee
-        // create/update, not just the manual "Sync from Faculty Loading"
-        // button) recreates an identical row via upsertRow()'s
-        // updateOrCreate() the moment the underlying assignment is
-        // touched again, and the delete never actually sticks. A manual
-        // row (no sync_source_key) has nothing to dismiss.
-        if ($employeeFunction->source_type === EmployeeFunction::SOURCE_LOAD_ASSIGNMENT && $employeeFunction->sync_source_key) {
-            \App\Models\EmployeeFunctionSyncDismissal::firstOrCreate([
-                'user_id' => $user->id,
-                'sync_source_key' => $employeeFunction->sync_source_key,
-            ]);
-        }
-
-        // Same idea for a row applied from the Functions catalogue: re-applying the entry
-        // must not resurrect a function that was deliberately removed.
-        if ($employeeFunction->catalog_id) {
-            \App\Models\EmployeeFunctionSyncDismissal::firstOrCreate([
-                'user_id' => $user->id,
-                'sync_source_key' => \App\Services\FunctionCatalogService::dismissalKey($employeeFunction->catalog_id),
-            ]);
-        }
-
-        // Pruning any orphaned IPCR V2 item this function had already
-        // materialized is handled centrally by EmployeeFunction's own
-        // `deleted` model event — see EmployeeFunction::booted().
-        $employeeFunction->delete();
+        app(\App\Services\EmployeeFunctionMutator::class)->delete($employeeFunction);
 
         return back()->with('success', 'Function removed.');
     }

@@ -62,3 +62,52 @@ test('the Division Chief page can reopen a PMT-returned IPCR from both the botto
   assert.match(src, /key === "reopenForRevision"/)
   assert.match(src, /v-if="ipcr\.status === 'PMT Returned for Revision'"[^>]*@click="reopenForRevision"/)
 })
+
+test('the function-request panel and form compile; both item tables offer Request removal; the employee page mounts both', () => {
+  const panel = compile('Components/IPCRV2/IpcrV2FunctionRequestPanel.vue')
+  assert.match(panel, /Your function requests/)
+  assert.match(panel, /How function requests work/)
+  assert.match(panel, /aria-expanded/)
+  assert.match(panel, /function-requests\.withdraw/)
+
+  const form = compile('Components/IPCRV2/IpcrV2FunctionRequestForm.vue')
+  assert.match(form, /function-request-plans/)
+  assert.match(form, /function-requests\.store/)
+  assert.match(form, /What happens next/)
+
+  for (const t of ['Core', 'Support']) {
+    const table = compile(`Components/IPCRV2/IpcrV2${t}ItemsTable.vue`)
+    assert.match(table, /request-removal/)
+    assert.match(table, /<IpcrV2FunctionRowAction/)
+  }
+  const rowAction = compile('Components/IPCRV2/IpcrV2FunctionRowAction.vue')
+  assert.match(rowAction, /Request removal/)
+  assert.match(rowAction, /Removal requested/)
+  assert.match(rowAction, /click\.stop/)
+
+  const page = compile('Pages/IPCRV2/EmployeeIpcrV2Show.vue')
+  assert.match(page, /<IpcrV2FunctionRequestPanel/)
+  assert.match(page, /<IpcrV2FunctionRequestForm/)
+  assert.match(page, /request-meta/)
+})
+
+test('the approver sees the weight effect in the drawer and decides a function request through its own modal (no signing PIN)', () => {
+  const effect = compile('Components/IPCRV2/FunctionRequestWeightEffect.vue')
+  assert.match(effect, /Effect on weights/)
+  assert.match(effect, /keeps_accomplishments/)
+
+  const modal = compile('Components/IPCRV2/FunctionRequestChangePlanModal.vue')
+  assert.match(modal, /function-requests\.decision-plans/)
+  assert.match(modal, /emit\(["']confirm["']/)
+  assert.match(modal, /Change plan/)
+
+  const drawer = read('Pages/Approvals/InboxDrawer.vue')
+  assert.match(drawer, /FunctionRequestWeightEffect/)
+  assert.match(drawer, /item\.extra\?\.preview/)
+
+  const inbox = compile('Pages/Approvals/Inbox.vue')
+  assert.match(inbox, /employee_function_requests/)
+  assert.match(inbox, /<FunctionRequestChangePlanModal/)
+  assert.match(inbox, /plan_ids/)
+  assert.match(inbox, /errors\?\.request/)
+})

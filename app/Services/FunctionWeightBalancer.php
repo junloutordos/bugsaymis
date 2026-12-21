@@ -96,4 +96,37 @@ class FunctionWeightBalancer
     {
         return (float) $rows->filter(fn ($r) => $r->weight_mode === 'locked' && $r->weight_percent !== null)->sum('weight_percent');
     }
+
+    /**
+     * What a pool would look like with one function added (id -1, automatic weight) or removed.
+     *
+     * @return array{rows: array<int, array{id:int,label:string,before:?float,after:?float,is_target:bool}>, total: float}
+     */
+    public static function preview(int $userId, string $type, ?int $removeId, ?string $newLabel): array
+    {
+        $rows = static::poolRows($userId, $type);
+        $before = $rows->mapWithKeys(fn ($r) => [$r->id => $r->weight_percent === null ? null : (float) $r->weight_percent]);
+
+        $remaining = $rows->reject(fn ($r) => $r->id === $removeId)->values();
+        if ($newLabel !== null) {
+            $new = new EmployeeFunction(['function_type' => $type, 'label' => $newLabel, 'weight_mode' => 'auto', 'weight_percent' => null]);
+            $new->id = -1;
+            $remaining->push($new);
+        }
+
+        $after = static::compute($remaining);
+        $out = $remaining->map(fn ($r) => [
+            'id' => $r->id,
+            'label' => $r->label,
+            'before' => $before[$r->id] ?? null,
+            'after' => $after[$r->id] ?? null,
+            'is_target' => $r->id === -1,
+        ])->all();
+
+        if ($removeId !== null && ($gone = $rows->firstWhere('id', $removeId))) {
+            array_unshift($out, ['id' => $gone->id, 'label' => $gone->label, 'before' => $before[$gone->id] ?? null, 'after' => null, 'is_target' => true]);
+        }
+
+        return ['rows' => $out, 'total' => round((float) array_sum($after), 2)];
+    }
 }
