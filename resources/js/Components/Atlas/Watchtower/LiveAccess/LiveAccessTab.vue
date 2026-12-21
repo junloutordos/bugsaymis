@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { AcademicCapIcon, ComputerDesktopIcon, GlobeAsiaAustraliaIcon, InformationCircleIcon, MapPinIcon, SignalIcon, ShieldExclamationIcon } from '@heroicons/vue/24/outline'
 import AppCard from '@/Components/AppCard.vue'
 import WatchStatTile from '@/Components/Atlas/WatchStatTile.vue'
@@ -14,7 +14,7 @@ import { countryName } from './format'
 import { useWatchData } from '@/Composables/useWatchData'
 import { filterFeed, filterPlaces } from '@/Utils/liveAccessLayout'
 
-const props = defineProps({ canThreats: { type: Boolean, default: false } })
+const props = defineProps({ canThreats: { type: Boolean, default: false }, active: { type: Boolean, default: true } })
 
 // Threat signals are read only while the switch is on.
 const threatsOn = ref(false)
@@ -34,12 +34,14 @@ function toggleThreats() {
   clearInterval(boardTimer)
   if (!threatsOn.value) return
   readThreats()
-  boardTimer = setInterval(() => { if (!document.hidden) readThreats() }, 30000)
+  boardTimer = setInterval(() => { if (!document.hidden && props.active) readThreats() }, 30000)
 }
 onBeforeUnmount(() => clearInterval(boardTimer))
 const threats = computed(() => (threatsOn.value && !replay.value ? board.value : null))
 
-const { data, loading, error } = useWatchData(() => route('atlas.watchtower.live-access'), () => ({}), { every: 15000 })
+const { data, loading, error, refresh } = useWatchData(() => route('atlas.watchtower.live-access'), () => ({}), { every: 15000, enabled: () => props.active })
+// Polling pauses while another tab is showing: catch up as soon as this one is opened again.
+watch(() => props.active, (on) => { if (on) { refresh(); if (threatsOn.value) readThreats() } })
 
 const mode = ref('map') // map | flow
 const placeKey = ref(null)

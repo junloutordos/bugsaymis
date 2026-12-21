@@ -98,7 +98,7 @@ function refreshAll() {
         <CommandTab v-if="visited.has('command')" v-show="tab === 'command'" :command="command.data.value" :can="can" :window-hours="windowHours" />
         <CostTab v-if="can.cost && visited.has('cost')" v-show="tab === 'cost'" />
         <UsageTab v-if="can.usage && visited.has('usage')" v-show="tab === 'usage'" />
-        <LiveAccessTab v-if="can.liveAccess && visited.has('live')" v-show="tab === 'live'" :can-threats="!!can.security" />
+        <LiveAccessTab v-if="can.liveAccess && visited.has('live')" v-show="tab === 'live'" :active="tab === 'live'" :can-threats="!!can.security" />
         <InfraTab v-if="visited.has('infra')" v-show="tab === 'infra'" :infra="infra" />
         <AppHealthTab
           v-if="visited.has('app')" v-show="tab === 'app'"

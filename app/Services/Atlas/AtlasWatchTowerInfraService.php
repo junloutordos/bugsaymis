@@ -10,7 +10,9 @@ use Throwable;
 
 class AtlasWatchTowerInfraService
 {
-    private const CACHE_TTL = 60; // 1 minute — this page isn't hit often enough to need longer
+    private const CACHE_TTL = 60; // live minute-by-minute figures
+
+    private const SUMMARY_TTL = 180; // the overview page; atlas:warm-infra rebuilds it every two minutes so a visit is never the cold one
 
     private const LOAD_BALANCER = 'app/crcmis-alb/abc7fe31f3f2e539';
 
@@ -20,15 +22,24 @@ class AtlasWatchTowerInfraService
 
     public function getInfraSummary(): array
     {
-        return Cache::remember('atlas.watchtower.infra', self::CACHE_TTL, function () {
-            return [
-                'alb' => $this->rescue(fn () => $this->albMetrics()),
-                'ecsWeb' => $this->rescue(fn () => $this->ecsMetrics('crcmis-prod-service')),
-                'ecsWorker' => $this->rescue(fn () => $this->ecsMetrics('crcmis-prod-worker')),
-                'rds' => $this->rescue(fn () => $this->rdsMetrics()),
-                'traces' => $this->rescue(fn () => $this->traceSummary()),
-            ];
-        });
+        return Cache::remember('atlas.watchtower.infra', self::SUMMARY_TTL, fn () => $this->buildSummary());
+    }
+
+    /** Rebuild the overview figures now (scheduled), so page loads read them from the cache. */
+    public function warmSummary(): void
+    {
+        Cache::put('atlas.watchtower.infra', $this->buildSummary(), self::SUMMARY_TTL);
+    }
+
+    private function buildSummary(): array
+    {
+        return [
+            'alb' => $this->rescue(fn () => $this->albMetrics()),
+            'ecsWeb' => $this->rescue(fn () => $this->ecsMetrics('crcmis-prod-service')),
+            'ecsWorker' => $this->rescue(fn () => $this->ecsMetrics('crcmis-prod-worker')),
+            'rds' => $this->rescue(fn () => $this->rdsMetrics()),
+            'traces' => $this->rescue(fn () => $this->traceSummary()),
+        ];
     }
 
     /**

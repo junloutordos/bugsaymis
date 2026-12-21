@@ -18,7 +18,7 @@ class LiveAccessController extends Controller
 {
     public function show(Request $request, LiveAccessSnapshot $snapshot)
     {
-        abort_unless(WatchTowerAccess::liveAccessEnabled(), 404);
+        $this->ensureAvailable();
         $withPeople = WatchTowerAccess::canViewUsage($request->user());
         $this->auditOncePerHour($request->user());
 
@@ -30,7 +30,7 @@ class LiveAccessController extends Controller
 
     public function history(Request $request, LiveAccessHistory $history)
     {
-        abort_unless(WatchTowerAccess::liveAccessEnabled(), 404);
+        $this->ensureAvailable();
         $range = $request->validate(['range' => ['sometimes', 'in:24h,7d']])['range'] ?? '24h';
 
         return response()->json(Cache::remember("atlas.live_access.history.{$range}", 60, fn () => $history->read($range)));
@@ -38,18 +38,24 @@ class LiveAccessController extends Controller
 
     public function flow(CloudFlow $flow)
     {
-        abort_unless(WatchTowerAccess::liveAccessEnabled(), 404);
+        $this->ensureAvailable();
 
         return response()->json($flow->read());
     }
 
     public function threats(Request $request, ThreatBoard $board)
     {
-        abort_unless(WatchTowerAccess::liveAccessEnabled(), 404);
+        $this->ensureAvailable();
         abort_unless(WatchTowerAccess::canViewSecurity($request->user()), 403);
         $this->auditOncePerHour($request->user(), 'security');
 
         return response()->json(Cache::remember('atlas.live_access.threats', 30, fn () => $board->read()));
+    }
+
+    /** The tab lives in the command center, so its data is only served while both switches are on. */
+    private function ensureAvailable(): void
+    {
+        abort_unless(WatchTowerAccess::liveAccessEnabled() && WatchTowerAccess::commandCenterEnabled(), 404);
     }
 
     private function auditOncePerHour(User $user, string $what = 'live_access'): void

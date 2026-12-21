@@ -23,6 +23,7 @@ class LiveAccessHistoryEndpointTest extends TestCase
         Cache::flush();
         Carbon::setTestNow('2026-12-15 10:20:00');
         SystemSetting::updateOrCreate(['key' => 'watchtower.live_access'], ['value' => true, 'group' => 'atlas']);
+        SystemSetting::updateOrCreate(['key' => 'watchtower.command_center'], ['value' => true, 'group' => 'atlas']);
     }
 
     private function row(string $hour, array $over = []): void
