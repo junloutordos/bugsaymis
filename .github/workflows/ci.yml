@@ -1,0 +1,111 @@
+name: CI (report-only)
+
+# Phase 1 quality gate, REPORT-ONLY: every job is continue-on-error so a red result
+# never blocks anything. deploy.yml is untouched. After a few green runs, make
+# deploy.yml depend on this workflow (see docs/superpowers/plans).
+
+on:
+  push:
+    branches: [main, devoct2026]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # OTel boots during composer/artisan calls on runners (no ADOT sidecar): keep quiet.
+  OTEL_SDK_DISABLED: true
+
+jobs:
+  js:
+    name: JS tests + repo checks
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6.1.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run test:js
+      - run: npm run check:confirms
+      - run: npm run check:actions
+      - run: npm run check:pagination
+      - run: npm run check:theme
+
+  pint:
+    name: Pint (style, informational)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6.1.0
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_mysql, mbstring, exif, pcntl, bcmath, gd, zip
+          coverage: none
+      - run: composer install --no-interaction --no-progress --no-scripts
+      - name: Pint (check only, never rewrites)
+        run: vendor/bin/pint --test | tee pint.log
+
+  phpunit:
+    name: PHPUnit shard ${{ matrix.shard }}/8
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: bugsaymis_test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      # phpunit.xml <env> does not override variables already set, so these win.
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: bugsaymis_test
+      DB_USERNAME: root
+      DB_PASSWORD: root
+    steps:
+      - uses: actions/checkout@v6.1.0
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_mysql, mbstring, exif, pcntl, bcmath, gd, zip
+          ini-values: memory_limit=2G
+          coverage: none
+      - name: Install Composer dependencies (with dev)
+        run: |
+          composer update setasign/fpdi minishlink/web-push --no-interaction --no-progress
+          composer install --no-interaction --no-progress
+      - name: App key
+        run: |
+          cp .env.example .env
+          php artisan key:generate --force
+      - name: Build this shard's phpunit config
+        run: bash .github/scripts/make-shard-config.sh ${{ matrix.shard }} 8
+      - name: Run shard
+        run: |
+          start=$(date +%s)
+          php -d memory_limit=2G vendor/bin/phpunit -c phpunit.shard.xml --no-progress 2>&1 \
+            | grep -v -E 'OpenTelemetry' | tee phpunit.log
+          code=${PIPESTATUS[0]}
+          echo "### PHPUnit shard ${{ matrix.shard }}/8: $(( $(date +%s) - start ))s, exit $code" >> "$GITHUB_STEP_SUMMARY"
+          tail -5 phpunit.log >> "$GITHUB_STEP_SUMMARY"
+          exit $code
