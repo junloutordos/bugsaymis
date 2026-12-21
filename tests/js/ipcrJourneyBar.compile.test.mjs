@@ -111,3 +111,25 @@ test('the approver sees the weight effect in the drawer and decides a function r
   assert.match(inbox, /plan_ids/)
   assert.match(inbox, /errors\?\.request/)
 })
+
+test('the Division Chief page shows waiting function requests as a decision card the rater can approve, change or decline', () => {
+  const card = compile('Components/IPCRV2/FunctionRequestDecisionCard.vue')
+  assert.match(card, /Function requests waiting/)
+  assert.match(card, /<FunctionRequestChangePlanModal/)
+  assert.match(card, /approvals\.approve/)
+  assert.match(card, /approvals\.decline/)
+  assert.match(card, /Decline/)
+  assert.match(card, /plan_ids/)
+
+  const page = compile('Pages/IPCRV2/DivisionChiefIpcrV2Show.vue')
+  assert.match(page, /<FunctionRequestDecisionCard/)
+  assert.match(page, /functionRequests/)
+})
+
+test('the New/Removed pill matches the journey bar pill size and weight', () => {
+  const effect = read('Components/IPCRV2/FunctionRequestWeightEffect.vue')
+  assert.doesNotMatch(effect, /text-\[10px\]/)
+  assert.match(effect, /text-\[11px\] font-semibold/)
+  const panel = read('Components/IPCRV2/IpcrV2FunctionRequestPanel.vue')
+  assert.doesNotMatch(panel, /text-\[10px\] font-bold/)
+})

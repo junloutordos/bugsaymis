@@ -198,6 +198,34 @@ class EmployeeFunctionRequestService
         return str_starts_with($function->sync_source_key, 'committee_assignment:') ? 'From your committee assignment' : 'From your teaching load';
     }
 
+    /** What a decider needs to see one request: the plans it brings, the weight effect, and who asked why. */
+    public function cardFor(EmployeeFunctionRequest $r): array
+    {
+        $isAdd = $r->action === EmployeeFunctionRequest::ACTION_ADD;
+        $plans = WorkDistributionPlan::whereIn('id', $r->work_distribution_plan_ids ?? [])->get(['id', 'success_indicator'])
+            ->map(fn ($p) => ['id' => $p->id, 'success_indicator' => $p->success_indicator])->all();
+
+        return [
+            'id' => $r->id,
+            'type' => 'employee_function_requests',
+            'reference_no' => "#{$r->id}",
+            'summary' => ($isAdd ? 'Add' : 'Remove') . " \"{$r->label}\" (" . ucfirst((string) $r->function_type) . ')',
+            'reason' => $r->reason,
+            'requester_name' => $r->employee?->name ?? '—',
+            'filed_at' => $r->created_at?->toISOString(),
+            'extra' => ['plans' => $plans, 'preview' => $this->preview($r), 'is_add' => $isAdd],
+        ];
+    }
+
+    /** The waiting requests on one IPCR that this person may decide, as cards. */
+    public function cardsFor(User $actor, IpcrV2Record $ipcr): array
+    {
+        return EmployeeFunctionRequest::pending()->where('ipcr_v2_id', $ipcr->id)->with(['employee:id,name', 'ipcr', 'employeeFunction'])
+            ->oldest('id')->get()
+            ->filter(fn ($r) => $this->canDecide($actor, $r))
+            ->map(fn ($r) => $this->cardFor($r))->values()->all();
+    }
+
     /** @return array{rows: array, total: float, keeps_accomplishments: bool} */
     public function preview(EmployeeFunctionRequest $request): array
     {

@@ -59,6 +59,8 @@ class DivisionChiefIpcrV2Controller extends Controller
             'evidence' => app(\App\Services\IPCRV2\IpcrV2EvidenceService::class)->forRecord($record),
             'trail' => app(\App\Services\IPCRV2\IpcrV2TrailService::class)->forRecord($record, $request->user()),
             'ipcr' => $record,
+            // Waiting add/remove-function requests the rater can decide right here (the Approvals inbox lists them too).
+            'functionRequests' => app(\App\Services\EmployeeFunctionRequestService::class)->cardsFor($request->user(), $record),
             'strategicIndicators' => $this->strategic->currentIndicators(),
             'ocdUser' => $ocdUser ? [...$ocdUser->only('name', 'position'), 'formatted_name' => $this->nameFormatter->formal($ocdUser)] : null,
             'summary' => $this->summaryService->buildRows($record),

@@ -681,11 +681,9 @@ class ApprovalInboxService
 
     private function normaliseFunctionRequest(\App\Models\EmployeeFunctionRequest $r, \App\Services\EmployeeFunctionRequestService $service): array
     {
-        $isAdd = $r->action === \App\Models\EmployeeFunctionRequest::ACTION_ADD;
-        $planIds = $r->work_distribution_plan_ids ?? [];
-        $plans = \App\Models\WorkDistributionPlan::whereIn('id', $planIds)->get(['id', 'success_indicator'])
-            ->map(fn ($p) => ['id' => $p->id, 'success_indicator' => $p->success_indicator])->all();
-        $preview = $service->preview($r);
+        $card = $service->cardFor($r);
+        $isAdd = $card['extra']['is_add'];
+        $plans = $card['extra']['plans'];
         $type = ucfirst((string) $r->function_type);
 
         return [
@@ -697,10 +695,10 @@ class ApprovalInboxService
             'requester_name' => $r->employee?->name ?? '—',
             'filed_at' => $r->created_at?->toISOString(),
             'status' => $r->status,
-            'summary' => ($isAdd ? 'Add' : 'Remove')." \"{$r->label}\" ({$type})",
+            'summary' => $card['summary'],
             'view_url' => $r->ipcr_v2_id ? route('employee-ipcr-v2.show', $r->ipcr_v2_id) : null,
             'ipcr_v2_id' => $r->ipcr_v2_id,
-            'extra' => ['plans' => $plans, 'preview' => $preview, 'is_add' => $isAdd],
+            'extra' => $card['extra'],
             'sections' => [
                 ['title' => 'Function', 'fields' => array_values(array_filter([
                     ['label' => 'Request', 'value' => ($isAdd ? 'Add a ' : 'Remove a ').$type.' function'],
