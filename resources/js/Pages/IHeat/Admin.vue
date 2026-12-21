@@ -30,7 +30,7 @@ function openCycle() {
   router.post(route('iheat.admin.cycles.store'), { ...cycle }, { preserveScroll: true, onSuccess: () => { showForm.value = false }, onFinish: done })
 }
 async function closeCycle(c) {
-  if (!await confirmAction({ title: `Close ${c.name}?`, text: 'Employees will no longer be able to start, edit or submit.', confirmText: 'Close cycle', icon: 'warning' })) return
+  if (!await confirmAction({ title: 'Close this cycle?', text: `Close ${c.name}? Employees will no longer be able to start, edit or submit.`, confirmText: 'Close cycle', icon: 'warning' })) return
   busy.value = true
   router.post(route('iheat.admin.cycles.close', c.id), {}, { preserveScroll: true, onFinish: done })
 }
