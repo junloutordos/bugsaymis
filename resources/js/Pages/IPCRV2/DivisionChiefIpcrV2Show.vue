@@ -3,6 +3,7 @@ import { ref } from "vue"
 import { Head, router } from "@inertiajs/vue3"
 import AdminLayout from "@/Layouts/AdminLayout.vue"
 import AppPageHeader from "@/Components/AppPageHeader.vue"
+import IpcrV2JourneyBar from "@/Components/IPCRV2/IpcrV2JourneyBar.vue"
 import AppButton from "@/Components/AppButton.vue"
 import IpcrV2DocumentHeader from "@/Components/IPCRV2/IpcrV2DocumentHeader.vue"
 import IpcrV2StrategicSection from "@/Components/IPCRV2/IpcrV2StrategicSection.vue"
@@ -63,6 +64,13 @@ async function submitToPMT() {
 function saveComments(text) {
   submit((opts) => router.put(route("division-chief-ipcr-v2.updateComments", props.ipcr.id), { comments_recommendations: text }, opts))
 }
+
+// The journey bar repeats the page's own actions; each key calls the handler the bottom bar already uses.
+function onJourneyAction(key) {
+  if (key === "returnTargets") disapproveTargets()
+  else if (key === "approveTargets") approveTargets()
+  else if (key === "submitToPMT") submitToPMT()
+}
 </script>
 
 <template>
@@ -76,6 +84,17 @@ function saveComments(text) {
         <span class="text-xs px-2 py-1 rounded-full" :class="ipcrStatusClass(ipcr.status)">{{ ipcr.status }}</span>
       </template>
     </AppPageHeader>
+    <IpcrV2JourneyBar
+      viewer="division_chief"
+      :status="ipcr.status"
+      :employee-name="ipcr.user?.formatted_name"
+      :items="[...(ipcr.core_items ?? []), ...(ipcr.support_items ?? [])]"
+      :status-logs="ipcr.status_logs ?? []"
+      :signed-at="ipcr.director_signed_at"
+      :is-mutable="isMutable"
+      :busy="isSubmitting"
+      @action="onJourneyAction"
+    />
 
     <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70">
       <IpcrV2DocumentHeader :employee="ipcr.user" :period="ipcr.period" :supervisor="null" :ocd-user="ocdUser" :submitted-for-review-at="ipcr.submitted_for_review_at" :target-approved-at="ipcr.target_approved_at" />

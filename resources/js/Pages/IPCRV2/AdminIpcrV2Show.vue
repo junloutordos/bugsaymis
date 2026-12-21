@@ -2,6 +2,7 @@
 import { Head } from "@inertiajs/vue3"
 import AdminLayout from "@/Layouts/AdminLayout.vue"
 import AppPageHeader from "@/Components/AppPageHeader.vue"
+import IpcrV2JourneyBar from "@/Components/IPCRV2/IpcrV2JourneyBar.vue"
 import IpcrV2DocumentHeader from "@/Components/IPCRV2/IpcrV2DocumentHeader.vue"
 import IpcrV2StrategicSection from "@/Components/IPCRV2/IpcrV2StrategicSection.vue"
 import IpcrV2CoreItemsTable from "@/Components/IPCRV2/IpcrV2CoreItemsTable.vue"
@@ -45,6 +46,11 @@ async function reopen() {
 
   requestPin((pin) => submit((opts) => router.post(route("admin-ipcr-v2.reopen", props.ipcr.id), { reason, pin }, opts)))
 }
+
+// The journey bar repeats the page's own Reopen action.
+function onJourneyAction(key) {
+  if (key === "reopen") reopen()
+}
 </script>
 
 <template>
@@ -58,6 +64,16 @@ async function reopen() {
         </span>
       </template>
     </AppPageHeader>
+    <IpcrV2JourneyBar
+      viewer="admin"
+      :status="ipcr.status"
+      :employee-name="ipcr.user?.formatted_name"
+      :items="[...(ipcr.core_items ?? []), ...(ipcr.support_items ?? [])]"
+      :status-logs="ipcr.status_logs ?? []"
+      :signed-at="ipcr.director_signed_at"
+      :busy="isSubmitting"
+      @action="onJourneyAction"
+    />
 
     <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70">
       <IpcrV2DocumentHeader :employee="ipcr.user" :period="ipcr.period" :supervisor="null" :ocd-user="ocdUser" :submitted-for-review-at="ipcr.submitted_for_review_at" :target-approved-at="ipcr.target_approved_at" />

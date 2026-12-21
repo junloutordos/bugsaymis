@@ -3,6 +3,7 @@ import { Head, router, usePage } from "@inertiajs/vue3"
 import { computed, ref } from "vue"
 import AdminLayout from "@/Layouts/AdminLayout.vue"
 import AppPageHeader from "@/Components/AppPageHeader.vue"
+import IpcrV2JourneyBar from "@/Components/IPCRV2/IpcrV2JourneyBar.vue"
 import AppButton from "@/Components/AppButton.vue"
 import FlashMessage from "@/Components/FlashMessage.vue"
 import { ArrowPathIcon } from "@heroicons/vue/24/outline"
@@ -50,6 +51,12 @@ function syncFunctions() {
     onError: (errors) => { syncError.value = Object.values(errors)[0] ?? "Sync failed." },
   })
 }
+
+// The journey bar repeats the page's own actions; each key calls the handler the bottom bar already uses.
+function onJourneyAction(key) {
+  if (key === "submitReview") submitForReview()
+  else if (key === "submitRating") submitForRating()
+}
 </script>
 
 <template>
@@ -71,6 +78,19 @@ function syncFunctions() {
     </AppPageHeader>
 
     <FlashMessage :success="flash.success" :error="syncError || flash.error" />
+    <IpcrV2JourneyBar
+      viewer="employee"
+      :status="ipcr.status"
+      :employee-name="ipcr.user?.formatted_name"
+      :items="[...(ipcr.core_items ?? []), ...(ipcr.support_items ?? [])]"
+      :status-logs="ipcr.status_logs ?? []"
+      :signed-at="ipcr.director_signed_at"
+      :is-owner="isOwner"
+      :is-mutable="isMutable"
+      :supervisor-name="supervisor?.formatted_name"
+      :busy="isSubmitting"
+      @action="onJourneyAction"
+    />
 
     <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70">
       <IpcrV2DocumentHeader :employee="ipcr.user" :period="ipcr.period" :supervisor="supervisor" :ocd-user="ocdUser" :submitted-for-review-at="ipcr.submitted_for_review_at" :target-approved-at="ipcr.target_approved_at" />
