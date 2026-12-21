@@ -63,6 +63,19 @@ class PlaceResolverTest extends TestCase
         $this->assertSame(125.5, $place['lon']);
     }
 
+    public function test_ph_without_a_city_is_a_region_or_country_place_not_unavailable(): void
+    {
+        $region = $this->resolve('198.51.100.7', ['cf-ipcountry' => 'PH', 'cf-region' => 'Caraga']);
+        $this->assertSame('ph:caraga', $region['place_key']);
+        $this->assertSame('Caraga', $region['place_label']);
+        $this->assertNull($region['lat']);
+
+        $country = $this->resolve('198.51.100.7', ['cf-ipcountry' => 'PH']);
+        $this->assertSame('ph', $country['place_key']);
+        $this->assertSame('Philippines', $country['place_label']);
+        $this->assertSame('PH', $country['country']);
+    }
+
     public function test_outside_ph_and_unknown_countries(): void
     {
         $this->assertSame('intl:SG', $this->resolve('198.51.100.7', ['cf-ipcountry' => 'SG'])['place_key']);

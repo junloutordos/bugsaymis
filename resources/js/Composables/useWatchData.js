@@ -4,7 +4,8 @@ import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
  * Lazy JSON fetch for a WatchTower tab. RETURNS refs (data, loading, error, updatedAt) and a refresh().
  *   urlFn    — () => route(...)  (called on every fetch so it can read reactive params)
  *   paramsFn — () => ({ days: 30 })  optional; a change in its value refetches
- *   options  — { every: ms }  optional auto-refresh, paused while the tab is hidden
+ *   options  — { every: ms, enabled: () => bool }  optional auto-refresh, paused while the browser tab is hidden
+ *              or while enabled() says the section is not on screen
  */
 export function useWatchData(urlFn, paramsFn = () => ({}), options = {}) {
   const data = ref(null)
@@ -30,7 +31,7 @@ export function useWatchData(urlFn, paramsFn = () => ({}), options = {}) {
   onMounted(() => {
     refresh()
     if (options.every) {
-      timer = setInterval(() => { if (!document.hidden) refresh() }, options.every)
+      timer = setInterval(() => { if (!document.hidden && (options.enabled?.() ?? true)) refresh() }, options.every)
     }
   })
   onBeforeUnmount(() => timer && clearInterval(timer))

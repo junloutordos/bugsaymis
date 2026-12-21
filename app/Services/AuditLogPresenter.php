@@ -43,6 +43,7 @@ class AuditLogPresenter
         'watchtower.usage.viewed' => 'Viewed WatchTower usage analytics',
         'watchtower.live_access.viewed' => 'Viewed the WatchTower live access map',
         'watchtower.security.viewed' => 'Viewed WatchTower threat signals',
+        'watchtower.live_access.switched' => 'Switched WatchTower live access collection or its tab on or off',
         'signature.activity.viewed' => "Viewed someone's signature activity",
         'user.suspended' => 'Suspended a user account',
         'policy.published' => 'Published a policy version',

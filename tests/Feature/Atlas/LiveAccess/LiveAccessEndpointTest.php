@@ -30,6 +30,7 @@ class LiveAccessEndpointTest extends TestCase
     private function tab(bool $on): void
     {
         SystemSetting::updateOrCreate(['key' => 'watchtower.live_access'], ['value' => $on, 'group' => 'atlas']);
+        SystemSetting::updateOrCreate(['key' => 'watchtower.command_center'], ['value' => true, 'group' => 'atlas']);
     }
 
     private function viewer(array $perms = ['atlas.watchtower.view', 'atlas.watchtower.usage']): User

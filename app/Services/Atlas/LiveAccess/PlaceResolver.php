@@ -38,7 +38,10 @@ class PlaceResolver
         $city = $this->header($request, 'cf-ipcity');
         $region = $this->header($request, 'cf-region');
         if ($city === '') {
-            return $this->place('unknown', 'Location unavailable', $country, null, null);
+            // Cloudflare often has no city for mobile-carrier addresses: the region, or at least the country, is still a place.
+            return $region === ''
+                ? $this->place('ph', 'Philippines', $country, null, null)
+                : $this->place('ph:'.Str::slug($region), $region, $country, null, null);
         }
 
         $lat = $this->coordinate($request->headers->get('cf-iplatitude'), 90);

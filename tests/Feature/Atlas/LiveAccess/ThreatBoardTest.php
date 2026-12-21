@@ -25,6 +25,7 @@ class ThreatBoardTest extends TestCase
         parent::setUp();
         Cache::flush();
         SystemSetting::updateOrCreate(['key' => 'watchtower.live_access'], ['value' => true, 'group' => 'atlas']);
+        SystemSetting::updateOrCreate(['key' => 'watchtower.command_center'], ['value' => true, 'group' => 'atlas']);
         $this->sources([], []);
     }
 
@@ -44,7 +45,7 @@ class ThreatBoardTest extends TestCase
     {
         $at = gmdate('d/M/Y:H:i:s +0000', now()->timestamp - $ago);
 
-        return "{$ip} - - [{$at}] \"GET {$path} HTTP/1.1\" {$status} 5 \"-\" \"curl\" rt=0.1 urt=\"-\" xff=\"{$ip}\" uct=\"-\" uht=\"-\" cc=\"{$cc}\"";
+        return "{$ip} - - [{$at}] \"GET {$path} HTTP/1.1\" {$status} 5 \"-\" \"curl\" rt=0.1 urt=\"-\" xff=\"{$ip}\" uct=\"-\" uht=\"-\" city=\"Moscow\" cc=\"{$cc}\"";
     }
 
     private function sources(?array $lines, ?array $findings): void
