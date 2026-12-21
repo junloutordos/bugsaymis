@@ -61,6 +61,11 @@ async function submitToPMT() {
   submit((opts) => router.post(route("division-chief-ipcr-v2.submitToPMT", props.ipcr.id), payload, opts))
 }
 
+async function reopenForRevision() {
+  if (!(await confirmAction({ title: 'Reopen for revision?', text: 'The employee will be notified and must submit for rating again. Student-evaluation scores are cleared and freeze again at the next rating.', confirmText: 'Reopen' }))) return
+  submit((opts) => router.post(route("division-chief-ipcr-v2.reopenAfterPmtReturn", props.ipcr.id), {}, opts))
+}
+
 function saveComments(text) {
   submit((opts) => router.put(route("division-chief-ipcr-v2.updateComments", props.ipcr.id), { comments_recommendations: text }, opts))
 }
@@ -70,6 +75,7 @@ function onJourneyAction(key) {
   if (key === "returnTargets") disapproveTargets()
   else if (key === "approveTargets") approveTargets()
   else if (key === "submitToPMT") submitToPMT()
+  else if (key === "reopenForRevision") reopenForRevision()
 }
 </script>
 
@@ -152,6 +158,7 @@ function onJourneyAction(key) {
       <AppButton v-if="ipcr.status === 'For Review'" variant="secondary" :disabled="isSubmitting" @click="disapproveTargets">Return for Revision</AppButton>
       <AppButton v-if="ipcr.status === 'For Review'" :disabled="isSubmitting" @click="approveTargets">Approve Targets</AppButton>
       <AppButton v-if="['Submitted for Rating', 'Rated & For PMT Review'].includes(ipcr.status)" :disabled="isSubmitting" @click="submitToPMT">Submit to PMT</AppButton>
+      <AppButton v-if="ipcr.status === 'PMT Returned for Revision'" :disabled="isSubmitting" @click="reopenForRevision">Reopen for Revision</AppButton>
     </div>
 
     <DigitalSignaturePin

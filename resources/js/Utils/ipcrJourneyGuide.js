@@ -20,7 +20,7 @@ const EMPLOYEE = {
   rating: { steps: ['Your supervisor is rating your accomplishments.', 'The Quality, Efficiency, Timeliness and Average columns fill in as ratings are entered.', 'Nothing more is needed from you now.'], tips: [PRINT] },
   rated: { steps: ['Your accomplishments have been rated.', 'Your supervisor will submit the IPCR to the PMT.', 'Nothing more is needed from you now.'], tips: [PRINT] },
   pmt: { steps: ['Your IPCR is with HR and the PMT for review.', 'If it is returned, the reason shows in a red box above.', 'Nothing is needed from you now.'], tips: [PRINT] },
-  pmtReturned: { steps: ['The PMT returned this IPCR to your Division Chief for revision.', 'Read the reason in the red box above.'], tips: [PRINT] },
+  pmtReturned: { steps: ['The PMT returned this IPCR to your Division Chief for revision.', 'Read the reason in the red box above.', 'Your Division Chief will reopen it. You will be notified, then you submit for rating again.'], tips: [PRINT] },
   approved: { steps: ['The PMT approved your IPCR.', 'It now waits for the Director\'s signature.'], tips: [PRINT] },
   signed: { steps: ['This IPCR is signed and final.', 'Use Print PDF for the official copy.'], tips: [] },
 }
@@ -33,7 +33,7 @@ const SUPERVISOR = {
   rating: { steps: ['Click each row and enter the Quality, Efficiency and Timeliness ratings from 1 to 5.', 'Write your comments and recommendations in the box near the bottom, then click Save Comments.', 'When every row is rated, click Submit to PMT.'], tips: ['Evidence the employee linked from My Accomplishments shows on each row.'] },
   rated: { steps: ['Check the ratings and your comments.', 'Click Submit to PMT.'], tips: [] },
   pmt: { steps: ['The IPCR is with HR and the PMT.', 'If the PMT returns it, the reason shows in a red box above.'], tips: [PRINT] },
-  pmtReturned: { steps: ['The PMT returned this IPCR to you for revision.', 'Read the reason in the red box above.'], tips: [PRINT] },
+  pmtReturned: { steps: ['The PMT returned this IPCR to you for revision.', 'Read the reason in the red box above.', 'Click Reopen for Revision. The employee is notified and submits for rating again; you then rate it and submit to PMT.'], tips: ['Reopening clears the frozen student-evaluation scores; they freeze again when the IPCR is next rated.'] },
   approved: { steps: ['The PMT approved this IPCR.', 'It now waits for the Director\'s signature.'], tips: [PRINT] },
   signed: { steps: ['This IPCR is signed and final.', 'Use Print PDF for the official copy.'], tips: [] },
 }

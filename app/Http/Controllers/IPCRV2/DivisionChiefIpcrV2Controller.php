@@ -111,6 +111,29 @@ class DivisionChiefIpcrV2Controller extends Controller
         return back()->with('success', 'Returned for revision.');
     }
 
+    /**
+     * The PMT returns an IPCR "to the Division Chief for revision" (status PMT Returned for Revision). The workflow's only
+     * way out of that status is back to Targets Approved, so this is the Division Chief's action to take it. The status is
+     * checked explicitly: Targets Approved is also reachable from For Review, which must still go through approveTargets
+     * (with its signing PIN).
+     */
+    public function reopenAfterPmtReturn(Request $request, int $id)
+    {
+        $record = IpcrV2Record::findOrFail($id);
+        $this->workflow->assertCanEndorse($request->user(), $record);
+        abort_unless($record->status === IpcrV2WorkflowService::STATUS_PMT_RETURNED, 403, 'Only an IPCR V2 returned by the PMT can be reopened for revision.');
+
+        $this->workflow->transition(
+            $record,
+            IpcrV2WorkflowService::STATUS_TARGETS_APPROVED,
+            actor: $request->user(),
+            remarks: "Reopened by {$request->user()->name} for revision after the PMT returned it.",
+            actionType: 'reopened',
+        );
+
+        return back()->with('success', 'Reopened for revision.');
+    }
+
     public function rateCoreItem(Request $request, int $id, IpcrV2CoreItem $coreItem)
     {
         $record = IpcrV2Record::findOrFail($id);

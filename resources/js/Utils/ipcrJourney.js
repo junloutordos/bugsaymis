@@ -25,7 +25,7 @@ const STATUS = Object.freeze({
   'Rated & For PMT Review': { stage: 3, owner: 'supervisor', you: 'Your turn: check the ratings, then submit to PMT.', other: () => 'Rated. Waiting for the supervisor to submit to PMT.' },
   'Submitted to HR': { stage: 4, owner: 'hr', you: null, other: () => 'With HR for processing.' },
   'Submitted to PMT': { stage: 4, owner: 'pmt', you: ({ name }) => `Your turn: review ${name}'s IPCR. Approve it, or return it to the Division Chief with remarks.`, other: () => 'With the PMT for review.' },
-  'PMT Returned for Revision': { stage: 4, owner: 'supervisor', you: null, other: () => 'Returned by PMT to the Division Chief for revision.' },
+  'PMT Returned for Revision': { stage: 4, owner: 'supervisor', you: 'Your turn: the PMT returned this IPCR. Read the reason above, then reopen it for revision.', other: () => 'Returned by PMT to the Division Chief for revision.' },
   'Approved by PMT': { stage: 5, owner: 'pmt', you: 'Your turn: record the Director\'s signature.', other: () => 'Approved by PMT. Waiting for the Director\'s signature.' },
   'Director Signed': { stage: 5, owner: null, you: null, other: () => 'Signed. This IPCR is final. Print the PDF below.' },
 })
@@ -37,6 +37,7 @@ const ACTIONS = Object.freeze({
     'For Review': [['returnTargets', 'Return for Revision', 'secondary'], ['approveTargets', 'Approve Targets', 'primary']],
     'Submitted for Rating': [['submitToPMT', 'Submit to PMT', 'primary']],
     'Rated & For PMT Review': [['submitToPMT', 'Submit to PMT', 'primary']],
+    'PMT Returned for Revision': [['reopenForRevision', 'Reopen for Revision', 'primary']],
   },
   pmt: {
     'Submitted to PMT': [['pmtReturn', 'Return', 'secondary'], ['pmtApprove', 'Approve', 'primary']],
