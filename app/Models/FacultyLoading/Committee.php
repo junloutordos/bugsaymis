@@ -21,6 +21,12 @@ class Committee extends Model
 {
     protected $table = 'committees';
 
+    /** Committee names are stored in Title Case (acronyms kept): see NameCase::committee(). */
+    public function setNameAttribute($value): void
+    {
+        $this->attributes['name'] = \App\Support\NameCase::committee($value);
+    }
+
     protected $fillable = [
         'name',
         'code',

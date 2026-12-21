@@ -9,6 +9,12 @@ class Committee extends Model
 {
     use HasFactory;
 
+    /** Committee names are stored in Title Case (acronyms kept): see NameCase::committee(). */
+    public function setNameAttribute($value): void
+    {
+        $this->attributes['name'] = \App\Support\NameCase::committee($value);
+    }
+
     protected $fillable = [
         'name', 'head_id', 'description', 'parent_committee_id', 'fiscal_year',
         'scope_type', 'school_year_id', 'season_starts_at', 'season_ends_at',
