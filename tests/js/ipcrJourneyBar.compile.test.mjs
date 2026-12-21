@@ -55,3 +55,10 @@ for (const [rel, viewer] of Object.entries(PAGES)) {
     assert.match(src, /:status-logs="ipcr\.status_logs/)
   })
 }
+
+test('the Division Chief page can reopen a PMT-returned IPCR from both the bottom bar and the journey bar', () => {
+  const src = compile('Pages/IPCRV2/DivisionChiefIpcrV2Show.vue')
+  assert.match(src, /division-chief-ipcr-v2\.reopenAfterPmtReturn/)
+  assert.match(src, /key === "reopenForRevision"/)
+  assert.match(src, /v-if="ipcr\.status === 'PMT Returned for Revision'"[^>]*@click="reopenForRevision"/)
+})

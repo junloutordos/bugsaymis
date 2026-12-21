@@ -229,8 +229,10 @@ class IpcrV2WorkflowService
 
         $recipients = match ($to) {
             self::STATUS_FOR_REVIEW, self::STATUS_FOR_RATING => array_filter([$this->chain->immediateSupervisorFor($employee)]),
-            self::STATUS_TARGETS_APPROVED, self::STATUS_RETURNED, self::STATUS_PMT_RETURNED,
+            self::STATUS_TARGETS_APPROVED, self::STATUS_RETURNED,
             self::STATUS_PMT_APPROVED, self::STATUS_DIRECTOR_SIGNED => [$employee],
+            // The PMT returns the IPCR to the Division Chief, who is the one who can reopen it, so they must hear of it too.
+            self::STATUS_PMT_RETURNED => [$employee, $this->divisionChiefFor($employee)],
             self::STATUS_SUBMITTED_PMT => User::havingRole('PMT')->get()->all(),
             default => [],
         };
@@ -249,6 +251,14 @@ class IpcrV2WorkflowService
                 new \App\Mail\IpcrV2StatusMail($ipcr, $recipient, $to, $remarks)
             );
         }
+    }
+
+    /** The employee's Division Chief, or null when the division has none or the employee is the chief (already notified). */
+    private function divisionChiefFor(User $employee): ?User
+    {
+        $chiefId = Division::where('id', $employee->division_id)->value('division_chief_id');
+
+        return $chiefId && (int) $chiefId !== $employee->id ? User::find($chiefId) : null;
     }
 
     private function urlFor(User $recipient, IpcrV2Record $ipcr): string

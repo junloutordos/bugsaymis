@@ -130,10 +130,20 @@ test('checklist counts rows missing an actual accomplishment, and is honest with
   assert.equal(journeyFor({ status: 'For Review', viewer: 'employee', isOwner: true, items }).checklist, null)
 })
 
-test('PMT Returned for Revision offers no action to anyone and a neutral headline', () => {
-  for (const viewer of ['employee', 'division_chief', 'pmt', 'hr', 'admin', 'myunit']) {
+test('PMT Returned for Revision: only the Division Chief can act, everyone else sees a neutral line', () => {
+  for (const viewer of ['employee', 'pmt', 'hr', 'admin', 'myunit']) {
     const j = journeyFor({ status: 'PMT Returned for Revision', viewer, isOwner: true })
     assert.deepEqual(j.actions, [], viewer)
+    assert.notEqual(j.turn, 'you', viewer)
     assert.equal(j.headline, 'Returned by PMT to the Division Chief for revision.')
   }
+  const chief = journeyFor({
+    status: 'PMT Returned for Revision', viewer: 'division_chief',
+    statusLogs: [{ to_status: 'PMT Returned for Revision', remarks: 'Ratings need evidence.', actor: { name: 'PMT Head' }, created_at: '2026-12-09T00:00:00Z' }],
+  })
+  assert.equal(chief.turn, 'you')
+  assert.equal(chief.headline, 'Your turn: the PMT returned this IPCR. Read the reason above, then reopen it for revision.')
+  assert.deepEqual(chief.actions, [{ key: 'reopenForRevision', label: 'Reopen for Revision', tone: 'primary' }])
+  assert.equal(chief.returned.reason, 'Ratings need evidence.')
+  assert.deepEqual(journeyFor({ status: 'PMT Returned for Revision', viewer: 'division_chief', isMutable: false }).actions, [])
 })

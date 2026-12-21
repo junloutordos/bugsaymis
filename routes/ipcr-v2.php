@@ -55,6 +55,7 @@ Route::middleware(['web', 'auth', 'pshs.email'])->group(function () {
         Route::post('/division-chief/ipcr-v2/{id}/disapprove-targets', [\App\Http\Controllers\IPCRV2\DivisionChiefIpcrV2Controller::class, 'disapproveTargets'])->name('division-chief-ipcr-v2.disapproveTargets');
         Route::put('/division-chief/ipcr-v2/{id}/core-items/{coreItem}/rate', [\App\Http\Controllers\IPCRV2\DivisionChiefIpcrV2Controller::class, 'rateCoreItem'])->name('division-chief-ipcr-v2.rateCoreItem');
         Route::put('/division-chief/ipcr-v2/{id}/support-items/{supportItem}/rate', [\App\Http\Controllers\IPCRV2\DivisionChiefIpcrV2Controller::class, 'rateSupportItem'])->name('division-chief-ipcr-v2.rateSupportItem');
+        Route::post('/division-chief/ipcr-v2/{id}/reopen-after-pmt-return', [\App\Http\Controllers\IPCRV2\DivisionChiefIpcrV2Controller::class, 'reopenAfterPmtReturn'])->name('division-chief-ipcr-v2.reopenAfterPmtReturn');
         Route::post('/division-chief/ipcr-v2/{id}/submit-to-pmt', [\App\Http\Controllers\IPCRV2\DivisionChiefIpcrV2Controller::class, 'submitToPMT'])->name('division-chief-ipcr-v2.submitToPMT');
         Route::put('/division-chief/ipcr-v2/{id}/comments', [\App\Http\Controllers\IPCRV2\DivisionChiefIpcrV2Controller::class, 'updateComments'])->name('division-chief-ipcr-v2.updateComments');
 

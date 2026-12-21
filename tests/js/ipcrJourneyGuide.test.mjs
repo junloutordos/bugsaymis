@@ -39,3 +39,11 @@ test('unknown status or viewer falls back to the general guide', () => {
   assert.equal(guideFor({ status: 'Rejected', viewer: 'employee' }).title, 'How the IPCR works')
   assert.equal(guideFor({ status: 'New Target', viewer: 'nobody' }).title, 'How the IPCR works')
 })
+
+test('the Division Chief guide for a PMT-returned IPCR names the Reopen button; the employee is told what to expect', () => {
+  const chief = guideFor({ status: 'PMT Returned for Revision', viewer: 'division_chief' }).steps.join(' ')
+  assert.match(chief, /Reopen for Revision/)
+  assert.match(chief, /submit(s)? for rating/i)
+  const employee = guideFor({ status: 'PMT Returned for Revision', viewer: 'employee', isOwner: true }).steps.join(' ')
+  assert.match(employee, /Division Chief/)
+})
