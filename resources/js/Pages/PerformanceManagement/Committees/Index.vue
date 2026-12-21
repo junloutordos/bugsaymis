@@ -328,13 +328,14 @@
         <!-- WDP Plans (always at main committee level) -->
         <div>
           <label class="app-label">Tagged Work Distribution Plans</label>
-          <AppInput v-model="catalogPlanSearch" placeholder="Search plans..." class="mb-2" />
+          <AppInput v-model="catalogPlanSearch" placeholder="Search plans by text or #id..." class="mb-2" />
           <div class="border border-slate-200 rounded-lg p-2 max-h-40 overflow-y-auto space-y-1 text-sm">
             <div v-for="p in filteredCatalogPlans" :key="p.id" class="flex items-start gap-2">
               <input type="checkbox" :value="p.id" :checked="catalogForm.plan_ids.includes(p.id)"
                 @change="toggleCatalogPlan(p.id)" class="mt-0.5 rounded border-slate-300" />
               <span class="text-slate-700">{{ p.success_indicator }}
                 <span v-if="p.rated_by" class="text-slate-400 text-xs">({{ p.rated_by }})</span>
+                <span v-if="p.id === defaultPlanId" class="ml-1 rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700">Default</span>
               </span>
             </div>
             <p v-if="!filteredCatalogPlans.length" class="text-slate-400 text-xs px-1">
@@ -538,6 +539,7 @@ const props = defineProps({
   committees:  { type: Array,  default: () => [] },
   catalog:     { type: Array,  default: () => [] },
   plans:       { type: Array,  default: () => [] },
+  defaultPlanId: { type: Number, default: null },
   currentTerm: { type: Object, default: null },
   filters:     { type: Object, default: () => ({}) },
   users:       { type: Array,  default: () => [] },
@@ -790,10 +792,16 @@ const filteredCatalogSubUsers = (sub) => {
   return props.users.filter(u => u.name.toLowerCase().includes(q))
 }
 
+// The default plan sits first so it is never lost among the long alphabetical list; search matches the text or "#id".
 const filteredCatalogPlans = computed(() => {
-  const q = catalogPlanSearch.value.toLowerCase()
-  if (!q) return props.plans
-  return props.plans.filter(p => p.success_indicator.toLowerCase().includes(q))
+  // Runs of spaces are ignored on both sides: plan #2193 is stored as "100%  reports" with two spaces.
+  const squash = (t) => String(t ?? '').toLowerCase().replace(/\s+/g, ' ').trim()
+  const q = squash(catalogPlanSearch.value).replace(/^#/, '')
+  const matches = !q
+    ? props.plans
+    : props.plans.filter(p => squash(p.success_indicator).includes(q) || String(p.id) === q)
+  const first = matches.filter(p => p.id === props.defaultPlanId)
+  return first.length ? [...first, ...matches.filter(p => p.id !== props.defaultPlanId)] : matches
 })
 
 const openCatalogModal = (mode, committee = null) => {
@@ -859,6 +867,8 @@ const openCatalogModal = (mode, committee = null) => {
     selectedIssuanceLabel.value = committee.issuance?.label ?? ''
   } else {
     catalogForm.value = emptyCatalogForm()
+    // A new committee starts with the default plan ticked; it can still be unticked.
+    if (props.defaultPlanId) catalogForm.value.plan_ids = [props.defaultPlanId]
     selectedIssuanceLabel.value = ''
   }
 }
