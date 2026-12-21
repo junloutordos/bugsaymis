@@ -947,7 +947,6 @@ class DocumentTrackingController extends Controller
             ),
             'document'              => $this->formatDoc($document),
             'users'                 => User::employees()->where('status', '<>', 'inactive')->orderBy('name')->get(['id', 'name', 'email', 'office_id']),
-            'offices'               => \App\Models\Office::orderBy('name')->get(['id', 'name']),
             'documentTypes'         => DocumentType::where('is_active', true)->whereNotIn('code', \App\Services\HR\DtrDocumentTypes::CODES)->orderBy('name')->get(['id', 'name', 'code', 'applicable_to', 'requires_calendar']),
             'isAdmin'               => $isAdmin,
             'currentUserId'         => $user->id,
