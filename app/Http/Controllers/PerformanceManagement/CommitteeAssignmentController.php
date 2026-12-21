@@ -328,8 +328,19 @@ class CommitteeAssignmentController extends Controller
             $this->notifyRosterRemovals($committee, $previousMemberIds, $newMemberIds);
         }
 
+        // A rename must reach the seats' own copies of the name, for this committee and its sub-committees.
+        $renamed = [$committee->id => $this->roster->refreshNameCopies($committee->id, $committee->name)];
+        foreach ($committee->subCommittees()->get(['id', 'name']) as $sub) {
+            $renamed[$sub->id] = $this->roster->refreshNameCopies($sub->id, $sub->name);
+        }
+
         $this->roster->reconcileCurrentTerm($committee);
         $this->ipcrSync->syncForCommittee($committee->id);
+        foreach (array_keys(array_filter($renamed)) as $id) {
+            if ($id !== $committee->id) {
+                $this->ipcrSync->syncForCommittee($id);
+            }
+        }
 
         return redirect()->back()->with('success', 'Committee updated.');
     }

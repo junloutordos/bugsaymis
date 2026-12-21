@@ -47,6 +47,32 @@ class CommitteeRosterService
     }
 
     /**
+     * A seat keeps its own copy of the committee's name (and its load line "Name (role)"), made when the seat was
+     * created, so a renamed committee must refresh them or members' loads and IPCR labels keep the old spelling.
+     * IPCR function labels follow the seat's name on the next IPCR sync.
+     *
+     * @return int seats whose name copy changed
+     */
+    public function refreshNameCopies(int $committeeId, string $name): int
+    {
+        $changed = 0;
+
+        // Compared here, not in SQL: MySQL's text comparison ignores case, so "AWARDS" != "Awards" is false there.
+        FacultyCommitteeAssignment::where('committee_id', $committeeId)
+            ->get()
+            ->filter(fn (FacultyCommitteeAssignment $seat) => $seat->committee_name !== $name)
+            ->each(function (FacultyCommitteeAssignment $seat) use ($name, &$changed) {
+                $seat->update(['committee_name' => $name]);
+                if ($seat->load_assignment_id) {
+                    LoadAssignment::where('id', $seat->load_assignment_id)->update(['description' => "{$name} ({$seat->role})"]);
+                }
+                $changed++;
+            });
+
+        return $changed;
+    }
+
+    /**
      * Convenience wrapper called right after a committee's DM roster is
      * edited (from either the DM or PMS catalog editor — both write to the
      * same committees/committee_user rows): reconciles the *current*

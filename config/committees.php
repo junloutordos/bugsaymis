@@ -25,4 +25,16 @@ return [
 
     // Send a reminder this many hours before a scheduled committee meeting.
     'meeting_reminder_hours' => (int) env('COMMITTEE_MEETING_REMINDER_HOURS', 24),
+
+    /*
+     * Words kept exactly as written when a committee name is put into Title Case (see NameCase::committee()).
+     * Matched case-insensitively; the spelling here is the one stored, so mixed forms like DepEd work.
+     * Add an acronym here when a committee name comes out wrong.
+     */
+    'name_acronyms' => [
+        'ICT', 'HR', 'HRMO', 'IPCR', 'OPCR', 'PMS', 'PMT', 'SPMS', 'SALN', 'PSHS', 'CRC', 'QMS', 'ISO', 'DTS',
+        'GAD', 'DRRM', 'SDRRM', 'PRAISE', 'MIS', 'GSU', 'SCM', 'WFH', 'DTR', 'PTA', 'CSC', 'DOST', 'DepEd',
+        'BAC', 'TWG', 'PBB', 'COA', 'ALP', 'SOS', 'ARTA', 'PPE', 'NSTP', 'STEM', 'OJT', 'iHEAT',
+        'GFPS', 'CODI', 'SCC', 'CTIP', 'DPO', 'NCE', 'HRMPSB', 'PMO', 'RMIC', 'REC', 'CNA', 'QMSO', 'IPR', 'HLI', 'PWD', 'SciMath',
+    ],
 ];
