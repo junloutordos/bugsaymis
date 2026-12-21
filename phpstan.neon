@@ -1,0 +1,16 @@
+# Static analysis gate. Existing findings live in phpstan-baseline.neon, so only NEW problems fail.
+# Regenerate after deliberate cleanups: vendor/bin/phpstan analyse --generate-baseline
+includes:
+    - vendor/larastan/larastan/extension.neon
+    - phpstan-baseline.neon
+
+parameters:
+    level: 1
+    paths:
+        - app
+        - routes
+        - database/seeders
+    ignoreErrors:
+        # Noise here: relation methods without return types are invisible to Larastan, so real relations report as missing.
+        - identifier: larastan.relationExistence
+    reportUnmatchedIgnoredErrors: false

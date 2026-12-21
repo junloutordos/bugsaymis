@@ -46,6 +46,7 @@
         "web-auth/webauthn-lib": "^5.3"
     },
     "require-dev": {
+        "larastan/larastan": "^3.0",
         "laravel/breeze": "^2.3",
         "laravel/pail": "^1.2.2",
         "laravel/pint": "^1.24",

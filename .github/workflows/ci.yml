@@ -56,6 +56,25 @@ jobs:
       - name: Pint (check only, never rewrites)
         run: vendor/bin/pint --test | tee pint.log
 
+  larastan:
+    name: Larastan (new findings only)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6.1.0
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_mysql, mbstring, exif, pcntl, bcmath, gd, zip
+          coverage: none
+      - run: composer install --no-interaction --no-progress
+      - name: App key
+        run: |
+          cp .env.example .env
+          php artisan key:generate --force
+      - run: vendor/bin/phpstan analyse --memory-limit=4G --no-progress --error-format=github
+
   phpunit:
     name: PHPUnit shard ${{ matrix.shard }}/8
     runs-on: ubuntu-latest
