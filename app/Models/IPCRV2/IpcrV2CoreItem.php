@@ -11,6 +11,8 @@ class IpcrV2CoreItem extends Model
     protected $table = 'ipcr_v2_core_items';
 
     protected $fillable = [
+        'work_distribution_plan_id', 'rater_id', 'rater_reason', 'rated_by_id', 'rated_at',
+        'plan_na_columns', 'na_columns', 'na_columns_by_id', 'na_reason', 'na_requested_by', 'na_confirmed_by', 'na_confirmed_at',
         'ipcr_v2_id', 'employee_function_id', 'label', 'output_outcome', 'weight_percent', 'success_indicator',
         'target', 'actual_accomplishment', 'mov_link',
         'student_feedback_rating', 'supervisor_feedback_rating',
@@ -24,6 +26,10 @@ class IpcrV2CoreItem extends Model
     protected $appends = ['student_eval_row'];
 
     protected $casts = [
+        'plan_na_columns' => 'array',
+        'na_columns' => 'array',
+        'rated_at' => 'datetime',
+        'na_confirmed_at' => 'datetime',
         'weight_percent' => 'decimal:2',
         'row_average' => 'decimal:2',
         'student_eval_q' => 'decimal:2',
