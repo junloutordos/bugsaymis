@@ -66,4 +66,35 @@ trait RatingChainFixtures
     {
         return Division::factory()->create(['name' => $name, 'division_chief_id' => $user->id]);
     }
+
+    protected function subject(string $name): \App\Models\FacultyLoading\Subject
+    {
+        return \App\Models\FacultyLoading\Subject::firstOrCreate(['code' => strtoupper(substr(md5($name), 0, 8))], ['name' => $name, 'grade_level' => 7, 'school_year_id' => $this->term()->school_year_id]);
+    }
+
+    protected function teaches(User $user, string $subject, float $units = 3): LoadAssignment
+    {
+        return $this->load($user, ['assignment_type' => 'teaching', 'subject_id' => $this->subject($subject)->id, 'load_units' => $units]);
+    }
+
+    protected function committee(string $name, array $attributes = []): \App\Models\FacultyLoading\Committee
+    {
+        return \App\Models\FacultyLoading\Committee::create(array_merge(['name' => $name], $attributes));
+    }
+
+    protected function seat(User $user, \App\Models\FacultyLoading\Committee $committee, string $role = 'member', array $attributes = []): \App\Models\FacultyLoading\FacultyCommitteeAssignment
+    {
+        return \App\Models\FacultyLoading\FacultyCommitteeAssignment::create(array_merge([
+            'user_id' => $user->id, 'school_year_id' => $this->term()->school_year_id, 'academic_term_id' => $this->term()->id,
+            'committee_id' => $committee->id, 'committee_name' => $committee->name, 'role' => $role, 'load_units' => 0, 'status' => 'active',
+        ], $attributes));
+    }
+
+    protected function plan(string $successIndicator, array $attributes = []): \App\Models\WorkDistributionPlan
+    {
+        $outcome = \App\Models\AgencyOutcome::firstOrCreate(['outcome' => 'Outcome'], ['function_type' => 'Core Functions']);
+        $indicator = \App\Models\PerformanceIndicator::firstOrCreate(['description' => 'Indicator'], ['agency_outcome_id' => $outcome->id]);
+
+        return \App\Models\WorkDistributionPlan::create(array_merge(['performance_indicator_id' => $indicator->id, 'success_indicator' => $successIndicator], $attributes));
+    }
 }
