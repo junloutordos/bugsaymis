@@ -72,6 +72,8 @@ class RowRatingService
             }
         }
 
+        $record = $item->ipcr;
+        $wasOpen = $this->openRows($record)->isNotEmpty();
         $old = $item->only([...array_keys($values), 'na_columns', 'row_average']);
         $item->fill($values + [
             'na_columns' => $naColumns,
@@ -90,6 +92,7 @@ class RowRatingService
         $item->save();
 
         $this->audit('ipcr.row.rated', $item, $old, $item->only([...array_keys($values), 'na_columns', 'row_average']));
+        $this->tellWhenResolved($record, $wasOpen);
 
         return $item;
     }
@@ -104,6 +107,7 @@ class RowRatingService
         $old = $item->only(['na_requested_by', 'na_reason', 'na_confirmed_by', 'na_confirmed_at']);
         $item->update(['na_requested_by' => $user->id, 'na_reason' => $reason, 'na_confirmed_by' => null, 'na_confirmed_at' => null]);
         $this->audit('ipcr.row.na_requested', $item, $old, ['reason' => $reason]);
+        app(RatingNotices::class)->needsConfirmation($item->ipcr);
     }
 
     public function withdrawNa(User $user, Model $item): void
@@ -128,8 +132,18 @@ class RowRatingService
         abort_unless($this->canConfirmNa($user, $record), 403, "Only this employee's Division Chief or the Campus Director can confirm this.");
         abort_if($item->na_requested_by === null, 422, 'This row has not been marked not applicable.');
 
+        $wasOpen = $this->openRows($record)->isNotEmpty();
         $item->update(['na_confirmed_by' => $user->id, 'na_confirmed_at' => now(), 'row_average' => null]);
         $this->audit('ipcr.row.na_confirmed', $item, null, ['reason' => $item->na_reason]);
+        $this->tellWhenResolved($record, $wasOpen);
+    }
+
+    /** Only on the action that resolves the last row, so a re-saved rating tells nobody again. */
+    private function tellWhenResolved(IpcrV2Record $record, bool $wasOpen): void
+    {
+        if ($wasOpen && $this->openRows($record)->isEmpty()) {
+            app(RatingNotices::class)->allResolved($record);
+        }
     }
 
     /** Rows that still need something: a rater, a score or a confirmation. */

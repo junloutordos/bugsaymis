@@ -285,6 +285,12 @@ class IpcrV2WorkflowService
             default => [],
         };
 
+        if ($to === self::STATUS_FOR_RATING && $ipcr->usesRowRaters()) {
+            // Raters get their own notice; a supervisor who rates rows is not told twice.
+            $raters = app(\App\Services\IPCRV2\Rating\RatingNotices::class)->rowsToRate($ipcr);
+            $recipients = array_filter($recipients, fn ($r) => ! in_array($r->id, $raters, true));
+        }
+
         foreach (array_filter($recipients) as $recipient) {
             \App\Services\NotificationService::notifyUser(
                 $recipient,
