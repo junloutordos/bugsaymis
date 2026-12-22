@@ -17,12 +17,22 @@ test('a save keeps the page on screen', () => {
   assert.equal(isPageChange({ method: 'post', async: false }), false)
 })
 
-test('the layout shows the skeleton only for a page change', () => {
-  assert.match(layout, /if \(isPageChange\(event\.detail\.visit\)\) \{/)
+const read = (path) => readFileSync(new URL(`../../resources/js/${path}`, import.meta.url), 'utf8')
+
+test('the page stays mounted under the skeleton', () => {
+  assert.match(layout, /<LoadingRegion/)
+  assert.doesNotMatch(layout, /isNavigating/)
+  assert.doesNotMatch(read('Components/LoadingRegion.vue'), /<slot[^>]*v-(if|else|show)/)
 })
 
-test('a background reload finishing does not end a page change', () => {
-  assert.match(layout, /if \(event\.detail\.visit\.async\) return;/)
+test('nothing from loading is printed', () => {
+  assert.match(read('Components/LoadingRegion.vue'), /print:hidden/)
+})
+
+test('the skeleton has no fixed colours and no logo loader', () => {
+  const skeleton = read('Components/PageSkeleton.vue')
+  assert.doesNotMatch(skeleton, /#[0-9a-fA-F]{6}/)
+  assert.doesNotMatch(skeleton, /AtlasMarkLoader/)
 })
 
 const get = (path, extra = {}) => ({ method: 'get', async: false, url: new URL(path, 'http://x.test'), ...extra })
