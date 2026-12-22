@@ -1198,7 +1198,11 @@ class LeaveApplicationController extends Controller
             return true;
         }
 
-        $covering = app(\App\Services\Delegation\ApprovalAuthority::class)->actingForIds($user);
+        // Never through the applicant: covering someone's approvals does not give sight of their own leave.
+        $covering = array_diff(
+            array_map('intval', app(\App\Services\Delegation\ApprovalAuthority::class)->actingForIds($user)),
+            [(int) $application->user_id],
+        );
 
         return \App\Models\User::findMany($covering)->contains(fn ($delegator) => $this->canViewAsSelf($application, $delegator));
     }

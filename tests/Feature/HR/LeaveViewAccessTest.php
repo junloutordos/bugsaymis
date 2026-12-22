@@ -130,4 +130,15 @@ class LeaveViewAccessTest extends TestCase
 
         $this->open($delegate, $this->leave())->assertOk();
     }
+
+    public function test_covering_someones_approvals_does_not_open_their_own_leave(): void
+    {
+        $delegate = $this->colleague();
+        AccessDelegation::create([
+            'delegator_id' => $this->employee->id, 'delegate_id' => $delegate->id, 'modules' => ['approvals'], 'kind' => 'approvals',
+            'so_number' => 'SO-2026-015', 'starts_on' => now()->toDateString(), 'ends_on' => now()->addDays(5)->toDateString(), 'status' => 'active',
+        ]);
+
+        $this->open($delegate, $this->leave())->assertForbidden();
+    }
 }
