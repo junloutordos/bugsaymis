@@ -30,6 +30,7 @@ import ErrorPanel from './Components/Errors/ErrorPanel.vue';
 import ConnectionBanner from './Components/Layout/ConnectionBanner.vue';
 import HelpHost from './Components/Help/HelpHost.vue';
 import ReportDrawer from './Components/Support/ReportDrawer.vue';
+import { installNavigationLoading } from './Composables/navigationLoading';
 
 const { showError } = useErrorHandler();
 const activity = useActivityRecorder();
@@ -81,6 +82,9 @@ router.on('success', (event) => {
 // Night mode: re-check on every page, when the device switches theme and around printing.
 router.on('navigate', (event) => syncTheme(event.detail.page));
 watchDevice();
+
+// Once, outside the layouts: see Composables/navigationLoading.js
+installNavigationLoading(router);
 
 createInertiaApp({
     title: (title) => `${title} - ${appName}`,
