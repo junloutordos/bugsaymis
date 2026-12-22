@@ -35,15 +35,51 @@ class EmployeeIpcrV2Controller extends Controller
 
     public function index(Request $request)
     {
-        $records = IpcrV2Record::where('user_id', $request->user()->id)
-            ->with('period')
+        $user = $request->user();
+        $records = IpcrV2Record::where('user_id', $user->id)
+            ->with([
+                'period',
+                'coreItems:id,ipcr_v2_id,target,actual_accomplishment',
+                'supportItems:id,ipcr_v2_id,target,actual_accomplishment',
+                'statusLogs.actor:id,name',
+            ])
             ->latest('id')
             ->get();
 
+        $pending = \App\Models\EmployeeFunctionRequest::pending()
+            ->whereIn('ipcr_v2_id', $records->pluck('id'))
+            ->pluck('ipcr_v2_id')
+            ->countBy();
+
+        foreach ($records as $record) {
+            // The core item's computed student-evaluation row is not needed for a progress count.
+            $record->coreItems->each->setAppends([]);
+            $record->setAttribute('pending_requests_count', $pending->get($record->id, 0));
+        }
+
+        $periods = IPCRRatingPeriod::open()->get();
+
         return Inertia::render('IPCRV2/EmployeeIpcrV2Index', [
             'records' => $records,
-            'openPeriods' => IPCRRatingPeriod::open()->get(['id', 'label', 'year', 'semester']),
+            'openPeriods' => $periods->map(fn (IPCRRatingPeriod $p) => [
+                ...$p->only('id', 'label', 'year', 'semester', 'is_current'),
+                'start_date' => $p->start_date?->format('Y-m-d'),
+                'end_date' => $p->end_date?->format('Y-m-d'),
+                'hr_deadline' => $p->hrDeadline(),
+            ])->values(),
+            'readiness' => (object) $periods
+                ->reject(fn ($p) => $records->contains('rating_period_id', $p->id))
+                ->mapWithKeys(fn ($p) => [$p->id => $this->generation->readiness($user, $p)])
+                ->all(),
+            'supervisorName' => ($supervisor = $this->supervisorFor($user)) ? $this->nameFormatter->formal($supervisor) : null,
         ]);
+    }
+
+    /** Who reviews this employee's IPCR: the immediate supervisor, or the Campus Director for a Division Chief. */
+    private function supervisorFor(\App\Models\User $user): ?\App\Models\User
+    {
+        return $this->v1Chain->immediateSupervisorFor($user)
+            ?? ($user->hasRole('DivisionChief') ? \App\Models\User::havingRole('OCD')->first() : null);
     }
 
     public function show(Request $request, int $id)
@@ -59,8 +95,7 @@ class EmployeeIpcrV2Controller extends Controller
 
         $record->user->setAttribute('formatted_name', $this->nameFormatter->formal($record->user));
 
-        $supervisor = $this->v1Chain->immediateSupervisorFor($record->user)
-            ?? ($record->user->hasRole('DivisionChief') ? \App\Models\User::havingRole('OCD')->first() : null);
+        $supervisor = $this->supervisorFor($record->user);
         $ocdUser = \App\Models\User::havingRole('OCD')->first();
 
         return Inertia::render('IPCRV2/EmployeeIpcrV2Show', [
