@@ -96,6 +96,7 @@ class EmployeeIpcrV2Controller extends Controller
         );
 
         $record->user->setAttribute('formatted_name', $this->nameFormatter->formal($record->user));
+        $this->markPlanColumnsOff($record);
 
         $supervisor = $this->supervisorFor($record->user);
         $ocdUser = \App\Models\User::havingRole('OCD')->first();
@@ -170,6 +171,18 @@ class EmployeeIpcrV2Controller extends Controller
         );
 
         return back()->with('success', 'Submitted for review.');
+    }
+
+    /** Tells the self-rating form which columns the work plan switches off. For display only. */
+    private function markPlanColumnsOff(IpcrV2Record $record): void
+    {
+        if (! app(RaterAssignment::class)->appliesTo($record)) {
+            return;
+        }
+        $scoring = app(RowScoring::class);
+        foreach ($record->coreItems->concat($record->supportItems) as $item) {
+            $item->setAttribute('self_off', array_values($item->plan_na_columns ?? $scoring->planOff($item)));
+        }
     }
 
     public function submitForRating(Request $request, int $id)

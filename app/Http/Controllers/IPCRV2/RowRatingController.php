@@ -18,6 +18,7 @@ use App\Services\IPCRV2\IpcrV2WorkflowService;
 use App\Services\IPCRV2\Rating\RowRatingService;
 use App\Services\IPCRV2\Rating\RowRatingSettings;
 use App\Services\IPCRV2\Rating\RowScoring;
+use App\Services\PerformanceManagement\IPCRWorkflowService;
 use Inertia\Inertia;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -112,21 +113,31 @@ class RowRatingController extends Controller
     }
 
     /** HR, the Campus Director and Administrators see the campus; a Division Chief sees their division. */
-    public function progress(Request $request, RatingProgress $progress)
+    public function progress(Request $request, RatingProgress $progress, IPCRWorkflowService $chain)
     {
         $user = $request->user();
         // Roles, not ipcr.v2.monitor: Division Chiefs hold that permission too and see only their division.
         $all = $user->isSuperAdmin() || $user->hasAnyRole(['HR', 'OCD']);
-        $divisionId = $all ? null : Division::where('division_chief_id', $user->id)->value('id');
-        abort_unless($all || $divisionId, 403, 'Rating progress is for HR, Administrators and Division Chiefs.');
+        $divisionIds = $all ? null : Division::where('division_chief_id', $user->id)->where('status', 'active')->pluck('id')->all();
+        abort_unless($all || $divisionIds, 403, 'Rating progress is for HR, Administrators and Division Chiefs.');
 
         $periods = IPCRRatingPeriod::orderByDesc('year')->orderByDesc('semester')->get(['id', 'label', 'is_current']);
         $periodId = $periods->firstWhere('id', $request->integer('period'))?->id
             ?? $periods->firstWhere('is_current', true)?->id ?? $periods->first()?->id;
         $page = $user->isSuperAdmin() ? 'admin-ipcr-v2.show' : ($all ? 'hr-ipcr-v2.show' : 'division-chief-ipcr-v2.show');
 
-        $summary = $periodId ? $progress->summary($divisionId, $periodId) : ['divisions' => [], 'raters' => [], 'unassigned' => []];
-        $summary['unassigned'] = array_map(fn ($row) => $row + ['url' => route($page, $row['record_id'])], $summary['unassigned']);
+        $summary = $periodId ? $progress->summary($divisionIds, $periodId) : ['divisions' => [], 'raters' => [], 'unassigned' => []];
+        // Say who can move each row, so the link does not lead to a page with nothing to do.
+        $owners = IpcrV2Record::with('user')->whereIn('id', array_column($summary['unassigned'], 'record_id'))->get()->keyBy('id');
+        $summary['unassigned'] = array_map(function ($row) use ($owners, $page, $user, $chain) {
+            $record = $owners[$row['record_id']];
+
+            return $row + [
+                'url' => route($page, $row['record_id']),
+                'can_reassign' => $this->rating->canReassign($user, $record),
+                'handler' => $record->user ? $chain->immediateSupervisorFor($record->user)?->name : null,
+            ];
+        }, $summary['unassigned']);
 
         return Inertia::render('IPCRV2/Rating/Progress', ['summary' => $summary, 'periods' => $periods, 'periodId' => $periodId]);
     }

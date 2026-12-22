@@ -4,6 +4,7 @@ import { computed, ref } from "vue"
 import AdminLayout from "@/Layouts/AdminLayout.vue"
 import AppPageHeader from "@/Components/AppPageHeader.vue"
 import IpcrV2JourneyBar from "@/Components/IPCRV2/IpcrV2JourneyBar.vue"
+import { sentBackTitle } from "@/Utils/rowRating.js"
 import RowRaterPanel from "@/Components/IPCRV2/RowRaterPanel.vue"
 import AppButton from "@/Components/AppButton.vue"
 import FlashMessage from "@/Components/FlashMessage.vue"
@@ -119,9 +120,9 @@ const sentBack = computed(() => {
     />
 
     <div v-if="sentBack" role="status" class="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-      <p class="font-semibold">Sent back to you{{ sentBack.actor?.name ? ` by ${sentBack.actor.name}` : '' }}</p>
+      <p class="font-semibold">{{ sentBackTitle(isOwner, sentBack.actor?.name, ipcr.user?.formatted_name) }}</p>
       <p class="break-words">{{ sentBack.remarks }}</p>
-      <p class="mt-1 text-xs">Fix it, then submit for rating again. A row you change will be rated again.</p>
+      <p v-if="isOwner" class="mt-1 text-xs">Fix it, then submit for rating again. A row you change will be rated again.</p>
     </div>
 
     <RowRaterPanel v-if="rowRaters" :rows="rowRaters" class="mb-4" />

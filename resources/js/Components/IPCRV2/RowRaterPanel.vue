@@ -26,21 +26,32 @@ const moving = ref(null)
 const people = ref([])
 const target = ref('')
 const reason = ref('')
-const failure = computed(() => usePage().props.errors?.user_id ?? usePage().props.errors?.reason ?? null)
+// Held here rather than read from the page, so a refusal does not stay behind for the next row opened.
+const moveErrors = ref({})
+const listFailure = ref('')
+const failure = computed(() => listFailure.value || moveErrors.value.user_id || moveErrors.value.reason || null)
 const keyOf = (row) => `${row.type}-${row.id}`
 
 const startMove = async (row) => {
   moving.value = keyOf(row)
   target.value = ''
   reason.value = ''
-  const { data } = await axios.get(route('ipcr-v2.rating.raters', [row.type, row.id]))
-  people.value = data
+  moveErrors.value = {}
+  listFailure.value = ''
+  people.value = []
+  try {
+    const { data } = await axios.get(route('ipcr-v2.rating.raters', [row.type, row.id]))
+    people.value = data
+  } catch (error) {
+    listFailure.value = error.response?.data?.message || 'Could not load the list of people. Close this and try again.'
+  }
 }
 
 const move = (row) => router.post(route('ipcr-v2.rating.reassign', [row.type, row.id]), { user_id: target.value, reason: reason.value }, {
   preserveScroll: true,
   onStart: () => { busy.value = true },
   onSuccess: () => { moving.value = null },
+  onError: (errors) => { moveErrors.value = errors },
   onFinish: () => { busy.value = false },
 })
 
@@ -52,13 +63,16 @@ const remind = (row) => router.post(route('ipcr-v2.rating.remind', [row.type, ro
 
 const sendingBack = ref(false)
 const backReason = ref('')
-const backFailure = computed(() => usePage().props.errors?.reason ?? null)
+const backFailure = ref('')
 const canSendBack = computed(() => !!props.rows[0]?.can_send_back)
+
+const openSendBack = () => { backFailure.value = ''; sendingBack.value = true }
 
 const sendBack = () => router.post(route('ipcr-v2.rating.send-back', props.rows[0].record_id), { reason: backReason.value }, {
   preserveScroll: true,
   onStart: () => { busy.value = true },
-  onSuccess: () => { sendingBack.value = false; backReason.value = '' },
+  onSuccess: () => { sendingBack.value = false; backReason.value = ''; backFailure.value = '' },
+  onError: (errors) => { backFailure.value = errors.reason ?? '' },
   onFinish: () => { busy.value = false },
 })
 
@@ -75,7 +89,7 @@ const confirmNa = (row) => router.post(route('ipcr-v2.rating.na.confirm', [row.t
       <h2 class="text-sm font-semibold text-slate-900">Who rates this IPCR</h2>
       <span class="flex flex-wrap items-center gap-3">
         <span class="text-xs text-slate-500">{{ done }} of {{ rows.length }} rows done</span>
-        <AppButton v-if="canSendBack && !sendingBack" variant="secondary" @click="sendingBack = true">Send back to employee</AppButton>
+        <AppButton v-if="canSendBack && !sendingBack" variant="secondary" @click="openSendBack">Send back to employee</AppButton>
       </span>
     </header>
     <form v-if="canSendBack && sendingBack" class="space-y-2 border-b border-slate-200 bg-slate-50 px-4 py-3" @submit.prevent="sendBack">

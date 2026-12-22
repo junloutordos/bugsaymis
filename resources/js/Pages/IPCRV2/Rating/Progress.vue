@@ -42,8 +42,9 @@ const pick = (event) => router.get(route('ipcr-v2.rating.progress'), { period: e
             <span class="min-w-0 break-words text-sm text-slate-700">
               <span class="font-medium text-slate-900">{{ row.employee }}</span> · {{ row.label }}
               <span v-if="row.rater" class="text-slate-500">· {{ row.rater }} is no longer active</span>
+              <span v-if="!row.can_reassign" class="block text-xs text-slate-500">{{ row.handler ? `${row.handler} or an Administrator can reassign it` : 'An Administrator can reassign it' }}</span>
             </span>
-            <Link :href="row.url" class="text-sm font-medium text-indigo-600 hover:underline">Open IPCR</Link>
+            <Link :href="row.url" class="text-sm font-medium text-indigo-600 hover:underline">{{ row.can_reassign ? 'Open and reassign' : 'View IPCR' }}</Link>
           </li>
         </ul>
       </section>

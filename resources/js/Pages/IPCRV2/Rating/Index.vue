@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { Head } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
@@ -13,6 +13,8 @@ const props = defineProps({
 })
 
 const by = ref('target')
+// Unsaved entries, kept here because switching the grouping redraws every row.
+const drafts = reactive({})
 const groups = computed(() => groupRows(props.rows, by.value))
 const done = computed(() => progress(props.rows))
 const percent = computed(() => (done.value.total ? Math.round((done.value.done / done.value.total) * 100) : 0))
@@ -45,7 +47,7 @@ const percent = computed(() => (done.value.total ? Math.round((done.value.done /
       <section v-for="group in groups" :key="group.key" class="mb-6">
         <h2 class="mb-2 break-words text-xs font-semibold uppercase tracking-wide text-slate-500">{{ group.title }} · {{ progress(group.rows).done }}/{{ group.rows.length }}</h2>
         <div class="space-y-3">
-          <RatingRow v-for="row in group.rows" :key="`${row.type}-${row.id}`" :row="row" :allow-na="allowNa" :show-person="by === 'target'" />
+          <RatingRow v-for="row in group.rows" :key="`${row.type}-${row.id}`" :row="row" :drafts="drafts" :allow-na="allowNa" :show-person="by === 'target'" />
         </div>
       </section>
     </template>

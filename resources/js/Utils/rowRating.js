@@ -28,3 +28,26 @@ export function groupRows(rows, by) {
   if (by === 'target') list.forEach((g) => g.rows.sort((a, b) => a.person.name.localeCompare(b.person.name)))
   return list.sort((a, b) => a.title.localeCompare(b.title))
 }
+
+// What a rater has typed but not saved, kept outside the row so regrouping the list does not lose it. It starts over
+// when the row's saved values change.
+export function draftFor(store, row) {
+  const key = `${row.type}-${row.id}`
+  const saved = JSON.stringify([row.columns.map((c) => c.score), row.na_columns, row.remarks])
+  if (store[key]?.saved !== saved) {
+    store[key] = {
+      saved,
+      scores: Object.fromEntries(row.columns.map((c) => [c.key, c.score])),
+      naColumns: [...row.na_columns],
+      remarks: row.remarks ?? '',
+      askingNa: false,
+      naReason: '',
+    }
+  }
+  return store[key]
+}
+
+export function sentBackTitle(isOwner, actorName, employeeName) {
+  const to = isOwner ? 'you' : (employeeName || 'the employee')
+  return `Sent back to ${to}${actorName ? ` by ${actorName}` : ''}`
+}

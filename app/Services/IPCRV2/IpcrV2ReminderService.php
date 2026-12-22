@@ -148,6 +148,21 @@ class IpcrV2ReminderService
         return $count > 0 && $this->sendRatingReminder($record, $rater, $count, Carbon::today());
     }
 
+    /** Records that this rater has just heard about the record another way, so no reminder follows straight after. */
+    public function noteTold(IpcrV2Record $record, User $rater): void
+    {
+        $this->logRater($record, $rater, Carbon::today());
+    }
+
+    private function logRater(IpcrV2Record $record, User $rater, Carbon $day): bool
+    {
+        // The unique key on (record, cycle, stage) holds each rater to one a day, even if two runs overlap.
+        return (bool) DB::table('ipcr_v2_reminder_log')->insertOrIgnore([
+            'ipcr_v2_id' => $record->id, 'cycle_key' => 'R' . $day->format('Ymd'), 'stage' => "rd:{$rater->id}",
+            'recipient_id' => $rater->id, 'sent_at' => $day, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+    }
+
     /** @return array<int, int> rater id => rows they still have to score */
     private function waiting(IpcrV2Record $record): array
     {
@@ -160,16 +175,12 @@ class IpcrV2ReminderService
 
     private function sendRatingReminder(IpcrV2Record $record, User $rater, int $count, Carbon $day): bool
     {
-        // The unique key on (record, cycle, stage) holds each rater to one a day, even if two runs overlap.
-        $inserted = DB::table('ipcr_v2_reminder_log')->insertOrIgnore([
-            'ipcr_v2_id' => $record->id, 'cycle_key' => 'R' . $day->format('Ymd'), 'stage' => "rd:{$rater->id}",
-            'recipient_id' => $rater->id, 'sent_at' => $day, 'created_at' => now(), 'updated_at' => now(),
-        ]);
+        $inserted = $this->logRater($record, $rater, $day);
         if ($inserted) {
             app(RatingNotices::class)->reminder($record, $rater, $count);
         }
 
-        return (bool) $inserted;
+        return $inserted;
     }
 
     private function send(IpcrV2Record $record, array $cycle, string $stage, User $to, string $message, string $url, array &$sent, array &$lines, bool $dryRun): void

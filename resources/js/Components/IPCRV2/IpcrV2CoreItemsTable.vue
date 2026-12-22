@@ -31,6 +31,8 @@ const rows = computed(() => groupConsecutiveByFunction(props.items))
 // Row-rater IPCRs send the columns that are not applicable, and their scores come from the row's rater, not the DC.
 const scored = (item, key) => (item.off_columns?.includes(key) ? "N/A" : item[`${key}_rating`] ?? "—")
 const by = (item) => (item.off_columns ? "Rater" : "DC")
+const selfOff = (item, key) => item?.self_off?.includes(key)
+const selfScore = (item, key) => (selfOff(item, key) ? "N/A" : item[`self_${key}_rating`] ?? "—")
 
 const CRITERIA = [
   { key: "student_feedback_rating", label: "Positive feedback from students (30%)" },
@@ -163,15 +165,15 @@ function selfRowAverage(item) {
           <IpcrV2EvidenceList v-if="!canOpenModal" compact class="mt-2" :entries="evidence[row.item.id] ?? []" />
         </td>
         <td class="border border-slate-200 px-4 py-3 text-center text-sm">
-          <div class="text-xs text-slate-400">Self: {{ row.item.self_quality_rating ?? "—" }}</div>
+          <div class="text-xs text-slate-400">Self: {{ selfScore(row.item, "quality") }}</div>
           <div>{{ by(row.item) }}: {{ scored(row.item, "quality") }}</div>
         </td>
         <td class="border border-slate-200 px-4 py-3 text-center text-sm">
-          <div class="text-xs text-slate-400">Self: {{ row.item.self_efficiency_rating ?? "—" }}</div>
+          <div class="text-xs text-slate-400">Self: {{ selfScore(row.item, "efficiency") }}</div>
           <div>{{ by(row.item) }}: {{ scored(row.item, "efficiency") }}</div>
         </td>
         <td class="border border-slate-200 px-4 py-3 text-center text-sm">
-          <div class="text-xs text-slate-400">Self: {{ row.item.self_timeliness_rating ?? "—" }}</div>
+          <div class="text-xs text-slate-400">Self: {{ selfScore(row.item, "timeliness") }}</div>
           <div>{{ by(row.item) }}: {{ scored(row.item, "timeliness") }}</div>
         </td>
         <td class="border border-slate-200 px-4 py-3 text-center text-sm font-semibold">
@@ -273,17 +275,20 @@ function selfRowAverage(item) {
             <div class="grid grid-cols-3 gap-3">
               <div>
                 <label class="text-xs font-medium text-slate-500">Quality</label>
-                <select v-if="isOwner && isMutable" v-model.number="activeItem.self_quality_rating" class="border rounded-lg text-sm px-2 py-1.5 w-full mt-1"><option v-for="n in 5" :key="n" :value="n">{{ n }}</option></select>
+                <p v-if="selfOff(activeItem, 'quality')" class="text-sm mt-1 text-slate-500">N/A, set by the work plan</p>
+                <select v-else-if="isOwner && isMutable" v-model.number="activeItem.self_quality_rating" class="border rounded-lg text-sm px-2 py-1.5 w-full mt-1"><option v-for="n in 5" :key="n" :value="n">{{ n }}</option></select>
                 <p v-else class="text-sm mt-1">{{ activeItem.self_quality_rating ?? "—" }}</p>
               </div>
               <div>
                 <label class="text-xs font-medium text-slate-500">Efficiency</label>
-                <select v-if="isOwner && isMutable" v-model.number="activeItem.self_efficiency_rating" class="border rounded-lg text-sm px-2 py-1.5 w-full mt-1"><option v-for="n in 5" :key="n" :value="n">{{ n }}</option></select>
+                <p v-if="selfOff(activeItem, 'efficiency')" class="text-sm mt-1 text-slate-500">N/A, set by the work plan</p>
+                <select v-else-if="isOwner && isMutable" v-model.number="activeItem.self_efficiency_rating" class="border rounded-lg text-sm px-2 py-1.5 w-full mt-1"><option v-for="n in 5" :key="n" :value="n">{{ n }}</option></select>
                 <p v-else class="text-sm mt-1">{{ activeItem.self_efficiency_rating ?? "—" }}</p>
               </div>
               <div>
                 <label class="text-xs font-medium text-slate-500">Timeliness</label>
-                <select v-if="isOwner && isMutable" v-model.number="activeItem.self_timeliness_rating" class="border rounded-lg text-sm px-2 py-1.5 w-full mt-1"><option v-for="n in 5" :key="n" :value="n">{{ n }}</option></select>
+                <p v-if="selfOff(activeItem, 'timeliness')" class="text-sm mt-1 text-slate-500">N/A, set by the work plan</p>
+                <select v-else-if="isOwner && isMutable" v-model.number="activeItem.self_timeliness_rating" class="border rounded-lg text-sm px-2 py-1.5 w-full mt-1"><option v-for="n in 5" :key="n" :value="n">{{ n }}</option></select>
                 <p v-else class="text-sm mt-1">{{ activeItem.self_timeliness_rating ?? "—" }}</p>
               </div>
             </div>
@@ -306,24 +311,24 @@ function selfRowAverage(item) {
 
         <!-- Division Chief Rating -->
         <div class="border-t border-slate-100 pt-5">
-          <h4 class="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Division Chief Rating</h4>
+          <h4 class="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">{{ activeItem.off_columns ? "Rating by the row rater" : "Division Chief Rating" }}</h4>
 
           <template v-if="activeItem.success_indicator">
             <div class="grid grid-cols-3 gap-3">
               <div>
                 <label class="text-xs font-medium text-slate-500">Quality</label>
                 <select v-if="canRate && !activeItem.student_eval_row" v-model.number="activeItem.quality_rating" class="border rounded-lg text-sm px-2 py-1.5 w-full mt-1"><option v-for="n in 5" :key="n" :value="n">{{ n }}</option></select>
-                <p v-else class="text-sm mt-1">{{ activeItem.quality_rating ?? "—" }}<span v-if="activeItem.student_eval_row" class="block text-xs text-slate-400">From the CID student evaluation</span></p>
+                <p v-else class="text-sm mt-1">{{ scored(activeItem, "quality") }}<span v-if="activeItem.student_eval_row" class="block text-xs text-slate-400">From the CID student evaluation</span></p>
               </div>
               <div>
                 <label class="text-xs font-medium text-slate-500">Efficiency</label>
                 <select v-if="canRate" v-model.number="activeItem.efficiency_rating" class="border rounded-lg text-sm px-2 py-1.5 w-full mt-1"><option v-for="n in 5" :key="n" :value="n">{{ n }}</option></select>
-                <p v-else class="text-sm mt-1">{{ activeItem.efficiency_rating ?? "—" }}</p>
+                <p v-else class="text-sm mt-1">{{ scored(activeItem, "efficiency") }}</p>
               </div>
               <div>
                 <label class="text-xs font-medium text-slate-500">Timeliness</label>
                 <select v-if="canRate" v-model.number="activeItem.timeliness_rating" class="border rounded-lg text-sm px-2 py-1.5 w-full mt-1"><option v-for="n in 5" :key="n" :value="n">{{ n }}</option></select>
-                <p v-else class="text-sm mt-1">{{ activeItem.timeliness_rating ?? "—" }}</p>
+                <p v-else class="text-sm mt-1">{{ scored(activeItem, "timeliness") }}</p>
               </div>
             </div>
             <p class="text-sm font-semibold mt-2">Average: {{ activeItem.row_average ?? "—" }}</p>
