@@ -64,7 +64,7 @@ trait RatingChainFixtures
 
     protected function divisionChief(User $user, string $name = 'Curriculum and Instruction Division'): Division
     {
-        return Division::factory()->create(['name' => $name, 'division_chief_id' => $user->id]);
+        return Division::factory()->create(['division_name' => $name, 'division_chief_id' => $user->id]);
     }
 
     protected function subject(string $name): \App\Models\FacultyLoading\Subject
