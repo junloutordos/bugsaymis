@@ -11,7 +11,9 @@ use App\Models\Role;
 use App\Models\User;
 use App\Models\WorkDistributionPlan;
 use App\Services\AuditLogger;
+use App\Services\IPCRV2\Rating\LegacyRaterText;
 use App\Services\IPCRV2\Rating\RaterResolver;
+use App\Services\IPCRV2\Rating\RaterRuleWriter;
 use App\Services\IPCRV2\Rating\RatingChainOverview;
 use App\Services\IPCRV2\Rating\RowSourceBuilder;
 use Illuminate\Http\Request;
@@ -86,7 +88,7 @@ class RatingChainController extends Controller
 
         $matchId = $this->assertMatchExists($data['match_type'], (int) ($data['match_id'] ?? 0));
 
-        $rule = IpcrRaterRule::updateOrCreate(
+        app(RaterRuleWriter::class)->save(
             ['match_type' => $data['match_type'], 'match_id' => $matchId],
             [
                 'rater_type' => $data['rater_type'],
@@ -95,15 +97,13 @@ class RatingChainController extends Controller
                 'is_active' => (bool) ($data['is_active'] ?? true),
             ],
         );
-        $this->audit('ipcr.rater_rule.saved', $rule->id, $rule->only(['match_type', 'match_id', 'rater_type', 'rater_ref', 'covers_teaching', 'is_active']));
 
         return back()->with('success', 'Rating rule saved.');
     }
 
     public function destroyRule(IpcrRaterRule $rule)
     {
-        $this->audit('ipcr.rater_rule.removed', $rule->id, $rule->only(['match_type', 'match_id', 'rater_type', 'rater_ref']));
-        $rule->delete();
+        app(RaterRuleWriter::class)->remove($rule);
 
         return back()->with('success', 'Rating rule removed.');
     }
@@ -116,8 +116,8 @@ class RatingChainController extends Controller
         ]);
 
         $count = DB::transaction(function () use ($data) {
-            $mapped = IpcrRaterRule::where('match_type', 'work_plan')->pluck('match_id');
-            $plans = WorkDistributionPlan::where('rated_by', $data['rated_by'])->whereNotIn('id', $mapped)->pluck('id');
+            $key = LegacyRaterText::key($data['rated_by']);
+            $plans = LegacyRaterText::unmapped()->filter(fn ($plan) => LegacyRaterText::key($plan->text) === $key)->pluck('id');
             foreach ($plans as $planId) {
                 IpcrRaterRule::create(['match_type' => 'work_plan', 'match_id' => $planId, 'rater_type' => $data['rater_type'], 'rater_ref' => IpcrRaterRule::reference($data)]);
             }
@@ -193,17 +193,16 @@ class RatingChainController extends Controller
 
     private function legacyRaters(): array
     {
-        $mapped = IpcrRaterRule::where('match_type', 'work_plan')->pluck('match_id')->flip();
-
-        return WorkDistributionPlan::whereNotNull('rated_by')->where('rated_by', '<>', '')->get(['id', 'rated_by'])
-            ->groupBy('rated_by')
-            ->map(function ($plans, $text) use ($mapped) {
-                $suggestion = self::SUGGESTIONS[Str::lower(trim($text))] ?? null;
+        return LegacyRaterText::plans()
+            ->groupBy(fn ($plan) => LegacyRaterText::key($plan->text))
+            ->map(function ($plans, $key) {
+                $suggestion = self::SUGGESTIONS[$key] ?? null;
 
                 return [
-                    'text' => $text,
+                    'text' => $plans->first()->text,
                     'plans' => $plans->count(),
-                    'unmapped' => $plans->reject(fn ($p) => $mapped->has($p->id))->count(),
+                    'covered' => $plans->where('covered', true)->count(),
+                    'unmapped' => $plans->where('covered', false)->where('mapped', false)->count(),
                     'suggestion' => $suggestion ? ['rater_type' => $suggestion[0], 'rater_ref' => $suggestion[1]] : null,
                 ];
             })

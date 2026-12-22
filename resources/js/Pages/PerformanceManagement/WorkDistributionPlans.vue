@@ -249,7 +249,7 @@ const modalTitle = computed(() => {
             <option v-for="y in fiscalYears" :key="y" :value="y">FY {{ y }}</option>
           </AppSelect>
 
-          <fieldset>
+          <fieldset v-if="props.canSetRater">
             <legend class="app-label">Rating columns that apply to this target</legend>
             <div class="flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-700">
               <label v-for="column in RATING_COLUMNS" :key="column.key" class="flex items-center gap-2">

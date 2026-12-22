@@ -13,6 +13,7 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use App\Models\FacultyLoading\Designation;
 use App\Models\IPCRV2\IpcrRaterRule;
+use App\Services\IPCRV2\Rating\RaterRuleWriter;
 use App\Models\Role;
 use Illuminate\Validation\ValidationException;
 
@@ -23,6 +24,8 @@ class WorkDistributionPlanController extends Controller
         $currentYear = IPCRRatingPeriod::current()->value('year') ?? (int) now()->format('Y');
         $selectedFY  = $request->query('fiscal_year', (string) $currentYear);
         $fyFilter    = fn ($q) => $selectedFY !== 'all' ? $q->forFiscalYear((int) $selectedFY) : $q;
+
+        $canSetRater = $this->canSetRater($request->user());
 
         return Inertia::render('PerformanceManagement/WorkDistributionPlans', [
             'plans'       => $fyFilter(WorkDistributionPlan::with([
@@ -42,9 +45,12 @@ class WorkDistributionPlanController extends Controller
             'fiscalYears'        => IPCRRatingPeriod::query()->distinct()->orderByDesc('year')->pluck('year'),
             'selectedFiscalYear' => $selectedFY,
             'currentFiscalYear'  => $currentYear,
-            'canSetRater'        => $this->canSetRater($request->user()),
-            'raterRules'         => IpcrRaterRule::where('match_type', 'work_plan')->get(['match_id', 'rater_type', 'rater_ref'])->keyBy('match_id'),
-            'raterOptions'       => [
+            'canSetRater'        => $canSetRater,
+            // Rating chain data goes only to those who may change it; plan editing itself is open more widely.
+            'raterRules'         => $canSetRater
+                ? IpcrRaterRule::where('match_type', 'work_plan')->get(['match_id', 'rater_type', 'rater_ref'])->keyBy('match_id')
+                : [],
+            'raterOptions'       => ! $canSetRater ? ['designations' => [], 'roles' => [], 'users' => []] : [
                 'designations' => Designation::where('is_active', true)->orderBy('name')->get(['id', 'name']),
                 'roles'        => Role::whereNotIn('name', ['Student', 'Parent'])->orderBy('name')->pluck('name'),
                 'users'        => User::employees()->where('status', '<>', 'inactive')->orderBy('name')->get(['id', 'name']),
@@ -74,7 +80,7 @@ class WorkDistributionPlanController extends Controller
         $validated['free_text_involved'] = $validated['free_text_involved'] ?? null;
         unset($validated['office_ids'], $validated['committee_ids'], $validated['assignment_ids']);
 
-        $this->assertSomeColumnApplies($request, null);
+        $validated = $this->withColumnTicks($validated, $request, null);
         $rater = $this->raterChoice($request);
 
         $plan = WorkDistributionPlan::create($validated);
@@ -111,7 +117,7 @@ class WorkDistributionPlanController extends Controller
         $validated['free_text_involved'] = $validated['free_text_involved'] ?? null;
         unset($validated['office_ids'], $validated['committee_ids'], $validated['assignment_ids']);
 
-        $this->assertSomeColumnApplies($request, $workDistributionPlan);
+        $validated = $this->withColumnTicks($validated, $request, $workDistributionPlan);
         $rater = $this->raterChoice($request);
 
         $workDistributionPlan->update($validated);
@@ -130,12 +136,19 @@ class WorkDistributionPlanController extends Controller
         return back()->with('success', 'WDP deleted successfully');
     }
 
-    /** At least one of Quality, Efficiency and Timeliness has to stay ticked. */
-    private function assertSomeColumnApplies(Request $request, ?WorkDistributionPlan $plan): void
+    /**
+     * The Quality/Efficiency/Timeliness ticks will decide what gets scored, so only those who manage the rating chain
+     * may change them; anyone else's are dropped. At least one column has to stay ticked.
+     */
+    private function withColumnTicks(array $validated, Request $request, ?WorkDistributionPlan $plan): array
     {
-        foreach (['quality_applies', 'efficiency_applies', 'timeliness_applies'] as $column) {
+        $columns = ['quality_applies', 'efficiency_applies', 'timeliness_applies'];
+        if (! $this->canSetRater($request->user())) {
+            return array_diff_key($validated, array_flip($columns));
+        }
+        foreach ($columns as $column) {
             if ($request->boolean($column, $plan?->{$column} ?? true)) {
-                return;
+                return $validated;
             }
         }
 
@@ -166,12 +179,15 @@ class WorkDistributionPlanController extends Controller
             return;
         }
         $match = ['match_type' => 'work_plan', 'match_id' => $plan->id];
+        $writer = app(RaterRuleWriter::class);
         if ($rater === null) {
-            IpcrRaterRule::where($match)->delete();
+            if ($existing = IpcrRaterRule::where($match)->first()) {
+                $writer->remove($existing);
+            }
 
             return;
         }
-        IpcrRaterRule::updateOrCreate($match, $rater + ['is_active' => true]);
+        $writer->save($match, $rater + ['is_active' => true]);
     }
 
     private function canSetRater(?User $user): bool

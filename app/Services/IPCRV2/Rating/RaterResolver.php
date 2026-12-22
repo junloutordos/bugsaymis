@@ -51,14 +51,20 @@ class RaterResolver
     /** @return array{0: IpcrRaterRule|User|string, 1: string, 2: list<string>} */
     private function match(User $ratee, RowSource $source, AcademicTerm $term): array
     {
-        if ($source->planId && ($rule = $this->rule('work_plan', $source->planId))) {
-            return [$rule, 'Work plan rule', []];
+        $isLoad = in_array($source->kind, [RowSource::TEACHING, RowSource::RESEARCH], true);
+        $planRule = $source->planId ? $this->rule('work_plan', $source->planId) : null;
+
+        // A teaching plan is shared by every teacher, so its rule must not take a chief's or unit head's load away
+        // from the person the chain names for them. A named person is a deliberate choice and still wins.
+        if ($isLoad && $planRule?->rater_type !== 'user' && ($override = $this->ownPositionRule($ratee, $term))) {
+            return $override;
         }
 
-        if (in_array($source->kind, [RowSource::TEACHING, RowSource::RESEARCH], true)) {
-            if ($override = $this->ownPositionRule($ratee, $term)) {
-                return $override;
-            }
+        if ($planRule) {
+            return [$planRule, 'Work plan rule', []];
+        }
+
+        if ($isLoad) {
             if ($rule = $this->rule($source->kind)) {
                 return [$rule, ucfirst($source->kind) . ' load rule', []];
             }
@@ -78,8 +84,7 @@ class RaterResolver
 
         if ($source->kind === RowSource::COMMITTEE_CHAIR) {
             // A sub-committee chair is rated by the parent committee's chair, as committee rating already works.
-            $parentId = Committee::whereKey($source->committeeId)->value('parent_committee_id');
-            $parentChair = $parentId ? $this->committeeChair($parentId, $term) : null;
+            $parentChair = $this->parentCommitteeChair($source, $term);
             if ($parentChair && $parentChair->id !== $ratee->id) {
                 return [$parentChair, 'Parent committee chair', []];
             }
@@ -105,12 +110,17 @@ class RaterResolver
         $held = LoadAssignment::where('user_id', $ratee->id)->where('academic_term_id', $term->id)
             ->whereNotNull('designation_id')->orderBy('id')->pluck('designation_id');
 
-        foreach ($held as $designationId) {
-            $designation = $this->designation((int) $designationId);
-            $rule = $this->rule('designation', (int) $designationId)
-                ?? ($designation ? $this->rule('designation_category', $designation->designation_category_id) : null);
-            if ($rule?->covers_teaching) {
-                return [$rule, "Teaching load of the {$designation->name}", []];
+        // A rule on the designation itself outranks a category rule, whichever position was assigned first.
+        foreach (['designation', 'designation_category'] as $matchType) {
+            foreach ($held as $designationId) {
+                $designation = $this->designation((int) $designationId);
+                $own = $this->rule('designation', (int) $designationId);
+                $rule = $matchType === 'designation'
+                    ? $own
+                    : ($own || ! $designation ? null : $this->rule('designation_category', $designation->designation_category_id));
+                if ($rule?->covers_teaching) {
+                    return [$rule, "Teaching load of the {$designation->name}", []];
+                }
             }
         }
 
@@ -142,6 +152,11 @@ class RaterResolver
             $self = $rater !== null;
             $flags[] = $self ? 'self_escalated' : 'vacant_escalated';
             $reason = $self ? "Ratee is the {$position}" : "{$position} is vacant";
+
+            // A sub-committee tries its parent committee's chair before the general rule for chairs.
+            if ($type === 'committee_chair' && ($parentChair = $this->parentCommitteeChair($source, $term)) && $parentChair->id !== $ratee->id) {
+                return new RaterResolution($parentChair, 'Parent committee chair', array_values(array_unique($flags)));
+            }
 
             if ($type === 'campus_director') {
                 return new RaterResolution(null, $reason, array_values(array_unique([...$flags, 'no_rater'])));
@@ -180,7 +195,9 @@ class RaterResolver
                 return [$chair, 'committee chair', false];
 
             case 'campus_director':
-                return [$this->memo['director'] ??= User::havingRole('OCD')->where('status', '<>', 'inactive')->orderBy('users.id')->first(), 'Campus Director', false];
+                $directors = $this->memo['directors'] ??= User::havingRole('OCD')->where('status', '<>', 'inactive')->orderBy('users.id')->limit(2)->get();
+
+                return [$directors->first(), 'Campus Director', $directors->count() > 1];
 
             case 'role':
                 $holders = User::havingRole($ref)->where('status', '<>', 'inactive')->orderBy('users.id')->limit(2)->get();
@@ -203,6 +220,13 @@ class RaterResolver
         }
 
         return [null, 'rater', false];
+    }
+
+    private function parentCommitteeChair(RowSource $source, AcademicTerm $term): ?User
+    {
+        $parentId = $source->committeeId ? Committee::whereKey($source->committeeId)->value('parent_committee_id') : null;
+
+        return $parentId ? $this->committeeChair((int) $parentId, $term) : null;
     }
 
     private function committeeChair(int $committeeId, AcademicTerm $term): ?User

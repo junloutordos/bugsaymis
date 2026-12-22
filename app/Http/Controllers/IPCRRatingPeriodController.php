@@ -240,6 +240,14 @@ class IPCRRatingPeriodController extends Controller
                 $clone->committees()->sync($plan->committees->pluck('id'));
                 $clone->specialAssignments()->sync($plan->specialAssignments->pluck('id'));
                 $clone->personnel()->sync($plan->personnel->pluck('id'));
+
+                // The plan's IPCR rating chain rater travels with it.
+                $rule = \App\Models\IPCRV2\IpcrRaterRule::where('match_type', 'work_plan')->where('match_id', $plan->id)->first();
+                if ($rule) {
+                    $copy = $rule->replicate();
+                    $copy->match_id = $clone->id;
+                    $copy->save();
+                }
             }
 
             return ['outcomes' => count($outcomeMap), 'indicators' => count($indicatorMap), 'plans' => $plans->count()];
