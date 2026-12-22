@@ -50,6 +50,17 @@ const remind = (row) => router.post(route('ipcr-v2.rating.remind', [row.type, ro
   onFinish: () => { busy.value = false },
 })
 
+const sendingBack = ref(false)
+const backReason = ref('')
+const canSendBack = computed(() => !!props.rows[0]?.can_send_back)
+
+const sendBack = () => router.post(route('ipcr-v2.rating.send-back', props.rows[0].record_id), { reason: backReason.value }, {
+  preserveScroll: true,
+  onStart: () => { busy.value = true },
+  onSuccess: () => { sendingBack.value = false; backReason.value = '' },
+  onFinish: () => { busy.value = false },
+})
+
 const confirmNa = (row) => router.post(route('ipcr-v2.rating.na.confirm', [row.type, row.id]), {}, {
   preserveScroll: true,
   onStart: () => { busy.value = true },
@@ -61,8 +72,19 @@ const confirmNa = (row) => router.post(route('ipcr-v2.rating.na.confirm', [row.t
   <section class="rounded-xl border border-slate-200 bg-white">
     <header class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
       <h2 class="text-sm font-semibold text-slate-900">Who rates this IPCR</h2>
-      <span class="text-xs text-slate-500">{{ done }} of {{ rows.length }} rows done</span>
+      <span class="flex flex-wrap items-center gap-3">
+        <span class="text-xs text-slate-500">{{ done }} of {{ rows.length }} rows done</span>
+        <AppButton v-if="canSendBack && !sendingBack" variant="secondary" @click="sendingBack = true">Send back to employee</AppButton>
+      </span>
     </header>
+    <form v-if="canSendBack && sendingBack" class="space-y-2 border-b border-slate-200 bg-slate-50 px-4 py-3" @submit.prevent="sendBack">
+      <label class="block text-xs text-slate-600" for="send-back-reason">What should the employee fix? Scores already given are kept, except on rows they change.</label>
+      <textarea id="send-back-reason" v-model="backReason" required maxlength="1000" rows="2" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+      <div class="flex justify-end gap-2">
+        <AppButton variant="secondary" type="button" @click="sendingBack = false">Cancel</AppButton>
+        <AppButton type="submit" :disabled="busy">Send back</AppButton>
+      </div>
+    </form>
     <p v-if="refusal" role="alert" class="border-b border-slate-200 bg-red-50 px-4 py-2 text-sm text-red-700">{{ refusal }}</p>
     <ul class="divide-y divide-slate-100">
       <li v-for="row in rows" :key="`${row.type}-${row.id}`" class="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">

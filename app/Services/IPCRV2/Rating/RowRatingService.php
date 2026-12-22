@@ -166,6 +166,7 @@ class RowRatingService
             ! $this->isWaiting($item) => 'This row is already rated.',
             $newRater->id === $record->user_id => 'Nobody rates their own row.',
             $newRater->status === 'inactive' => 'That account is not active.',
+            ! $newRater->isEmployeeAccount() => 'Only an employee can rate a row.',
             $newRater->id === $item->rater_id => 'They are already the rater of this row.',
             default => null,
         };

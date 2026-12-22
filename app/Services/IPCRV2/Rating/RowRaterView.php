@@ -67,6 +67,8 @@ class RowRaterView
                 'na_reason' => $item->na_reason,
                 'can_confirm' => $canConfirm && $state === 'na_pending',
                 'can_reassign' => $canReassign && $waiting,
+                'record_id' => $record->id,
+                'can_send_back' => $canReassign,
             ];
         })->values()->all();
     }

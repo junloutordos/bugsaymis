@@ -61,8 +61,9 @@ class RowRatingController extends Controller
     {
         $record = $this->row($type, $item)->ipcr()->firstOrFail();
         abort_unless($this->rating->canReassign($request->user(), $record), 403);
+        abort_unless($record->usesRowRaters() && $record->status === IpcrV2WorkflowService::STATUS_FOR_RATING && $record->isMutable(), 403, 'This IPCR is not open for rating.');
 
-        return response()->json(User::where('status', '<>', 'inactive')->where('id', '<>', $record->user_id)->orderBy('name')->get(['id', 'name']));
+        return response()->json(User::employees()->where('status', '<>', 'inactive')->where('id', '<>', $record->user_id)->orderBy('name')->get(['id', 'name']));
     }
 
     public function reassign(Request $request, string $type, int $item)
@@ -86,6 +87,19 @@ class RowRatingController extends Controller
         }
 
         return back()->with('success', "Reminder sent to {$rater->name}.");
+    }
+
+    /** Returns a submitted IPCR to the employee to fix; scores already given stay. */
+    public function sendBack(Request $request, IpcrV2WorkflowService $workflow, int $record)
+    {
+        $ipcr = IpcrV2Record::findOrFail($record);
+        abort_unless($this->rating->canReassign($request->user(), $ipcr), 403, "Only this employee's primary supervisor or an Administrator can send it back.");
+        abort_unless($ipcr->usesRowRaters() && $ipcr->status === IpcrV2WorkflowService::STATUS_FOR_RATING, 403, 'This IPCR is not open for rating.');
+        $data = $request->validate(['reason' => 'required|string|max:1000']);
+
+        $workflow->transition($ipcr, IpcrV2WorkflowService::STATUS_TARGETS_APPROVED, actor: $request->user(), remarks: $data['reason'], actionType: 'sent_back');
+
+        return back()->with('success', 'Sent back to the employee.');
     }
 
     private function rowData(string $type, Model $item, IpcrV2Record $record, string $name, array $evidence): array

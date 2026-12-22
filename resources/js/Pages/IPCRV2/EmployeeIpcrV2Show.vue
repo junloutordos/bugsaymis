@@ -76,6 +76,13 @@ function onJourneyAction(key) {
   if (key === "submitReview") submitForReview()
   else if (key === "submitRating") submitForRating()
 }
+
+// The reason shows while the latest thing that happened is the send back.
+const sentBack = computed(() => {
+  if (props.ipcr.status !== "Targets Approved") return null
+  const last = [...(props.ipcr.status_logs ?? [])].sort((a, b) => b.id - a.id)[0]
+  return last?.action_type === "sent_back" ? last : null
+})
 </script>
 
 <template>
@@ -110,6 +117,12 @@ function onJourneyAction(key) {
       :busy="isSubmitting"
       @action="onJourneyAction"
     />
+
+    <div v-if="sentBack" role="status" class="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+      <p class="font-semibold">Sent back to you{{ sentBack.actor?.name ? ` by ${sentBack.actor.name}` : '' }}</p>
+      <p class="break-words">{{ sentBack.remarks }}</p>
+      <p class="mt-1 text-xs">Fix it, then submit for rating again. A row you change will be rated again.</p>
+    </div>
 
     <RowRaterPanel v-if="rowRaters" :rows="rowRaters" class="mb-4" />
 

@@ -102,4 +102,19 @@ class RowReassignTest extends TestCase
         $this->assertContains('New', $names);
         $this->assertNotContains('Ratee', $names);
     }
+
+    public function test_parent_and_student_accounts_are_neither_offered_nor_accepted(): void
+    {
+        $parent = $this->withRole($this->person('A Parent', ['email' => 'p@example.com']), 'Parent');
+
+        $this->assertNotContains('A Parent', $this->actingAs($this->chief)->getJson(route('ipcr-v2.rating.raters', ['support', $this->item->id]))->json('*.name'));
+        $this->reassign($this->chief, $parent)->assertSessionHasErrors('user_id');
+    }
+
+    public function test_the_candidate_list_is_only_for_an_ipcr_open_for_rating(): void
+    {
+        $this->record->update(['status' => 'Targets Approved']);
+
+        $this->actingAs($this->chief)->getJson(route('ipcr-v2.rating.raters', ['support', $this->item->id]))->assertForbidden();
+    }
 }

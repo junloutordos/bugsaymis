@@ -84,6 +84,8 @@ Route::middleware(['web', 'auth', 'pshs.email'])->group(function () {
 
     Route::middleware('permission:ipcr.v2.view')->get('/ipcr-v2/rating', [\App\Http\Controllers\IPCRV2\RowRatingController::class, 'index'])->name('ipcr-v2.rating.index');
 
+    Route::middleware('permission:ipcr.v2.view')->post('/ipcr-v2/rating/{record}/send-back', [\App\Http\Controllers\IPCRV2\RowRatingController::class, 'sendBack'])->whereNumber('record')->name('ipcr-v2.rating.send-back');
+
     // Row raters: any employee may be one, so each action checks the row itself.
     Route::middleware('permission:ipcr.v2.view')->prefix('ipcr-v2/rating/rows/{type}/{item}')->whereIn('type', ['core', 'support'])->whereNumber('item')->group(function () {
         $rating = \App\Http\Controllers\IPCRV2\RowRatingController::class;
