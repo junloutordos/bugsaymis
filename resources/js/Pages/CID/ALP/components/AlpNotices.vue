@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 // "Notices" tab of an ALP club: the coordinator posts memos, class suspensions and advisories that members read in
 // the Student Portal. Published notices are corrected, archived or deleted (a deleted one keeps its record).
 import { ref, computed, onMounted } from 'vue'
@@ -96,9 +97,7 @@ async function destroy(n) {
       </button>
     </div>
 
-    <div v-if="loading" class="space-y-3">
-      <div v-for="i in 2" :key="i" class="h-28 animate-pulse rounded-2xl bg-slate-100"></div>
-    </div>
+    <SkeletonRows v-if="loading" :rows="2" height="h-28" />
     <div v-else-if="shown.length" class="space-y-3">
       <AlpNoticeCard v-for="n in shown" :key="n.id" :notice="n" :show-clubs="true">
         <template v-if="canPost" #actions>

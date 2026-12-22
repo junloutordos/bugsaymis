@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { ref, computed, reactive, watch } from 'vue'
 import { Link, router, useForm } from '@inertiajs/vue3'
 import axios from 'axios'
@@ -396,7 +397,7 @@ function submitNote () {
                 <tr v-if="expanded[row.user_id]" class="bg-slate-50/70">
                   <td></td>
                   <td colspan="9" class="px-3 pb-4 pt-1">
-                    <p v-if="daily[row.user_id]?.loading" class="text-sm text-slate-400">Loading…</p>
+                    <SkeletonRows v-if="daily[row.user_id]?.loading" :rows="3" height="h-5" />
                     <p v-else-if="daily[row.user_id]?.error" class="text-sm text-red-600">Could not load the daily breakdown. Collapse and expand to try again.</p>
                     <p v-else-if="!daily[row.user_id]?.days.length" class="text-sm text-slate-400">No days to show for this period.</p>
                     <table v-else class="w-full max-w-4xl text-xs bg-white border border-slate-200 rounded-lg overflow-hidden">

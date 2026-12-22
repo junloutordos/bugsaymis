@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import AppCard from '@/Components/AppCard.vue'
 import AppBadge from '@/Components/AppBadge.vue'
@@ -134,9 +135,7 @@ onUnmounted(() => {
 
     <div v-show="expanded">
       <!-- Loading skeleton -->
-      <div v-if="!data && loading" class="grid grid-cols-3 gap-3 p-5">
-        <div v-for="i in 3" :key="i" class="h-20 animate-pulse rounded-xl bg-slate-100" />
-      </div>
+      <SkeletonRows v-if="!data && loading" :rows="3" variant="cards" height="h-20" cols="grid-cols-3" class="p-5" />
 
       <template v-else-if="data">
         <!-- Stat tiles -->
@@ -254,9 +253,7 @@ onUnmounted(() => {
 
               <div>
                 <p class="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Recent actions</p>
-                <div v-if="activityLoading === user.id" class="space-y-1.5 py-1">
-                  <div v-for="i in 3" :key="i" class="h-5 animate-pulse rounded bg-slate-100" />
-                </div>
+                <SkeletonRows v-if="activityLoading === user.id" :rows="3" height="h-5" class="py-1" />
                 <template v-else>
                   <div v-if="(activityCache[user.id] ?? []).length" class="space-y-1.5">
                     <div

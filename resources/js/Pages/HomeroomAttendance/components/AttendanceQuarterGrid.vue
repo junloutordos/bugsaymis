@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { Link } from '@inertiajs/vue3'
 import axios from 'axios'
@@ -332,9 +333,7 @@ const rangeLabel = tab => {
 </script>
 
 <template>
-  <div v-if="loading && !data" class="flex items-center justify-center py-12 text-slate-400 text-sm">
-    Loading attendance…
-  </div>
+  <SkeletonRows v-if="loading && !data" :rows="8" height="h-9" label="Loading attendance" />
 
   <div v-else-if="data">
     <div v-if="!data.hasCalendar"

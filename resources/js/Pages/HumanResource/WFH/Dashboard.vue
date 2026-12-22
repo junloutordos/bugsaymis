@@ -214,9 +214,7 @@
           <EmptyState v-if="!historyLoading && !historyRecords.length" title="No WFH records for this month." />
 
           <!-- Loading -->
-          <div v-if="historyLoading" class="py-12 text-center text-slate-400 text-sm">
-            Loading…
-          </div>
+          <SkeletonRows v-if="historyLoading" :rows="4" height="h-16" class="p-4" />
 
           <!-- Records list -->
           <div
@@ -396,6 +394,7 @@
 </template>
 
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { Head } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'

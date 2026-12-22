@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { ref, computed } from 'vue'
 import { Head } from '@inertiajs/vue3'
 import axios from 'axios'
@@ -365,7 +366,7 @@ function offlineAfterFailedUpdate(device) {
               </tr>
               <tr v-if="expandedDeviceId === device.id">
                 <td colspan="10" class="px-4 py-4 bg-slate-50">
-                  <div v-if="loadingHistory" class="text-sm text-slate-400">Loading trend...</div>
+                  <SkeletonRows v-if="loadingHistory" :rows="3" height="h-5" label="Loading trend" />
                   <div v-else-if="(historyByDevice[device.id] || []).length === 0" class="text-sm text-slate-400">
                     No scored history yet for this device.
                   </div>

@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { ref, computed, watch } from 'vue'
 import { Head, router } from '@inertiajs/vue3'
 import axios from 'axios'
@@ -375,7 +376,7 @@ async function toggle(t) {
                       </ul>
                     </div>
 
-                    <p v-if="detailLoading && !details[t.teacher_id]" class="py-4 text-sm text-slate-400">Loading plots…</p>
+                    <SkeletonRows v-if="detailLoading && !details[t.teacher_id]" :rows="3" height="h-8" class="py-4" label="Loading plots" />
                     <p v-else-if="detailError" class="py-4 text-sm text-rose-600">{{ detailError }}</p>
                     <div v-else-if="details[t.teacher_id]?.length" class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
                       <table class="min-w-full text-left text-xs">

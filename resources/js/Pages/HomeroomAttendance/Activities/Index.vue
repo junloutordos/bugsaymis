@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { ref, computed, onMounted } from 'vue'
 import StudentSortToggle from '@/Components/StudentSortToggle.vue'
 import { Head, Link, router } from '@inertiajs/vue3'
@@ -88,7 +89,7 @@ const SESSION = {
     </div>
 
     <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-4">
-      <div v-if="loading && !data" class="flex items-center justify-center py-12 text-slate-400 text-sm">Loading activities…</div>
+      <SkeletonRows v-if="loading && !data" :rows="5" label="Loading activities" />
 
       <template v-else-if="data">
         <div v-if="!data.hasCalendar" class="mb-4 rounded-xl bg-amber-50 ring-1 ring-amber-200 px-4 py-3 text-sm text-amber-800">

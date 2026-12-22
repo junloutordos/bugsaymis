@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 // SWR-2026-0086 / 0087: the Activity Proposal (PSHS-00-F-DSA-01) and Activity Report (PSHS-00-F-DSA-06) of one activity.
 // Sections follow the printed form; totals shown here are only a preview, the server computes the real ones.
 import { computed, reactive, ref, watch } from 'vue'
@@ -169,11 +170,7 @@ const signedOn = (v) => v ? new Date(v).toLocaleDateString('en-PH', { month: 'sh
 
 <template>
   <AppModal :show="show" size="4xl" :title="payload?.title || (isProposal ? 'Activity Proposal' : 'Activity Report')" :subtitle="activity?.title" body-class="bg-slate-50/50 px-4 py-4 sm:px-6 sm:py-5" @close="emit('close')">
-    <div v-if="loading || !payload" class="space-y-3" aria-busy="true">
-      <div class="h-16 animate-pulse rounded-xl bg-slate-100" />
-      <div class="h-40 animate-pulse rounded-xl bg-slate-100" />
-      <div class="h-40 animate-pulse rounded-xl bg-slate-100" />
-    </div>
+    <SkeletonRows v-if="loading || !payload" :rows="3" height="h-32" />
 
     <div v-else class="space-y-4">
       <!-- Identity strip -->

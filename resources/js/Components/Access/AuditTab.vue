@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { ref, onMounted, watch } from 'vue'
 import axios from 'axios'
 import EmptyState from '@/Components/EmptyState.vue'
@@ -77,7 +78,7 @@ onMounted(() => load())
     </div>
 
     <div class="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
-      <div v-if="loading" class="space-y-px" aria-busy="true"><div v-for="n in 6" :key="n" class="h-14 animate-pulse bg-slate-50" /></div>
+      <SkeletonRows v-if="loading" :rows="6" class="p-4" />
       <ol v-else-if="rows.length" class="divide-y divide-slate-100">
         <li v-for="r in rows" :key="r.id" class="px-5 py-3.5">
           <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">

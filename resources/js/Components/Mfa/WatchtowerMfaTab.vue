@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 /*
  * Watchtower → Two-step sign-in tab: coverage by division, the people who haven't set it up yet
  * (with remind / exempt actions for administrators), and recent MFA activity.
@@ -126,9 +127,7 @@ const setFilter = (v) => { status.value = v }
 
 <template>
   <div class="space-y-5">
-    <div v-if="loading" class="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-busy="true">
-      <div v-for="i in 4" :key="i" class="h-[86px] animate-pulse rounded-xl bg-slate-100" />
-    </div>
+    <SkeletonRows v-if="loading" :rows="4" variant="cards" height="h-[86px]" cols="grid-cols-2 lg:grid-cols-4" />
     <div v-else-if="failed" class="rounded-lg border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">
       Couldn't load two-step sign-in coverage. <button type="button" class="font-medium underline" @click="load">Try again</button>
     </div>

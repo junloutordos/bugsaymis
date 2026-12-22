@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { ref, reactive, computed, onMounted, watch } from 'vue'
 import axios from 'axios'
 import Swal from 'sweetalert2'
@@ -343,9 +344,7 @@ function studentTotals(studentId) {
 
 <template>
   <!-- Loading -->
-  <div v-if="loading" class="flex items-center justify-center py-12 text-slate-400 text-sm">
-    Loading ILA records…
-  </div>
+  <SkeletonRows v-if="loading" :rows="8" height="h-9" label="Loading ILA records" />
 
   <template v-else>
     <!-- ILA Monitoring Report: status, signing chain, and the teacher's submit -->

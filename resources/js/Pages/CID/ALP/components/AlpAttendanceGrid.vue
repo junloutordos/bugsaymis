@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { ref, reactive, computed, onMounted } from 'vue'
 import axios from 'axios'
 import Swal from 'sweetalert2'
@@ -232,9 +233,7 @@ const hasPendingChanges = computed(() => pendingChanges.size > 0)
 
 <template>
   <!-- Loading -->
-  <div v-if="loading" class="flex items-center justify-center py-12 text-slate-400 text-sm">
-    Loading attendance…
-  </div>
+  <SkeletonRows v-if="loading" :rows="8" height="h-9" label="Loading attendance" />
 
   <template v-else>
     <!-- Toolbar -->

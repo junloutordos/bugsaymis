@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { ref, computed, watch, onMounted } from 'vue'
 import StudentSortToggle from '@/Components/StudentSortToggle.vue'
 import { Head, router, usePage } from '@inertiajs/vue3'
@@ -1952,13 +1953,7 @@ async function saveQuarterOption() {
     subtitle="Attach a teacher for another PEHM-group subject on this shared class record."
     size="md" @close="showAddCoTeacherModal = false">
     <div class="space-y-3">
-      <div v-if="loadingCoTeacherCandidates" class="flex items-center gap-2 text-sm text-slate-400 py-4">
-        <svg class="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
-          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
-          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"/>
-        </svg>
-        Loading eligible subjects…
-      </div>
+      <SkeletonRows v-if="loadingCoTeacherCandidates" :rows="3" height="h-10" label="Loading eligible subjects" />
       <p v-else-if="!coTeacherCandidates.subjects.length" class="text-sm text-slate-400">
         This subject doesn't support shared class records, or every slot is already covered.
       </p>

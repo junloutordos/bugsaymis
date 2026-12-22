@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { ref, computed, watch } from 'vue'
 import { Head } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -377,9 +378,7 @@ const donutChartOptions = {
         </div>
 
         <!-- Day cells -->
-        <div v-if="loading" class="flex items-center justify-center h-64 text-slate-400 text-sm">
-          Loading…
-        </div>
+        <SkeletonRows v-if="loading" :rows="35" variant="cards" height="h-12" cols="grid-cols-7" />
         <div v-else class="grid grid-cols-7 gap-px bg-slate-100 rounded-lg overflow-hidden">
           <div
             v-for="day in calendarDays" :key="day.date"

@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useStudentSortMode, sexRankDiff } from '@/Composables/useStudentSort'
 import axios from 'axios'
@@ -591,7 +592,7 @@ const fmt2 = v => (v === null || v === undefined || isNaN(v)) ? '—' : Number(v
     </div>
 
     <!-- Loading -->
-    <div v-if="loading" class="py-12 text-center text-slate-400 text-sm">Loading scores…</div>
+    <SkeletonRows v-if="loading" :rows="8" height="h-9" class="p-4" label="Loading scores" />
 
     <!-- No students -->
     <div v-else-if="!students.length" class="py-12 text-center text-slate-400 text-sm">

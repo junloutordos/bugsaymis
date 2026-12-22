@@ -181,13 +181,7 @@
       </p>
 
       <!-- Loading -->
-      <div v-if="loadFetching" class="flex items-center gap-2 text-sm text-slate-400 py-4">
-        <svg class="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
-          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
-          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"/>
-        </svg>
-        Loading assignments…
-      </div>
+      <SkeletonRows v-if="loadFetching" :rows="6" variant="cards" height="h-32" label="Loading assignments" />
 
       <!-- No assignments -->
       <div v-else-if="!myLoad.length"
@@ -525,6 +519,7 @@
 </template>
 
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { ref, computed, onBeforeUnmount } from 'vue'
 import { Head, router } from '@inertiajs/vue3'
 import axios from 'axios'

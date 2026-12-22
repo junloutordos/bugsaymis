@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { computed, ref } from 'vue'
 import { ArrowDownTrayIcon, ClockIcon, CubeIcon, ArrowsRightLeftIcon, ExclamationTriangleIcon } from '@heroicons/vue/24/outline'
 import { Line } from 'vue-chartjs'
@@ -48,7 +49,7 @@ const curveOptions = {
     </div>
 
     <p v-if="error" class="rounded-lg border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">{{ error }}</p>
-    <p v-else-if="loading && !data" class="py-12 text-center text-sm text-slate-400">Loading usage data…</p>
+    <SkeletonRows v-else-if="loading && !data" :rows="4" variant="cards" height="h-28" cols="grid-cols-2 lg:grid-cols-4" label="Loading usage data" />
 
     <AppCard v-else-if="data && !data.hasData">
       <p class="py-8 text-center text-sm text-slate-500">Collecting usage data — figures appear after the first full hour of activity.</p>

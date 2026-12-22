@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import AppCard from '@/Components/AppCard.vue'
 import { timeAgo } from '@/Utils/watchtowerTime'
@@ -140,9 +141,7 @@ onUnmounted(() => {
     </template>
 
     <div v-show="expanded">
-      <div v-if="!data && loading" class="grid grid-cols-2 gap-3 p-5 lg:grid-cols-4">
-        <div v-for="i in 4" :key="i" class="h-20 animate-pulse rounded-xl bg-slate-100" />
-      </div>
+      <SkeletonRows v-if="!data && loading" :rows="4" variant="cards" height="h-20" cols="grid-cols-2 lg:grid-cols-4" class="p-5" />
 
       <template v-else-if="data && current">
         <!-- Students | Parents -->

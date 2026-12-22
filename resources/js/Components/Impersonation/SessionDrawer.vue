@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 /** What one "view as" session did, oldest first. Opens from a row on the View as page. */
 import { ref, watch } from 'vue'
 import { Link } from '@inertiajs/vue3'
@@ -60,7 +61,7 @@ const changeLine = (c) => (c.before !== null && c.before !== undefined ? `${c.fi
 
       <div>
         <h4 class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">What happened</h4>
-        <p v-if="loading" class="text-sm text-slate-500">Loading…</p>
+        <SkeletonRows v-if="loading" :rows="3" height="h-6" />
         <p v-else-if="failed" class="text-sm text-red-600" role="alert">Could not load this session's activity. Close and try again.</p>
         <ol v-else-if="events.length" class="relative space-y-4 border-l border-slate-200 pl-5">
           <li v-for="e in events" :key="e.key" class="relative">

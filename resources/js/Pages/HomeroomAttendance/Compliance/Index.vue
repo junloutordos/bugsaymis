@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { ref, computed, onMounted } from 'vue'
 import { Head } from '@inertiajs/vue3'
 import axios from 'axios'
@@ -82,7 +83,7 @@ async function remind(t) {
     <AppPageHeader title="Subject Attendance Monitoring"
       :subtitle="`School Year ${schoolYear.name} — are subject teachers logging Class Record attendance on the days their classes meet?`" />
 
-    <div v-if="loading && !data" class="py-12 text-center text-sm text-slate-400">Loading…</div>
+    <SkeletonRows v-if="loading && !data" :rows="5" />
 
     <template v-else-if="data">
       <div v-if="!data.hasCalendar" class="mb-4 rounded-xl bg-amber-50 ring-1 ring-amber-200 px-4 py-3 text-sm text-amber-800">

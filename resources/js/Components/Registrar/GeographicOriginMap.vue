@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
 import axios from 'axios'
 import L from 'leaflet'
@@ -530,7 +531,7 @@ const printBreakdownUrl = computed(() => route('registrar.analytics.geographic-p
     size="lg"
     @close="cityModal.show = false"
   >
-    <div v-if="cityModal.loading" class="text-sm text-slate-500 py-6 text-center">Loading…</div>
+    <SkeletonRows v-if="cityModal.loading" :rows="4" height="h-8" class="py-2" />
     <table v-else class="w-full text-sm">
       <thead>
         <tr class="text-xs font-semibold text-slate-500 uppercase tracking-wide text-left border-b border-slate-100">
@@ -559,7 +560,7 @@ const printBreakdownUrl = computed(() => route('registrar.analytics.geographic-p
     size="2xl"
     @close="unidentifiableModal.show = false"
   >
-    <div v-if="unidentifiableModal.loading" class="text-sm text-slate-500 py-6 text-center">Loading…</div>
+    <SkeletonRows v-if="unidentifiableModal.loading" :rows="4" height="h-8" class="py-2" />
     <p v-else-if="!unidentifiableModal.students.length" class="text-sm text-slate-500 py-6 text-center">
       Every enrolled student's address matched a known city/municipality.
     </p>

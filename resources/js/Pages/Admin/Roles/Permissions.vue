@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { ref, computed, onMounted } from 'vue'
 import { Head, Link } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -181,7 +182,7 @@ async function deletePerm(perm) {
     </AppFilterBar>
 
     <!-- Grouped tables -->
-    <div v-if="loading" class="py-16 text-center text-slate-400 text-sm">Loading…</div>
+    <SkeletonRows v-if="loading" :rows="5" height="h-24" />
     <div v-else class="space-y-4">
       <AppCard v-for="group in filtered" :key="group.module" :padded="false"
         :title="group.module" :subtitle="`${group.permissions.length} permission(s)`">

@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { ref, onMounted, computed } from 'vue'
 import axios from 'axios'
 import { Bar } from 'vue-chartjs'
@@ -23,7 +24,7 @@ const monthlyChartData = computed(() => {
 </script>
 
 <template>
-  <div v-if="!stats" class="text-sm text-slate-400">Loading stats…</div>
+  <SkeletonRows v-if="!stats" :rows="4" variant="cards" height="h-24" cols="grid-cols-2 sm:grid-cols-4" label="Loading stats" />
   <div v-else class="space-y-6">
     <div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
       <div v-for="(count, type) in stats.by_type" :key="type" class="rounded-xl ring-1 ring-slate-200/70 bg-white p-5 shadow-sm">

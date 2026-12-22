@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { ref, watch } from 'vue'
 import AppModal from '@/Components/AppModal.vue'
 import AppButton from '@/Components/AppButton.vue'
@@ -172,9 +173,7 @@ const yearOptions = Array.from({ length: 5 }, (_, i) => currentYear - 2 + i)
     </div>
 
     <!-- Loading -->
-    <div v-if="loading" class="flex items-center justify-center py-10 text-sm text-slate-400">
-      Loading…
-    </div>
+    <SkeletonRows v-if="loading" :rows="4" height="h-10" />
 
     <!-- ── Types Tab ──────────────────────────────────────────────────────── -->
     <div v-else-if="activeTab === 'types'" class="space-y-3">

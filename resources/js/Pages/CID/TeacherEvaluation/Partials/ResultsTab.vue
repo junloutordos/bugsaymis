@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import AppButton from '@/Components/AppButton.vue'
 import { ref, computed, onMounted, watch } from 'vue'
 import axios from 'axios'
@@ -125,7 +126,7 @@ async function release(pin) {
       </div>
 
       <div class="overflow-hidden rounded-xl ring-1 ring-slate-200/70 bg-white shadow-sm">
-        <p v-if="loading" class="p-6 text-sm text-slate-500">Loading…</p>
+        <SkeletonRows v-if="loading" :rows="5" height="h-10" class="p-4" />
         <div v-else class="max-sm:overflow-x-auto"><table class="w-full text-sm">
           <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
             <tr><th class="px-4 py-3"><input type="checkbox" :checked="allSelected" @change="toggleAll" /></th><th class="px-4 py-3">Teacher</th><th class="px-4 py-3">Subject</th><th class="px-4 py-3">Grade</th><th class="px-4 py-3">Respondents</th><th class="px-4 py-3 text-right">GWA</th><th class="px-4 py-3">Remarks</th><th class="px-4 py-3">Status</th></tr>

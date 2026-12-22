@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 /**
  * Roles × Permissions matrix.
  *
@@ -231,7 +232,7 @@ const focusRoleName = computed(() => roles.value.find((r) => r.id === props.focu
 
     <!-- Matrix -->
     <div class="rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
-      <div v-if="loading" class="space-y-2 p-5" aria-busy="true"><div v-for="n in 8" :key="n" class="h-9 animate-pulse rounded bg-slate-100" /></div>
+      <SkeletonRows v-if="loading" :rows="8" height="h-9" class="p-5" />
 
       <div v-else-if="groups.length" class="max-h-[68vh] overflow-auto rounded-xl">
         <table class="min-w-full border-separate border-spacing-0 text-sm">

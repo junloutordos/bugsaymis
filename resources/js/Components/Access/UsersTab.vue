@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { ref, computed, onMounted, watch } from 'vue'
 import { usePage } from '@inertiajs/vue3'
 import axios from 'axios'
@@ -155,12 +156,7 @@ onMounted(async () => { await loadRoles(); await load() })
 
     <!-- List -->
     <div class="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
-      <div v-if="loading" class="space-y-px" aria-busy="true">
-        <div v-for="n in 6" :key="n" class="flex animate-pulse items-center gap-4 px-5 py-4">
-          <div class="h-10 w-10 rounded-full bg-slate-100" />
-          <div class="flex-1 space-y-2"><div class="h-3 w-48 rounded bg-slate-100" /><div class="h-3 w-32 rounded bg-slate-100" /></div>
-        </div>
-      </div>
+      <SkeletonRows v-if="loading" :rows="6" variant="media" class="p-5" />
 
       <ul v-else-if="users.length" class="divide-y divide-slate-100">
         <li v-for="u in users" :key="u.id" class="flex items-center transition-colors hover:bg-indigo-50/40">

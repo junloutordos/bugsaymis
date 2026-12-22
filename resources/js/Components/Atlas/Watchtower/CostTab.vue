@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { computed, ref } from 'vue'
 import { ArrowDownTrayIcon, ArrowTrendingUpIcon, BanknotesIcon, CalendarDaysIcon } from '@heroicons/vue/24/outline'
 import { Bar } from 'vue-chartjs'
@@ -60,7 +61,7 @@ const chartOptions = {
     </div>
 
     <p v-if="error" class="rounded-lg border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">{{ error }}</p>
-    <p v-else-if="loading && !data" class="py-12 text-center text-sm text-slate-400">Loading cost data…</p>
+    <SkeletonRows v-else-if="loading && !data" :rows="4" variant="cards" height="h-28" cols="grid-cols-2 lg:grid-cols-4" label="Loading cost data" />
 
     <AppCard v-else-if="summary && !summary.hasData">
       <p class="py-8 text-center text-sm text-slate-500">Collecting data — AWS cost syncs once a day at 03:30. Figures appear after the first sync.</p>

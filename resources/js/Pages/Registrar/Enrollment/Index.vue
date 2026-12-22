@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { ref, computed, watch } from 'vue'
 import StudentSortToggle from '@/Components/StudentSortToggle.vue'
 import { useStudentSortMode, sexRankDiff } from '@/Composables/useStudentSort'
@@ -841,9 +842,7 @@ function clearanceLabel(status) {
 
       <!-- List -->
       <div class="max-h-96 overflow-y-auto">
-        <div v-if="loadingUnassigned" class="flex justify-center py-10 text-slate-400 text-sm">
-          Loading students…
-        </div>
+        <SkeletonRows v-if="loadingUnassigned" :rows="5" variant="media" class="p-4" label="Loading students" />
         <EmptyState
           v-else-if="filteredUnassigned.length === 0"
           :title="`No students pending placement for Grade ${selectedSection?.grade_level}`"

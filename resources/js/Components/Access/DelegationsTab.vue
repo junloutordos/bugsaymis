@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { ref, computed, watch, onMounted } from 'vue'
 import axios from 'axios'
 import Swal from 'sweetalert2'
@@ -141,7 +142,7 @@ async function endIt(d) {
     </div>
 
     <div class="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
-      <div v-if="loading" class="space-y-px" aria-busy="true"><div v-for="n in 4" :key="n" class="h-20 animate-pulse bg-slate-50" /></div>
+      <SkeletonRows v-if="loading" :rows="4" height="h-20" class="p-4" />
       <ul v-else-if="rows.length" class="divide-y divide-slate-100">
         <li v-for="d in rows" :key="d.id" class="px-5 py-4">
           <div class="flex flex-wrap items-start gap-x-4 gap-y-2">

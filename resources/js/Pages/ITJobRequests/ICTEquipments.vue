@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { Head, usePage, router } from "@inertiajs/vue3"
 import AdminLayout from "@/Layouts/AdminLayout.vue"
 import { ref, computed, watch } from "vue"
@@ -1341,7 +1342,7 @@ const showAllChecked    = computed({
             <!-- Outstanding tokens -->
             <div class="pt-2 border-t border-slate-100">
               <h3 class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2">Outstanding Tokens</h3>
-              <div v-if="loadingTokens" class="text-xs text-slate-400">Loading…</div>
+              <SkeletonRows v-if="loadingTokens" :rows="2" height="h-4" />
               <div v-else-if="!outstandingTokens.length" class="text-xs text-slate-400">No active tokens.</div>
               <ul v-else class="space-y-2 max-h-40 overflow-y-auto">
                 <li

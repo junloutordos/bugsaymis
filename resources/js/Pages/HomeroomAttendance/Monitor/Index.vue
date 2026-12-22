@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { ref, computed, onMounted, watch } from 'vue'
 import { Head } from '@inertiajs/vue3'
 import axios from 'axios'
@@ -174,8 +175,8 @@ const barTone = r => (r >= 90 ? 'bg-emerald-500' : r >= 70 ? 'bg-amber-500' : 'b
     </p>
 
     <div v-if="loading && !data && !overview" class="space-y-4">
-      <div class="h-40 animate-pulse rounded-xl bg-slate-100"></div>
-      <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"><div v-for="n in 3" :key="n" class="h-32 animate-pulse rounded-xl bg-slate-100"></div></div>
+      <SkeletonRows :rows="1" height="h-40" />
+      <SkeletonRows :rows="3" variant="cards" height="h-32" cols="sm:grid-cols-2 xl:grid-cols-3" />
     </div>
 
     <!-- ── All sections (coordinator / admin) ─────────────────────────────── -->
