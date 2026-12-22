@@ -21,6 +21,7 @@ import AppActionCell from '@/Components/AppActionCell.vue'
 
 // Props from backend (PerformanceIndicatorController@index)
 const props = defineProps({
+  canDelete: { type: Boolean, default: false },
   indicators: Array,
   divisions: Array,
   outcomes: Array,
@@ -105,7 +106,7 @@ const outcomeLabel = (indicator) => {
             <AppActionCell>
               <AppIconButton intent="view" @click="openModal('view', indicator)" />
               <AppIconButton intent="edit" @click="openModal('edit', indicator)" />
-              <AppIconButton intent="delete" @click="deleteIndicator(indicator)" />
+              <AppIconButton v-if="props.canDelete" intent="delete" @click="deleteIndicator(indicator)" />
             </AppActionCell>
           </td>
         </tr>

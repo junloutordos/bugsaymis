@@ -37,6 +37,7 @@ class AuditLogPresenter
         'ipcr.rater_rule.removed' => 'Removed an IPCR rating rule',
         'ipcr.rater_rule.mapped' => 'Set the IPCR rater on work plans',
         'ipcr.work_plan.removed' => 'Deleted a work distribution plan',
+        'ipcr.performance_indicator.removed' => 'Deleted a performance indicator',
         'ipcr.function_request.filed' => 'Asked to add or remove a function on an IPCR',
         'ipcr.function_request.approved' => 'Approved a function request on an IPCR',
         'ipcr.function_request.declined' => 'Declined a function request on an IPCR',

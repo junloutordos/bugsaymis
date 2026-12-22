@@ -6,7 +6,11 @@ use App\Models\PerformanceIndicator;
 use App\Models\AgencyOutcome;
 use App\Models\Division;
 use App\Models\IPCRRatingPeriod;
+use App\Models\WorkDistributionPlan;
+use App\Services\AuditLogger;
+use App\Services\PerformanceManagement\WorkPlanDeletion;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 
 class PerformanceIndicatorController extends Controller
@@ -30,6 +34,7 @@ class PerformanceIndicatorController extends Controller
             'fiscalYears'        => IPCRRatingPeriod::query()->distinct()->orderByDesc('year')->pluck('year'),
             'selectedFiscalYear' => $selectedFY,
             'currentFiscalYear'  => $currentYear,
+            'canDelete'          => app(WorkPlanDeletion::class)->allowedFor($request->user()),
         ]);
     }
 
@@ -70,9 +75,28 @@ public function update(Request $request, PerformanceIndicator $performanceIndica
 }
 
 
-    public function destroy(PerformanceIndicator $performanceIndicator)
+    public function destroy(Request $request, PerformanceIndicator $performanceIndicator, WorkPlanDeletion $deletion)
     {
-        $performanceIndicator->delete();
+        // Its work plans go with it, so the same limits as deleting a plan apply.
+        abort_unless($deletion->allowedFor($request->user()), 403);
+
+        $plans = WorkDistributionPlan::where('performance_indicator_id', $performanceIndicator->id)->get();
+
+        if ($deletion->hasRecords($plans->pluck('id')->all())) {
+            return back()->withErrors(['delete' => 'Work plans under this indicator are already used in IPCR records or accomplishments, so it cannot be deleted.']);
+        }
+
+        DB::transaction(function () use ($performanceIndicator, $plans, $deletion) {
+            $plans->each(fn ($plan) => $deletion->delete($plan));
+            AuditLogger::log([
+                'action' => 'ipcr.performance_indicator.removed',
+                'auditable_type' => PerformanceIndicator::class,
+                'auditable_id' => $performanceIndicator->id,
+                'old_values' => $performanceIndicator->only(['description', 'target', 'agency_outcome_id', 'fiscal_year']),
+            ]);
+            $performanceIndicator->delete();
+        });
+
         return back()->with('success', 'Performance Indicator deleted successfully');
     }
 }
