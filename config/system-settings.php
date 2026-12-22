@@ -57,6 +57,23 @@ return [
             'group' => 'digests', 'type' => 'bool', 'default' => false,
             'rules' => ['required', 'boolean'], 'label' => 'Digests paused',
         ],
+        // IPCR row raters. Like digests, these have their own control (the Rating Chain screen).
+        'ipcr.row_raters_enabled' => [
+            'group' => 'ipcr', 'type' => 'bool', 'default' => false,
+            'rules' => ['required', 'boolean'], 'label' => 'Each IPCR row is rated by its own rater',
+        ],
+        'ipcr.require_all_rows_rated' => [
+            'group' => 'ipcr', 'type' => 'bool', 'default' => true,
+            'rules' => ['required', 'boolean'], 'label' => 'Every row must be rated before Submit to PMT',
+        ],
+        'ipcr.allow_not_applicable' => [
+            'group' => 'ipcr', 'type' => 'bool', 'default' => true,
+            'rules' => ['required', 'boolean'], 'label' => 'Raters may mark not applicable',
+        ],
+        'ipcr.rating_reminder_days' => [
+            'group' => 'ipcr', 'type' => 'int', 'default' => 3,
+            'rules' => ['required', 'integer', 'min:0', 'max:30'], 'label' => 'Days between rater reminders',
+        ],
         'notifications.email_enabled' => [
             'group' => 'notifications', 'type' => 'bool', 'default' => true,
             'rules' => ['required', 'boolean'], 'label' => 'Email notifications enabled',

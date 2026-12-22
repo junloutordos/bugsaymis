@@ -84,7 +84,7 @@ class WorkRequestApprovalFlowTest extends TestCase
         $wr = $this->makeWorkRequest();
 
         $this->actingAs($this->gsuHead)
-            ->get(route('work-requests.gsu.approve', ['workRequest' => $wr->id, 'gsu' => $this->gsuHead->id]))
+            ->get(URL::signedRoute('work-requests.gsu.approve', ['workRequest' => $wr->id, 'gsu' => $this->gsuHead->id]))
             ->assertOk();
 
         $this->assertSame('Pending', $wr->fresh()->status);
@@ -101,7 +101,7 @@ class WorkRequestApprovalFlowTest extends TestCase
         $this->assertSame('Pending GSU Approval', $wr->fresh()->status);
 
         $this->actingAs($this->gsuHead)
-            ->get(route('work-requests.gsu.approve', ['workRequest' => $wr->id, 'gsu' => $this->gsuHead->id]))
+            ->get(URL::signedRoute('work-requests.gsu.approve', ['workRequest' => $wr->id, 'gsu' => $this->gsuHead->id]))
             ->assertOk();
 
         $this->assertSame('GSU Approved', $wr->fresh()->status);
@@ -131,7 +131,7 @@ class WorkRequestApprovalFlowTest extends TestCase
         $this->assertSame('Pending GSU Approval', $wr->fresh()->status);
 
         $this->actingAs($this->gsuHead)
-            ->get(route('work-requests.gsu.approve', ['workRequest' => $wr->id, 'gsu' => $this->gsuHead->id]));
+            ->get(URL::signedRoute('work-requests.gsu.approve', ['workRequest' => $wr->id, 'gsu' => $this->gsuHead->id]));
         $this->assertSame('GSU Approved', $wr->fresh()->status);
 
         // The emailed link only opens the inbox; the FAD Chief approves there.

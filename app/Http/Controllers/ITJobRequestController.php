@@ -536,6 +536,9 @@ public function showOCDDeclineForm(ITJobRequest $jobRequest, $ocd)
      |=====================================================*/
     public function update(Request $request, $id)
 {
+        // The MIS assessment and action taken: MIS staff only.
+        abort_unless($request->user()->hasPermission('it.requests.manage'), 403);
+
     $jobRequest = ITJobRequest::findOrFail($id);
 
     $validated = $request->validate([
@@ -760,6 +763,11 @@ public function showOCDDeclineForm(ITJobRequest $jobRequest, $ocd)
         $request->validate([
             'action' => 'required|in:approve,reject',
         ]);
+
+        // Only the chief named on the request (or whoever they delegated to, or an Administrator), and only once.
+        $authority = \App\Services\Delegation\ActingFor::approver($request);
+        abort_unless((int) $jobRequest->divisionchief_id === (int) $authority->id || $authority->isSuperAdmin(), 403, 'You are not the Division Chief for this request.');
+        abort_unless($jobRequest->status === 'Pending Division Chief Approval', 409, 'This request is no longer awaiting the Division Chief.');
 
         if ($request->action === 'approve') {
             $this->sigService->assertSigningPin($request->user(), $request->input('pin'));

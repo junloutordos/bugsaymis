@@ -159,7 +159,7 @@ class AlpNoticeService
         return AlpNotice::query()
             ->where('status', 'published')
             ->whereHas('cycles.memberships', fn ($q) => $q->where('student_id', $student->id)->where('status', 'active'))
-            ->with(['files', 'cycles.program:id,code,name'])
+            ->with(['files', 'cycles.program:id,code,name', 'creator:id,name'])
             ->orderByDesc('date_issued')->orderByDesc('id')
             ->get();
     }

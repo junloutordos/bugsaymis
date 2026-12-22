@@ -61,7 +61,7 @@ class DivisionChiefIpcrV2Controller extends Controller
             'ipcr' => $record,
             // Waiting add/remove-function requests the rater can decide right here (the Approvals inbox lists them too).
             'functionRequests' => app(\App\Services\EmployeeFunctionRequestService::class)->cardsFor($request->user(), $record),
-            'strategicIndicators' => $this->strategic->currentIndicators(),
+            'strategicIndicators' => $this->strategic->currentIndicators($record->period),
             'ocdUser' => $ocdUser ? [...$ocdUser->only('name', 'position'), 'formatted_name' => $this->nameFormatter->formal($ocdUser)] : null,
             'summary' => $this->summaryService->buildRows($record),
             'isMutable' => $record->isMutable(),

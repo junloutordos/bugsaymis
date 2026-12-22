@@ -140,6 +140,10 @@ class IpcrV2WorkflowService
             $allowed = self::TRANSITIONS[$fresh->status] ?? [];
             abort_unless(in_array($to, $allowed, true), 403, "Invalid IPCR V2 status change: \"{$fresh->status}\" cannot move to \"{$to}\".");
 
+            if ($to === self::STATUS_FOR_RATING) {
+                app(\App\Services\IPCRV2\Rating\RaterAssignment::class)->assign($fresh);
+            }
+
             $fresh->update(array_merge($extra, ['status' => $to, 'remarks' => $remarks]));
 
             if ($to === self::STATUS_RATED) {

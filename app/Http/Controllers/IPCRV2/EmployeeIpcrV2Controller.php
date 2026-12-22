@@ -10,6 +10,8 @@ use App\Models\IPCRV2\IpcrV2SupportItem;
 use App\Services\DigitalSignatureService;
 use App\Services\IPCRV2\IpcrV2GenerationService;
 use App\Services\IPCRV2\IpcrV2WorkflowService;
+use App\Services\IPCRV2\Rating\RaterAssignment;
+use App\Services\IPCRV2\Rating\RowScoring;
 use App\Services\IPCRV2\StrategicFunctionService;
 use App\Services\PersonNameFormatter;
 use Illuminate\Http\Request;
@@ -101,7 +103,7 @@ class EmployeeIpcrV2Controller extends Controller
         return Inertia::render('IPCRV2/EmployeeIpcrV2Show', [
             'evidence' => app(\App\Services\IPCRV2\IpcrV2EvidenceService::class)->forRecord($record),
             'ipcr' => $record,
-            'strategicIndicators' => $this->strategic->currentIndicators(),
+            'strategicIndicators' => $this->strategic->currentIndicators($record->period),
             'supervisor' => $supervisor ? [...$supervisor->only('name', 'position'), 'formatted_name' => $this->nameFormatter->formal($supervisor)] : null,
             'ocdUser' => $ocdUser ? [...$ocdUser->only('name', 'position'), 'formatted_name' => $this->nameFormatter->formal($ocdUser)] : null,
             'summary' => $this->summaryService->buildRows($record),
@@ -128,6 +130,7 @@ class EmployeeIpcrV2Controller extends Controller
         $record = IpcrV2Record::findOrFail($id);
         $this->workflow->assertOwner($request->user(), $record);
         $this->workflow->assertMutable($record);
+        $this->assertEntriesOpen($record);
 
         $added = $this->generation->syncNewFunctions($record);
 
@@ -172,6 +175,13 @@ class EmployeeIpcrV2Controller extends Controller
         $this->workflow->assertOwner($request->user(), $record);
 
         $record->loadMissing('coreItems', 'supportItems');
+        if (app(RaterAssignment::class)->appliesTo($record)) {
+            // Columns that are not applicable must not hold the submission up.
+            $scoring = app(RowScoring::class);
+            foreach ($record->coreItems->concat($record->supportItems) as $item) {
+                $item->update(['self_row_average' => $scoring->average($item, 'self_')]);
+            }
+        }
         $missing = $record->coreItems->whereNull('self_row_average')->count()
             + $record->supportItems->whereNull('self_row_average')->count();
 
@@ -202,6 +212,7 @@ class EmployeeIpcrV2Controller extends Controller
         $this->workflow->assertOwner($request->user(), $record);
         $this->workflow->assertMutable($record);
         abort_if($coreItem->ipcr_v2_id !== $record->id, 404);
+        $this->assertEntriesOpen($record);
 
         if (in_array($record->status, self::EDITABLE_STATUSES, true)) {
             $data = $request->validate(['target' => 'nullable|string|max:1000']);
@@ -244,6 +255,9 @@ class EmployeeIpcrV2Controller extends Controller
                 : round($ratings[0] * 0.30 + $ratings[1] * 0.20 + $ratings[2] * 0.20 + $ratings[3] * 0.30, 2);
         }
 
+        if (app(RaterAssignment::class)->appliesTo($record)) {
+            $coreItem->self_row_average = app(RowScoring::class)->average($coreItem, 'self_');
+        }
         $coreItem->save();
 
         return back()->with('success', 'Updated.');
@@ -255,6 +269,7 @@ class EmployeeIpcrV2Controller extends Controller
         $this->workflow->assertOwner($request->user(), $record);
         $this->workflow->assertMutable($record);
         abort_if($supportItem->ipcr_v2_id !== $record->id, 404);
+        $this->assertEntriesOpen($record);
 
         if (in_array($record->status, self::EDITABLE_STATUSES, true)) {
             $data = $request->validate(['target' => 'nullable|string|max:1000']);
@@ -276,9 +291,23 @@ class EmployeeIpcrV2Controller extends Controller
         $ratings = [$supportItem->self_quality_rating, $supportItem->self_efficiency_rating, $supportItem->self_timeliness_rating];
         $supportItem->self_row_average = in_array(null, $ratings, true) ? null : round(array_sum($ratings) / 3, 2);
 
+        if (app(RaterAssignment::class)->appliesTo($record)) {
+            $supportItem->self_row_average = app(RowScoring::class)->average($supportItem, 'self_');
+        }
         $supportItem->save();
 
         return back()->with('success', 'Updated.');
+    }
+
+    /** Once row raters are scoring, what they are scoring cannot change underneath them. */
+    private function assertEntriesOpen(IpcrV2Record $record): void
+    {
+        abort_if(
+            $record->usesRowRaters()
+                && ! in_array($record->status, [...self::EDITABLE_STATUSES, IpcrV2WorkflowService::STATUS_TARGETS_APPROVED], true),
+            403,
+            'This IPCR has been submitted for rating, so your entries are locked.'
+        );
     }
 
     public function destroy(Request $request, int $id)

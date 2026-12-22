@@ -394,6 +394,10 @@ class LibraryBorrowingsController extends Controller
      */
     public function collectionHistory($collectionId)
     {
+        if (! $this->checkAccess()) {
+            abort(403);
+        }
+
         $borrowings = Borrowing::with('collection')->where('collection_id', $collectionId)->orderBy('borrow_date', 'desc')->get();
 
         $borrowings->transform(function ($b) {

@@ -60,7 +60,7 @@ class AdminIpcrV2Controller extends Controller
             'evidence' => app(\App\Services\IPCRV2\IpcrV2EvidenceService::class)->forRecord($record),
             'trail' => app(\App\Services\IPCRV2\IpcrV2TrailService::class)->forRecord($record, $request->user()),
             'ipcr' => $record,
-            'strategicIndicators' => $this->strategic->currentIndicators(),
+            'strategicIndicators' => $this->strategic->currentIndicators($record->period),
             'ocdUser' => $ocdUser ? [...$ocdUser->only('name', 'position'), 'formatted_name' => $this->nameFormatter->formal($ocdUser)] : null,
             'summary' => $this->summaryService->buildRows($record),
             'hasPin' => ! empty($request->user()->signature_pin),

@@ -90,7 +90,7 @@ class HazardStatementService
             'new_values' => ['period' => "$from to $to", 'basis' => $basis, 'cut_off' => $cutOff, 'employees' => $rows->count(), 'deadline' => $deadline->toDateString()],
         ]);
 
-        foreach ($review->statements()->with('user')->get() as $statement) {
+        foreach ($review->statements()->with(['user', 'review'])->get() as $statement) {
             $this->notifyPublished($statement);
         }
 

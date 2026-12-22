@@ -4,6 +4,7 @@ namespace App\Models\IPCRV2;
 
 use App\Models\EmployeeFunction;
 use App\Services\IPCRV2\IpcrV2StudentEvalService;
+use App\Services\IPCRV2\Rating\RowScoring;
 use Illuminate\Database\Eloquent\Model;
 
 class IpcrV2CoreItem extends Model
@@ -11,6 +12,8 @@ class IpcrV2CoreItem extends Model
     protected $table = 'ipcr_v2_core_items';
 
     protected $fillable = [
+        'work_distribution_plan_id', 'rater_id', 'rater_reason', 'rated_by_id', 'rated_at',
+        'plan_na_columns', 'na_columns', 'na_columns_by_id', 'na_reason', 'na_requested_by', 'na_confirmed_by', 'na_confirmed_at',
         'ipcr_v2_id', 'employee_function_id', 'label', 'output_outcome', 'weight_percent', 'success_indicator',
         'target', 'actual_accomplishment', 'mov_link',
         'student_feedback_rating', 'supervisor_feedback_rating',
@@ -24,6 +27,10 @@ class IpcrV2CoreItem extends Model
     protected $appends = ['student_eval_row'];
 
     protected $casts = [
+        'plan_na_columns' => 'array',
+        'na_columns' => 'array',
+        'rated_at' => 'datetime',
+        'na_confirmed_at' => 'datetime',
         'weight_percent' => 'decimal:2',
         'row_average' => 'decimal:2',
         'student_eval_q' => 'decimal:2',
@@ -55,14 +62,23 @@ class IpcrV2CoreItem extends Model
     public function getQualityRatingAttribute($value)
     {
         $service = app(IpcrV2StudentEvalService::class);
+        if (! $service->isStudentEvalRow($this)) {
+            return $value;
+        }
+        if ($this->ipcr?->usesRowRaters() && ! in_array('quality', app(RowScoring::class)->applicable($this), true)) {
+            return null;
+        }
 
-        return $service->isStudentEvalRow($this) ? $service->resolve($this) : $value;
+        return $service->resolve($this);
     }
 
     public function getRowAverageAttribute($value)
     {
         if (! app(IpcrV2StudentEvalService::class)->isStudentEvalRow($this)) {
             return $value;
+        }
+        if ($this->ipcr?->usesRowRaters()) {
+            return $this->na_confirmed_at ? null : app(RowScoring::class)->average($this);
         }
         $parts = [$this->quality_rating, $this->attributes['efficiency_rating'] ?? null, $this->attributes['timeliness_rating'] ?? null];
 

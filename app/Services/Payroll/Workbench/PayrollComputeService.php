@@ -46,7 +46,7 @@ class PayrollComputeService
             $components = PayrollComponent::active()->get()->keyBy('code');
             $excluded   = collect($period->excluded_user_ids ?? []);
             $roster     = $this->roster->forMonth($period->year, $period->month)->reject(fn ($r) => $excluded->contains($r['user']->id))->values();
-            $existing   = $period->lines()->with('amounts')->get()->keyBy('user_id');
+            $existing   = $period->lines()->with(['amounts', 'user'])->get()->keyBy('user_id');
             $on         = Carbon::create($period->year, $period->month, 1)->endOfMonth();
             $this->loanMap = $this->loans->scheduledMap($on, $roster->pluck('user.id')->merge($existing->keys())->unique()->values()->all());
             $out        = ['created' => 0, 'updated' => 0, 'removed' => 0, 'diffs' => []];

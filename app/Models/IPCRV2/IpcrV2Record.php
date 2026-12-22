@@ -12,6 +12,9 @@ class IpcrV2Record extends Model
 
     public const STATUS_DIRECTOR_SIGNED = 'Director Signed';
 
+    // Matches the column default, so a new record reports its version before it is reloaded.
+    protected $attributes = ['rating_rules_version' => 1];
+
     protected $fillable = [
         'user_id', 'rating_period_id', 'status',
         'submitted_for_review_at', 'target_approved_at', 'submitted_for_rating_at',
@@ -19,7 +22,7 @@ class IpcrV2Record extends Model
         'director_signed_at', 'director_signature',
         'final_numeric_rating', 'final_adjectival_rating',
         'remarks', 'locked_at', 'locked_by_id', 'reopened_at', 'reopened_by_id',
-        'reopen_reason', 'comments_recommendations',
+        'reopen_reason', 'comments_recommendations', 'rating_rules_version',
     ];
 
     protected $casts = [
@@ -33,7 +36,14 @@ class IpcrV2Record extends Model
         'final_numeric_rating' => 'decimal:2',
         'locked_at' => 'datetime',
         'reopened_at' => 'datetime',
+        'rating_rules_version' => 'integer',
     ];
+
+    /** Row raters, not-applicable and the completeness gate apply; fixed when the record is submitted for rating. */
+    public function usesRowRaters(): bool
+    {
+        return (int) $this->rating_rules_version >= 2;
+    }
 
     public function user()
     {

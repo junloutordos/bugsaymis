@@ -1234,6 +1234,10 @@ import {
 } from '@heroicons/vue/24/outline'
 import { useErrorHandler } from '@/Composables/useErrorHandler'
 
+import { useSectionWindowPopovers } from '@/Composables/FacultyLoading/useSectionWindowPopovers'
+import { useScheduleSwaps } from '@/Composables/FacultyLoading/useScheduleSwaps'
+import { useScheduleVersions } from '@/Composables/FacultyLoading/useScheduleVersions'
+import { escapeHtml } from '@/Utils/escapeHtml'
 const { showError } = useErrorHandler()
 
 // ── Calendar constants ───────────────────────────────────────────────────────
@@ -1301,6 +1305,21 @@ const isSelf   = computed(() => props.capability.level === 'self')
 const isReview = computed(() => props.capability.level === 'review')
 const isAdvisory = computed(() => props.capability.level === 'advisory')
 const isReadOnly = computed(() => isReview.value || isAdvisory.value)
+
+// ── Current view (declared early: the sections below read it) ────────────────
+const filters = reactive({
+  term_id:    props.filters.term_id    ?? props.currentTerm?.id ?? null,
+  section_id: props.filters.section_id ?? null,
+  faculty_id: props.filters.faculty_id ?? null,
+})
+
+const viewBy = ref(
+  // Unit heads and self-mode users live on faculty-grouped calendars; section
+  // cards would only show the partial subset their reach allows.
+  ['self', 'unit'].includes(props.capability.level) || props.filters.faculty_id ? 'faculty' : 'section'
+)
+
+const gradeFilter = ref(null)
 
 // ── My official time + lunch (self view only) — mirrors what the faculty
 // member's own print sheet shows, sourced from their HR-approved work
@@ -1447,7 +1466,7 @@ async function unlockScheduleScope(lock) {
   if (!canUnlockScope(lock)) return
   const confirmation = await Swal.fire({
     icon: 'warning',
-    title: `Unlock ${scopeLockDescription(lock)}?`,
+    titleText: `Unlock ${scopeLockDescription(lock)}?`,
     text: 'The affected section schedules can be modified again immediately.',
     showCancelButton: true,
     confirmButtonText: 'Unlock',
@@ -1524,316 +1543,58 @@ async function signConforme() {
   router.post(route('faculty-loading.schedules.approval.conforme', props.approvalBatch.id), { pin }, { preserveScroll: true })
 }
 
-const swapRequestModal = ref(false)
-const swapReviewModal = ref(false)
-const selectedSwapRequest = ref(null)
-const swapCandidates = ref([])
-const swapCandidatesLoading = ref(false)
-const swapCandidatesLoaded = ref(false)
-const openSwapRequests = computed(() => props.swapRequests.filter(r => ['pending', 'recommended', 'pending_ocd'].includes(r.status)))
-const swapRequests = computed(() => props.swapRequests)
-const requestableSchedules = computed(() => props.schedules.filter(s => s.entry_type === 'class' && s.status !== 'cancelled'))
-const swapRequestForm = useForm({
-  source_schedule_id: null,
-  reason: '',
-  preferred_day: '',
-  preferred_start_time: '',
-  preferred_end_time: '',
-})
+const {
+    swapRequestModal,
+    swapReviewModal,
+    selectedSwapRequest,
+    swapCandidates,
+    swapCandidatesLoading,
+    swapCandidatesLoaded,
+    openSwapRequests,
+    swapRequests,
+    requestableSchedules,
+    swapRequestForm,
+    openSwapRequest,
+    submitSwapRequest,
+    cancelSwapRequest,
+    selectSwapRequest,
+    findSwapCandidates,
+    applySwapCandidate,
+    declineSwapRequest,
+    closeSwapReview,
+} = useScheduleSwaps({ props, requestSignaturePin })
 
-function openSwapRequest() {
-  swapRequestForm.reset()
-  swapRequestModal.value = true
-}
-
-function submitSwapRequest() {
-  if (!swapRequestForm.source_schedule_id) return
-  swapRequestForm.post(route('faculty-loading.schedules.swap-requests.store', swapRequestForm.source_schedule_id), {
-    preserveScroll: true,
-    onSuccess: () => { swapRequestModal.value = false },
-  })
-}
-
-function cancelSwapRequest(request) {
-  router.post(route('faculty-loading.schedules.swap-requests.cancel', request.id), {}, {
-    preserveScroll: true,
-    onSuccess: () => { swapRequestModal.value = false },
-  })
-}
-
-function selectSwapRequest(request) {
-  selectedSwapRequest.value = request
-  swapCandidates.value = []
-  swapCandidatesLoaded.value = false
-}
-
-async function findSwapCandidates() {
-  if (!selectedSwapRequest.value) return
-  swapCandidatesLoading.value = true
-  try {
-    const { data } = await axios.get(route('faculty-loading.schedules.swap-requests.candidates', selectedSwapRequest.value.id))
-    swapCandidates.value = data.candidates ?? []
-    swapCandidatesLoaded.value = true
-  } catch (error) {
-    Swal.fire({ icon: 'error', title: 'Unable to find swaps', text: error.response?.data?.message ?? 'The request could not be evaluated.' })
-  } finally {
-    swapCandidatesLoading.value = false
-  }
-}
-
-async function applySwapCandidate(candidate) {
-  let pin = null
-  if (props.approvalBatch?.status === 'approved') {
-    pin = await requestSignaturePin('Submit this swap amendment to OCD?', 'Sign and submit')
-    if (!pin) return
-  }
-  const result = await Swal.fire({
-    icon: 'question',
-    title: candidate.type === 'vacant_slot' ? 'Move to this vacant slot?' : 'Apply this schedule swap?',
-    text: props.approvalBatch?.status === 'approved' ? 'The official schedule will change only after OCD approval.' : 'Both schedules will be revalidated before saving.',
-    showCancelButton: true,
-    confirmButtonText: props.approvalBatch?.status === 'approved' ? 'Submit amendment' : 'Apply',
-  })
-  if (!result.isConfirmed) return
-  router.post(route('faculty-loading.schedules.swap-requests.apply', selectedSwapRequest.value.id), {
-    candidate_id: candidate.id,
-    pin,
-  }, { preserveScroll: true, onSuccess: closeSwapReview })
-}
-
-function declineSwapRequest() {
-  router.post(route('faculty-loading.schedules.swap-requests.decline', selectedSwapRequest.value.id), {}, {
-    preserveScroll: true,
-    onSuccess: closeSwapReview,
-  })
-}
-
-function closeSwapReview() {
-  swapReviewModal.value = false
-  selectedSwapRequest.value = null
-  swapCandidates.value = []
-  swapCandidatesLoaded.value = false
-}
-
-// ── Schedule Versions ────────────────────────────────────────────────────────
-
-const versionsModal      = ref(false)
-const versions            = ref([])
-const versionsLoading     = ref(false)
-const selectedVersionIds  = ref([])
-const compareResult       = ref(null)
-const compareLoading      = ref(false)
-const compareLabelA       = ref('')
-const compareLabelB       = ref('')
-const saveVersionModal    = ref(false)
-const versionForm = useForm({ academic_term_id: null, label: '', notes: '' })
-
-// ── Recently Removed (recovery for a wrongfully dropped schedule) ────────────
-
-const removedModal = ref(false)
-
-/** The "x" on a placed block — soft-removes it (backend cancels first, it's
- *  only hard-deleted the second time), so this is always recoverable from
- *  the "Removed" panel until someone explicitly deletes it permanently. */
-function onEventRemove(s) {
-  if (scheduleLocked.value || !s.can_edit || isSectionScopeLocked(s.section_id ?? s.section?.id)) return
-  const scienceCoreNote = s.is_science_core_section
-    ? ' This is a shared Science Core slot — other sections keep their own schedule and won\'t be affected.'
-    : ''
-  Swal.fire({
-    icon: 'warning',
-    title: 'Remove this schedule?',
-    text: `${s.subject?.name ?? s.subject?.code ?? 'This class'} · ${s.day_of_week} ${fmtTime(s.start_time)}–${fmtTime(s.end_time)} `
-      + `will come off the calendar. You can restore it from "Removed" before it's permanently deleted.${scienceCoreNote}`,
-    showCancelButton: true,
-    confirmButtonText: 'Remove',
-    confirmButtonColor: '#dc2626',
-  }).then((res) => {
-    if (!res.isConfirmed) return
-    router.delete(route('faculty-loading.schedules.destroy', s.id), { preserveScroll: true })
-  })
-}
-
-function restoreSchedule(s) {
-  router.post(route('faculty-loading.schedules.restore', s.id), {}, { preserveScroll: true })
-}
-
-function deleteScheduleForever(s) {
-  Swal.fire({
-    icon: 'warning',
-    title: 'Permanently delete this schedule?',
-    text: 'This cannot be undone.',
-    showCancelButton: true,
-    confirmButtonText: 'Delete Permanently',
-    confirmButtonColor: '#dc2626',
-  }).then((res) => {
-    if (!res.isConfirmed) return
-    router.delete(route('faculty-loading.schedules.destroy', s.id), { preserveScroll: true })
-  })
-}
-
-async function openVersions() {
-  versionsModal.value = true
-  compareResult.value = null
-  selectedVersionIds.value = []
-  await fetchVersions()
-}
-
-function closeVersions() {
-  versionsModal.value = false
-  compareResult.value = null
-  selectedVersionIds.value = []
-}
-
-async function fetchVersions() {
-  if (!filters.term_id) return
-  versionsLoading.value = true
-  try {
-    const { data } = await axios.get(route('faculty-loading.schedules.versions.index'), {
-      params: { academic_term_id: filters.term_id },
-    })
-    versions.value = data
-  } finally {
-    versionsLoading.value = false
-  }
-}
-
-function submitVersion() {
-  versionForm.academic_term_id = filters.term_id
-  versionForm.post(route('faculty-loading.schedules.versions.store'), {
-    preserveScroll: true,
-    onSuccess: async () => {
-      saveVersionModal.value = false
-      versionForm.reset()
-      await fetchVersions()
-    },
-  })
-}
-
-function toggleVersionSelect(id) {
-  const i = selectedVersionIds.value.indexOf(id)
-  if (i !== -1) {
-    selectedVersionIds.value.splice(i, 1)
-    return
-  }
-  if (selectedVersionIds.value.length >= 2) {
-    selectedVersionIds.value.shift()
-  }
-  selectedVersionIds.value.push(id)
-}
-
-async function runCompare(versionAId, versionBId, labelA, labelB) {
-  compareLoading.value = true
-  compareResult.value = null
-  try {
-    const { data } = await axios.post(route('faculty-loading.schedules.versions.compare'), {
-      academic_term_id: filters.term_id,
-      version_a_id: versionAId,
-      version_b_id: versionBId,
-    })
-    compareResult.value = data
-    compareLabelA.value = labelA
-    compareLabelB.value = labelB
-  } finally {
-    compareLoading.value = false
-  }
-}
-
-function compareVersion(v) {
-  selectedVersionIds.value = [v.id]
-  runCompare(v.id, null, v.label, 'Current (live)')
-}
-
-function compareSelected() {
-  if (selectedVersionIds.value.length !== 2) return
-  const [aId, bId] = selectedVersionIds.value
-  const a = versions.value.find((v) => v.id === aId)
-  const b = versions.value.find((v) => v.id === bId)
-  runCompare(aId, bId, a?.label ?? 'A', b?.label ?? 'B')
-}
-
-function restoreVersion(v) {
-  Swal.fire({
-    icon: 'warning',
-    title: `Restore "${v.label}"?`,
-    text: 'This replaces the current tentative schedule with this version. Any changes since not saved in a version will be lost.',
-    showCancelButton: true,
-    confirmButtonText: 'Restore',
-    confirmButtonColor: '#dc2626',
-  }).then((res) => {
-    if (!res.isConfirmed) return
-    router.post(route('faculty-loading.schedules.versions.restore', v.id), {}, {
-      preserveScroll: true,
-      onSuccess: () => { closeVersions(); router.reload({ only: ['schedules'] }) },
-    })
-  })
-}
-
-function deleteVersion(v) {
-  Swal.fire({
-    icon: 'warning',
-    title: `Delete "${v.label}"?`,
-    text: 'This only removes the saved checkpoint — it does not change the live schedule.',
-    showCancelButton: true,
-    confirmButtonText: 'Delete',
-    confirmButtonColor: '#dc2626',
-  }).then((res) => {
-    if (!res.isConfirmed) return
-    router.delete(route('faculty-loading.schedules.versions.destroy', v.id), {
-      preserveScroll: true,
-      onSuccess: fetchVersions,
-    })
-  })
-}
-
-function swapStatusLabel(status) {
-  return ({ pending: 'Pending', recommended: 'Reviewed', pending_ocd: 'Pending OCD', applied: 'Applied', declined: 'Declined', cancelled: 'Cancelled' })[status] ?? status
-}
-
-function swapStatusClass(status) {
-  if (status === 'applied') return 'text-emerald-700'
-  if (status === 'pending_ocd' || status === 'pending') return 'text-amber-700'
-  if (status === 'declined' || status === 'cancelled') return 'text-red-600'
-  return 'text-slate-600'
-}
-
-const pageTitle = computed(() =>
-  isMyPage.value ? 'My Faculty Schedule' : (isSelf.value ? 'My Schedule' : (isAdvisory.value ? 'Section Schedules' : 'Class Schedules')))
-const pageSubtitle = computed(() =>
-  isAdvisory.value
-    ? 'Read-only schedules for your assigned advisory sections'
-    : scheduleLocked.value
-    ? 'Official term schedule — editing is locked during or after OCD approval'
-    : isMyPage.value
-    ? 'Your weekly timetable — plotted classes are view-only; click a free slot to add your own blocks'
-    : (isSelf.value
-        ? 'Your weekly timetable — add non-teaching blocks to your free time'
-        : 'Weekly timetable by section — click any empty slot to add'))
-
-const NON_TEACHING_CATEGORIES = [
-  { value: 'consultation', label: 'Consultation Hours' },
-  { value: 'research',     label: 'Research Block' },
-  { value: 'advising',     label: 'Student Advising' },
-  { value: 'office_hours', label: 'Office Hours' },
-  { value: 'meeting',      label: 'Meeting' },
-  // Section-activity vocabulary — non-class entries plotted on a section's
-  // calendar (usually section-wide, i.e. no faculty).
-  { value: 'exam',         label: 'Exam' },
-  { value: 'assembly',     label: 'Assembly' },
-  { value: 'homeroom',     label: 'Homeroom' },
-  { value: 'club_org',     label: 'Club / Org Time' },
-  { value: 'event',        label: 'School Event' },
-  { value: 'activity',     label: 'Activity' },
-  { value: 'other',        label: 'Other' },
-]
+const {
+    versionsModal,
+    versions,
+    versionsLoading,
+    selectedVersionIds,
+    compareResult,
+    compareLoading,
+    compareLabelA,
+    compareLabelB,
+    saveVersionModal,
+    versionForm,
+    removedModal,
+    onEventRemove,
+    restoreSchedule,
+    deleteScheduleForever,
+    openVersions,
+    closeVersions,
+    submitVersion,
+    toggleVersionSelect,
+    compareVersion,
+    compareSelected,
+    restoreVersion,
+    deleteVersion,
+    swapStatusLabel,
+    swapStatusClass,
+    pageTitle,
+    pageSubtitle,
+    NON_TEACHING_CATEGORIES,
+} = useScheduleVersions({ filters, fmtTime, isAdvisory, isMyPage, isSectionScopeLocked, isSelf, scheduleLocked })
 
 // ── Filters ──────────────────────────────────────────────────────────────────
-
-const filters = reactive({
-  term_id:    props.filters.term_id    ?? props.currentTerm?.id ?? null,
-  section_id: props.filters.section_id ?? null,
-  faculty_id: props.filters.faculty_id ?? null,
-})
 
 function applyFilters() {
   moveHistory.value = []
@@ -1843,14 +1604,7 @@ function applyFilters() {
 
 // ── View mode (group calendar cards by section or by faculty) ────────────────
 
-const viewBy = ref(
-  // Unit heads and self-mode users live on faculty-grouped calendars; section
-  // cards would only show the partial subset their reach allows.
-  ['self', 'unit'].includes(props.capability.level) || props.filters.faculty_id ? 'faculty' : 'section'
-)
-
 const GRADE_LEVELS = [7, 8, 9, 10, 11, 12]
-const gradeFilter = ref(null)
 const subjectFilter = ref(null)
 
 /** Grade and Subject views are read-only overviews — no drag/drop, no quick-
@@ -2396,8 +2150,8 @@ async function onBlockedDragEnd() {
 
 async function commitBlockedChange(grade, day, band, newStart, newEnd) {
   const confirmed = await Swal.fire({
-    title: `Move "${band.label}"?`,
-    html: `This changes <b>Grade ${grade}'s ${day}</b> schedule for <b>every section</b> — `
+    titleText: `Move "${band.label}"?`,
+    html: `This changes <b>Grade ${escapeHtml(grade)}'s ${escapeHtml(day)}</b> schedule for <b>every section</b> — `
       + `future generations only, already-placed classes won't move.<br><br>`
       + `New time: <b>${newStart}–${newEnd}</b>`,
     icon: 'warning', showCancelButton: true, confirmButtonText: 'Save',
@@ -2418,7 +2172,7 @@ async function commitBlockedChange(grade, day, band, newStart, newEnd) {
     await router.reload({ only: ['dayConfigsByGrade', 'bellScheduleTimetables'], preserveScroll: true })
     Swal.fire({ icon: 'success', title: 'Saved', timer: 1200, showConfirmButton: false })
   } catch (err) {
-    Swal.fire('Could not save', err.response?.data?.message ?? err.message ?? 'Please try again.', 'error')
+    Swal.fire({ icon: 'error', title: 'Could not save', text: err.response?.data?.message ?? err.message ?? 'Please try again.' })
   } finally {
     blockedSaving.value = false
   }
@@ -2538,569 +2292,47 @@ async function saveActivityPopover() {
     await router.reload({ only: ['dayConfigsByGrade', 'bellScheduleSettings'], preserveScroll: true })
     Swal.fire({ icon: 'success', title: 'Saved', timer: 1200, showConfirmButton: false })
   } catch (err) {
-    Swal.fire('Could not save', err.response?.data?.message ?? 'Please review the values.', 'error')
+    Swal.fire({ icon: 'error', title: 'Could not save', text: err.response?.data?.message ?? 'Please review the values.' })
   } finally {
     if (activityPopover.value) activityPopover.value.saving = false
   }
 }
 
-// ── Per-section, per-day Lunch popover ────────────────────────────────────────
-// Deliberately separate from the grade-wide band editor above: this writes to
-// ONE section's own lunch_start_{day}/lunch_end_{day}, never the shared
-// timetable — mirrors Section::LUNCH_OVERRIDE_COLUMNS on the backend.
-const LUNCH_OVERRIDE_SUFFIX_BY_DAY = { Monday: 'mon', Tuesday: 'tue', Wednesday: 'wed', Thursday: 'thu', Friday: 'fri' }
-
-const sectionLunchPopover = ref(null)
-const sectionLunchEl = ref(null)
-
-function openSectionLunchPopover(e, sectionId, band, day) {
-  if (blockedSaving.value) return
-  const suffix = LUNCH_OVERRIDE_SUFFIX_BY_DAY[day]
-  const section = props.sections.find(s => s.id === sectionId)
-  const grade = groupHeaderInfo(sectionId).grade_level
-  const gradeDefault = props.dayConfigsByGrade?.[grade]?.[day]?.blocked?.find(b => b.type === 'LUNCH')
-  const sectionOverride = (section?.[`lunch_start_${suffix}`] && section?.[`lunch_end_${suffix}`])
-    ? { start: section[`lunch_start_${suffix}`].slice(0, 5), end: section[`lunch_end_${suffix}`].slice(0, 5) }
-    : null
-  const gradeOverride = props.lunchByGrade?.[grade]?.[day] ?? null
-  const campusOverride = props.lunchCampus?.[day] ?? null
-  const scope = sectionOverride ? 'section' : gradeOverride ? 'grade' : campusOverride ? 'campus' : 'section'
-  const current = scope === 'section' ? sectionOverride : scope === 'grade' ? gradeOverride : campusOverride
-
-  const W = 300, H = 260
-  sectionLunchPopover.value = {
-    x: Math.min(Math.max(e.clientX + 10, 8), window.innerWidth  - W - 8),
-    y: Math.min(Math.max(e.clientY - 60, 8), window.innerHeight - H - 8),
-    sectionId,
-    grade,
-    day,
-    sectionName: groupHeaderInfo(sectionId).section_name,
-    scope, sectionOverride, gradeOverride, campusOverride,
-    hasOverride: !!current,
-    start: current?.start ?? band.start,
-    end: current?.end ?? band.end,
-    gradeDefaultLabel: gradeDefault ? `${gradeDefault.start}–${gradeDefault.end}` : null,
-    defaultWindow: { start: band.start, end: band.end },
-    saving: false,
-  }
-  window.addEventListener('mousedown', onWindowMouseDownSectionLunch, true)
-  window.addEventListener('keydown', onSectionLunchKeydown)
-}
-
-function closeSectionLunchPopover() {
-  sectionLunchPopover.value = null
-  window.removeEventListener('mousedown', onWindowMouseDownSectionLunch, true)
-  window.removeEventListener('keydown', onSectionLunchKeydown)
-}
-
-function onWindowMouseDownSectionLunch(e) {
-  if (sectionLunchEl.value && sectionLunchEl.value.contains(e.target)) return
-  closeSectionLunchPopover()
-}
-
-function onSectionLunchKeydown(e) {
-  if (e.key === 'Escape') closeSectionLunchPopover()
-}
-
-function onLunchScopeChange(scope) {
-  const p = sectionLunchPopover.value
-  if (!p) return
-  const current = scope === 'section' ? p.sectionOverride : scope === 'grade' ? p.gradeOverride : p.campusOverride
-  p.start = current?.start ?? p.defaultWindow.start
-  p.end = current?.end ?? p.defaultWindow.end
-  p.hasOverride = !!current
-}
-
-async function saveSectionLunchPopover(clear = false) {
-  const p = sectionLunchPopover.value
-  if (!p) return
-  const suffix = LUNCH_OVERRIDE_SUFFIX_BY_DAY[p.day]
-  p.saving = true
-  try {
-    if (p.scope === 'section') {
-      await axios.patch(route('faculty-loading.sections.lunch', { section: p.sectionId, day: p.day }), {
-        [`lunch_start_${suffix}`]: clear ? '' : p.start,
-        [`lunch_end_${suffix}`]: clear ? '' : p.end,
-        academic_term_id: filters.term_id,
-      })
-    } else {
-      const routeName = p.scope === 'grade' ? 'faculty-loading.bell-schedule.break.grade' : 'faculty-loading.bell-schedule.break.campus'
-      const params = p.scope === 'grade'
-        ? { type: 'lunch', grade: p.grade, day: p.day }
-        : { type: 'lunch', day: p.day }
-      await axios.patch(route(routeName, params), {
-        start: clear ? null : p.start, end: clear ? null : p.end, academic_term_id: filters.term_id,
-      })
-    }
-    closeSectionLunchPopover()
-    await router.reload({ only: ['dayConfigsBySection', 'dayConfigsByGrade', 'sections', 'lunchByGrade', 'lunchCampus'], preserveScroll: true })
-    Swal.fire({ icon: 'success', title: 'Saved', timer: 1200, showConfirmButton: false })
-  } catch (err) {
-    Swal.fire('Could not save', scheduleBlockError(err), 'error')
-  } finally {
-    if (sectionLunchPopover.value) sectionLunchPopover.value.saving = false
-  }
-}
-
-// ── Per-section, per-day Recess popover ───────────────────────────────────────
-// Mirrors the Lunch popover above: writes to ONE section's own
-// recess_start_{day}/recess_end_{day}, never the shared timetable — see
-// Section::RECESS_OVERRIDE_COLUMNS on the backend.
-const RECESS_OVERRIDE_SUFFIX_BY_DAY = { Monday: 'mon', Tuesday: 'tue', Wednesday: 'wed', Thursday: 'thu', Friday: 'fri' }
-
-const sectionRecessPopover = ref(null)
-const sectionRecessEl = ref(null)
-
-function openSectionRecessPopover(e, sectionId, band, day) {
-  if (blockedSaving.value) return
-  const suffix = RECESS_OVERRIDE_SUFFIX_BY_DAY[day]
-  const section = props.sections.find(s => s.id === sectionId)
-  const grade = groupHeaderInfo(sectionId).grade_level
-  const gradeDefault = props.dayConfigsByGrade?.[grade]?.[day]?.blocked?.find(b => b.type === 'RECESS')
-  const sectionOverride = (section?.[`recess_start_${suffix}`] && section?.[`recess_end_${suffix}`])
-    ? { start: section[`recess_start_${suffix}`].slice(0, 5), end: section[`recess_end_${suffix}`].slice(0, 5) }
-    : null
-  const gradeOverride = props.recessByGrade?.[grade]?.[day] ?? null
-  const campusOverride = props.recessCampus?.[day] ?? null
-  const scope = sectionOverride ? 'section' : gradeOverride ? 'grade' : campusOverride ? 'campus' : 'section'
-  const current = scope === 'section' ? sectionOverride : scope === 'grade' ? gradeOverride : campusOverride
-
-  const W = 300, H = 260
-  sectionRecessPopover.value = {
-    x: Math.min(Math.max(e.clientX + 10, 8), window.innerWidth  - W - 8),
-    y: Math.min(Math.max(e.clientY - 60, 8), window.innerHeight - H - 8),
-    sectionId,
-    grade,
-    day,
-    sectionName: groupHeaderInfo(sectionId).section_name,
-    scope, sectionOverride, gradeOverride, campusOverride,
-    hasOverride: !!current,
-    start: current?.start ?? band.start,
-    end: current?.end ?? band.end,
-    gradeDefaultLabel: gradeDefault ? `${gradeDefault.start}–${gradeDefault.end}` : null,
-    defaultWindow: { start: band.start, end: band.end },
-    saving: false,
-  }
-  window.addEventListener('mousedown', onWindowMouseDownSectionRecess, true)
-  window.addEventListener('keydown', onSectionRecessKeydown)
-}
-
-function closeSectionRecessPopover() {
-  sectionRecessPopover.value = null
-  window.removeEventListener('mousedown', onWindowMouseDownSectionRecess, true)
-  window.removeEventListener('keydown', onSectionRecessKeydown)
-}
-
-function onWindowMouseDownSectionRecess(e) {
-  if (sectionRecessEl.value && sectionRecessEl.value.contains(e.target)) return
-  closeSectionRecessPopover()
-}
-
-function onSectionRecessKeydown(e) {
-  if (e.key === 'Escape') closeSectionRecessPopover()
-}
-
-function onRecessScopeChange(scope) {
-  const p = sectionRecessPopover.value
-  if (!p) return
-  const current = scope === 'section' ? p.sectionOverride : scope === 'grade' ? p.gradeOverride : p.campusOverride
-  p.start = current?.start ?? p.defaultWindow.start
-  p.end = current?.end ?? p.defaultWindow.end
-  p.hasOverride = !!current
-}
-
-async function saveSectionRecessPopover(clear = false) {
-  const p = sectionRecessPopover.value
-  if (!p) return
-  const suffix = RECESS_OVERRIDE_SUFFIX_BY_DAY[p.day]
-  p.saving = true
-  try {
-    if (p.scope === 'section') {
-      await axios.patch(route('faculty-loading.sections.recess', { section: p.sectionId, day: p.day }), {
-        [`recess_start_${suffix}`]: clear ? '' : p.start,
-        [`recess_end_${suffix}`]: clear ? '' : p.end,
-        academic_term_id: filters.term_id,
-      })
-    } else {
-      const routeName = p.scope === 'grade' ? 'faculty-loading.bell-schedule.break.grade' : 'faculty-loading.bell-schedule.break.campus'
-      const params = p.scope === 'grade'
-        ? { type: 'recess', grade: p.grade, day: p.day }
-        : { type: 'recess', day: p.day }
-      await axios.patch(route(routeName, params), {
-        start: clear ? null : p.start, end: clear ? null : p.end, academic_term_id: filters.term_id,
-      })
-    }
-    closeSectionRecessPopover()
-    await router.reload({ only: ['dayConfigsBySection', 'dayConfigsByGrade', 'sections', 'recessByGrade', 'recessCampus'], preserveScroll: true })
-    Swal.fire({ icon: 'success', title: 'Saved', timer: 1200, showConfirmButton: false })
-  } catch (err) {
-    Swal.fire('Could not save', scheduleBlockError(err), 'error')
-  } finally {
-    if (sectionRecessPopover.value) sectionRecessPopover.value.saving = false
-  }
-}
-
-// ── White Space popover ───────────────────────────────────────────────────────
-// A free/flexible block with NO grade default — unlike Lunch/Recess, it may
-// not exist at all yet, so this also opens from a "+" button on the day
-// header (band === null), not just from clicking an existing band. Three
-// scopes, narrowest wins: this section only (Section::WHITE_SPACE_OVERRIDE_COLUMNS),
-// this grade (WHITE_SPACE_BY_GRADE), or campus-wide (WHITE_SPACE_CAMPUS) — see
-// SchedulingConstants::getWhiteSpaceWindow() on the backend.
-const WHITE_SPACE_SUFFIX_BY_DAY = { Monday: 'mon', Tuesday: 'tue', Wednesday: 'wed', Thursday: 'thu', Friday: 'fri' }
-
-const whiteSpacePopover = ref(null)
-const whiteSpaceEl = ref(null)
-
-const whiteSpaceHasCurrentOverride = computed(() => {
-  const p = whiteSpacePopover.value
-  if (!p) return false
-  const current = p.scope === 'section' ? p.sectionOverride : p.scope === 'grade' ? p.gradeOverride : p.campusOverride
-  return !!current
-})
-
-function openWhiteSpacePopover(e, groupId, band, day) {
-  if (blockedSaving.value) return
-  const isSectionView = viewBy.value === 'section'
-  const grade = singleGradeFor(groupId)
-  if (grade === null || grade === undefined) return
-  const sectionId = isSectionView ? groupId : null
-  const suffix = WHITE_SPACE_SUFFIX_BY_DAY[day]
-  const section = sectionId ? props.sections.find(s => s.id === sectionId) : null
-
-  const sectionOverride = (section?.[`white_space_start_${suffix}`] && section?.[`white_space_end_${suffix}`])
-    ? { start: section[`white_space_start_${suffix}`].slice(0, 5), end: section[`white_space_end_${suffix}`].slice(0, 5) }
-    : null
-  const gradeOverride = props.whiteSpaceByGrade?.[grade]?.[day] ?? null
-  const campusOverride = props.whiteSpaceCampus?.[day] ?? null
-
-  let scope
-  if (isSectionView && sectionOverride) scope = 'section'
-  else if (gradeOverride) scope = 'grade'
-  else if (campusOverride) scope = 'campus'
-  else scope = isSectionView ? 'section' : 'grade'
-
-  const current = scope === 'section' ? sectionOverride : scope === 'grade' ? gradeOverride : campusOverride
-
-  const W = 320, H = 320
-  whiteSpacePopover.value = {
-    x: Math.min(Math.max(e.clientX + 10, 8), window.innerWidth  - W - 8),
-    y: Math.min(Math.max(e.clientY - 60, 8), window.innerHeight - H - 8),
-    groupId, sectionId, grade, day,
-    isSectionView,
-    sectionName: isSectionView ? groupHeaderInfo(groupId).section_name : null,
-    scope,
-    start: current?.start ?? (band?.start ?? ''),
-    end:   current?.end   ?? (band?.end   ?? ''),
-    sectionOverride, gradeOverride, campusOverride,
-    saving: false,
-  }
-  window.addEventListener('mousedown', onWindowMouseDownWhiteSpace, true)
-  window.addEventListener('keydown', onWhiteSpaceKeydown)
-}
-
-function closeWhiteSpacePopover() {
-  whiteSpacePopover.value = null
-  window.removeEventListener('mousedown', onWindowMouseDownWhiteSpace, true)
-  window.removeEventListener('keydown', onWhiteSpaceKeydown)
-}
-
-function onWindowMouseDownWhiteSpace(e) {
-  if (whiteSpaceEl.value && whiteSpaceEl.value.contains(e.target)) return
-  closeWhiteSpacePopover()
-}
-
-function onWhiteSpaceKeydown(e) {
-  if (e.key === 'Escape') closeWhiteSpacePopover()
-}
-
-/** Switching scope shows whatever is already set at THAT scope, not the
- *  previously-selected scope's values. */
-function onWhiteSpaceScopeChange(scope) {
-  const p = whiteSpacePopover.value
-  if (!p) return
-  const current = scope === 'section' ? p.sectionOverride : scope === 'grade' ? p.gradeOverride : p.campusOverride
-  p.start = current?.start ?? ''
-  p.end   = current?.end   ?? ''
-}
-
-async function saveWhiteSpacePopover(clear = false) {
-  const p = whiteSpacePopover.value
-  if (!p) return
-  p.saving = true
-  try {
-    if (p.scope === 'section') {
-      const suffix = WHITE_SPACE_SUFFIX_BY_DAY[p.day]
-      await axios.patch(route('faculty-loading.sections.white-space', { section: p.sectionId, day: p.day }), {
-        [`white_space_start_${suffix}`]: clear ? '' : p.start,
-        [`white_space_end_${suffix}`]:   clear ? '' : p.end,
-        academic_term_id: filters.term_id,
-      })
-    } else if (p.scope === 'grade') {
-      await axios.patch(route('faculty-loading.bell-schedule.white-space.grade', { grade: p.grade, day: p.day }), {
-        start: clear ? null : p.start,
-        end:   clear ? null : p.end,
-        academic_term_id: filters.term_id,
-      })
-    } else {
-      await axios.patch(route('faculty-loading.bell-schedule.white-space.campus', { day: p.day }), {
-        start: clear ? null : p.start,
-        end:   clear ? null : p.end,
-        academic_term_id: filters.term_id,
-      })
-    }
-    closeWhiteSpacePopover()
-    await router.reload({ only: ['dayConfigsBySection', 'dayConfigsByGrade', 'sections', 'whiteSpaceByGrade', 'whiteSpaceCampus'], preserveScroll: true })
-    Swal.fire({ icon: 'success', title: 'Saved', timer: 1200, showConfirmButton: false })
-  } catch (err) {
-    Swal.fire('Could not save', scheduleBlockError(err), 'error')
-  } finally {
-    if (whiteSpacePopover.value) whiteSpacePopover.value.saving = false
-  }
-}
-
-// ── Wellness popover ───────────────────────────────────────────────────────────
-// Mirrors the White Space popover (same three scopes and merge-one-day-at-a-
-// time endpoints). A full-Wednesday grade does not inherit the campus default,
-// but this editor can deliberately add a section- or grade-scoped block.
-const WELLNESS_SUFFIX_BY_DAY = { Monday: 'mon', Tuesday: 'tue', Wednesday: 'wed', Thursday: 'thu', Friday: 'fri' }
-
-const wellnessPopover = ref(null)
-const wellnessEl = ref(null)
-
-const wellnessHasCurrentOverride = computed(() => {
-  const p = wellnessPopover.value
-  if (!p) return false
-  const current = p.scope === 'section' ? p.sectionOverride : p.scope === 'grade' ? p.gradeOverride : p.campusOverride
-  return !!current
-})
-
-function openWellnessPopover(e, groupId, band, day) {
-  if (blockedSaving.value) return
-  const isSectionView = viewBy.value === 'section'
-  const grade = singleGradeFor(groupId)
-  if (grade === null || grade === undefined) return
-
-  const sectionId = isSectionView ? groupId : null
-  const suffix = WELLNESS_SUFFIX_BY_DAY[day]
-  const section = sectionId ? props.sections.find(s => s.id === sectionId) : null
-
-  const sectionOverride = (section?.[`wellness_start_${suffix}`] && section?.[`wellness_end_${suffix}`])
-    ? { start: section[`wellness_start_${suffix}`].slice(0, 5), end: section[`wellness_end_${suffix}`].slice(0, 5) }
-    : null
-  const gradeOverride = props.wellnessByGrade?.[grade]?.[day] ?? null
-  const campusOverride = props.wellnessCampus?.[day] ?? null
-  const isFullWednesday = day === 'Wednesday' && props.wednesdayFullGrades.includes(grade)
-
-  let scope
-  if (isSectionView && sectionOverride) scope = 'section'
-  else if (gradeOverride) scope = 'grade'
-  else if (isFullWednesday) scope = isSectionView ? 'section' : 'grade'
-  else if (campusOverride) scope = 'campus'
-  else scope = isSectionView ? 'section' : 'grade'
-
-  const current = scope === 'section' ? sectionOverride : scope === 'grade' ? gradeOverride : campusOverride
-
-  const W = 320, H = 320
-  wellnessPopover.value = {
-    x: Math.min(Math.max(e.clientX + 10, 8), window.innerWidth  - W - 8),
-    y: Math.min(Math.max(e.clientY - 60, 8), window.innerHeight - H - 8),
-    groupId, sectionId, grade, day,
-    isSectionView, isFullWednesday,
-    sectionName: isSectionView ? groupHeaderInfo(groupId).section_name : null,
-    scope,
-    start: current?.start ?? (band?.start ?? ''),
-    end:   current?.end   ?? (band?.end   ?? ''),
-    sectionOverride, gradeOverride, campusOverride,
-    saving: false,
-  }
-  window.addEventListener('mousedown', onWindowMouseDownWellness, true)
-  window.addEventListener('keydown', onWellnessKeydown)
-}
-
-function closeWellnessPopover() {
-  wellnessPopover.value = null
-  window.removeEventListener('mousedown', onWindowMouseDownWellness, true)
-  window.removeEventListener('keydown', onWellnessKeydown)
-}
-
-function onWindowMouseDownWellness(e) {
-  if (wellnessEl.value && wellnessEl.value.contains(e.target)) return
-  closeWellnessPopover()
-}
-
-function onWellnessKeydown(e) {
-  if (e.key === 'Escape') closeWellnessPopover()
-}
-
-function onWellnessScopeChange(scope) {
-  const p = wellnessPopover.value
-  if (!p) return
-  const current = scope === 'section' ? p.sectionOverride : scope === 'grade' ? p.gradeOverride : p.campusOverride
-  p.start = current?.start ?? ''
-  p.end   = current?.end   ?? ''
-}
-
-async function saveWellnessPopover(clear = false) {
-  const p = wellnessPopover.value
-  if (!p) return
-  p.saving = true
-  try {
-    if (p.scope === 'section') {
-      const suffix = WELLNESS_SUFFIX_BY_DAY[p.day]
-      await axios.patch(route('faculty-loading.sections.wellness', { section: p.sectionId, day: p.day }), {
-        [`wellness_start_${suffix}`]: clear ? '' : p.start,
-        [`wellness_end_${suffix}`]:   clear ? '' : p.end,
-        academic_term_id: filters.term_id,
-      })
-    } else if (p.scope === 'grade') {
-      await axios.patch(route('faculty-loading.bell-schedule.wellness.grade', { grade: p.grade, day: p.day }), {
-        start: clear ? null : p.start,
-        end:   clear ? null : p.end,
-        academic_term_id: filters.term_id,
-      })
-    } else {
-      await axios.patch(route('faculty-loading.bell-schedule.wellness.campus', { day: p.day }), {
-        start: clear ? null : p.start,
-        end:   clear ? null : p.end,
-        academic_term_id: filters.term_id,
-      })
-    }
-    closeWellnessPopover()
-    await router.reload({ only: ['dayConfigsBySection', 'dayConfigsByGrade', 'sections', 'wellnessByGrade', 'wellnessCampus'], preserveScroll: true })
-    Swal.fire({ icon: 'success', title: 'Saved', timer: 1200, showConfirmButton: false })
-  } catch (err) {
-    Swal.fire('Could not save', scheduleBlockError(err), 'error')
-  } finally {
-    if (wellnessPopover.value) wellnessPopover.value.saving = false
-  }
-}
-
-// ── Consultation / Home Bound popover ─────────────────────────────────────────
-// Grade+day scoped override, layered on top of the shared literal bell-
-// schedule row instead of editing it directly — Tue/Wed/Thu/Fri all share ONE
-// underlying TUEFRI_730_* row, so writing to that row directly (the original
-// approach) changed all four days at once. The literal row (bellScheduleTimetables)
-// is still read for two things: prefilling when no override exists yet, and
-// checking whether a new start would overlap the previous class period (that
-// period IS still shared across days, so it can't be silently shrunk per-day —
-// see saveConsultationPopover). Mirrors SchedulingConstants::timetableKeyFor().
-function timetableKeyFor(grade, day) {
-  if (day === 'Monday') {
-    if (grade === 7)  return 'MONDAY_G7G8'
-    if (grade === 8)  return 'MONDAY_G8'
-    if (grade === 9)  return 'MONDAY_G9'
-    if (grade === 10) return 'MONDAY_G9G10'
-    return 'MONDAY_G11G12'
-  }
-  if (grade <= 8)  return 'TUEFRI_730_G7G8'
-  if (grade <= 10) return 'TUEFRI_730_G9G10'
-  return 'TUEFRI_730_G11G12'
-}
-
-const consultationPopover = ref(null)
-const consultationEl = ref(null)
-
-const consultationHasOverride = computed(() => !!consultationPopover.value?.hasOverride)
-
-function openConsultationPopover(e, groupId, day) {
-  if (blockedSaving.value) return
-  const grade = singleGradeFor(groupId)
-  if (grade === null || grade === undefined) return
-
-  const key = timetableKeyFor(grade, day)
-  const rows = props.bellScheduleTimetables?.[key] ?? []
-  const consultRow = rows.find(r => r.type === 'CONSULT')
-  if (!consultRow) return
-
-  const isSectionView = viewBy.value === 'section'
-  const sectionId = isSectionView ? groupId : null
-  const sectionOverride = sectionId ? props.consultationBySection?.[sectionId]?.[day] ?? null : null
-  const gradeOverride = props.consultationByGrade?.[grade]?.[day] ?? null
-  const campusOverride = props.consultationCampus?.[day] ?? null
-  const scope = sectionOverride ? 'section' : gradeOverride ? 'grade' : campusOverride ? 'campus' : (isSectionView ? 'section' : 'grade')
-  const override = scope === 'section' ? sectionOverride : scope === 'grade' ? gradeOverride : campusOverride
-
-  const W = 300, H = 260
-  consultationPopover.value = {
-    x: Math.min(Math.max(e.clientX + 10, 8), window.innerWidth  - W - 8),
-    y: Math.min(Math.max(e.clientY - 60, 8), window.innerHeight - H - 8),
-    grade, day, key, groupId, sectionId, isSectionView,
-    sectionName: isSectionView ? groupHeaderInfo(groupId).section_name : null,
-    scope, sectionOverride, gradeOverride, campusOverride,
-    hasOverride: !!override,
-    start: override?.start ?? consultRow.start,
-    end: override?.end ?? consultRow.end,
-    saving: false,
-  }
-  window.addEventListener('mousedown', onWindowMouseDownConsultation, true)
-  window.addEventListener('keydown', onConsultationKeydown)
-}
-
-function onConsultationScopeChange(scope) {
-  const p = consultationPopover.value
-  if (!p) return
-  const current = scope === 'section' ? p.sectionOverride : scope === 'grade' ? p.gradeOverride : p.campusOverride
-  const rows = props.bellScheduleTimetables?.[p.key] ?? []
-  const fallback = rows.find(r => r.type === 'CONSULT')
-  p.start = current?.start ?? fallback?.start ?? ''
-  p.end = current?.end ?? fallback?.end ?? ''
-  p.hasOverride = !!current
-}
-
-function closeConsultationPopover() {
-  consultationPopover.value = null
-  window.removeEventListener('mousedown', onWindowMouseDownConsultation, true)
-  window.removeEventListener('keydown', onConsultationKeydown)
-}
-
-function onWindowMouseDownConsultation(e) {
-  if (consultationEl.value && consultationEl.value.contains(e.target)) return
-  closeConsultationPopover()
-}
-
-function onConsultationKeydown(e) {
-  if (e.key === 'Escape') closeConsultationPopover()
-}
-
-async function saveConsultationPopover(clear = false) {
-  const p = consultationPopover.value
-  if (!p) return
-
-  const confirmed = await Swal.fire({
-    title: clear ? 'Reset Consultation to the shared schedule?' : 'Set Consultation?',
-    html: clear
-      ? `<b>${p.day}</b> for <b>Grade ${p.grade}</b> will go back to following the shared bell schedule.`
-      : `Scope: <b>${p.scope === 'section' ? p.sectionName : p.scope === 'grade' ? `every Grade ${p.grade} section` : 'every section campus-wide'}</b>. `
-        + `The save is allowed only when the affected calendars have no plotted schedule in this time.<br><br>New time: <b>${p.start}–${p.end}</b>`,
-    icon: 'warning', showCancelButton: true, confirmButtonText: clear ? 'Reset' : 'Save',
-  })
-  if (!confirmed.isConfirmed) return
-
-  p.saving = true
-  try {
-    const routeName = p.scope === 'section'
-      ? 'faculty-loading.bell-schedule.consultation.section'
-      : p.scope === 'grade'
-        ? 'faculty-loading.bell-schedule.consultation.grade'
-        : 'faculty-loading.bell-schedule.consultation.campus'
-    const params = p.scope === 'section'
-      ? { section: p.sectionId, day: p.day }
-      : p.scope === 'grade' ? { grade: p.grade, day: p.day } : { day: p.day }
-    await axios.patch(route(routeName, params), {
-      start: clear ? null : p.start,
-      end:   clear ? null : p.end,
-      academic_term_id: filters.term_id,
-    })
-    closeConsultationPopover()
-    await router.reload({ only: ['dayConfigsBySection', 'dayConfigsByGrade', 'consultationBySection', 'consultationByGrade', 'consultationCampus'], preserveScroll: true })
-    Swal.fire({ icon: 'success', title: 'Saved', timer: 1200, showConfirmButton: false })
-  } catch (err) {
-    Swal.fire('Could not save', scheduleBlockError(err), 'error')
-  } finally {
-    if (consultationPopover.value) consultationPopover.value.saving = false
-  }
-}
+const {
+    sectionLunchPopover,
+    sectionLunchEl,
+    openSectionLunchPopover,
+    closeSectionLunchPopover,
+    onLunchScopeChange,
+    saveSectionLunchPopover,
+    sectionRecessPopover,
+    sectionRecessEl,
+    openSectionRecessPopover,
+    closeSectionRecessPopover,
+    onRecessScopeChange,
+    saveSectionRecessPopover,
+    whiteSpacePopover,
+    whiteSpaceEl,
+    whiteSpaceHasCurrentOverride,
+    openWhiteSpacePopover,
+    closeWhiteSpacePopover,
+    onWhiteSpaceScopeChange,
+    saveWhiteSpacePopover,
+    wellnessPopover,
+    wellnessEl,
+    wellnessHasCurrentOverride,
+    openWellnessPopover,
+    closeWellnessPopover,
+    onWellnessScopeChange,
+    saveWellnessPopover,
+    consultationPopover,
+    consultationEl,
+    consultationHasOverride,
+    openConsultationPopover,
+    onConsultationScopeChange,
+    closeConsultationPopover,
+    saveConsultationPopover,
+} = useSectionWindowPopovers({ blockedSaving, filters, groupHeaderInfo, props, scheduleBlockError, singleGradeFor, viewBy })
 
 // ── Drag and drop ────────────────────────────────────────────────────────────
 
@@ -3323,7 +2555,7 @@ async function commitMove(schedule, day, startTime, endTime, { recordHistory = t
       await Swal.fire({
         icon: 'error',
         title: 'Cannot move schedule',
-        html: `<ul class="text-left text-sm">${result.errors.map(m => `<li>• ${m}</li>`).join('')}</ul>`,
+        html: `<ul class="text-left text-sm">${result.errors.map(m => `<li>• ${escapeHtml(m)}</li>`).join('')}</ul>`,
       })
       return
     }
@@ -3331,7 +2563,7 @@ async function commitMove(schedule, day, startTime, endTime, { recordHistory = t
       const confirmed = await Swal.fire({
         icon: 'warning',
         title: 'Move with warnings?',
-        html: `<ul class="text-left text-sm">${result.warnings.map(m => `<li>• ${m}</li>`).join('')}</ul>`,
+        html: `<ul class="text-left text-sm">${result.warnings.map(m => `<li>• ${escapeHtml(m)}</li>`).join('')}</ul>`,
         showCancelButton: true,
         confirmButtonText: 'Move anyway',
       })
@@ -3373,7 +2605,7 @@ async function commitMove(schedule, day, startTime, endTime, { recordHistory = t
     const message = errors && typeof errors === 'object'
       ? Object.values(errors).flat().join('\n')
       : 'Failed to move schedule.'
-    await Swal.fire('Error', message, 'error')
+    await Swal.fire({ icon: 'error', title: 'Error', text: message })
   } finally {
     dragBusy.value = false
   }

@@ -259,7 +259,7 @@ class IpcrV2GenerationService
                     if ($existing->count() === 1 && $existing->first()->success_indicator === null && $function->workDistributionPlans->count() === 1) {
                         continue;
                     }
-                    $attrs = ['employee_function_id' => $function->id, 'label' => $function->label, 'output_outcome' => $function->output_outcome, 'success_indicator' => $plan->success_indicator];
+                    $attrs = ['employee_function_id' => $function->id, 'label' => $function->label, 'output_outcome' => $function->output_outcome, 'success_indicator' => $plan->success_indicator, 'work_distribution_plan_id' => $plan->id];
                     $kind === 'core'
                         ? $record->coreItems()->create($attrs + ['weight_percent' => null])
                         : $record->supportItems()->create($attrs);
@@ -304,7 +304,11 @@ class IpcrV2GenerationService
             if ($missing->isEmpty()) {
                 break;
             }
-            $item->update(['success_indicator' => $missing->shift()]);
+            $text = $missing->shift();
+            $item->update([
+                'success_indicator' => $text,
+                'work_distribution_plan_id' => $function->workDistributionPlans->firstWhere('success_indicator', $text)?->id,
+            ]);
             $n++;
         }
 
@@ -414,6 +418,7 @@ class IpcrV2GenerationService
                 'output_outcome' => $function->output_outcome,
                 'weight_percent' => $splitWeight,
                 'success_indicator' => $plan->success_indicator,
+                'work_distribution_plan_id' => $plan->id,
             ]);
         }
     }
@@ -449,6 +454,7 @@ class IpcrV2GenerationService
                 'output_outcome' => $function->output_outcome,
                 'weight_percent' => $splitWeight,
                 'success_indicator' => $plan->success_indicator,
+                'work_distribution_plan_id' => $plan->id,
             ]);
         }
     }

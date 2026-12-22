@@ -327,6 +327,8 @@ class WorkRequestController extends Controller
      */
     public function approveByGSUHead(Request $request, WorkRequest $workRequest, $gsu)
     {
+        abort_unless((int) $gsu === (int) Auth::id(), 403, 'This approval link was sent to someone else.');
+
         // basic check: if already acted upon, show already page
         if (in_array($workRequest->status, ['GSU Approved','FAD Approved','Approved','Pending FAD Approval','Declined'])) {
             return view('work_request_approved', ['facilityRequest' => $workRequest, 'already' => true]);
@@ -410,6 +412,8 @@ class WorkRequestController extends Controller
      */
     public function showGSUDeclineForm(Request $request, WorkRequest $workRequest, $gsu)
     {
+        abort_unless((int) $gsu === (int) Auth::id(), 403, 'This approval link was sent to someone else.');
+
         if (in_array($workRequest->status, ['GSU Approved','FAD Approved','Approved','Declined','Pending GSU Approval'])) {
             return view('work_request_approved', ['facilityRequest' => $workRequest, 'already' => true]);
         }
@@ -425,6 +429,8 @@ class WorkRequestController extends Controller
      */
     public function submitGSUDecline(Request $request, WorkRequest $workRequest, $gsu)
     {
+        abort_unless((int) $gsu === (int) Auth::id(), 403, 'This approval link was sent to someone else.');
+
         $request->validate([
             'reason' => 'required|string|max:1000',
         ]);

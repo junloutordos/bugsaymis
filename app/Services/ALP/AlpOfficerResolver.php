@@ -26,7 +26,7 @@ class AlpOfficerResolver
             throw new \InvalidArgumentException("Unknown officer slot: {$slot}");
         }
 
-        $officers = ($cycle->relationLoaded('officers') ? $cycle->officers : $cycle->officers()->get())->sortBy('sort_order');
+        $officers = ($cycle->relationLoaded('officers') ? $cycle->officers->loadMissing('membership.student') : $cycle->officers()->with('membership.student')->get())->sortBy('sort_order');
         // An exact role match anywhere wins; a near miss (a typo) is used only when nobody matches exactly.
         $find = fn (string $needle) => $officers->first(fn ($o) => $this->positionSays((string) $o->position, $needle, false))
             ?? $officers->first(fn ($o) => $this->positionSays((string) $o->position, $needle, true));

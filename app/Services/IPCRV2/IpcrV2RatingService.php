@@ -2,6 +2,7 @@
 
 namespace App\Services\IPCRV2;
 
+use App\Models\IPCRRatingPeriod;
 use App\Models\IPCRV2\IpcrV2Record;
 use App\Models\IPCRWeightDistribution;
 
@@ -15,11 +16,11 @@ class IpcrV2RatingService
 
     public function computeFinalRating(IpcrV2Record $record): ?float
     {
-        $record->loadMissing(['coreItems', 'supportItems', 'user']);
+        $record->loadMissing(['coreItems', 'supportItems', 'user', 'period']);
 
         $weights = $this->weightsFor($record->user?->division_id);
 
-        $strategicRating = $this->currentOpcrRating();
+        $strategicRating = $this->currentOpcrRating($record->period);
         $coreRating = $this->weightedCoreAverage($record->coreItems);
         $supportRating = $this->weightedSupportAverage($record->supportItems);
 
@@ -50,9 +51,9 @@ class IpcrV2RatingService
         };
     }
 
-    public function currentOpcrRating(): ?float
+    public function currentOpcrRating(?IPCRRatingPeriod $period = null): ?float
     {
-        $indicators = $this->strategic->currentIndicators();
+        $indicators = $this->strategic->currentIndicators($period);
         $ratings = $indicators->pluck('rating_average')->filter(fn ($v) => $v !== null);
 
         return $ratings->isEmpty() ? null : round((float) $ratings->avg(), 2);
