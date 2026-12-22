@@ -3,6 +3,7 @@ import { Head } from "@inertiajs/vue3"
 import AdminLayout from "@/Layouts/AdminLayout.vue"
 import AppPageHeader from "@/Components/AppPageHeader.vue"
 import IpcrV2JourneyBar from "@/Components/IPCRV2/IpcrV2JourneyBar.vue"
+import RowRaterPanel from "@/Components/IPCRV2/RowRaterPanel.vue"
 import IpcrV2DocumentHeader from "@/Components/IPCRV2/IpcrV2DocumentHeader.vue"
 import IpcrV2StrategicSection from "@/Components/IPCRV2/IpcrV2StrategicSection.vue"
 import IpcrV2CoreItemsTable from "@/Components/IPCRV2/IpcrV2CoreItemsTable.vue"
@@ -20,6 +21,7 @@ import { router } from "@inertiajs/vue3"
 import Swal from "sweetalert2"
 
 const props = defineProps({
+  rowRaters: { type: Array, default: null },
   evidence: { type: Object, default: () => ({ core: {}, support: {} }) },
   trail: { type: Object, default: null },
   ipcr: Object,
@@ -74,6 +76,8 @@ function onJourneyAction(key) {
       :busy="isSubmitting"
       @action="onJourneyAction"
     />
+
+    <RowRaterPanel v-if="rowRaters" :rows="rowRaters" class="mb-4" />
 
     <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70">
       <IpcrV2DocumentHeader :employee="ipcr.user" :period="ipcr.period" :supervisor="null" :ocd-user="ocdUser" :submitted-for-review-at="ipcr.submitted_for_review_at" :target-approved-at="ipcr.target_approved_at" />

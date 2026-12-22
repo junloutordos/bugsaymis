@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\IPCRV2;
 
 use App\Http\Controllers\Controller;
+use App\Services\IPCRV2\Rating\RowRatingSettings;
+use App\Services\SystemSettings;
 use App\Models\FacultyLoading\AcademicTerm;
 use App\Models\FacultyLoading\Designation;
 use App\Models\FacultyLoading\DesignationCategory;
@@ -52,7 +54,39 @@ class RatingChainController extends Controller
             'rules' => $this->rules(),
             'options' => $this->options(),
             'legacyRaters' => $this->legacyRaters(),
+            'rowRaterSettings' => $this->rowRaterSettings(),
         ]);
+    }
+
+    private function rowRaterSettings(): array
+    {
+        $settings = app(RowRatingSettings::class);
+
+        return [
+            'enabled' => $settings->enabled(),
+            'require_all_rows' => $settings->requireAllRows(),
+            'allow_na' => $settings->allowNa(),
+            'reminder_days' => $settings->reminderDays(),
+        ];
+    }
+
+    public function saveSettings(Request $request, SystemSettings $store)
+    {
+        $data = $request->validate([
+            'enabled' => 'required|boolean',
+            'require_all_rows' => 'required|boolean',
+            'allow_na' => 'required|boolean',
+            'reminder_days' => 'required|integer|min:0|max:30',
+        ]);
+
+        $store->setMany([
+            'ipcr.row_raters_enabled' => (bool) $data['enabled'],
+            'ipcr.require_all_rows_rated' => (bool) $data['require_all_rows'],
+            'ipcr.allow_not_applicable' => (bool) $data['allow_na'],
+            'ipcr.rating_reminder_days' => (int) $data['reminder_days'],
+        ], $request->user(), RowRatingSettings::GROUP);
+
+        return back()->with('success', 'Row rater settings saved.');
     }
 
     public function check(User $user, RowSourceBuilder $builder, RaterResolver $resolver)

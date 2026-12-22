@@ -97,6 +97,7 @@ Route::middleware(['web', 'auth', 'pshs.email'])->group(function () {
         $chain = \App\Http\Controllers\IPCRV2\RatingChainController::class;
         Route::get('/ipcr-v2/rating-chain', [$chain, 'index'])->name('ipcr-v2.rating-chain.index');
         Route::get('/ipcr-v2/rating-chain/check/{user}', [$chain, 'check'])->name('ipcr-v2.rating-chain.check');
+        Route::put('/ipcr-v2/rating-chain/settings', [$chain, 'saveSettings'])->name('ipcr-v2.rating-chain.settings');
         Route::post('/ipcr-v2/rating-chain/rules', [$chain, 'saveRule'])->name('ipcr-v2.rating-chain.rules.save');
         Route::delete('/ipcr-v2/rating-chain/rules/{rule}', [$chain, 'destroyRule'])->name('ipcr-v2.rating-chain.rules.destroy');
         Route::post('/ipcr-v2/rating-chain/map-legacy', [$chain, 'mapLegacy'])->name('ipcr-v2.rating-chain.map-legacy');

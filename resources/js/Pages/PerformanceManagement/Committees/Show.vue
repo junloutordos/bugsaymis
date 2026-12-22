@@ -131,6 +131,8 @@ function switchTerm(termId) {
 const showModal  = ref(false)
 const modalEntry = ref(null) // { member, item }
 
+// Row-rater IPCRs may have columns that are not applicable.
+const scored = (item, key) => (item.off_columns?.includes(key) ? 'N/A' : item[`${key}_rating`] ?? '—')
 const rateForm = ref({
   support_item_id: null,
   remarks: '',
@@ -389,9 +391,9 @@ const recentActivity = computed(() => historyItems.value.slice(0, 5))
                       class="text-indigo-600 text-xs hover:underline">MOV Link ↗</a>
                     <p v-if="item.chair_remarks" class="mt-1 text-[11px] italic text-slate-500">Chair: {{ item.chair_remarks }}</p>
                   </td>
-                  <td class="px-3 py-3 text-center text-sm text-slate-700">{{ item.quality_rating ?? '—' }}</td>
-                  <td class="px-3 py-3 text-center text-sm text-slate-700">{{ item.efficiency_rating ?? '—' }}</td>
-                  <td class="px-3 py-3 text-center text-sm text-slate-700">{{ item.timeliness_rating ?? '—' }}</td>
+                  <td class="px-3 py-3 text-center text-sm text-slate-700">{{ scored(item, 'quality') }}</td>
+                  <td class="px-3 py-3 text-center text-sm text-slate-700">{{ scored(item, 'efficiency') }}</td>
+                  <td class="px-3 py-3 text-center text-sm text-slate-700">{{ scored(item, 'timeliness') }}</td>
                   <td class="px-3 py-3 text-center text-sm font-semibold text-slate-800">{{ item.row_average ?? '—' }}</td>
                   <td class="px-3 py-3 text-center">
                     <AppButton v-if="canRateItem(member, item)" size="sm" @click="openRateModal(member, item)">Rate</AppButton>
@@ -415,7 +417,7 @@ const recentActivity = computed(() => historyItems.value.slice(0, 5))
                       <a v-if="item.mov_link" :href="item.mov_link" target="_blank"
                         class="text-indigo-600 text-xs hover:underline">MOV Link ↗</a>
                       <div class="flex justify-between text-xs text-slate-500">
-                        <span>Q {{ item.quality_rating ?? '—' }} · E {{ item.efficiency_rating ?? '—' }} · T {{ item.timeliness_rating ?? '—' }}</span>
+                        <span>Q {{ scored(item, 'quality') }} · E {{ scored(item, 'efficiency') }} · T {{ scored(item, 'timeliness') }}</span>
                         <span class="font-semibold text-slate-800">Avg {{ item.row_average ?? '—' }}</span>
                       </div>
                       <div class="pt-1">

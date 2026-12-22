@@ -35,6 +35,10 @@ function fmtDate(d) {
 
 const rows = computed(() => groupConsecutiveByFunction(props.items))
 
+// Row-rater IPCRs send the columns that are not applicable, and their scores come from the row's rater, not the DC.
+const scored = (item, key) => (item.off_columns?.includes(key) ? "N/A" : item[`${key}_rating`] ?? "—")
+const by = (item) => (item.off_columns ? "Rater" : "DC")
+
 const canOpenModal = computed(() => (props.isOwner && props.isMutable) || props.canRate)
 
 // Mirrors EmployeeIpcrV2Controller::EDITABLE_STATUSES — target can only be set/changed before it's approved.
@@ -130,19 +134,19 @@ function rateSelf(item) {
       </td>
       <td class="border border-slate-200 px-4 py-3 text-center text-sm">
         <div class="text-xs text-slate-400">Self: {{ row.item.self_quality_rating ?? "—" }}</div>
-        <div>DC: {{ row.item.quality_rating ?? "—" }}</div>
+        <div>{{ by(row.item) }}: {{ scored(row.item, "quality") }}</div>
       </td>
       <td class="border border-slate-200 px-4 py-3 text-center text-sm">
         <div class="text-xs text-slate-400">Self: {{ row.item.self_efficiency_rating ?? "—" }}</div>
-        <div>DC: {{ row.item.efficiency_rating ?? "—" }}</div>
+        <div>{{ by(row.item) }}: {{ scored(row.item, "efficiency") }}</div>
       </td>
       <td class="border border-slate-200 px-4 py-3 text-center text-sm">
         <div class="text-xs text-slate-400">Self: {{ row.item.self_timeliness_rating ?? "—" }}</div>
-        <div>DC: {{ row.item.timeliness_rating ?? "—" }}</div>
+        <div>{{ by(row.item) }}: {{ scored(row.item, "timeliness") }}</div>
       </td>
       <td class="border border-slate-200 px-4 py-3 text-center text-sm font-semibold">
         <div class="text-xs text-slate-400 font-normal">Self: {{ row.item.self_row_average ?? "—" }}</div>
-        <div>DC: {{ row.item.row_average ?? "—" }}</div>
+        <div>{{ by(row.item) }}: {{ row.item.off_columns?.length === 3 ? "N/A" : row.item.row_average ?? "—" }}</div>
       </td>
       <td :class="TD" class="border border-slate-200 align-top">
         {{ row.item.remarks ?? "—" }}

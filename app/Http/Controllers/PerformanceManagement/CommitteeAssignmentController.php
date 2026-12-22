@@ -965,6 +965,7 @@ class CommitteeAssignmentController extends Controller
                 'efficiency_rating'     => $item->efficiency_rating,
                 'timeliness_rating'     => $item->timeliness_rating,
                 'row_average'           => $item->row_average,
+                'off_columns'           => $item->ipcr->usesRowRaters() ? app(\App\Services\IPCRV2\Rating\RowRaterView::class)->offColumns($item) : [],
                 'ipcr_status'           => $item->ipcr->status,
                 'chair_remarks'         => $item->chair_remarks,
                 'chair_rated_at'        => $item->chair_rated_at?->toIso8601String(),

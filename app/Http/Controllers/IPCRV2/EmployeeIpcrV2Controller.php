@@ -101,6 +101,9 @@ class EmployeeIpcrV2Controller extends Controller
         $ocdUser = \App\Models\User::havingRole('OCD')->first();
 
         return Inertia::render('IPCRV2/EmployeeIpcrV2Show', [
+            // First: it marks the not-applicable columns the other props print.
+            'rowRaters' => app(\App\Services\IPCRV2\Rating\RowRaterView::class)->for($record, $request->user()),
+            'entriesLocked' => $record->entriesLocked(),
             'evidence' => app(\App\Services\IPCRV2\IpcrV2EvidenceService::class)->forRecord($record),
             'ipcr' => $record,
             'strategicIndicators' => $this->strategic->currentIndicators($record->period),

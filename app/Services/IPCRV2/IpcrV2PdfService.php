@@ -51,6 +51,7 @@ class IpcrV2PdfService
     public function renderHtml(IpcrV2Record $record): string
     {
         $record->loadMissing(['user.pds.personalInfo', 'coreItems', 'supportItems', 'period']);
+        app(\App\Services\IPCRV2\Rating\RowRaterView::class)->mark($record);
 
         $record->setRelation('coreItems', $this->groupByFunction($record->coreItems));
         $record->setRelation('supportItems', $this->groupByFunction($record->supportItems));

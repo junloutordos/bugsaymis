@@ -64,7 +64,7 @@ class IpcrV2SummaryService
             $rows[$key]['items']->push($item);
         }
 
-        return collect($rows)->map(function ($row) {
+        $built = collect($rows)->map(function ($row) {
             if ($row['committee']) {
                 return $this->committeeRow($row['items']);
             }
@@ -81,6 +81,17 @@ class IpcrV2SummaryService
                 'equivalent' => $this->rating->adjectivalRating($average !== null ? (float) $average : null),
             ];
         })->values()->all();
+
+        // A column that applies to none of a line's rows reads N/A rather than blank.
+        foreach ($built as $index => $line) {
+            foreach (['quality', 'efficiency', 'timeliness'] as $column) {
+                if ($line[$column] === null && $rows[$index]['items']->every(fn ($i) => in_array($column, $i->off_columns ?? [], true))) {
+                    $built[$index][$column] = 'N/A';
+                }
+            }
+        }
+
+        return $built;
     }
 
     private function committeeRow($items): array

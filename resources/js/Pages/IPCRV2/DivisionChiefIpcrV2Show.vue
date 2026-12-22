@@ -4,6 +4,7 @@ import { Head, router } from "@inertiajs/vue3"
 import AdminLayout from "@/Layouts/AdminLayout.vue"
 import AppPageHeader from "@/Components/AppPageHeader.vue"
 import IpcrV2JourneyBar from "@/Components/IPCRV2/IpcrV2JourneyBar.vue"
+import RowRaterPanel from "@/Components/IPCRV2/RowRaterPanel.vue"
 import FunctionRequestDecisionCard from "@/Components/IPCRV2/FunctionRequestDecisionCard.vue"
 import AppButton from "@/Components/AppButton.vue"
 import IpcrV2DocumentHeader from "@/Components/IPCRV2/IpcrV2DocumentHeader.vue"
@@ -22,6 +23,7 @@ import Swal from "sweetalert2"
 import { confirmAction } from '@/Composables/useConfirm.js'
 
 const props = defineProps({
+  rowRaters: { type: Array, default: null },
   evidence: { type: Object, default: () => ({ core: {}, support: {} }) },
   ipcr: Object,
   functionRequests: { type: Array, default: () => [] },
@@ -104,6 +106,8 @@ function onJourneyAction(key) {
       @action="onJourneyAction"
     />
 
+    <RowRaterPanel v-if="rowRaters" :rows="rowRaters" class="mb-4" />
+
     <FunctionRequestDecisionCard :requests="functionRequests" />
 
     <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70">
@@ -130,8 +134,8 @@ function onJourneyAction(key) {
             </tr>
           </thead>
           <IpcrV2StrategicSection :indicators="strategicIndicators" />
-          <IpcrV2CoreItemsTable :evidence="evidence.core" :ipcr-id="ipcr.id" :items="ipcr.core_items" :is-owner="false" :is-mutable="isMutable" :ipcr-status="ipcr.status" can-rate />
-          <IpcrV2SupportItemsTable :evidence="evidence.support" :ipcr-id="ipcr.id" :items="ipcr.support_items" :is-owner="false" :is-mutable="isMutable" :ipcr-status="ipcr.status" can-rate />
+          <IpcrV2CoreItemsTable :evidence="evidence.core" :ipcr-id="ipcr.id" :items="ipcr.core_items" :is-owner="false" :is-mutable="isMutable" :ipcr-status="ipcr.status" :can-rate="!rowRaters" />
+          <IpcrV2SupportItemsTable :evidence="evidence.support" :ipcr-id="ipcr.id" :items="ipcr.support_items" :is-owner="false" :is-mutable="isMutable" :ipcr-status="ipcr.status" :can-rate="!rowRaters" />
         </table>
       </div>
     </div>
