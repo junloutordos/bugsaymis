@@ -302,6 +302,12 @@ class AccomplishmentController extends Controller
         }
         $item->update($update);
 
+        // A bulk update fires no model events: rows losing an entry to this one have to be rated again.
+        \App\Services\IPCRV2\Rating\EvidenceChange::on(
+            $entries->pluck('ipcr_v2_core_item_id')->reject(fn ($id) => $data['item_type'] === 'core' && $id === $item->id),
+            $entries->pluck('ipcr_v2_support_item_id')->reject(fn ($id) => $data['item_type'] === 'support' && $id === $item->id),
+        );
+
         Accomplishment::whereIn('id', $entries->pluck('id'))->update([
             'ipcr_plan_id'           => null,
             'ipcr_v2_core_item_id'   => $data['item_type'] === 'core' ? $item->id : null,

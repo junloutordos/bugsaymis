@@ -15,26 +15,43 @@ trait ResetsRatingWhenEntriesChange
                 fn ($field) => in_array($field, ['actual_accomplishment', 'mov_link'], true)
                     || (str_starts_with($field, 'self_') && str_ends_with($field, '_rating'))
             );
-            $rated = $item->rated_at !== null || $item->na_requested_by !== null;
-            if (! $entryChanged || ! $rated || ! $item->ipcr?->usesRowRaters()) {
-                return;
-            }
-
-            $cleared = [
-                'row_average', 'rated_by_id', 'rated_at', 'na_columns', 'na_columns_by_id',
-                'na_reason', 'na_requested_by', 'na_confirmed_by', 'na_confirmed_at',
-            ];
-            foreach ($item->getFillable() as $field) {
-                if (str_ends_with($field, '_rating') && ! str_starts_with($field, 'self_')) {
-                    $cleared[] = $field;
-                }
-            }
-            if (in_array('chair_rated_at', $item->getFillable(), true)) {
-                array_push($cleared, 'chair_rated_by', 'chair_rated_at');
-            }
-            foreach ($cleared as $field) {
-                $item->setAttribute($field, null);
+            if ($entryChanged && $item->rowCanBeReset()) {
+                $item->clearRating();
             }
         });
+    }
+
+    /** For changes made outside the row itself, such as its diary evidence. */
+    public function resetRating(): void
+    {
+        // Never a record that has been submitted, signed or closed: nothing there may be wiped.
+        if ($this->rowCanBeReset() && ! $this->ipcr->entriesLocked() && $this->ipcr->isMutable()) {
+            $this->clearRating();
+            $this->save();
+        }
+    }
+
+    public function rowCanBeReset(): bool
+    {
+        return ($this->rated_at !== null || $this->na_requested_by !== null) && (bool) $this->ipcr?->usesRowRaters();
+    }
+
+    public function clearRating(): void
+    {
+        $cleared = [
+            'row_average', 'rated_by_id', 'rated_at', 'na_columns', 'na_columns_by_id',
+            'na_reason', 'na_requested_by', 'na_confirmed_by', 'na_confirmed_at',
+        ];
+        foreach ($this->getFillable() as $field) {
+            if (str_ends_with($field, '_rating') && ! str_starts_with($field, 'self_')) {
+                $cleared[] = $field;
+            }
+        }
+        if (in_array('chair_rated_at', $this->getFillable(), true)) {
+            array_push($cleared, 'chair_rated_by', 'chair_rated_at');
+        }
+        foreach ($cleared as $field) {
+            $this->setAttribute($field, null);
+        }
     }
 }

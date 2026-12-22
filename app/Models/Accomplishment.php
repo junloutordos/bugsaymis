@@ -6,6 +6,23 @@ use Illuminate\Database\Eloquent\Model;
 
 class Accomplishment extends Model
 {
+    protected static function booted(): void
+    {
+        $reset = function (self $entry) {
+            \App\Services\IPCRV2\Rating\EvidenceChange::on(
+                [$entry->ipcr_v2_core_item_id, $entry->getOriginal('ipcr_v2_core_item_id')],
+                [$entry->ipcr_v2_support_item_id, $entry->getOriginal('ipcr_v2_support_item_id')],
+            );
+        };
+        static::created($reset);
+        static::updated(function (self $entry) use ($reset) {
+            if ($entry->wasChanged(['description', 'accomplishment_date', 'quantity', 'ipcr_v2_core_item_id', 'ipcr_v2_support_item_id'])) {
+                $reset($entry);
+            }
+        });
+        static::deleted($reset);
+    }
+
     protected $fillable = [
         'user_id',
         'ipcr_plan_id',
