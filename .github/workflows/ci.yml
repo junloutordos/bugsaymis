@@ -78,6 +78,9 @@ jobs:
   phpunit:
     name: PHPUnit shard ${{ matrix.shard }}/8
     runs-on: ubuntu-24.04
+    # The production base image, so the XML and zip libraries match what ships.
+    # Keep in step with the Dockerfile's FROM line.
+    container: php:8.4.27-fpm-trixie
     continue-on-error: true
     timeout-minutes: 45
     strategy:
@@ -90,25 +93,25 @@ jobs:
         env:
           MYSQL_ROOT_PASSWORD: root
           MYSQL_DATABASE: bugsaymis_test
-        ports: ['3306:3306']
         options: >-
           --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
           --health-interval=5s --health-timeout=5s --health-retries=20
     env:
       # phpunit.xml <env> does not override variables already set, so these win.
-      DB_HOST: 127.0.0.1
+      DB_HOST: mysql
       DB_PORT: 3306
       DB_DATABASE: bugsaymis_test
       DB_USERNAME: root
       DB_PASSWORD: root
     steps:
+      - name: System packages and PHP extensions (as in the Dockerfile)
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq git curl zip unzip libpng-dev libonig-dev libxml2-dev libzip-dev libfreetype6-dev libjpeg-dev default-mysql-client age >/dev/null
+          docker-php-ext-configure gd --with-freetype --with-jpeg >/dev/null
+          docker-php-ext-install pdo_mysql mbstring exif pcntl bcmath gd zip >/dev/null
+          curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
       - uses: actions/checkout@v6.1.0
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.4'
-          extensions: pdo_mysql, mbstring, exif, pcntl, bcmath, gd, zip
-          ini-values: memory_limit=2G
-          coverage: none
       - name: Install Composer dependencies (with dev)
         run: |
           composer update setasign/fpdi minishlink/web-push --no-interaction --no-progress
@@ -120,6 +123,7 @@ jobs:
       - name: Build this shard's phpunit config
         run: bash .github/scripts/make-shard-config.sh ${{ matrix.shard }} 8
       - name: Run shard
+        shell: bash
         run: |
           start=$(date +%s)
           php -d memory_limit=2G vendor/bin/phpunit -c phpunit.shard.xml --no-progress --log-junit junit.xml 2>&1 \

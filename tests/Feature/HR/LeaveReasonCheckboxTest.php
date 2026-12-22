@@ -60,11 +60,16 @@ class LeaveReasonCheckboxTest extends TestCase
 
     private function leave(LeaveType $type, array $over = []): LeaveApplication
     {
-        return LeaveApplication::create(array_merge([
+        $attributes = array_merge([
             'user_id' => $this->employee->id, 'leave_type_id' => $type->id, 'dates' => ['2026-12-21'],
             'date_from' => '2026-12-21', 'date_to' => '2026-12-21', 'days_applied' => 1,
             'reason' => self::TYPED, 'status' => 'pending', 'filed_at' => '2026-12-01 08:00:00',
-        ], $over))->refresh();
+        ], $over);
+        $leave = LeaveApplication::create($attributes);
+        // filed_at is not fillable (the database stamps it), so set it here or it becomes the real current time.
+        $leave->forceFill(['filed_at' => $attributes['filed_at']])->save();
+
+        return $leave->refresh();
     }
 
     private function update(LeaveApplication $leave, array $over = [])
