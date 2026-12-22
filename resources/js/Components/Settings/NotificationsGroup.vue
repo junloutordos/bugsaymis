@@ -13,16 +13,22 @@ const { errors, saving, save: put } = useGroupSave(() => props.group.key, emit)
 const KEY = 'notifications.email_enabled'
 const def = computed(() => props.group.settings.find((s) => s.key === KEY) || {})
 
+const ALERTS_KEY = 'notifications.error_alerts'
+const alertsDef = computed(() => props.group.settings.find((s) => s.key === ALERTS_KEY) || {})
+const savedAlerts = computed(() => alertsDef.value.value === true)
+const alerts = ref(false)
+
 const enabled = ref(true)
 const confirming = ref(false)
 function reset() {
   enabled.value = def.value.value !== false
+  alerts.value = savedAlerts.value
   confirming.value = false
 }
 watch(() => props.group, reset, { immediate: true })
 
 const savedEnabled = computed(() => def.value.value !== false)
-const dirty = computed(() => enabled.value !== savedEnabled.value)
+const dirty = computed(() => enabled.value !== savedEnabled.value || alerts.value !== savedAlerts.value)
 
 function toggle() {
   if (saving.value) return
@@ -39,7 +45,7 @@ function confirmOff() {
   confirming.value = false
 }
 
-const save = () => put({ [KEY]: enabled.value })
+const save = () => put({ [KEY]: enabled.value, [ALERTS_KEY]: alerts.value })
 </script>
 
 <template>
@@ -87,6 +93,22 @@ const save = () => put({ [KEY]: enabled.value })
       </p>
       <p>The change takes effect for everyone within about a minute. In-app notifications are not affected.</p>
     </div>
+
+    <div class="flex items-center justify-between gap-4 border-t border-slate-200 pt-4">
+      <div class="min-w-0">
+        <span id="alerts-switch-label" class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Error alerts to MIS</span>
+        <p id="alerts-switch-state" class="mt-1 text-sm text-slate-700">
+          {{ alerts ? 'On — MIS is emailed about new or repeating errors and failed jobs, checked every 10 minutes' : 'Off — errors are recorded but nobody is emailed' }}
+        </p>
+        <p v-if="alerts && !enabled" class="mt-1 text-sm text-rose-700">Outgoing email is off, so these alerts will not arrive.</p>
+      </div>
+      <button type="button" role="switch" :aria-checked="alerts" aria-labelledby="alerts-switch-label" aria-describedby="alerts-switch-state" :disabled="saving"
+        :class="['relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 disabled:opacity-50', alerts ? 'bg-indigo-600' : 'bg-slate-300']"
+        @click="alerts = !alerts">
+        <span :class="['inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform', alerts ? 'translate-x-6' : 'translate-x-1']" />
+      </button>
+    </div>
+    <p v-if="errors[ALERTS_KEY]" class="text-xs text-red-600">{{ errors[ALERTS_KEY] }}</p>
 
     <div class="flex justify-end">
       <AppButton type="submit" :disabled="saving || !dirty">
