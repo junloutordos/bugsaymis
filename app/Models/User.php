@@ -52,6 +52,8 @@ class User extends Authenticatable
         'remember_token',
         'two_factor_secret',
         'two_factor_recovery_codes',
+        // User records are sent to the browser; a 6-digit PIN hash can be cracked offline.
+        'signature_pin',
     ];
 
     protected function casts(): array

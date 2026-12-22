@@ -430,6 +430,7 @@ class LeaveApplicationController extends Controller
         $this->authorize('hr.leave.view');
 
         $authUser = Auth::user();
+        abort_unless($this->canViewApplication($leaveApplication, $authUser), 403, 'You are not allowed to view this leave application.');
         $ipcrWorkflow = app(\App\Services\PerformanceManagement\IPCRWorkflowService::class);
         $requiresAuh = $leaveApplication->user
             ? $ipcrWorkflow->requiresLeaveAuhRecommendation($leaveApplication->user)
@@ -1185,6 +1186,36 @@ class LeaveApplicationController extends Controller
             'X-Content-Type-Options' => 'nosniff',
             'Cache-Control'          => 'private, no-store',
         ]);
+    }
+
+    /**
+     * Who may open one application. hr.leave.view is held by all staff, so it is not enough on its own.
+     * A delegate covering an approver sees what that approver sees.
+     */
+    private function canViewApplication(LeaveApplication $application, \App\Models\User $user): bool
+    {
+        if ($this->canViewAsSelf($application, $user)) {
+            return true;
+        }
+
+        $covering = app(\App\Services\Delegation\ApprovalAuthority::class)->actingForIds($user);
+
+        return \App\Models\User::findMany($covering)->contains(fn ($delegator) => $this->canViewAsSelf($application, $delegator));
+    }
+
+    private function canViewAsSelf(LeaveApplication $application, \App\Models\User $user): bool
+    {
+        // Owner, approvers, HR, OCD, the division chief and earlier stage signers may already open the attachment.
+        if ($this->canOpenDocument($application, $user)
+            || (int) $application->approved_by === (int) $user->id
+            || $user->hasAnyPermission(['hr.leave.monitor.view', 'hr.leave.credits.manage', 'hr.leave.credits.reports'])
+            || $application->recalls()->where('recommended_by', $user->id)->exists()) {
+            return true;
+        }
+
+        // The Academic Unit Head (or CID Chief) who recommends it is identified by post, not by permission.
+        return $application->user
+            && (int) app(\App\Services\PerformanceManagement\IPCRWorkflowService::class)->leaveRecommenderFor($application->user)?->id === (int) $user->id;
     }
 
     private function canOpenDocument(LeaveApplication $application, \App\Models\User $user): bool
