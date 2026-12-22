@@ -164,7 +164,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 import { Head, useForm, usePage, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
@@ -182,7 +182,7 @@ import AppActionCell from '@/Components/AppActionCell.vue'
 const page = usePage()
 const props = defineProps({ schedules: Object, q: String })
 
-const schedules = props.schedules || { data: [], current_page: 1, last_page: 1 }
+const schedules = computed(() => props.schedules || { data: [], current_page: 1, last_page: 1 })
 const q = ref(props.q || '')
 
 const showModal = ref(false)
@@ -251,7 +251,7 @@ async function confirmDelete(s) {
   })
 }
 
-function search() { router.get(route('schedules.index'), { q: q.value }, { replace: true }) }
+function search() { router.get(route('schedules.index'), { q: q.value }, { replace: true, preserveState: true }) }
 
 function displayDay(start, end) {
   if (!start && !end) return '—'

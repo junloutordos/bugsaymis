@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { Head, useForm, usePage, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import Swal from 'sweetalert2'
@@ -18,7 +18,7 @@ import AppActionCell from '@/Components/AppActionCell.vue'
 const page = usePage()
 const props = defineProps({ schedules: Object, q: String })
 
-const schedules = props.schedules || { data: [], current_page: 1, last_page: 1 }
+const schedules = computed(() => props.schedules || { data: [], current_page: 1, last_page: 1 })
 const q = ref(props.q || '')
 
 const showModal = ref(false)
@@ -80,7 +80,7 @@ async function confirmDelete(s) {
 }
 
 function search() {
-  router.get(route('physician-schedule.index'), { q: q.value }, { replace: true })
+  router.get(route('physician-schedule.index'), { q: q.value }, { replace: true, preserveState: true })
 }
 
 function goTo(url) {

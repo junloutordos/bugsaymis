@@ -387,7 +387,7 @@ async function confirmDelete(c){
 }
 
 function applyFilters(){
-  router.get(route('library.collections.index'), { q: q.value, collection_type: filterType.value, category: filterCategory.value, status: filterStatus.value, sort: sort.value, direction: direction.value }, { replace: true })
+  router.get(route('library.collections.index'), { q: q.value, collection_type: filterType.value, category: filterCategory.value, status: filterStatus.value, sort: sort.value, direction: direction.value }, { replace: true, preserveState: true })
 }
 
 function search(){ applyFilters() }
@@ -396,7 +396,7 @@ function clearFilters(){
   filterType.value = ''
   filterCategory.value = ''
   filterStatus.value = ''
-  router.get(route('library.collections.index'), { q: '', collection_type: '', category: '', status: '', sort: sort.value, direction: direction.value }, { replace: true })
+  router.get(route('library.collections.index'), { q: '', collection_type: '', category: '', status: '', sort: sort.value, direction: direction.value }, { replace: true, preserveState: true })
 }
 function goTo(url){ if(!url) return; window.location.href = url }
 
@@ -406,7 +406,7 @@ function sortBy(col){
   } else {
     sort.value = col; direction.value = 'asc'
   }
-  router.get(route('library.collections.index'), { q: q.value, collection_type: filterType.value, category: filterCategory.value, status: filterStatus.value, sort: sort.value, direction: direction.value }, { replace: true })
+  router.get(route('library.collections.index'), { q: q.value, collection_type: filterType.value, category: filterCategory.value, status: filterStatus.value, sort: sort.value, direction: direction.value }, { replace: true, preserveState: true })
 }
 
 async function submitForm(){

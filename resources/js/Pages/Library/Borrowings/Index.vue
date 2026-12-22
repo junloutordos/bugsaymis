@@ -253,7 +253,7 @@ import SearchInput from '@/Components/SearchInput.vue'
 import AppActionCell from '@/Components/AppActionCell.vue'
 
 const page = usePage()
-const borrowings = page.props.borrowings || { data: [], current_page: 1, last_page: 1, prev_page_url: null, next_page_url: null }
+const borrowings = computed(() => page.props.borrowings || { data: [], current_page: 1, last_page: 1, prev_page_url: null, next_page_url: null })
 const employees = page.props.employees || []
 const { isSubmitting, submit } = useSubmit()
 
@@ -278,7 +278,7 @@ const borrowerRef = ref(null)
 const employeesRef = ref(null)
 const q = ref(page.props.q || '')
 function doSearch() {
-  router.get(route('library.borrowings.index'), { q: q.value }, { replace: true, preserveState: false })
+  router.get(route('library.borrowings.index'), { q: q.value }, { replace: true, preserveState: true })
 }
 
 async function openCreate(){

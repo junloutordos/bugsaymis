@@ -427,7 +427,7 @@ const lastPage = computed(() => pager.value?.last_page ?? null);
 
 const searchQuery = ref(page.props.q ?? '');
 const doSearch = (val) => {
-  router.get(route('consultations.index'), { q: val }, { replace: true, preserveState: false });
+  router.get(route('consultations.index'), { q: val }, { replace: true, preserveState: true });
 };
 
 onMounted(() => {

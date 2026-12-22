@@ -936,7 +936,7 @@
   },
   "resources/js/Pages/Library/Borrowings/Index.vue": {
     "no-unused-vars": {
-      "count": 7
+      "count": 6
     }
   },
   "resources/js/Pages/Library/Categories/Index.vue": {
