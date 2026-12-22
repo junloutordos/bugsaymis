@@ -228,7 +228,7 @@ class ApprovalInboxPrintTest extends TestCase
 
     public function test_hr_officer_print_still_lists_hr_stage_leave(): void
     {
-        $hr = $this->userWithRoles(['HR'], ['hr.leave.approve']);
+        $hr = $this->userWithRoles(['HR'], ['hr.leave.approve', 'hr.employees.manage']);
         $leave = $this->pendingLeave(User::factory()->create(), 'pending');
 
         $this->actingAs($hr)->get(route('approvals.print'))->assertOk()

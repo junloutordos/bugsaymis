@@ -121,7 +121,9 @@ class ApprovalInboxService
         $isFADChief = str_contains($user->position ?? '', 'FAD') || $user->hasRole('FAD Chief');
         $isGSUHead = $user->hasRole('GSU Head');
         $isOCD = $user->hasRole('OCD');
-        $isHROfficer = $this->holds('hr.leave.approve');
+        // Same rule as the approve action (ApprovalService::mayActAtStage), honouring the personal print view.
+        $isHROfficer = $this->holds('hr.leave.approve')
+            && ($this->holds('hr.employee.manage') || $this->holds('hr.employees.manage'));
         $isCidChief = $user->hasRole('CID Chief');
         $isAdmin = $user->hasRole('Administrator');
         // A Division Chief's seeded hr.leave.approve is not an HR Officer's stage: the approve action sends a chief to the

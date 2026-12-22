@@ -49,7 +49,7 @@ class CancellationInboxTest extends TestCase
             'email' => 'employee@crc.pshs.edu.ph',
         ]);
 
-        $this->hr = $this->userWithPermissions(['hr.leave.cancel.force', 'hr.gatepass.cancel.force', 'hr.leave.approve'], ['email' => 'hr@crc.pshs.edu.ph']);
+        $this->hr = $this->userWithPermissions(['hr.leave.cancel.force', 'hr.gatepass.cancel.force', 'hr.leave.approve', 'hr.employees.manage'], ['email' => 'hr@crc.pshs.edu.ph']);
     }
 
     // ── Inbox visibility ──────────────────────────────────────────────────────

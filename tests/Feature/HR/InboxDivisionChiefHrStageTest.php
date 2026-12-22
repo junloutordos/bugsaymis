@@ -70,7 +70,7 @@ class InboxDivisionChiefHrStageTest extends TestCase
 
     public function test_hr_officer_still_sees_leave_waiting_for_certification(): void
     {
-        $hr = $this->userWith(['HR Officer'], ['hr.leave.approve']);
+        $hr = $this->userWith(['HR Officer'], ['hr.leave.approve', 'hr.employees.manage']);
         $division = Division::create(['division_name' => 'Test Division', 'acronym' => 'TD', 'status' => 'active']);
         $leave = $this->pendingLeaveInDivision($division);
 

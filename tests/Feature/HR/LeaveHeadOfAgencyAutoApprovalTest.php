@@ -35,7 +35,7 @@ class LeaveHeadOfAgencyAutoApprovalTest extends TestCase
         $this->ocd->roles()->attach($this->roleWith(['hr.leave.file']));
 
         $this->hr = User::factory()->create(['name' => 'HR Officer']);
-        $this->hr->roles()->attach($this->roleWith(['hr.leave.approve', 'hr.leave.cancel.force']));
+        $this->hr->roles()->attach($this->roleWith(['hr.leave.approve', 'hr.leave.cancel.force', 'hr.employees.manage']));
 
         $this->leaveType = LeaveType::create([
             'code'                        => 'FL',

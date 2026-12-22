@@ -52,6 +52,26 @@ class ApprovalService
      * @param  string            $remarks
      * @param  User              $approver
      */
+    /**
+     * Whether this person's post lets them act at a stage. hr.leave.approve is also held by Division Chiefs and
+     * Academic Unit Heads, so alone it does not make someone the HR Officer or the Campus Director. The unit head
+     * and division chief stages are limited to the applicant's own head and chief by the controller.
+     */
+    public function mayActAtStage(\App\Models\User $authority, string $stage): bool
+    {
+        if ($authority->isSuperAdmin()) {
+            return true;
+        }
+
+        return match ($stage) {
+            // Two spellings of "manage employees" are in use; the HR role holds both, chiefs and unit heads neither.
+            'hr_officer'      => $authority->hasPermission('hr.leave.approve')
+                && $authority->hasAnyPermission(['hr.employee.manage', 'hr.employees.manage']),
+            'campus_director' => $authority->hasRole('OCD'),
+            default           => true,
+        };
+    }
+
     public function processLeave(
         LeaveApplication $application,
         string           $stage,

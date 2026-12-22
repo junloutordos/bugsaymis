@@ -437,6 +437,7 @@ const props = defineProps({
   signatureUri:      String,
   requiresAuh:       Boolean,
   isAuhRecommender:  Boolean,
+  canActOnStage:     { type: Boolean, default: true },
   eligibleSubstitutes: { type: Array, default: () => [] },
   missingSignatureStages: { type: Array, default: () => [] },
   isForceCanceller:      { type: Boolean, default: false },
@@ -473,6 +474,7 @@ const me = page.props.auth?.user
 
 const canApprove = (me?.permissions?.includes('hr.leave.approve') || props.isAuhRecommender)
   && props.application.user_id !== me?.id
+  && props.canActOnStage
 
 // Cancellation is available to the owner at any stage before it's already
 // cancelled/rejected. A normal owner only ever *requests* it (needs Division

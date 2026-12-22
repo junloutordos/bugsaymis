@@ -25,6 +25,9 @@ class LeaveApprovalWorkflowTest extends TestCase
 
         $this->approver = User::factory()->create(['email' => 'ocd@crc.pshs.edu.ph']);
         $this->approver->roles()->attach($this->rolePermission('hr.leave.approve'));
+        // These tests use one person as both the HR Officer and the Campus Director.
+        $this->approver->roles()->attach($this->rolePermission('hr.employees.manage'));
+        $this->approver->roles()->attach(Role::firstOrCreate(['name' => 'OCD']));
 
         $this->leaveType = LeaveType::create([
             'code'                        => 'FL',
@@ -171,6 +174,7 @@ class LeaveApprovalWorkflowTest extends TestCase
     {
         $hrOfficer = User::factory()->create();
         $hrOfficer->roles()->attach($this->rolePermission('hr.leave.approve'));
+        $hrOfficer->roles()->attach($this->rolePermission('hr.employees.manage'));
         $hrOfficer->update(['signature_pin' => bcrypt('654321')]);
 
         // Simulate the historical bug: hr_officer_action recorded, status

@@ -457,6 +457,12 @@ class LeaveApplicationController extends Controller
             'hasPin'       => ! empty($authUser->signature_pin),
             'signatureUri' => $this->sigService->getSignatureDataUri($authUser),
             'requiresAuh'  => $requiresAuh,
+            // Hides "Review Application" when the next stage belongs to another post.
+            'canActOnStage' => match ($leaveApplication->status) {
+                'pending'   => $this->approvals->mayActAtStage($authUser, 'hr_officer'),
+                'forwarded' => $this->approvals->mayActAtStage($authUser, 'campus_director'),
+                default     => true,
+            },
             'isForceCanceller'       => $authUser->hasPermission('hr.leave.cancel.force'),
             'isHeadOfAgency'         => $this->approvals->isHeadOfAgency($leaveApplication->user),
             'canDecideCancellation'  => $this->canDecideCancellationFor($leaveApplication, $authUser),
@@ -554,6 +560,7 @@ class LeaveApplicationController extends Controller
         if ($data['stage'] !== 'academic_unit_head') {
             \Illuminate\Support\Facades\Gate::forUser($authority)->authorize('hr.leave.approve');
         }
+        abort_unless($this->approvals->mayActAtStage($authority, $data['stage']), 403, 'Your role cannot act at this approval stage.');
 
         $approver = Auth::user();
 

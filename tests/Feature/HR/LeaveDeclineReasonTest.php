@@ -21,6 +21,7 @@ class LeaveDeclineReasonTest extends TestCase
 
     private User $hr;
     private User $chief;
+    private User $director;
     private User $applicant;
     private LeaveType $type;
 
@@ -29,7 +30,9 @@ class LeaveDeclineReasonTest extends TestCase
         parent::setUp();
 
         $this->type = LeaveType::create(['code' => 'VL', 'name' => 'Vacation Leave', 'days_per_year' => 15, 'is_creditable' => true, 'is_deductible' => true, 'requires_approval' => true, 'with_pay' => true, 'applicable_employment_types' => ['permanent'], 'is_active' => true]);
-        $this->hr = $this->userWith(['hr.leave.approve', 'hr.leave.view']);
+        $this->hr = $this->userWith(['hr.leave.approve', 'hr.leave.view', 'hr.employees.manage']);
+        $this->director = $this->userWith(['hr.leave.approve', 'hr.leave.view']);
+        $this->director->roles()->attach(Role::firstOrCreate(['name' => 'OCD']));
         $this->chief = $this->userWith(['hr.leave.approve', 'hr.leave.view']);
         $division = Division::create(['division_name' => 'Test Division', 'acronym' => 'TD', 'division_chief_id' => $this->chief->id, 'status' => 'active']);
         $this->applicant = $this->userWith(['hr.leave.view', 'hr.leave.file']);
@@ -66,7 +69,7 @@ class LeaveDeclineReasonTest extends TestCase
         return [
             'HR Officer'      => ['pending', 'hr_officer', 'hr'],
             'Division Chief'  => ['hr_verified', 'division_chief', 'chief'],
-            'Campus Director' => ['forwarded', 'campus_director', 'hr'],
+            'Campus Director' => ['forwarded', 'campus_director', 'director'],
         ];
     }
 
