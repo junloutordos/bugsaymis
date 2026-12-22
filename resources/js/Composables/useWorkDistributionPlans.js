@@ -21,6 +21,11 @@ export function useWorkDistributionPlans(props) {
     rated_by: "",
     load_source: "",
     fiscal_year: props.currentFiscalYear ?? null,
+    quality_applies: true,
+    efficiency_applies: true,
+    timeliness_applies: true,
+    rater_type: "",
+    rater_ref: "",
   })
 
   const form = ref(emptyForm())
@@ -86,6 +91,11 @@ export function useWorkDistributionPlans(props) {
         rated_by: plan.rated_by ?? "",
         load_source: plan.load_source ?? "",
         fiscal_year: plan.fiscal_year ?? null,
+        quality_applies: plan.quality_applies ?? true,
+        efficiency_applies: plan.efficiency_applies ?? true,
+        timeliness_applies: plan.timeliness_applies ?? true,
+        rater_type: props.raterRules?.[plan.id]?.rater_type ?? "",
+        rater_ref: props.raterRules?.[plan.id]?.rater_ref ?? "",
       }
     } else {
       form.value = emptyForm()
@@ -147,6 +157,13 @@ export function useWorkDistributionPlans(props) {
       assignment_ids: assignmentIds,
       free_text_involved: freeText,
       fiscal_year: form.value.fiscal_year ? Number(form.value.fiscal_year) : null,
+      quality_applies: form.value.quality_applies,
+      efficiency_applies: form.value.efficiency_applies,
+      timeliness_applies: form.value.timeliness_applies,
+      // Sent only by those who may set it, so other editors leave the rule alone.
+      ...(props.canSetRater
+        ? { rating_rater: form.value.rater_type ? { rater_type: form.value.rater_type, rater_ref: form.value.rater_ref || null } : null }
+        : {}),
     }
   }
 

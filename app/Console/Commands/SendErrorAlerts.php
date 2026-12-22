@@ -41,9 +41,7 @@ class SendErrorAlerts extends Command
 
         if ($errors || $jobs) {
             $total = count($errors) + count($jobs);
-            $recipients = $reports->misList(['id', 'name', 'email', 'status', 'suspended_at', 'suspended_until'])
-                ->filter(fn ($user) => $user->status !== 'inactive' && ! $user->isSuspended() && filled($user->email));
-            foreach ($recipients as $user) {
+            foreach ($reports->misRecipients() as $user) {
                 // Sent here, not queued: a stuck or broken queue must not silence its own alert.
                 rescue(fn () => Mail::to($user->email)->send(new ProductionAlertMail($errors, $jobs)));
                 rescue(fn () => NotificationService::notifyUser($user, 'Error Alert', 'Production', "{$total} problem(s) need a look", route('error-reports.index')));

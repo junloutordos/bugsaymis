@@ -956,6 +956,13 @@ export const menuItems = [
         permissions: ["ipcr.v2.approve"],
       },
       {
+        label: "Rating Chain",
+        routeName: "ipcr-v2.rating-chain.index",
+        href: route("ipcr-v2.rating-chain.index"),
+        icon: ClipboardDocumentListIcon,
+        permissions: ["ipcr.v2.rating-chain.manage"],
+      },
+      {
         label: "Rating Periods",
         routeName: "ipcr-rating-periods.index",
         href: route("ipcr-rating-periods.index"),
