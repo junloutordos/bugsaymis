@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import AppButton from '@/Components/AppButton.vue'
 import { ref, onMounted } from 'vue'
 import axios from 'axios'
@@ -53,7 +54,10 @@ const progress = (a, status) => call('progress', () => axios.put(u('plan.progres
         <h2 class="text-lg font-semibold text-slate-900">{{ name }} — follow-up</h2>
         <button class="rounded-lg p-2 text-slate-400 hover:bg-slate-100" @click="emit('close')"><XMarkIcon class="h-5 w-5" /></button>
       </header>
-      <div v-if="!data" class="p-6 text-sm" :class="error ? 'text-rose-600' : 'text-slate-500'">{{ error || 'Loading…' }}</div>
+      <template v-if="!data">
+        <p v-if="error" class="p-6 text-sm text-rose-600">{{ error }}</p>
+        <SkeletonRows v-else :rows="4" class="p-6" />
+      </template>
       <div v-else class="space-y-8 p-5">
         <p v-if="error" class="rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700">{{ error }}</p>
 

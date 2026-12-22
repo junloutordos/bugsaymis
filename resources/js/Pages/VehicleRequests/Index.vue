@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { Head, usePage, router } from "@inertiajs/vue3";
 import { computed, ref, watch } from "vue";
 import axios from "axios";
@@ -374,7 +375,7 @@ async function handleNewRequest() {
     <!-- Assign Driver Modal -->
     <AppModal :show="showAssignDriverModal" title="Assign Driver" size="md" @close="closeAssignDriverModal">
       <div class="space-y-4">
-        <div v-if="assignLoading" class="py-8 text-center text-slate-400 text-sm">Loading drivers...</div>
+        <SkeletonRows v-if="assignLoading" :rows="3" height="h-10" label="Loading drivers" />
         <div v-else class="space-y-4">
           <div>
             <label class="app-label">Vehicle (change if needed)</label>

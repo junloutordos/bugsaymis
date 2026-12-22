@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { computed, ref, watch } from 'vue'
 import { useForm } from '@inertiajs/vue3'
 import axios from 'axios'
@@ -126,7 +127,7 @@ const save = (status) => {
     </div>
 
     <p v-if="loadError" class="mt-3 rounded-lg bg-warning-50 px-3 py-2 text-xs text-warning-800" role="alert">{{ loadError }}</p>
-    <p v-else-if="loading" class="mt-3 text-xs text-slate-500" role="status">Loading the report…</p>
+    <SkeletonRows v-else-if="loading" :rows="4" height="h-10" class="mt-3" label="Loading the report" />
 
     <template v-else-if="preview">
       <p v-if="locked" class="mt-3 flex items-start gap-2 rounded-lg bg-slate-100 px-3 py-2 text-xs text-slate-700">

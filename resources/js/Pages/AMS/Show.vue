@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { ref, computed, reactive, watch } from 'vue'
 import { Head, router, usePage } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -1242,7 +1243,7 @@ async function removeCoPro(cp) {
                 <!-- Inline student roster -->
                 <tr v-if="expandedSection === p.id">
                   <td :colspan="canManage ? 6 : 5" class="bg-slate-50 px-6 py-4 border-t border-slate-100">
-                    <div v-if="loadingStudents[p.id]" class="py-4 text-center text-sm text-slate-400">Loading students…</div>
+                    <SkeletonRows v-if="loadingStudents[p.id]" :rows="3" variant="media" label="Loading students" />
                     <div v-else-if="secAttendance[p.id]">
                       <div class="flex items-center justify-between mb-3">
                         <span class="text-xs text-slate-500">{{ secAttendance[p.id].length }} students</span>

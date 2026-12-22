@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { ref, onMounted } from 'vue'
 import { EnvelopeIcon } from '@heroicons/vue/24/outline'
 import AppCard from '@/Components/AppCard.vue'
@@ -78,7 +79,7 @@ async function toggle(d) {
       </p>
     </div>
 
-    <p v-if="loading" class="px-5 py-4 text-sm text-slate-500">Loading…</p>
+    <SkeletonRows v-if="loading" :rows="3" height="h-10" class="px-5 py-4" />
     <p v-else-if="!digests.length && !error" class="px-5 py-4 text-sm text-slate-500">No email summaries are available right now.</p>
 
     <div

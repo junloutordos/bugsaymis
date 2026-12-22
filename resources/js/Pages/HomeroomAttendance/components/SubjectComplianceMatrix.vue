@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { ref, computed, onMounted, watch } from 'vue'
 import axios from 'axios'
 import Swal from 'sweetalert2'
@@ -92,7 +93,7 @@ defineExpose({ reload: load })
 
 <template>
   <div>
-    <div v-if="loading && !matrix" class="py-8 text-center text-sm text-slate-400">Loading subject attendance…</div>
+    <SkeletonRows v-if="loading && !matrix" :rows="5" height="h-9" label="Loading subject attendance" />
 
     <template v-else-if="matrix">
       <div v-if="!subjects.length" class="rounded-xl border border-dashed border-slate-200 py-10 text-center text-sm text-slate-400">

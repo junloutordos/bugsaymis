@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { ref, computed } from 'vue'
 import { Head } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -639,9 +640,7 @@ async function saveSettings() {
             <ArrowPathIcon class="h-4 w-4 shrink-0 animate-spin" />
             Loading live metrics… the first load after a refresh can take a little while.
           </div>
-          <div class="space-y-3">
-            <div v-for="i in 3" :key="i" class="h-14 animate-pulse rounded-lg bg-slate-100" />
-          </div>
+          <SkeletonRows :rows="3" label="Loading live metrics" />
           <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div v-if="selectedModule.dependencies?.length">
               <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Dependencies</p>

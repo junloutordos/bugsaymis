@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { computed } from 'vue'
 import { BoltIcon, ExclamationTriangleIcon, QueueListIcon, SignalIcon } from '@heroicons/vue/24/outline'
 import { Line } from 'vue-chartjs'
@@ -51,7 +52,7 @@ const summary = computed(() => cost?.data.value?.summary ?? null)
       <AttentionFeed :items="command?.attention ?? []" class="lg:col-span-3" />
 
       <AppCard v-if="can.cost" title="AWS spend" subtitle="Last 30 days · USD" class="lg:col-span-2">
-        <div v-if="!summary" class="py-8 text-center text-sm text-slate-400">Loading…</div>
+        <SkeletonRows v-if="!summary" :rows="3" height="h-8" />
         <div v-else-if="!summary.hasData" class="py-8 text-center text-sm text-slate-500">Collecting data — the first sync runs daily at 03:30.</div>
         <template v-else>
           <div class="flex items-end justify-between gap-3">

@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { reactive, watch } from 'vue'
 import { useForm } from '@inertiajs/vue3'
 import axios from 'axios'
@@ -62,7 +63,7 @@ function submit () {
     <div class="space-y-5">
       <div>
         <h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Certification History</h3>
-        <p v-if="state.loading" class="text-sm text-slate-400">Loading…</p>
+        <SkeletonRows v-if="state.loading" :rows="2" height="h-5" />
         <p v-else-if="state.loadError" class="text-sm text-red-500">Could not load history. Please try again.</p>
         <p v-else-if="!state.history.length" class="text-sm text-slate-400">No certifications recorded yet.</p>
         <div v-else class="overflow-x-auto">

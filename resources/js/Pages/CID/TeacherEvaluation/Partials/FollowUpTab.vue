@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import AppButton from '@/Components/AppButton.vue'
 import { ref, computed, onMounted, watch } from 'vue'
 import axios from 'axios'
@@ -93,7 +94,7 @@ const returnPlan = () => act('return', () => axios.post(plan('return'), { note: 
     </div>
 
     <div class="overflow-hidden rounded-xl ring-1 ring-slate-200/70 bg-white shadow-sm">
-      <p v-if="loading" class="p-6 text-sm text-slate-500">Loading…</p>
+      <SkeletonRows v-if="loading" :rows="5" height="h-10" class="p-4" />
       <div v-else class="max-sm:overflow-x-auto"><table v-stack-table class="w-full text-sm">
         <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
           <tr><th class="px-4 py-3">Teacher</th><th class="px-4 py-3 text-right">GWA</th><th class="px-4 py-3">Conference</th><th class="px-4 py-3">Plan</th><th class="px-4 py-3">Monitoring</th></tr>
@@ -119,7 +120,10 @@ const returnPlan = () => act('return', () => axios.post(plan('return'), { note: 
           <div><h2 class="text-lg font-semibold text-slate-900">{{ open.teacher }}</h2><p class="text-sm text-slate-500">GWA {{ fmt(open.gwa) }} · {{ open.unit }}</p></div>
           <button class="rounded-lg p-2 text-slate-400 hover:bg-slate-100" @click="open = null"><XMarkIcon class="h-5 w-5" /></button>
         </header>
-        <div v-if="!detail" class="p-6 text-sm" :class="error ? 'text-rose-600' : 'text-slate-500'">{{ error || 'Loading…' }}</div>
+        <template v-if="!detail">
+          <p v-if="error" class="p-6 text-sm text-rose-600">{{ error }}</p>
+          <SkeletonRows v-else :rows="4" class="p-6" />
+        </template>
         <p v-else-if="!detail.conference && !detail.plan" class="p-6 text-sm text-slate-500">This teacher's results have not been released yet, so there is nothing to follow up.</p>
         <div v-else class="space-y-8 p-5">
           <p v-if="error" class="rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700">{{ error }}</p>

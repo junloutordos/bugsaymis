@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { computed, ref, watch } from 'vue'
 import axios from 'axios'
 import { XMarkIcon } from '@heroicons/vue/24/outline'
@@ -86,7 +87,7 @@ async function saveDays() {
 
       <div class="flex-1 space-y-5 overflow-y-auto px-5 py-4 text-sm">
         <p v-if="error" class="rounded-lg bg-danger-50 px-3 py-2 text-danger-600">{{ error }}</p>
-        <p v-if="loading && !line" class="text-slate-400">Loading…</p>
+        <SkeletonRows v-if="loading && !line" :rows="5" height="h-10" />
 
         <template v-if="line">
           <section class="grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-3">

@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 // The in-page guide panel: a slide-over that explains the current page from its Help Center
 // article. Docked beside the page on wide screens (non-modal), an overlay dialog on narrow ones.
 import { computed, nextTick, ref, watch } from 'vue'
@@ -190,9 +191,7 @@ function onKeydown(e) {
         </header>
 
         <!-- Loading / error -->
-        <div v-if="guide.loading && !panel" class="flex-1 space-y-3 overflow-y-auto px-5 py-5" aria-busy="true" aria-live="polite">
-          <div v-for="n in 4" :key="n" class="h-14 animate-pulse rounded-xl bg-slate-100 motion-reduce:animate-none"></div>
-        </div>
+        <SkeletonRows v-if="guide.loading && !panel" :rows="4" class="flex-1 px-5 py-5" />
         <div v-else-if="guide.error" class="flex-1 px-5 py-8 text-center" role="alert">
           <p class="text-sm text-slate-600">{{ guide.error }}</p>
           <button type="button" class="mt-3 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-700" @click="retry">Try again</button>

@@ -581,7 +581,7 @@
             <ArchiveBoxIcon class="h-4 w-4" /> Save Current as Version
           </AppButton>
 
-          <div v-if="versionsLoading" class="py-10 text-center text-sm text-slate-500">Loading versions...</div>
+          <SkeletonRows v-if="versionsLoading" :rows="3" label="Loading versions" />
           <div v-else-if="!versions.length" class="py-10 text-center text-sm text-slate-500">No saved versions for this term yet.</div>
 
           <div v-for="v in versions" :key="v.id"
@@ -673,6 +673,7 @@
 </template>
 
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { reactive, ref, computed, watch } from 'vue'
 import { Head, router, useForm } from '@inertiajs/vue3'
 import axios from 'axios'

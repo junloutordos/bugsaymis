@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { ref, watch, onMounted, onUnmounted } from 'vue'
 import { BellIcon, XMarkIcon, MoonIcon, Cog6ToothIcon } from '@heroicons/vue/24/outline'
 import { BellAlertIcon } from '@heroicons/vue/24/solid'
@@ -208,7 +209,7 @@ onUnmounted(() => {
 
         <!-- List -->
         <div class="max-h-96 overflow-y-auto divide-y divide-slate-50">
-          <div v-if="loading" class="py-8 text-center text-sm text-slate-400">Loading…</div>
+          <SkeletonRows v-if="loading" :rows="4" variant="media" class="p-4" />
 
           <div v-else-if="notifications.length === 0"
             class="py-10 text-center text-sm text-slate-400">

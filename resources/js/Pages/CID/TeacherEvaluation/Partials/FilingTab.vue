@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import AppButton from '@/Components/AppButton.vue'
 import { ref, onMounted } from 'vue'
 import axios from 'axios'
@@ -92,5 +93,5 @@ function pickScan(e) {
       </div>
     </div>
   </div>
-  <p v-else class="text-sm text-slate-500">Loading…</p>
+  <SkeletonRows v-else :rows="4" />
 </template>

@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import AppButton from '@/Components/AppButton.vue'
 import { ref, computed, onMounted } from 'vue'
 import axios from 'axios'
@@ -58,7 +59,7 @@ const STATUS = computed(() => ({ none: 'No remarks', draft: 'Draft', approved: '
         </div>
       </header>
 
-      <div v-if="!data" class="p-6 text-sm text-slate-500">Loading…</div>
+      <SkeletonRows v-if="!data" :rows="4" class="p-6" />
       <div v-else class="space-y-8 p-5">
         <p v-if="error" class="rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700">{{ error }}</p>
 

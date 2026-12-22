@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { ref, computed, watch } from 'vue'
 import StudentSortToggle from '@/Components/StudentSortToggle.vue'
 import { Head, router, useForm } from '@inertiajs/vue3'
@@ -330,9 +331,7 @@ const GRADE_LABELS = { 7:'Grade 7',8:'Grade 8',9:'Grade 9',10:'Grade 10',11:'Gra
         </div>
       </template>
 
-      <div v-if="loadingTranscript" class="text-center text-slate-400 py-12">
-        Loading transcript…
-      </div>
+      <SkeletonRows v-if="loadingTranscript" :rows="6" height="h-10" label="Loading transcript" />
 
       <div v-else-if="transcriptData">
 

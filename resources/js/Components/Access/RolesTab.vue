@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { ref, computed, onMounted } from 'vue'
 import axios from 'axios'
 import Swal from 'sweetalert2'
@@ -103,9 +104,7 @@ onMounted(load)
       <AppButton @click="openCreate"><PlusIcon class="h-4 w-4" /> New role</AppButton>
     </div>
 
-    <div v-if="loading" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-busy="true">
-      <div v-for="n in 6" :key="n" class="h-36 animate-pulse rounded-xl bg-slate-100" />
-    </div>
+    <SkeletonRows v-if="loading" :rows="6" variant="cards" height="h-36" cols="sm:grid-cols-2 xl:grid-cols-3" />
 
     <div v-else class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       <article v-for="role in filtered" :key="role.id" class="group flex flex-col rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70 transition-all hover:shadow-md hover:ring-indigo-200">

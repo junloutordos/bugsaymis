@@ -3,7 +3,6 @@ import { ref, computed, markRaw, nextTick, onMounted, onBeforeUnmount, watch } f
 import { Head, usePage, router } from "@inertiajs/vue3";
 import { XMarkIcon } from "@heroicons/vue/24/outline";
 import { sessionExpired } from "@/Composables/useSession.js";
-import { isPageChange } from "@/Composables/pageSkeleton.js";
 import { useSidebarState } from "@/Composables/useSidebarState.js";
 import { useLayoutRealtime } from "@/Composables/useLayoutRealtime.js";
 import { useNavBadges } from "@/Composables/useNavBadges.js";
@@ -32,7 +31,7 @@ import { openReport } from '@/Composables/useReportDrawer'
 import AppLoadingOverlay from '@/Components/AppLoadingOverlay.vue'
 import SosFloatingButton from '@/Components/Sos/SosFloatingButton.vue'
 import MeetingRecorderWidget from '@/Components/Meetings/MeetingRecorderWidget.vue'
-import PageSkeleton from '@/Components/PageSkeleton.vue';
+import LoadingRegion from '@/Components/LoadingRegion.vue';
 import NoticeQueueModal from '@/Components/Notices/NoticeQueueModal.vue'
 import EmergencyBorderOverlay from '@/Components/Sos/EmergencyBorderOverlay.vue'
 import SosResponderAlertModal from '@/Components/Sos/SosResponderAlertModal.vue'
@@ -171,11 +170,6 @@ const handleScroll = () => { scrolled.value = window.scrollY > 4; };
 
 const focusMain = () => mainEl.value?.focus();
 
-// --- Skeleton loading ---
-const isNavigating = ref(false);
-let navTimer = null;
-let removeStartListener;
-let removeFinishListener;
 let removeNavListener;
 
 // Mandatory employee ID setup — server tells us via `needsEmployeeIdSetup`
@@ -195,20 +189,6 @@ function checkEmployeeIdSetup() {
 
 onMounted(() => {
   runPendingSpotlight(); // "Show me" from a What's New slide (no-op without ?tour=)
-  // Skeleton for page changes only: not saves, and not background reloads such as a timed refresh
-  removeStartListener = router.on('start', (event) => {
-    if (isPageChange(event.detail.visit)) {
-      navTimer = setTimeout(() => { isNavigating.value = true; }, 150);
-    }
-  });
-
-  // 'finish' fires for every request (success, error, cancel). A background one must not end a page change.
-  removeFinishListener = router.on('finish', (event) => {
-    if (event.detail.visit.async) return;
-    clearTimeout(navTimer);
-    isNavigating.value = false;
-  });
-
   removeNavListener = router.on('navigate', () => {
     mobileOpen.value = false;
     sidebarSearchQuery.value = '';
@@ -249,12 +229,9 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
-  removeStartListener?.();
-  removeFinishListener?.();
   removeNavListener?.();
   window.removeEventListener('keydown', handleKeydown);
   window.removeEventListener('scroll', handleScroll);
-  clearTimeout(navTimer);
   realtime.unbind();
   document.body.style.overflow = '';
 });
@@ -506,10 +483,9 @@ const sidebarSearchResultCount = computed(() =>
 
         <!-- Page Content -->
         <main id="main-content" ref="mainEl" tabindex="-1" class="min-w-0 flex-1 p-4 focus:outline-none md:p-6 lg:px-8 lg:py-7">
-          <Transition name="page-fade" mode="out-in">
-            <PageSkeleton v-if="isNavigating" key="skeleton" />
-            <div v-else key="content" class="mx-auto w-full max-w-[1600px]"><EnforcementBanner /><slot /></div>
-          </Transition>
+          <LoadingRegion :menu="menuItems">
+            <div class="mx-auto w-full max-w-[1600px]"><EnforcementBanner /><slot /></div>
+          </LoadingRegion>
         </main>
       </div>
 
@@ -547,24 +523,3 @@ const sidebarSearchResultCount = computed(() =>
 
   <SosMyStatusModal ref="myStatusModal" />
 </template>
-
-<style scoped>
-.page-fade-enter-active {
-  transition: opacity 160ms ease, transform 160ms ease;
-}
-.page-fade-leave-active {
-  transition: opacity 120ms ease;
-}
-.page-fade-enter-from {
-  opacity: 0;
-  transform: translateY(6px);
-}
-.page-fade-leave-to {
-  opacity: 0;
-}
-@media (prefers-reduced-motion: reduce) {
-  .page-fade-enter-from {
-    transform: none;
-  }
-}
-</style>

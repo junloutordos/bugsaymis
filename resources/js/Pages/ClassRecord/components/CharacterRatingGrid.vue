@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { ref, reactive, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import axios from 'axios'
 import { CheckCircleIcon, LockClosedIcon, ArrowUturnLeftIcon, InformationCircleIcon, UserGroupIcon, PrinterIcon, ArrowDownTrayIcon, PencilSquareIcon } from '@heroicons/vue/24/outline'
@@ -216,7 +217,7 @@ const ratingCls = (code) => ({
 </script>
 
 <template>
-  <div v-if="loading" class="flex items-center justify-center py-12 text-sm text-slate-400">Loading character rating…</div>
+  <SkeletonRows v-if="loading" :rows="8" height="h-9" label="Loading character rating" />
 
   <div v-else class="space-y-4">
     <!-- Header: progress + actions -->

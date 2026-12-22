@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { AcademicCapIcon, ComputerDesktopIcon, GlobeAsiaAustraliaIcon, InformationCircleIcon, MapPinIcon, SignalIcon, ShieldExclamationIcon } from '@heroicons/vue/24/outline'
 import AppCard from '@/Components/AppCard.vue'
@@ -89,7 +90,7 @@ const breakdown = computed(() => {
     <div v-else-if="data && !data.available" class="rounded-lg border border-warning-100 bg-warning-50 px-4 py-3 text-sm text-warning-700">
       Live data is unavailable right now. This does not mean nobody is on Atlas.
     </div>
-    <div v-if="!data && loading" class="py-16 text-center text-sm text-slate-400">Loading…</div>
+    <SkeletonRows v-if="!data && loading" :rows="4" height="h-16" />
 
     <template v-if="!error && data?.available">
       <p v-if="replay" class="rounded-lg bg-indigo-50 px-4 py-2 text-xs font-medium text-indigo-700">Replaying history on the map. The faded figures, lists and breakdowns are still live.</p>

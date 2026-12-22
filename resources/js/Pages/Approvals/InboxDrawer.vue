@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 // Slide-over for one inbox item: facts and sections, the approval route, Previous/Next through the
 // current tab, and a sticky Approve / Decline footer. Approving and declining stay in the parent.
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
@@ -111,11 +112,7 @@ const needsDetail = computed(() => props.detailLoading && !props.item?.timeline 
             </section>
 
             <!-- Detail loads after the drawer opens -->
-            <div v-if="needsDetail" class="mt-5 space-y-3 border-t border-slate-100 pt-4" aria-hidden="true">
-              <div class="h-3.5 w-1/3 animate-pulse rounded-full bg-slate-200 motion-reduce:animate-none" />
-              <div class="h-16 animate-pulse rounded-xl bg-slate-100 motion-reduce:animate-none" />
-              <div class="h-3.5 w-1/2 animate-pulse rounded-full bg-slate-200 motion-reduce:animate-none" />
-            </div>
+            <SkeletonRows v-if="needsDetail" :rows="3" height="h-10" class="mt-5 border-t border-slate-100 pt-4" />
 
             <section v-if="item.stats" class="mt-5 border-t border-slate-100 pt-4">
               <h3 class="mb-3 text-sm font-semibold text-slate-800">Quarter at a glance</h3>
