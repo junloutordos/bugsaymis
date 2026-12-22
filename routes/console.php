@@ -44,8 +44,10 @@ Schedule::command('dtr:submission-reminders')->dailyAt('07:05')->withoutOverlapp
 // ── Payroll: accrue monthly leave credits on the 1st of each month ───────
 Schedule::command('payroll:accrue-leave')->monthlyOn(1, '00:10')->withoutOverlapping();
 
-// ── Log health check: disk, file sizes, error spikes ─────────────────────
+// ── Disk space check (errors are watched by errors:alert; prod logs go to CloudWatch) ─────────────────────
 Schedule::command('log:health')->dailyAt('06:00');
+// New or repeated server errors and failed jobs, emailed to MIS (off until switched on in System Settings).
+Schedule::command('errors:alert')->everyTenMinutes()->withoutOverlapping();
 Schedule::command('teacher-eval:send-reminders')->dailyAt('06:30')->withoutOverlapping(); // in-app reminders; CID board shows the last run
 Schedule::command('class-records:send-approval-reminders')->dailyAt('06:45')->withoutOverlapping(); // class record approvals; Monitor shows the last run
 Schedule::command('class-records:send-character-rating-reminders')->dailyAt('06:50')->withoutOverlapping(); // CIM 4.6 character rating nudges

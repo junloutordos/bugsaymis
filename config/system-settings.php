@@ -61,5 +61,9 @@ return [
             'group' => 'notifications', 'type' => 'bool', 'default' => true,
             'rules' => ['required', 'boolean'], 'label' => 'Email notifications enabled',
         ],
+        'notifications.error_alerts' => [
+            'group' => 'notifications', 'type' => 'bool', 'default' => false,
+            'rules' => ['required', 'boolean'], 'label' => 'Email MIS about production errors',
+        ],
     ],
 ];
