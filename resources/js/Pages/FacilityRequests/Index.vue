@@ -89,7 +89,7 @@ const currentPage = computed(() => props.requests?.current_page ?? 1)
 const totalPages = computed(() => props.requests?.last_page ?? 1)
 
 // Column count varies with role — mirrors which columns are actually rendered below.
-const emptyColspan = computed(() => showRequester ? 9 : 7)
+const emptyColspan = computed(() => showRequester.value ? 9 : 7)
 
 // ── Status badge color mapping (AppBadge color keywords) ─────────────────────
 function statusColor(status) {

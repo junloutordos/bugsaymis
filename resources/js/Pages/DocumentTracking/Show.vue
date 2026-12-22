@@ -1161,7 +1161,7 @@ const overallBadgeCls = computed(() => {
       <template #footer>
         <AppButton variant="secondary" @click="closeModal">Cancel</AppButton>
         <AppButton :loading="submitting" :disabled="submitting"
-          @click="{ annotate: doAnnotate, complete: doComplete }[modal]()">
+          @click="modal === 'annotate' ? doAnnotate() : doComplete()">
           {{ { annotate: 'Save Note', complete: 'Complete & File' }[modal] }}
         </AppButton>
       </template>

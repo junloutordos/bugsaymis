@@ -111,7 +111,7 @@ function goToPage(pageNum) {
 const filteredRequests = computed(() => props.requests?.data ?? [])
 const currentPage = computed(() => props.requests?.current_page ?? 1)
 const totalPages = computed(() => props.requests?.last_page ?? 1)
-const visibleColumnCount = computed(() => showRequester ? 10 : 9)
+const visibleColumnCount = computed(() => showRequester.value ? 10 : 9)
 
 // Status badge color (AppBadge color keyword) derived from the shared status-class mapping
 function statusColor(status) {

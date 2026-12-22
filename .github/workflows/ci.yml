@@ -47,6 +47,7 @@ jobs:
       - run: npm run check:actions
       - run: npm run check:pagination
       - run: npm run check:theme
+      - run: npm run lint
 
   pint:
     if: inputs.full

@@ -1,0 +1,1713 @@
+{
+  "resources/js/Components/AMS/EvaluationSummaryBlock.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Components/Access/AuditTab.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Components/Access/DelegationsTab.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Components/Access/MatrixTab.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Components/Access/UsersTab.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Components/Accomplishments/ProgressReportsPanel.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Components/Atlas/Watchtower/LiveAccess/LiveAccessTab.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Components/Committee/CommitteeDocumentsTab.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Components/Committee/CommitteeIssuancesTab.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Components/Committee/CommitteeMeetingsTab.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Components/Committee/TaskBoard.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Components/ComputerLabs/LabScheduleCalendarCard.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Components/Dyna/DynaChat.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Components/Dyna/DynaVoicePicker.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Components/Dyna/blocks/GuideBlock.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Components/FacultyLoading/ScheduleCalendarCard.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Components/Meetings/MeetingStartModal.vue": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "resources/js/Components/Mfa/SecurityCard.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Components/NotificationBell.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Components/PaginationControl.vue": {
+    "no-unused-vars": {
+      "count": 4
+    }
+  },
+  "resources/js/Components/Planning/ProposalWizard.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Components/ProfileEditModal.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Components/Quiz/QuizAnswerTile.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Components/SearchInput.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Components/Sos/AlertLocationPanel.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Components/StudentAttendance/StudentSelfScan.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Components/StudentSortToggle.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Composables/meetings/chunkStore.js": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Composables/meetings/useMeetingRecorder.js": {
+    "no-unused-vars": {
+      "count": 11
+    }
+  },
+  "resources/js/Composables/useChat.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Layouts/navigation.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/AMS/Form.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/AMS/Index.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/AMS/MyActivities/Index.vue": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "resources/js/Pages/AMS/MyActivities/Show.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/AMS/Partials/SpeakerEvaluationBlocks.vue": {
+    "vue/no-mutating-props": {
+      "count": 5
+    }
+  },
+  "resources/js/Pages/AMS/Show.vue": {
+    "no-unused-vars": {
+      "count": 7
+    }
+  },
+  "resources/js/Pages/AMS/Verify.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Activities/Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Admin/Roles/Permissions.vue": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "resources/js/Pages/Administration/Announcements/Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Administration/COA/MyRequests.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Approvals/Inbox.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Atlas/WorkspaceSync.vue": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "resources/js/Pages/AtlasSentinel/RemoteHelp/Index.vue": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "resources/js/Pages/Auth/Register.vue": {
+    "no-unused-vars": {
+      "count": 5
+    }
+  },
+  "resources/js/Pages/CID/ALP/Calendar.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/CID/ALP/Partials/ControlledFormEditor.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/CID/ALP/ReportsHub.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/CID/ALP/Show.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/CID/Dashboard.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/CID/TeacherEvaluation/UnitResults.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/CSM/Dashboard.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/CSM/Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/CSM/Offices.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Calendar/Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Chat/Index.vue": {
+    "no-unused-vars": {
+      "count": 7
+    }
+  },
+  "resources/js/Pages/ClassRecord/Index.vue": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "resources/js/Pages/ClassRecord/Monitor/Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/ClassRecord/Show.vue": {
+    "no-unused-vars": {
+      "count": 4
+    }
+  },
+  "resources/js/Pages/ClassRecord/Wat/Index.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/ClassRecord/Wat/MyTracker.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/ClassRecord/Wat/components/WatReviewPanel.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/ClassRecord/components/ManageStudentsModal.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/ClassRecord/components/QuarterApprovalPanel.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Clinic/Kiosk.vue": {
+    "no-unused-vars": {
+      "count": 4
+    }
+  },
+  "resources/js/Pages/Correspondence/Create.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Dashboard.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/DataManagement/Buildings/Index.vue": {
+    "no-unused-vars": {
+      "count": 6
+    }
+  },
+  "resources/js/Pages/DataManagement/Offices/Index.vue": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "resources/js/Pages/DataManagement/Rooms/Index.vue": {
+    "no-unused-vars": {
+      "count": 4
+    }
+  },
+  "resources/js/Pages/DataManagement/SpecialAssignments/Index.vue": {
+    "no-unused-vars": {
+      "count": 4
+    }
+  },
+  "resources/js/Pages/Discipline/Cases/Show.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Discipline/Confiscated/Index.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/Discipline/Offenses/Index.vue": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "resources/js/Pages/DocumentTracking/Index.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/DocumentTracking/Show.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/DocumentTracking/Types/Index.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/EnrollmentApplication/Create.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/EnrollmentApplication/Success.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/ErrorReports/Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/ErrorReports/ReportDetail.vue": {
+    "vue/no-mutating-props": {
+      "count": 4
+    }
+  },
+  "resources/js/Pages/Facilities/Index.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/FacilityRequests/DivisionChiefApproval.vue": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "resources/js/Pages/FacilityRequests/FADApproval.vue": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "resources/js/Pages/FacilityRequests/Index.vue": {
+    "no-unused-vars": {
+      "count": 2
+    },
+    "vue/no-use-v-if-with-v-for": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/FacilityRequests/OCDApproval.vue": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "resources/js/Pages/FacultyLoading/AcademicUnits/Index.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/FacultyLoading/Assignments/Index.vue": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "resources/js/Pages/FacultyLoading/AutoSchedule/Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/FacultyLoading/AutoSchedule/SlotPlan.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/FacultyLoading/Classrooms/Index.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/FacultyLoading/Classrooms/PrintCard.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/FacultyLoading/Designations/Index.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/FacultyLoading/FacultyList/Index.vue": {
+    "no-unused-vars": {
+      "count": 3
+    },
+    "vue/no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/FacultyLoading/MyResearchRequirements.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/FacultyLoading/Print.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/FacultyLoading/Reports/Loads.vue": {
+    "no-unused-vars": {
+      "count": 1
+    },
+    "vue/no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/FacultyLoading/Reports/OverloadPay.vue": {
+    "vue/no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/FacultyLoading/Reports/TeachersByGrade.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/FacultyLoading/ResearchAdvisories/Index.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/FacultyLoading/ResearchRequirements/Index.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/FacultyLoading/SalarySchedules/Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/FacultyLoading/Schedules/DayAdjustments.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/FacultyLoading/SchoolYears/Index.vue": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "resources/js/Pages/FacultyLoading/Sections/Index.vue": {
+    "no-unused-vars": {
+      "count": 4
+    }
+  },
+  "resources/js/Pages/FacultyLoading/Sections/Show.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/FacultyLoading/Subjects/Index.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/FacultyLoading/Supervisory/Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/FacultyLoading/TrainingRecords/Index.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/FacultyLoading/Vacancies/Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/GeneralServices/WorkRequest.vue": {
+    "no-unused-vars": {
+      "count": 6
+    }
+  },
+  "resources/js/Pages/Guidance/Consultations/Index.vue": {
+    "no-unused-vars": {
+      "count": 4
+    }
+  },
+  "resources/js/Pages/Guidance/CumulativeRecords/Index.vue": {
+    "no-unused-vars": {
+      "count": 4
+    }
+  },
+  "resources/js/Pages/Guidance/CumulativeRecords/Show.vue": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "resources/js/Pages/Guidance/Reports/Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Guidance/SessionReports/Index.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/Guidance/SessionReports/Print.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/HR/Biometric/Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/HR/DTR/My.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/HR/DTR/PrintBlocked.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/HR/DocumentRequests/Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/HR/DocumentRequests/Manage.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/HR/DocumentRequests/Show.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/HR/Leave/Credits/Initialize.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/HR/Leave/Credits/Ledger.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/HR/Leave/LegacyImport.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/HR/Leave/MyCredits.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/HR/Leave/PunchConflicts.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/HR/Leave/Reports/Ledger.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/HR/OrgStructure/Index.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/HR/OrgStructure/Print.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/HR/OrgStructure/Show.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/HR/OrgStructure/Versions.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/HR/Schedules/Index.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/HR/Schedules/MySchedule.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/HR/ServiceRecords/Index.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/HR/ServiceRecords/Show.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/Hazard/Committee.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Hazard/Report.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/Health/Consultations/Index.vue": {
+    "no-unused-vars": {
+      "count": 9
+    }
+  },
+  "resources/js/Pages/Health/Schedule/Index.vue": {
+    "no-unused-vars": {
+      "count": 4
+    }
+  },
+  "resources/js/Pages/Health/Statistics/Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    },
+    "vue/no-reserved-component-names": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/HomeroomAttendance/Activities/components/ActivityForm.vue": {
+    "no-unused-vars": {
+      "count": 1
+    },
+    "vue/no-mutating-props": {
+      "count": 4
+    }
+  },
+  "resources/js/Pages/HomeroomAttendance/AdmissionSlipSignatures.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/HomeroomAttendance/AdmissionSlips/components/ClosedPanel.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/HomeroomAttendance/AdmissionSlips/components/EditSlipSlideOver.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/HomeroomAttendance/AdmissionSlips/components/IssuedPanel.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/HomeroomAttendance/AdmissionSlips/components/RequestsPanel.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/HomeroomAttendance/AdmissionSlips/components/SectionSelect.vue": {
+    "vue/no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/HomeroomAttendance/AdmissionSlips/components/SlipFormFields.vue": {
+    "vue/no-mutating-props": {
+      "count": 16
+    }
+  },
+  "resources/js/Pages/HomeroomAttendance/Coordinator/Review.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/HomeroomAttendance/MyAdvisoryAdmissionSlips.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/HumanResource/DateParameters/Index.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/HumanResource/GatePass/Index.vue": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "resources/js/Pages/HumanResource/OnlinePunch/Enrollment/Manage.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/HumanResource/OnlinePunch/Enrollment/SelfEnroll.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/HumanResource/OnlinePunch/Monitoring.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/HumanResource/Schedule/Index.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/HumanResource/WFH/AccomplishmentList.vue": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "resources/js/Pages/HumanResource/WFH/PrintAccomplishments.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/HumanResource/WFH/PrintTimeLogs.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/IHeat/Partials/AnswersSummary.vue": {
+    "vue/no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/IHeat/Partials/HazardScale.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/IPCRV2/DivisionChiefIpcrV2Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/IPCRV2/HRIpcrV2Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/IPCRV2/Monitoring/Show.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/IPCRV2/MyUnitIpcrV2Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/IPCRV2/MyUnitIpcrV2Show.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/IPCRV2/PMTIpcrV2Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/ITJobRequests/ForApprovalITJR.vue": {
+    "no-unused-vars": {
+      "count": 4
+    }
+  },
+  "resources/js/Pages/ITJobRequests/ICTEquipments.vue": {
+    "no-unused-vars": {
+      "count": 6
+    }
+  },
+  "resources/js/Pages/ITJobRequests/Index.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/ITJobRequests/OCDApprovalITJR.vue": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "resources/js/Pages/ITJobRequests/PMS.vue": {
+    "no-unused-vars": {
+      "count": 5
+    }
+  },
+  "resources/js/Pages/ITJobRequests/Show.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Issuances/Index.vue": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "resources/js/Pages/Issuances/IssuanceSettingsModal.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/KnowledgeManagement/Create.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/KnowledgeManagement/Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/KnowledgeManagement/KnowledgeManagementForm.vue": {
+    "vue/no-mutating-props": {
+      "count": 12
+    }
+  },
+  "resources/js/Pages/Learn/Index.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/Learn/Show.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Library/Attendance.vue": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "resources/js/Pages/Library/Borrowings/Index.vue": {
+    "no-unused-vars": {
+      "count": 7
+    }
+  },
+  "resources/js/Pages/Library/Categories/Index.vue": {
+    "no-unused-vars": {
+      "count": 5
+    }
+  },
+  "resources/js/Pages/Library/Collections/Index.vue": {
+    "no-unused-vars": {
+      "count": 4
+    }
+  },
+  "resources/js/Pages/Library/Records.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/LnD/Evaluations/SessionSummary.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/LnD/IDP/Index.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/LnD/IDP/Team.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/LnD/LearningPrograms/Index.vue": {
+    "no-unused-vars": {
+      "count": 4
+    }
+  },
+  "resources/js/Pages/LnD/LearningPrograms/Show.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/LnD/MyTrainings/Index.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/LnD/TrainingNeeds/Index.vue": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "resources/js/Pages/LnD/TrainingSessions/Show.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/MIS/Architecture.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Messengerial/ForApprovalMessengerial.vue": {
+    "no-unused-vars": {
+      "count": 4
+    }
+  },
+  "resources/js/Pages/Messengerial/Index.vue": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "resources/js/Pages/PDS/Form.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/PDS/NewPDS.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/PDS/Print.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/PPMP/Create.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/PPMP/Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/PPMP/Show.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/Payroll/Cashier/Index.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/Payroll/Cashier/UploadBonus.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Payroll/Employee/Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Payroll/Employee/Show.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Payroll/Loans/Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Payroll/Loans/Show.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/Payroll/Signatories/Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Payroll/Workbench/Period.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/PerformanceManagement/AdminIPCRIndex.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/PerformanceManagement/AgencyOrgOutcome.vue": {
+    "no-unused-vars": {
+      "count": 4
+    }
+  },
+  "resources/js/Pages/PerformanceManagement/Committees/Index.vue": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "resources/js/Pages/PerformanceManagement/DivisionChiefIPCR.vue": {
+    "no-unused-vars": {
+      "count": 7
+    },
+    "no-useless-escape": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/PerformanceManagement/DostStrategicPlan.vue": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "resources/js/Pages/PerformanceManagement/EmployeeFunctions/CatalogTab.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/PerformanceManagement/EmployeeFunctions/Index.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/PerformanceManagement/EmployeeIPCR.vue": {
+    "no-unused-vars": {
+      "count": 7
+    }
+  },
+  "resources/js/Pages/PerformanceManagement/EmployeeIPCRShow.vue": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "resources/js/Pages/PerformanceManagement/MyAccomplishments.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/PerformanceManagement/MyUnit/Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/PerformanceManagement/Opcr.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/PerformanceManagement/OpcrIndex.vue": {
+    "no-unused-vars": {
+      "count": 4
+    }
+  },
+  "resources/js/Pages/PerformanceManagement/PMTIPCRIndex.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/PerformanceManagement/PerformanceIndicators.vue": {
+    "no-unused-vars": {
+      "count": 4
+    }
+  },
+  "resources/js/Pages/PerformanceManagement/SpecialAssignments/Index.vue": {
+    "no-unused-vars": {
+      "count": 4
+    }
+  },
+  "resources/js/Pages/PerformanceManagement/WorkDistributionPlans.vue": {
+    "no-unused-vars": {
+      "count": 4
+    }
+  },
+  "resources/js/Pages/Planning/Calendar/Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Procurements/DV/Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Procurements/Index.vue": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "resources/js/Pages/Procurements/PO/Show.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Procurements/RFQ/Show.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Profile/Edit.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Profile/Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Profile/Notifications.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Profile/Partials/DeleteUserForm.vue": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "resources/js/Pages/Profile/Partials/UpdatePasswordForm.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/Profile/Partials/UpdateProfileInformationForm.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/Profile/Signature.vue": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "resources/js/Pages/Property/Disposal/Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Property/ICS/Create.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Property/ICS/Show.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Property/Items/Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Property/PAR/Create.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Property/PAR/Show.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Recruitment/Applicants/Index.vue": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "resources/js/Pages/Recruitment/Applications/Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Recruitment/JobItems/Index.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/Recruitment/Public/TrackApplication.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Recruitment/Public/Vacancies.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Recruitment/Types/Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Registrar/AcademicPolicies/Index.vue": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "resources/js/Pages/Registrar/Analytics/PrintGeographicBreakdown.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Registrar/Enrollment/AddStudent.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Registrar/Enrollment/Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Registrar/Enrollment/Periods.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/Registrar/EnrollmentApplications/Show.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Registrar/Transcript/Index.vue": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "resources/js/Pages/Reports/AuditLogs/Index.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/Reports/StudentAuditLogs/Index.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/RequestCenter/Components/DocumentPicker.vue": {
+    "vue/no-mutating-props": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/RequestCenter/Components/NameFields.vue": {
+    "vue/no-mutating-props": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/RequestCenter/Components/RequestCard.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/RequestCenter/Components/requestForm.js": {
+    "no-unused-vars": {
+      "count": 4
+    }
+  },
+  "resources/js/Pages/RequestCenter/Queue/Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/ResidenceHall/Applications/Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/ResidenceHall/Dashboard.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/ResidenceHall/Fees/Index.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/ResidenceHall/Housekeeping/Weekly.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/ResidenceHall/Incidents/Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/ResidenceHall/LeavePasses/Index.vue": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "resources/js/Pages/ResidenceHall/Rooms/Index.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/ResidenceHall/Rooms/Show.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Rewards/Appeals/Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Rewards/Approvals/Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Rewards/Awards/Index.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/Rewards/Committee/Index.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/Rewards/Dashboard.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/Rewards/Evaluations/Panel.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Rewards/MyRecognitions/Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Rewards/RewardTypes/Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Rewards/SystemForwards/Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Roles/Division.vue": {
+    "no-unused-vars": {
+      "count": 6
+    }
+  },
+  "resources/js/Pages/SALN/HR/EmployeeHistory.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/SALN/Partials/BusinessInterestForm.vue": {
+    "vue/no-mutating-props": {
+      "count": 7
+    }
+  },
+  "resources/js/Pages/SALN/Partials/LiabilityForm.vue": {
+    "vue/no-mutating-props": {
+      "count": 4
+    }
+  },
+  "resources/js/Pages/SALN/Partials/PersonalPropertyForm.vue": {
+    "vue/no-mutating-props": {
+      "count": 5
+    }
+  },
+  "resources/js/Pages/SALN/Partials/RealPropertyForm.vue": {
+    "vue/no-mutating-props": {
+      "count": 9
+    }
+  },
+  "resources/js/Pages/SALN/Partials/RelativeForm.vue": {
+    "vue/no-mutating-props": {
+      "count": 5
+    }
+  },
+  "resources/js/Pages/SALN/Partials/SectionTable.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/SALN/Show.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/SCM/CommandCenter.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/SCM/components/PerformanceFormSection.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/SchoolCalendar/Index.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/ScienceLab/Calibration.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/ScienceLab/Dashboard.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/ScienceLab/Equipment.vue": {
+    "no-unused-vars": {
+      "count": 5
+    }
+  },
+  "resources/js/Pages/ScienceLab/EquipmentRequests.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/ScienceLab/Laboratories.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/ScienceLab/Maintenance.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/ScienceLab/Requests.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/ScienceLab/Reservations.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/ScienceLab/Safety.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/ScienceLab/Waste.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/ServiceRequests/DivisionChiefApproval.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/ServiceRequests/FADApproval.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/ServiceRequests/Index.vue": {
+    "no-unused-vars": {
+      "count": 5
+    }
+  },
+  "resources/js/Pages/SoftwareRequests/Create.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/SoftwareRequests/Manage/Queue.vue": {
+    "no-unused-vars": {
+      "count": 1
+    },
+    "vue/no-dupe-keys": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/StudentAttendance/Parents/Index.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/StudentClearance/Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/StudentClearance/Show.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/StudentClearance/SignatoryQueue.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/StudentHealth/Index.vue": {
+    "no-unused-vars": {
+      "count": 4
+    }
+  },
+  "resources/js/Pages/StudentPortal/Grades.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/StudentPortal/LostFound.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/StudentPortal/RhApplication.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/StudentPortal/RhLeavePasses.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/Students/ChangeRequests/Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Students/Index.vue": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "resources/js/Pages/SubmissionRating/Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Supply/Items/Index.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/Supply/RIS/Create.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Supply/StockCard/Index.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/TeacherAttendance/Index.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/Travel/Index.vue": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "resources/js/Pages/Travel/Show.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Users/EmployeeFunctions.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/Users/Index.vue": {
+    "no-unused-vars": {
+      "count": 4
+    }
+  },
+  "resources/js/Pages/VehicleRequests/DivisionChiefApproval.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/VehicleRequests/FADApproval.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/VehicleRequests/Index.vue": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "resources/js/Pages/VehicleRequests/OCDApproval.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "resources/js/Pages/Vehicles/Index.vue": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "resources/js/Pages/Verify/Employee.vue": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  }
+}
