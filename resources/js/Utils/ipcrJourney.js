@@ -62,7 +62,7 @@ export function latestReturn(statusLogs = [], status = null) {
 
 export function journeyFor({
   status, viewer, isOwner = false, isMutable = true, employeeName = 'the employee',
-  supervisorName = null, items = [], statusLogs = [], signedAt = null,
+  supervisorName = null, items = [], statusLogs = [], signedAt = null, canApprove = true, canDirectorSign = true,
 }) {
   const def = STATUS[status] ?? null
   const stageIndex = def ? def.stage : null
@@ -90,7 +90,11 @@ export function journeyFor({
     return { ...base, returned, turn: 'none', headline: fill(def.other, ctx), detail: 'The rating period is closed, so this IPCR is read-only.' }
   }
 
-  const yourTurn = actor !== null && actor === def.owner && def.you !== null
+  // The server refuses these, so neither offer them nor say it is this viewer's turn.
+  const refused = { pmtApprove: !canApprove, directorSign: !canDirectorSign }
+  const allowed = (ACTIONS[actor]?.[status] ?? []).filter(([key]) => !refused[key])
+  const nothingLeft = (ACTIONS[actor]?.[status] ?? []).length > 0 && allowed.length === 0
+  const yourTurn = actor !== null && actor === def.owner && def.you !== null && !nothingLeft
   const detail = observer ? `You are viewing ${employeeName}'s IPCR.` : null
   if (!yourTurn) return { ...base, returned, turn: 'other', headline: fill(def.other, ctx), detail }
 
@@ -104,6 +108,6 @@ export function journeyFor({
   return {
     ...base, returned, checklist, turn: 'you', detail,
     headline: fill(def.you, ctx),
-    actions: (ACTIONS[actor]?.[status] ?? []).map(asAction),
+    actions: allowed.map(asAction),
   }
 }

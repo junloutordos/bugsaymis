@@ -70,6 +70,7 @@ class PMTIpcrV2ControllerTest extends TestCase
     {
         $pmt = $this->pmtUser();
         $pmt->update(['signature_pin' => Hash::make('123456')]);
+        $pmt->roles()->attach(Role::create(['name' => 'OCD'])->id); // only the Campus Director signs
         $employee = User::factory()->create();
         $period = IPCRRatingPeriod::create(['label' => 'x', 'year' => 2026, 'semester' => 1, 'status' => 'open', 'is_current' => true]);
         \App\Models\AgencyOutcome::create(['outcome' => 'A']);

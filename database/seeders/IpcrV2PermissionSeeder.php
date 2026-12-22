@@ -41,6 +41,8 @@ class IpcrV2PermissionSeeder extends Seeder
         $this->grant(self::EMPLOYEE_ROLES, ['ipcr.v2.view', 'ipcr.v2.create', 'ipcr.v2.update', 'ipcr.v2.submit']);
         $this->grant(self::SUPERVISOR_ROLES, ['ipcr.v2.view', 'ipcr.v2.approve', 'ipcr.v2.monitor']);
         $this->grant(self::MONITOR_ROLES, ['ipcr.v2.view', 'ipcr.v2.monitor', 'ipcr.v2.admin']);
+        // The Campus Director approves Division Chiefs' IPCRs and records the Director's signature.
+        $this->grant(['OCD'], ['ipcr.v2.approve']);
     }
 
     private function grant(array $roleNames, array $permNames): void

@@ -147,3 +147,12 @@ test('PMT Returned for Revision: only the Division Chief can act, everyone else 
   assert.equal(chief.returned.reason, 'Ratings need evidence.')
   assert.deepEqual(journeyFor({ status: 'PMT Returned for Revision', viewer: 'division_chief', isMutable: false }).actions, [])
 })
+
+test('a PMT viewer who may not sign or approve is not told it is their turn to', () => {
+  const sign = journeyFor({ status: 'Approved by PMT', viewer: 'pmt', canDirectorSign: false })
+  assert.equal(sign.turn, 'other')
+  assert.deepEqual(sign.actions, [])
+  const own = journeyFor({ status: 'Submitted to PMT', viewer: 'pmt', canApprove: false })
+  assert.deepEqual(own.actions.map((a) => a.key), ['pmtReturn'])
+  assert.equal(journeyFor({ status: 'Approved by PMT', viewer: 'pmt' }).turn, 'you')
+})
