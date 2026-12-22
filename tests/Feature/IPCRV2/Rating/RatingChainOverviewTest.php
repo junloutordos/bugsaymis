@@ -58,7 +58,13 @@ class RatingChainOverviewTest extends TestCase
         IpcrRaterRule::updateOrCreate(['match_type' => 'designation', 'match_id' => $this->pos['ACIDSA']->id], ['rater_type' => 'designation', 'rater_ref' => (string) $this->pos['COORD-ALP']->id]);
 
         $this->assertNotEmpty(app(RatingChainOverview::class)->health($this->term())['loops']);
-        $this->assertContains('campus_director', $this->nodes()->pluck('parent_key')->all());
+        $nodes = $this->nodes();
+        foreach ($nodes as $node) {
+            for ($seen = [], $at = $node; $at['parent_key']; $at = $nodes[$at['parent_key']]) {
+                $this->assertArrayNotHasKey($at['key'], $seen, 'cycle');
+                $seen[$at['key']] = true;
+            }
+        }
     }
 
     public function test_health_lists_vacancies_double_holders_and_positions_without_a_rule(): void

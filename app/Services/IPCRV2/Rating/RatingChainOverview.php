@@ -116,7 +116,7 @@ class RatingChainOverview
                 'holders' => $holders,
                 'parent_key' => $parents[$key],
                 'rates' => $this->rates($key, $keys),
-                'vacant' => $holders === [] && $key !== 'committee_chair',
+                'vacant' => $holders === [] && ! in_array($key, ['committee_chair', 'supervisor'], true),
             ];
         })->sortBy('title')->values()->all();
 
@@ -128,6 +128,7 @@ class RatingChainOverview
         return match ($rule->rater_type) {
             'campus_director', 'academic_unit_head', 'committee_chair' => $rule->rater_type,
             'designation', 'role', 'user' => "{$rule->rater_type}:{$rule->rater_ref}",
+            'supervisor' => 'supervisor',
             default => null,
         };
     }
@@ -148,6 +149,11 @@ class RatingChainOverview
             default => null,
         };
 
+        // Without a rule these are rated by each person's own primary supervisor, not by the Director.
+        if (! $rule && in_array($type, ['designation', 'academic_unit_head', 'committee_chair'], true)) {
+            return 'supervisor';
+        }
+
         $parent = $rule ? $this->keyFor($rule) : null;
 
         return $parent === null || $parent === $key ? self::ROOT : $parent;
@@ -165,6 +171,7 @@ class RatingChainOverview
 
         return match ($type) {
             'campus_director' => 'Campus Director',
+            'supervisor' => 'Primary supervisor',
             'academic_unit_head' => 'Academic Unit Heads',
             'committee_chair' => 'Committee chairs',
             'role' => (string) $ref,

@@ -7,6 +7,7 @@ use App\Models\IPCRRatingPeriod;
 use App\Models\Office;
 use App\Models\SpecialAssignment;
 use App\Models\WorkDistributionPlan;
+use App\Services\PerformanceManagement\WorkPlanDeletion;
 use App\Models\PerformanceIndicator;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -130,9 +131,18 @@ class WorkDistributionPlanController extends Controller
         return redirect()->back();
     }
 
-    public function destroy(WorkDistributionPlan $workDistributionPlan)
+    public function destroy(Request $request, $id, WorkPlanDeletion $deletion)
     {
-        $workDistributionPlan->delete();
+        abort_unless($deletion->allowedFor($request->user()), 403);
+
+        $plan = WorkDistributionPlan::findOrFail($id);
+
+        if ($deletion->hasRecords([$plan->id])) {
+            return back()->withErrors(['delete' => 'This plan is already used in IPCR records or accomplishments, so it cannot be deleted.']);
+        }
+
+        $deletion->delete($plan);
+
         return back()->with('success', 'WDP deleted successfully');
     }
 

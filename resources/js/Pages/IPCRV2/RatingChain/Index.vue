@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { Head, router } from '@inertiajs/vue3'
 import { CheckCircleIcon, ExclamationTriangleIcon, PencilSquareIcon, TrashIcon, PlusIcon } from '@heroicons/vue/24/outline'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -11,6 +11,7 @@ import AppIconButton from '@/Components/AppIconButton.vue'
 import AppBadge from '@/Components/AppBadge.vue'
 import AppInput from '@/Components/AppInput.vue'
 import EmptyState from '@/Components/EmptyState.vue'
+import PaginationControl from '@/Components/PaginationControl.vue'
 import ChainTree from '@/Components/IPCRV2/RatingChain/ChainTree.vue'
 import RuleModal from '@/Components/IPCRV2/RatingChain/RuleModal.vue'
 import PersonCheck from '@/Components/IPCRV2/RatingChain/PersonCheck.vue'
@@ -48,6 +49,14 @@ const shownRules = computed(() => {
   const term = ruleSearch.value.trim().toLowerCase()
   return term ? props.rules.filter((r) => `${r.match_label} ${r.rater_label}`.toLowerCase().includes(term)) : props.rules
 })
+
+const PER_PAGE = 15
+const rulePage = ref(1)
+const rulePages = computed(() => Math.max(1, Math.ceil(shownRules.value.length / PER_PAGE)))
+const pagedRules = computed(() => shownRules.value.slice((rulePage.value - 1) * PER_PAGE, rulePage.value * PER_PAGE))
+watch(ruleSearch, () => { rulePage.value = 1 })
+// Removing the last rule of a page steps back to the one before.
+watch(rulePages, (pages) => { rulePage.value = Math.min(rulePage.value, pages) })
 
 const modalOpen = ref(false)
 const editing = ref(null)
@@ -90,11 +99,13 @@ const KINDS = {
           <div class="min-w-0 space-y-4">
             <div v-if="selected" class="rounded-xl border border-slate-200 bg-white p-4">
               <h2 class="break-words text-base font-semibold text-slate-900">{{ selected.title }}</h2>
-              <p class="text-sm text-slate-500">{{ ratedBy ? `Rated by ${ratedBy}` : 'Covered by the OPCR, not an IPCR' }}</p>
+              <p class="text-sm text-slate-500">
+                {{ selected.key === 'supervisor' ? "Rated through each supervisor's own position" : ratedBy ? `Rated by ${ratedBy}` : 'Covered by the OPCR, not an IPCR' }}
+              </p>
               <dl class="mt-3 space-y-3 text-sm">
                 <div>
                   <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Holder</dt>
-                  <dd class="text-slate-800">{{ selected.holders.join(', ') || (selected.key === 'committee_chair' ? 'Each committee has its own' : 'Vacant') }}</dd>
+                  <dd class="text-slate-800">{{ selected.holders.join(', ') || (selected.key === 'committee_chair' ? 'Each committee has its own' : selected.key === 'supervisor' ? 'Each person has their own' : 'Vacant') }}</dd>
                 </div>
                 <div>
                   <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Rates</dt>
@@ -134,7 +145,7 @@ const KINDS = {
                 <th class="px-4 py-3 text-right">Actions</th>
               </tr>
             </template>
-            <tr v-for="rule in shownRules" :key="rule.id" class="border-t border-slate-100 align-top">
+            <tr v-for="rule in pagedRules" :key="rule.id" class="border-t border-slate-100 align-top">
               <td class="px-4 py-3 text-sm">
                 <span class="font-medium text-slate-900">{{ rule.match_label }}</span>
                 <span class="mt-0.5 block text-xs text-slate-500">{{ KINDS[rule.match_type] }}<template v-if="rule.covers_teaching"> · also their teaching load</template></span>
@@ -148,6 +159,11 @@ const KINDS = {
               </td>
             </tr>
           </AppTable>
+          <PaginationControl
+            v-if="rulePages > 1"
+            :current-page="rulePage" :total-pages="rulePages" :total="shownRules.length" :per-page="PER_PAGE"
+            @prev="rulePage--" @next="rulePage++" @page="rulePage = $event"
+          />
         </div>
       </template>
 

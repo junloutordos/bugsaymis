@@ -3,6 +3,7 @@
 namespace App\Services\IPCRV2\Rating;
 
 use App\Models\EmployeeFunction;
+use App\Models\EmployeeFunctionSyncDismissal;
 use App\Models\FacultyLoading\AcademicTerm;
 use App\Models\FacultyLoading\FacultyCommitteeAssignment;
 use App\Models\FacultyLoading\LoadAssignment;
@@ -37,9 +38,26 @@ class RowSourceBuilder
 
         $sources = collect();
 
+        // What the IPCR itself would use: a function edited by hand keeps its own wording and plans, and one the
+        // person removed is not brought back.
+        $synced = EmployeeFunction::with('workDistributionPlans')->where('user_id', $user->id)->where('academic_term_id', $term->id)
+            ->whereNotNull('sync_source_key')->orderBy('id')->get()->groupBy('sync_source_key');
+        $dismissed = EmployeeFunctionSyncDismissal::where('user_id', $user->id)->pluck('sync_source_key')->flip();
+        $add = function (?string $key, string $kind, string $label, Collection $planIds, ?int $designationId = null, ?int $committeeId = null) use ($sources, $synced, $dismissed) {
+            $rows = $synced->get($key);
+            if (! $rows && $dismissed->has($key)) {
+                return;
+            }
+            if ($rows && ! $rows->contains('source_type', EmployeeFunction::SOURCE_LOAD_ASSIGNMENT)) {
+                $label = $rows->first()->label;
+                $planIds = $rows->first()->workDistributionPlans->pluck('id')->sort()->values();
+            }
+            $this->push($sources, $kind, $label, $planIds, $designationId, $committeeId);
+        };
+
         $teachingPlans = $teaching->isEmpty() ? collect() : WorkDistributionPlan::where('load_source', 'teaching')->orderBy('id')->pluck('id');
         foreach ($teaching->groupBy('subject_id') as $group) {
-            $this->push($sources, RowSource::TEACHING, $group->first()->subject?->name ?? 'Teaching Load', $teachingPlans);
+            $add('load_assignment:' . $group->first()->id, RowSource::TEACHING, $group->first()->subject?->name ?? 'Teaching Load', $teachingPlans);
         }
 
         foreach ($designated->groupBy('designation_id') as $designationId => $group) {
@@ -47,12 +65,12 @@ class RowSourceBuilder
             $plans = collect($first->designation?->category?->workDistributionPlans()->pluck('work_distribution_plans.id'))
                 ->merge($first->designation?->workDistributionPlans()->pluck('work_distribution_plans.id'))
                 ->unique()->sort()->values();
-            $this->push($sources, RowSource::DESIGNATION, $first->description ?? $first->designation?->name ?? 'Designation', $plans, designationId: (int) $designationId);
+            $add('load_assignment:' . $first->id, RowSource::DESIGNATION, $first->description ?? $first->designation?->name ?? 'Designation', $plans, designationId: (int) $designationId);
         }
 
         foreach ($typed->groupBy('assignment_type') as $type => $group) {
-            $this->push(
-                $sources,
+            $add(
+                'load_assignment:' . $group->first()->id,
                 $type === 'research' ? RowSource::RESEARCH : RowSource::OTHER,
                 ucfirst($type) . ' Load',
                 WorkDistributionPlan::where('load_source', $type)->orderBy('id')->pluck('id'),
@@ -60,8 +78,8 @@ class RowSourceBuilder
         }
 
         foreach ($seats->where('status', 'active') as $seat) {
-            $this->push(
-                $sources,
+            $add(
+                'committee_assignment:' . $seat->id,
                 in_array($seat->role, self::CHAIR_ROLES, true) ? RowSource::COMMITTEE_CHAIR : RowSource::COMMITTEE_MEMBER,
                 $seat->committee_name,
                 $this->seatPlanIds($seat),
@@ -71,7 +89,7 @@ class RowSourceBuilder
 
         $personnelPlanIds = DB::table('plan_user')->where('user_id', $user->id)->pluck('work_distribution_plan_id');
         foreach (WorkDistributionPlan::whereIn('id', $personnelPlanIds)->orderBy('id')->get() as $plan) {
-            $this->push($sources, RowSource::PERSONNEL_PLAN, $plan->success_indicator ?? 'Personnel Assignment', collect([$plan->id]));
+            $add('personnel_plan:' . $plan->id, RowSource::PERSONNEL_PLAN, $plan->success_indicator ?? 'Personnel Assignment', collect([$plan->id]));
         }
 
         // Functions typed in by hand have no source record.

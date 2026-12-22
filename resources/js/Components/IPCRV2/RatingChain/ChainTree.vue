@@ -4,6 +4,7 @@ defineEmits(['select'])
 defineOptions({ name: 'ChainTree' })
 
 const summary = (node) => {
+  if (node.key === 'supervisor') return "Each person's own supervisor"
   if (node.vacant) return 'No holder this term: rows pass up the chain'
   if (node.holders.length === 1) return node.holders[0]
   return node.holders.length ? `${node.holders.length} holders` : 'Each committee has its own'
