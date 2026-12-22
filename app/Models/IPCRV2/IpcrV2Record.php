@@ -45,6 +45,12 @@ class IpcrV2Record extends Model
         return (int) $this->rating_rules_version >= 2;
     }
 
+    /** The employee's accomplishments, links and self-ratings are fixed once row raters are scoring them. */
+    public function entriesLocked(): bool
+    {
+        return $this->usesRowRaters() && ! in_array($this->status, ['New Target', 'Returned for Revision', 'Targets Approved'], true);
+    }
+
     public function user()
     {
         return $this->belongsTo(User::class);

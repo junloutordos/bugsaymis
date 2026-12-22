@@ -1,0 +1,179 @@
+<?php
+
+namespace App\Services\IPCRV2\Rating;
+
+use App\Models\IPCRV2\IpcrV2Record;
+use App\Models\User;
+use App\Services\AuditLogger;
+use App\Services\IPCRV2\IpcrV2StudentEvalService;
+use App\Services\IPCRV2\IpcrV2WorkflowService;
+use App\Services\PerformanceManagement\CommitteeIpcrRatingService;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\ValidationException;
+
+/** What a row's assigned rater can do with it, and the confirmation of a row that does not apply. */
+class RowRatingService
+{
+    public function __construct(
+        private RowScoring $scoring,
+        private RowRatingSettings $settings,
+        private IpcrV2StudentEvalService $studentEval,
+        private IpcrV2WorkflowService $workflow,
+        private CommitteeIpcrRatingService $committees,
+    ) {}
+
+    /** The columns this rater may tick as not applicable on this row. */
+    public function tickable(Model $item): array
+    {
+        $columns = array_values(array_diff($this->scoring->columns($item), $item->plan_na_columns ?? $this->scoring->planOff($item)));
+
+        // The student evaluation supplies Quality by itself; a result that has not arrived is pending, not N/A.
+        return $this->isStudentEval($item) ? array_values(array_diff($columns, ['quality'])) : $columns;
+    }
+
+    /** The columns the rater has to score, given the columns they are ticking as not applicable. */
+    public function toScore(Model $item, array $naColumns): array
+    {
+        $columns = array_diff($this->scoring->columns($item), $item->plan_na_columns ?? $this->scoring->planOff($item), $naColumns);
+
+        return array_values($this->isStudentEval($item) ? array_diff($columns, ['quality']) : $columns);
+    }
+
+    /** @param array<string, int> $scores keyed "{column}_rating" */
+    public function rate(User $user, Model $item, array $scores, array $naColumns = [], ?string $remarks = null): Model
+    {
+        $this->assertRater($user, $item);
+        if ($item->na_requested_by !== null) {
+            throw ValidationException::withMessages(['na_columns' => 'This row is marked not applicable. Withdraw that first to score it.']);
+        }
+
+        $naColumns = array_values(array_unique($naColumns));
+        if ($naColumns && ! $this->settings->allowNa()) {
+            throw ValidationException::withMessages(['na_columns' => 'Marking not applicable is switched off.']);
+        }
+        if (array_diff($naColumns, $this->tickable($item))) {
+            throw ValidationException::withMessages(['na_columns' => 'That column cannot be marked not applicable on this row.']);
+        }
+        $toScore = $this->toScore($item, $naColumns);
+        if ($toScore === []) {
+            throw ValidationException::withMessages(['na_columns' => 'Score at least one column, or mark the whole row not applicable.']);
+        }
+
+        $values = [];
+        foreach ($this->scoring->columns($item) as $column) {
+            if (in_array($column, $toScore, true)) {
+                $score = (int) ($scores["{$column}_rating"] ?? 0);
+                if ($score < 1 || $score > 5) {
+                    throw ValidationException::withMessages(["{$column}_rating" => 'Give a score from 1 to 5.']);
+                }
+                $values["{$column}_rating"] = $score;
+            } else {
+                $values["{$column}_rating"] = null;
+            }
+        }
+
+        $old = $item->only([...array_keys($values), 'na_columns', 'row_average']);
+        $item->fill($values + [
+            'na_columns' => $naColumns,
+            'na_columns_by_id' => $naColumns ? $user->id : null,
+            'rated_by_id' => $user->id,
+            'rated_at' => now(),
+        ]);
+        if ($remarks !== null) {
+            $item->remarks = $remarks;
+        }
+        if ($this->isCommitteeRow($item)) {
+            // The committee screens read these, wherever the rating was entered.
+            $item->fill(['chair_rated_by' => $user->id, 'chair_rated_at' => now(), 'chair_remarks' => $remarks ?? $item->chair_remarks]);
+        }
+        $item->row_average = $this->scoring->average($item);
+        $item->save();
+
+        $this->audit('ipcr.row.rated', $item, $old, $item->only([...array_keys($values), 'na_columns', 'row_average']));
+
+        return $item;
+    }
+
+    public function requestNa(User $user, Model $item, string $reason): void
+    {
+        $this->assertRater($user, $item);
+        if (! $this->settings->allowNa()) {
+            throw ValidationException::withMessages(['reason' => 'Marking not applicable is switched off.']);
+        }
+
+        $item->update(['na_requested_by' => $user->id, 'na_reason' => $reason, 'na_confirmed_by' => null, 'na_confirmed_at' => null]);
+        $this->audit('ipcr.row.na_requested', $item, null, ['reason' => $reason]);
+    }
+
+    public function withdrawNa(User $user, Model $item): void
+    {
+        $this->assertRater($user, $item);
+
+        $item->fill(['na_requested_by' => null, 'na_reason' => null, 'na_confirmed_by' => null, 'na_confirmed_at' => null]);
+        $item->row_average = $this->scoring->average($item);
+        $item->save();
+        $this->audit('ipcr.row.na_withdrawn', $item, null, null);
+    }
+
+    public function canConfirmNa(User $user, IpcrV2Record $record): bool
+    {
+        return $user->id !== $record->user_id && $this->workflow->canEndorse($user, $record);
+    }
+
+    public function confirmNa(User $user, Model $item): void
+    {
+        $record = $this->assertRatingOpen($item);
+        abort_unless($this->canConfirmNa($user, $record), 403, "Only this employee's Division Chief or the Campus Director can confirm this.");
+        abort_if($item->na_requested_by === null, 422, 'This row has not been marked not applicable.');
+
+        $item->update(['na_confirmed_by' => $user->id, 'na_confirmed_at' => now(), 'row_average' => null]);
+        $this->audit('ipcr.row.na_confirmed', $item, null, ['reason' => $item->na_reason]);
+    }
+
+    public function assertRater(User $user, Model $item): IpcrV2Record
+    {
+        $record = $this->assertRatingOpen($item);
+        abort_unless(
+            $item->rater_id !== null && $item->rater_id === $user->id && $record->user_id !== $user->id,
+            403,
+            'You are not the rater of this row.'
+        );
+
+        return $record;
+    }
+
+    private function assertRatingOpen(Model $item): IpcrV2Record
+    {
+        $record = $item->ipcr()->firstOrFail();
+        abort_unless(
+            $record->usesRowRaters() && $record->status === IpcrV2WorkflowService::STATUS_FOR_RATING,
+            403,
+            'This IPCR is not open for rating.'
+        );
+        $this->workflow->assertMutable($record);
+        $item->setRelation('ipcr', $record);
+
+        return $record;
+    }
+
+    private function isStudentEval(Model $item): bool
+    {
+        return $item instanceof \App\Models\IPCRV2\IpcrV2CoreItem && $this->studentEval->isStudentEvalRow($item);
+    }
+
+    private function isCommitteeRow(Model $item): bool
+    {
+        return $item instanceof \App\Models\IPCRV2\IpcrV2SupportItem && $this->committees->isCommitteeSourced($item);
+    }
+
+    private function audit(string $action, Model $item, ?array $old, ?array $new): void
+    {
+        AuditLogger::log([
+            'action' => $action,
+            'auditable_type' => $item::class,
+            'auditable_id' => $item->getKey(),
+            'old_values' => $old,
+            'new_values' => $new,
+        ]);
+    }
+}

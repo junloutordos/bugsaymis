@@ -127,6 +127,33 @@ class RaterAssignmentTest extends TestCase
         $this->actingAs($this->adviser->fresh())->post(route('employee-ipcr-v2.syncFunctions', $this->record->id))->assertForbidden();
     }
 
+    public function test_after_submission_diary_entries_cannot_be_pulled_in(): void
+    {
+        $this->adviser->roles()->first()->permissions()->syncWithoutDetaching(\App\Models\Permission::where('name', 'ipcr.v2.view')->pluck('id'));
+        $this->enableRowRaters();
+        $this->submit();
+        $item = $this->record->coreItems()->first();
+        $entry = \App\Models\Accomplishment::create(['user_id' => $this->adviser->id, 'accomplishment_date' => now()->toDateString(), 'description' => 'late entry']);
+
+        $this->actingAs($this->adviser->fresh())
+            ->post(route('my-accomplishments.pull-into-ipcr'), ['item_type' => 'core', 'item_id' => $item->id, 'accomplishment_ids' => [$entry->id]])
+            ->assertForbidden();
+
+        $this->assertNull($item->fresh()->actual_accomplishment);
+    }
+
+    public function test_a_refused_submission_changes_nothing(): void
+    {
+        $this->enableRowRaters();
+        $item = $this->record->coreItems()->first();
+        $item->update(['self_row_average' => 2]);
+        $this->record->supportItems()->first()->update(['self_quality_rating' => null]);
+
+        $this->submit()->assertSessionHasErrors('self_rating');
+
+        $this->assertSame(2.0, (float) $item->fresh()->self_row_average);
+    }
+
     public function test_without_row_raters_the_employee_can_still_edit_after_submission(): void
     {
         $this->submit();

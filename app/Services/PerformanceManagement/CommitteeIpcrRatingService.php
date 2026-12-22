@@ -120,6 +120,19 @@ class CommitteeIpcrRatingService
     {
         $record = $item->ipcr()->firstOrFail();
 
+        if ($record->usesRowRaters()) {
+            // The row's own rater only; columns already marked not applicable stay that way.
+            app(\App\Services\IPCRV2\Rating\RowRatingService::class)->rate(
+                \App\Models\User::findOrFail($raterId),
+                $item,
+                $data,
+                $item->na_columns ?? [],
+                $data['remarks'] ?? null,
+            );
+
+            return $item->fresh();
+        }
+
         if (! in_array($record->status, self::RATABLE_STATUSES, true)) {
             $notYet = in_array($record->status, [IpcrV2WorkflowService::STATUS_NEW_TARGET, IpcrV2WorkflowService::STATUS_FOR_REVIEW, IpcrV2WorkflowService::STATUS_RETURNED], true);
             throw ValidationException::withMessages(['status' => $notYet

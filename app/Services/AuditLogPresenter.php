@@ -34,6 +34,10 @@ class AuditLogPresenter
     /** Plain phrases for action codes that do not read well when auto-humanised. */
     public const PHRASES = [
         'ipcr.rater_rule.saved' => 'Changed who rates an IPCR item',
+        'ipcr.row.rated' => 'Rated an IPCR row',
+        'ipcr.row.na_requested' => 'Marked an IPCR row not applicable',
+        'ipcr.row.na_withdrawn' => 'Withdrew a not-applicable mark on an IPCR row',
+        'ipcr.row.na_confirmed' => 'Confirmed an IPCR row as not applicable',
         'ipcr.rater_rule.removed' => 'Removed an IPCR rating rule',
         'ipcr.rater_rule.mapped' => 'Set the IPCR rater on work plans',
         'ipcr.work_plan.removed' => 'Deleted a work distribution plan',

@@ -178,8 +178,9 @@ class EmployeeIpcrV2Controller extends Controller
         if (app(RaterAssignment::class)->appliesTo($record)) {
             // Columns that are not applicable must not hold the submission up.
             $scoring = app(RowScoring::class);
+            // In memory only: nothing is saved unless the submission goes through (RaterAssignment stores it).
             foreach ($record->coreItems->concat($record->supportItems) as $item) {
-                $item->update(['self_row_average' => $scoring->average($item, 'self_')]);
+                $item->self_row_average = $scoring->average($item, 'self_');
             }
         }
         $missing = $record->coreItems->whereNull('self_row_average')->count()
@@ -302,12 +303,7 @@ class EmployeeIpcrV2Controller extends Controller
     /** Once row raters are scoring, what they are scoring cannot change underneath them. */
     private function assertEntriesOpen(IpcrV2Record $record): void
     {
-        abort_if(
-            $record->usesRowRaters()
-                && ! in_array($record->status, [...self::EDITABLE_STATUSES, IpcrV2WorkflowService::STATUS_TARGETS_APPROVED], true),
-            403,
-            'This IPCR has been submitted for rating, so your entries are locked.'
-        );
+        abort_if($record->entriesLocked(), 403, 'This IPCR has been submitted for rating, so your entries are locked.');
     }
 
     public function destroy(Request $request, int $id)

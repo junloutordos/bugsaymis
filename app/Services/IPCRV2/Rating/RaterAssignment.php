@@ -4,6 +4,7 @@ namespace App\Services\IPCRV2\Rating;
 
 use App\Models\FacultyLoading\AcademicTerm;
 use App\Models\IPCRV2\IpcrV2Record;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
 /** Fixes who rates each row when an IPCR is submitted for rating. */
@@ -28,6 +29,23 @@ class RaterAssignment
             ->concat($record->supportItems()->with('employeeFunction.workDistributionPlans')->get());
     }
 
+    /** An assigned rater's score is the only one that counts, so scores entered by anyone else are removed. */
+    private function dropOtherScores(Model $item): void
+    {
+        $by = $item->rated_by_id ?? $item->getAttributes()['chair_rated_by'] ?? null;
+        if ($by !== null && $by === $item->rater_id) {
+            $item->rated_by_id = $by;
+            $item->rated_at ??= $item->getAttributes()['chair_rated_at'] ?? now();
+
+            return;
+        }
+
+        foreach ($this->scoring->columns($item) as $column) {
+            $item->{"{$column}_rating"} = null;
+        }
+        $item->row_average = null;
+    }
+
     /** A row that already has a rater keeps them, so a later rule change never moves it. */
     public function assign(IpcrV2Record $record): void
     {
@@ -44,11 +62,15 @@ class RaterAssignment
             if ($item->plan_na_columns === null) {
                 $item->plan_na_columns = $this->scoring->planOff($item);
             }
+            $item->self_row_average = $this->scoring->average($item, 'self_');
             $term = AcademicTerm::find($item->employeeFunction?->academic_term_id) ?? $currentTerm;
-            if ($item->rater_id === null && $term) {
-                $result = $resolver->resolve($record->user, $this->sources->for($item), $term);
-                $item->rater_id = $result->rater?->id;
-                $item->rater_reason = $result->reason;
+            if ($item->rater_id === null) {
+                if ($term) {
+                    $result = $resolver->resolve($record->user, $this->sources->for($item), $term);
+                    $item->rater_id = $result->rater?->id;
+                    $item->rater_reason = $result->reason;
+                }
+                $this->dropOtherScores($item);
             }
             $item->save();
         }

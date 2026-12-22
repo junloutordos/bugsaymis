@@ -82,6 +82,15 @@ Route::middleware(['web', 'auth', 'pshs.email'])->group(function () {
         Route::post('/hr/ipcr-v2/batch-submit-to-pmt', [\App\Http\Controllers\IPCRV2\HRIpcrV2Controller::class, 'batchSubmitToPMT'])->name('hr-ipcr-v2.batchSubmitToPMT');
     });
 
+    // Row raters: any employee may be one, so each action checks the row itself.
+    Route::middleware('permission:ipcr.v2.view')->prefix('ipcr-v2/rating/rows/{type}/{item}')->whereIn('type', ['core', 'support'])->whereNumber('item')->group(function () {
+        $rating = \App\Http\Controllers\IPCRV2\RowRatingController::class;
+        Route::put('/', [$rating, 'rate'])->name('ipcr-v2.rating.rate');
+        Route::post('/na', [$rating, 'requestNa'])->name('ipcr-v2.rating.na');
+        Route::delete('/na', [$rating, 'withdrawNa'])->name('ipcr-v2.rating.na.withdraw');
+        Route::post('/na/confirm', [$rating, 'confirmNa'])->name('ipcr-v2.rating.na.confirm');
+    });
+
     Route::middleware('permission:ipcr.v2.rating-chain.manage')->group(function () {
         $chain = \App\Http\Controllers\IPCRV2\RatingChainController::class;
         Route::get('/ipcr-v2/rating-chain', [$chain, 'index'])->name('ipcr-v2.rating-chain.index');

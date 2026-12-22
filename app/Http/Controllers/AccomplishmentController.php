@@ -264,6 +264,7 @@ class AccomplishmentController extends Controller
         $record = IpcrV2Record::with('period')->findOrFail($item->ipcr_v2_id);
         abort_unless($record->user_id === $user->id, 403, 'You can only pull accomplishments into your own IPCR.');
         $this->assertV2Mutable($record);
+        abort_if($record->entriesLocked(), 403, 'This IPCR has been submitted for rating, so your entries are locked.');
         if (in_array($record->status, self::V2_TARGET_ONLY_STATUSES, true)) {
             throw ValidationException::withMessages(['item_id' => 'Accomplishments can be added once your targets are approved.']);
         }
