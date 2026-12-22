@@ -12,11 +12,20 @@ class WorkDistributionPlan extends Model
     protected $fillable = [
         'performance_indicator_id',
         'success_indicator',
+        'quality_applies',
+        'efficiency_applies',
+        'timeliness_applies',
         'office_involved',
         'free_text_involved',
         'rated_by',
         'load_source',
         'fiscal_year',
+    ];
+
+    protected $casts = [
+        'quality_applies' => 'boolean',
+        'efficiency_applies' => 'boolean',
+        'timeliness_applies' => 'boolean',
     ];
 
     // NULL fiscal_year = applies to all years (legacy rows)
