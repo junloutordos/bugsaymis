@@ -13,6 +13,10 @@
     <tr><td class="lbl">Date</td><td class="val">{{ now()->format('F j, Y, g:i A') }}</td></tr>
 </table>
 
+@if($newStatus === 'Approved by PMT' && $recipient->hasRole('OCD'))
+<p class="lead">This IPCR is waiting for your signature as Campus Director. <a href="{{ route('pmt-ipcr-v2.show', $ipcr->id) }}">Open it to sign</a>.</p>
+@endif
+
 @if(!empty($remarks))
 <div class="callout callout-amber">
     <div class="callout-title">Remarks</div>
