@@ -124,6 +124,6 @@ const stats = [
         </table>
       </div>
     </section>
-    <DigitalSignaturePin v-if="showPinModal" :show="showPinModal" :has-pin="hasPin" :loading="signing" :server-error="pinError" confirm-label="Sign roster" @confirm="confirmPin" @cancel="cancelPin" />
+    <DigitalSignaturePin v-if="showPinModal" :show="showPinModal" :signature-uri="$page.props.auth.user.electronic_signature" :has-pin="hasPin" :loading="signing" :server-error="pinError" confirm-label="Sign roster" @confirm="confirmPin" @cancel="cancelPin" />
   </IHeatShell>
 </template>

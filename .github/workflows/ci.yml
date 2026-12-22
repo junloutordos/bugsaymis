@@ -24,7 +24,7 @@ env:
 jobs:
   js:
     name: JS tests + repo checks
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     continue-on-error: true
     timeout-minutes: 15
     steps:
@@ -42,7 +42,7 @@ jobs:
 
   pint:
     name: Pint (style, informational)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     continue-on-error: true
     timeout-minutes: 15
     steps:
@@ -58,7 +58,7 @@ jobs:
 
   larastan:
     name: Larastan (new findings only)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     continue-on-error: true
     timeout-minutes: 20
     steps:
@@ -77,7 +77,7 @@ jobs:
 
   phpunit:
     name: PHPUnit shard ${{ matrix.shard }}/8
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     continue-on-error: true
     timeout-minutes: 45
     strategy:
@@ -122,9 +122,16 @@ jobs:
       - name: Run shard
         run: |
           start=$(date +%s)
-          php -d memory_limit=2G vendor/bin/phpunit -c phpunit.shard.xml --no-progress 2>&1 \
+          php -d memory_limit=2G vendor/bin/phpunit -c phpunit.shard.xml --no-progress --log-junit junit.xml 2>&1 \
             | grep -v -E 'OpenTelemetry' | tee phpunit.log
           code=${PIPESTATUS[0]}
           echo "### PHPUnit shard ${{ matrix.shard }}/8: $(( $(date +%s) - start ))s, exit $code" >> "$GITHUB_STEP_SUMMARY"
           tail -5 phpunit.log >> "$GITHUB_STEP_SUMMARY"
           exit $code
+      - name: Keep test timings (for balancing the shards)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit-${{ matrix.shard }}
+          path: junit.xml
+          retention-days: 7
