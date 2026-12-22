@@ -63,8 +63,8 @@ class SalnReviewController extends Controller
     {
         $this->authorize('saln.review');
 
-        // Automatically move submitted → under_review on first committee open
-        if ($saln->isSubmitted()) {
+        // Automatically move submitted → under_review on first committee open (never by the SALN's own owner)
+        if ($saln->isSubmitted() && ! $this->isOwn($saln)) {
             $oldStatus = $saln->status;
             $saln->update([
                 'status'      => 'under_review',
@@ -102,6 +102,7 @@ class SalnReviewController extends Controller
     public function approve(Request $request, SalnRecord $saln): RedirectResponse
     {
         $this->authorize('saln.approve');
+        $this->refuseOwn($saln);
 
         if (! in_array($saln->status, ['submitted', 'under_review'])) {
             return back()->with('error', 'Only submitted or under-review SALNs can be approved.');
@@ -141,6 +142,7 @@ class SalnReviewController extends Controller
     public function return(Request $request, SalnRecord $saln): RedirectResponse
     {
         $this->authorize('saln.review');
+        $this->refuseOwn($saln);
 
         if (! in_array($saln->status, ['submitted', 'under_review'])) {
             return back()->with('error', 'Only submitted or under-review SALNs can be returned.');
@@ -167,10 +169,22 @@ class SalnReviewController extends Controller
 
     // ─── Private helpers ──────────────────────────────────────────────────────
 
+    private function isOwn(SalnRecord $saln): bool
+    {
+        return (int) $saln->user_id === (int) Auth::id();
+    }
+
+    /** A committee member's own SALN is decided by another member. */
+    private function refuseOwn(SalnRecord $saln): void
+    {
+        abort_if($this->isOwn($saln), 403, 'You cannot review your own SALN. Another committee member has to.');
+    }
+
     private function formatForReview(SalnRecord $saln): array
     {
         return [
             'id'                        => $saln->id,
+            'is_own'                    => $this->isOwn($saln),
             'year'                      => $saln->year,
             'as_of_date'                => $saln->as_of_date?->toDateString(),
             'status'                    => $saln->status,

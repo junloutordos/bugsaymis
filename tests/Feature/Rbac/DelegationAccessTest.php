@@ -29,6 +29,7 @@ class DelegationAccessTest extends TestCase
 {
     use BuildsClassRecordWorld;
     use RefreshDatabase;
+    use \Tests\Support\GivesTeachingLoad;
     use \Tests\Support\AssumesSignatureImage;
 
     private User $admin;
@@ -152,6 +153,10 @@ class DelegationAccessTest extends TestCase
             'grading_option_id' => $this->record->grading_option_id,
             'items' => [['subject_id' => $subject->id, 'section_id' => $section->id, 'teacher_id' => $this->teacher->id]],
         ];
+
+        $schoolYearId = \App\Models\FacultyLoading\SchoolYear::where('is_current', true)->value('id');
+        $this->giveTeachingLoad($this->sub, $subject->id, $section->id, $schoolYearId);
+        $this->giveTeachingLoad($this->teacher, $subject->id, $section->id, $schoolYearId, '2nd_semester'); // one teacher per slot per term
 
         // no delegation: teacher_id is ignored, the record lands on the caller
         $this->actingAs($this->sub)->postJson(route('class-records.bulk-store'), $payload)->assertStatus(201);

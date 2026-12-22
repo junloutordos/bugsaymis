@@ -25,6 +25,7 @@ use Tests\TestCase;
 class ClassRecordRosterTest extends TestCase
 {
     use RefreshDatabase;
+    use \Tests\Support\GivesTeachingLoad;
 
     public function test_regular_candidates_are_limited_to_the_exact_section(): void
     {
@@ -370,6 +371,7 @@ class ClassRecordRosterTest extends TestCase
     {
         [$teacher, $schoolYear, $option] = $this->baseRecords();
         $subject = $this->subject($schoolYear, 'SCI-CORE-12', 'Science Core 12', 'science_core', 12);
+        $this->giveTeachingLoad($teacher, $subject->id, null, $schoolYear->id);
 
         $response = $this->actingAs($teacher)->postJson(route('class-records.store'), [
             'subject_id' => $subject->id,
@@ -520,6 +522,7 @@ class ClassRecordRosterTest extends TestCase
         [$teacher, $schoolYear, $option] = $this->baseRecords();
         $elecSection = $this->section($schoolYear, 12, 'ELEC-EL-BIO4-G12');
         $subject = $this->subject($schoolYear, 'EL-BIO4-G12', 'Elective: Biology 4', 'elective', 12);
+        $this->giveTeachingLoad($teacher, $subject->id, $elecSection->id, $schoolYear->id);
 
         $this->actingAs($teacher)->postJson(route('class-records.store'), [
             'subject_id' => $subject->id,
