@@ -84,6 +84,7 @@ class EmployeeFunctionSyncService
             $committeeAssignments = FacultyCommitteeAssignment::where('user_id', $user->id)
                 ->where('academic_term_id', $term->id)
                 ->where('status', 'active')
+                ->with('committee')
                 ->get();
 
             // A committee seat is represented by its FacultyCommitteeAssignment row (committee_assignment:<id>). The

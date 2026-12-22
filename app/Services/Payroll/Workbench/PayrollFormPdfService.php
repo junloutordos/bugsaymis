@@ -70,7 +70,7 @@ class PayrollFormPdfService
     /** @return array{0: array<string,array>, 1: ?string, 2: ?string} slot code => print data, QR base64 svg, verification url */
     private function signatories(PayrollPeriod $p, string $mode): array
     {
-        $rows = $p->signatures()->whereNull('voided_at')->get()->keyBy('slot_code');
+        $rows = $p->signatures()->whereNull('voided_at')->with(['user', 'digitalSignature'])->get()->keyBy('slot_code');
         $live = collect($this->signatories->snapshotFor(now()))->keyBy('code');
         $slots = PayrollSignatorySlot::where('is_active', true)->orderBy('sign_order')->orderBy('id')->get();
 

@@ -1060,6 +1060,10 @@ class AlpController extends Controller
 
     private function sessionsWithin(AlpProgramCycle $cycle, ?string $from, ?string $to): \Illuminate\Support\Collection
     {
+        // The summaries loop over these and every member, so load both up front.
+        $cycle->sessions->loadMissing('attendance');
+        $cycle->memberships->loadMissing('student');
+
         return $cycle->sessions->filter(fn ($s) => (! $from || $s->session_date->toDateString() >= $from) && (! $to || $s->session_date->toDateString() <= $to))
             ->sortBy('session_date')->values();
     }

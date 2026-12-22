@@ -277,7 +277,7 @@ class ScmGradeSource
 
     private function record(int $id): ClassRecord
     {
-        return $this->records[$id] ??= ClassRecord::with(['gradingOption.categories', 'teacher'])->findOrFail($id);
+        return $this->records[$id] ??= ClassRecord::with(['gradingOption.categories', 'schoolYear', 'teacher'])->findOrFail($id);
     }
 
     private function running(ClassRecord $record, int $upTo): array
