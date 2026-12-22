@@ -53,6 +53,17 @@ class LeaveCreditServiceTest extends TestCase
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
+    public function test_accrual_skips_an_account_excluded_from_accrual(): void
+    {
+        $duplicate = User::factory()->create(['emp_category' => 'Plantilla Non-Teaching', 'leave_accrual_excluded' => true]);
+        $office = $this->nonTeachingUser();
+
+        $this->service->accrueMonthlyCredits(2027, 1);
+
+        $this->assertFalse(LeaveCreditTransaction::where('user_id', $duplicate->id)->exists());
+        $this->assertTrue(LeaveCreditTransaction::where('user_id', $office->id)->exists());
+    }
+
     private function nonTeachingUser(): User
     {
         return User::factory()->create(['emp_category' => 'Plantilla Non-Teaching']);
