@@ -42,6 +42,7 @@
 import { ref, onMounted, onBeforeUnmount, nextTick, useSlots } from 'vue'
 import { labelTable } from '@/Utils/stackTable'
 import EmptyState from '@/Components/EmptyState.vue'
+import SkeletonRows from '@/Components/SkeletonRows.vue'
 
 const props = defineProps({
   loading:      { type: Boolean, default: false },
@@ -102,7 +103,7 @@ onBeforeUnmount(() => {
   <div :class="card ? 'bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden' : ''">
 
     <!-- Horizontal scroll container -->
-    <div ref="scroller" :class="['overflow-x-auto', stickyHeader ? 'max-h-[70vh] overflow-y-auto' : '', stacked ? '' : fade, $slots.mobileCard ? 'hidden sm:block' : '']">
+    <div ref="scroller" :class="['overflow-x-auto', stickyHeader ? 'max-h-[70vh] overflow-y-auto' : '', stacked ? '' : fade, loading ? 'skeleton-group' : '', $slots.mobileCard ? 'hidden sm:block' : '']">
       <table ref="tableEl" :class="['min-w-full divide-y divide-slate-100 text-sm', stickyFirst ? 'table-sticky-first' : '', stacked ? 'table-stack' : '']">
 
         <!-- Header -->
@@ -112,9 +113,9 @@ onBeforeUnmount(() => {
 
         <!-- Body: loading skeleton -->
         <tbody v-if="loading" class="divide-y divide-slate-100 bg-white">
-          <tr v-for="r in 5" :key="r" class="animate-pulse">
+          <tr v-for="r in 5" :key="r">
             <td v-for="c in skeletonCols" :key="c" class="px-4 py-3">
-              <div class="h-3.5 rounded-full bg-slate-200" :class="widthFor(c)" />
+              <div class="skeleton h-3.5 rounded-full" :class="widthFor(c)" />
             </td>
           </tr>
         </tbody>
@@ -138,12 +139,7 @@ onBeforeUnmount(() => {
 
     <!-- Mobile card list (opt-in via the mobileCard slot) -->
     <div v-if="$slots.mobileCard" class="sm:hidden divide-y divide-slate-100 bg-white">
-      <div v-if="loading" class="p-4 space-y-4">
-        <div v-for="r in 4" :key="r" class="animate-pulse space-y-2">
-          <div class="h-3.5 w-2/3 rounded-full bg-slate-200" />
-          <div class="h-3 w-1/2 rounded-full bg-slate-200" />
-        </div>
-      </div>
+      <SkeletonRows v-if="loading" variant="media" class="p-4" />
       <div v-else-if="isEmpty" class="py-16 text-center px-4">
         <slot name="empty"><EmptyState class="!py-0" /></slot>
       </div>

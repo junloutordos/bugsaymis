@@ -66,3 +66,10 @@ test('every shape has its own layout', () => {
   const skeleton = read('Components/PageSkeleton.vue')
   for (const s of ['dashboard', 'detail', 'form', 'cards', 'calendar', 'chat']) assert.match(skeleton, new RegExp(`type === '${s}'`), s)
 })
+
+test('tables use the shared skeleton', () => {
+  const table = read('Components/AppTable.vue')
+  assert.doesNotMatch(table, /animate-pulse/)
+  assert.match(table, /SkeletonRows/)
+  assert.match(read('Components/SkeletonRows.vue'), /aria-busy="true"/)
+})
