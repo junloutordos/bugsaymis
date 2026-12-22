@@ -55,6 +55,8 @@ class PMTIpcrV2Controller extends Controller
 
     public function approve(Request $request, int $id)
     {
+        $this->assertPmtOrCampusDirector($request);
+
         $record = IpcrV2Record::findOrFail($id);
 
         $data = $request->validate(['pin' => 'nullable|string']);
@@ -73,6 +75,8 @@ class PMTIpcrV2Controller extends Controller
 
     public function returnForRevision(Request $request, int $id)
     {
+        $this->assertPmtOrCampusDirector($request);
+
         $record = IpcrV2Record::findOrFail($id);
 
         $data = $request->validate(['remarks' => 'required|string|max:1000']);
@@ -90,11 +94,28 @@ class PMTIpcrV2Controller extends Controller
 
     public function directorSign(Request $request, int $id)
     {
+        $this->assertPmtOrCampusDirector($request);
+
         $record = IpcrV2Record::findOrFail($id);
         $data = $request->validate(['pin' => 'nullable|string']);
 
         $this->workflow->finalize($record, $request->user(), $data['pin'] ?? null);
 
         return back()->with('success', 'Director signed.');
+    }
+
+    /**
+     * The route's `ipcr.v2.approve` permission is also held by Division Chiefs for their own actions, so the PMT
+     * stage needs its own check. Without it a Chief could approve as PMT and record the Director's signature.
+     */
+    private function assertPmtOrCampusDirector(Request $request): void
+    {
+        $user = $request->user();
+
+        abort_unless(
+            $user->isSuperAdmin() || $user->hasAnyRole(['PMT', 'OCD']),
+            403,
+            'Only the PMT or the Campus Director can do this.'
+        );
     }
 }
