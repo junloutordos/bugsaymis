@@ -237,6 +237,19 @@ class ClassRecordController extends Controller
             "Another teacher already owns {$subject->name} on this shared class record.",
         );
 
+        // Joining gives edit access to every grade on the record, so a teacher needs this subject on this section
+        // in their teaching load (the same match the "Join" button is offered on). Administrators may add anyone.
+        abort_unless(
+            $isAdmin || LoadAssignment::where('user_id', $teacherId)
+                ->where('school_year_id', $classRecord->school_year_id)
+                ->where('assignment_type', 'teaching')
+                ->where('subject_id', $subject->id)
+                ->where('section_id', $classRecord->section_id)
+                ->exists(),
+            403,
+            "{$subject->name} for this section is not in the teaching load.",
+        );
+
         DB::transaction(function () use ($classRecord, $subject, $teacherId) {
             // Ensure the primary teacher_id also has a pivot row for its own
             // subject the first time anyone joins — otherwise allTeacherIds()/

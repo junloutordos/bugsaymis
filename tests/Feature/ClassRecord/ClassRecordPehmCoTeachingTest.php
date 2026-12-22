@@ -699,6 +699,8 @@ class ClassRecordPehmCoTeachingTest extends TestCase
 
         $record = $this->makeRecord($peTeacher, $peSubject);
 
+        $this->assignTeachingLoad($healthTeacher, $healthSubject, $this->section);
+
         $this->actingAs($healthTeacher)
             ->postJson(route('class-records.join', ['classRecord' => $record->id]), [
                 'subject_id' => $healthSubject->id,
@@ -727,6 +729,8 @@ class ClassRecordPehmCoTeachingTest extends TestCase
 
         $record = $this->makeRecord($peTeacher, $peSubject);
 
+        $this->assignTeachingLoad($healthTeacher, $healthSubject, $this->section);
+
         $this->actingAs($healthTeacher)
             ->postJson(route('class-records.join', ['classRecord' => $record->id]), [
                 'subject_id' => $healthSubject->id,
@@ -745,6 +749,8 @@ class ClassRecordPehmCoTeachingTest extends TestCase
         $musicSubject = $this->makeSubject('Music 1', 'MUS1G7', 7);
 
         $record = $this->makeRecord($peTeacher, $peSubject);
+
+        $this->assignTeachingLoad($musicTeacher, $musicSubject, $this->section);
 
         $this->actingAs($musicTeacher)
             ->postJson(route('class-records.join', ['classRecord' => $record->id]), [
@@ -777,6 +783,23 @@ class ClassRecordPehmCoTeachingTest extends TestCase
         $this->assertDatabaseHas('class_record_teachers', [
             'class_record_id' => $record->id, 'subject_id' => $healthSubject->id, 'user_id' => $healthTeacher->id,
         ]);
+    }
+
+    public function test_someone_without_that_teaching_load_cannot_join_and_see_the_grades(): void
+    {
+        $peTeacher = User::factory()->create();
+        $peSubject = $this->makeSubject('Physical Education 1', 'PE1');
+        $healthSubject = $this->makeSubject('Health 1', 'HEA1');
+        $record = $this->makeRecord($peTeacher, $peSubject);
+
+        // Any signed-in account, with no load at all, taking the unclaimed subject.
+        $outsider = User::factory()->create();
+        $this->actingAs($outsider)
+            ->postJson(route('class-records.join', ['classRecord' => $record->id]), ['subject_id' => $healthSubject->id])
+            ->assertForbidden();
+
+        $this->assertDatabaseMissing('class_record_teachers', ['class_record_id' => $record->id, 'user_id' => $outsider->id]);
+        $this->assertFalse($record->fresh()->canEdit($outsider));
     }
 
     public function test_join_is_idempotent_for_the_same_teacher_rejoining_their_own_subject(): void

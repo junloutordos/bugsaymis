@@ -23,13 +23,9 @@ class IpcrV2GenerationService
         $coreFunctions = $this->functionsForPeriod($user->id, $period)->core()->with('workDistributionPlans:id,success_indicator')->get();
         $supportFunctions = $this->functionsForPeriod($user->id, $period)->support()->with('workDistributionPlans:id,success_indicator')->get();
 
-        if ($coreFunctions->isEmpty() && $supportFunctions->isEmpty()) {
-            throw ValidationException::withMessages([
-                'employee_function' => 'No functions are synced for this employee yet — sync Employee Functions first.',
-            ]);
+        if ($blocker = $this->generationBlocker($coreFunctions, $supportFunctions)) {
+            throw ValidationException::withMessages($blocker);
         }
-
-        $this->assertCoreWeightsSumTo100($coreFunctions);
 
         return DB::transaction(function () use ($user, $period, $coreFunctions, $supportFunctions) {
             $record = IpcrV2Record::create([
@@ -47,6 +43,24 @@ class IpcrV2GenerationService
 
             return $record->fresh(['coreItems', 'supportItems']);
         });
+    }
+
+    /** What "Generate Targets" would find for this period, so the page can say so before the click. */
+    public function readiness(User $user, IPCRRatingPeriod $period): array
+    {
+        $core = $this->functionsForPeriod($user->id, $period)->core()->get();
+        $support = $this->functionsForPeriod($user->id, $period)->support()->get();
+        $blocker = $this->generationBlocker($core, $support);
+
+        return [
+            'core' => $core->count(),
+            'support' => $support->count(),
+            'blocker' => match (array_key_first($blocker ?? [])) {
+                'employee_function' => 'No functions are set up for you for this period yet. Ask HR or your supervisor to add them.',
+                'weight_percent' => 'Your core function weights add up to ' . (float) $core->sum('weight_percent') . '%, not 100%. Ask HR or your supervisor to fix them.',
+                default => null,
+            },
+        ];
     }
 
     /**
@@ -438,17 +452,18 @@ class IpcrV2GenerationService
         }
     }
 
-    private function assertCoreWeightsSumTo100($coreFunctions): void
+    /** Why targets cannot be generated, as [field => message], or null when they can. */
+    private function generationBlocker($coreFunctions, $supportFunctions): ?array
     {
-        if ($coreFunctions->isEmpty()) {
-            return;
+        if ($coreFunctions->isEmpty() && $supportFunctions->isEmpty()) {
+            return ['employee_function' => 'No functions are synced for this employee yet — sync Employee Functions first.'];
         }
 
         $sum = (float) $coreFunctions->sum('weight_percent');
-        if (abs($sum - 100) > 0.5) {
-            throw ValidationException::withMessages([
-                'weight_percent' => "This employee's Core Function weights sum to {$sum}%, not 100%. Fix the weights on the Employee Functions tab before generating targets.",
-            ]);
+        if ($coreFunctions->isNotEmpty() && abs($sum - 100) > 0.5) {
+            return ['weight_percent' => "This employee's Core Function weights sum to {$sum}%, not 100%. Fix the weights on the Employee Functions tab before generating targets."];
         }
+
+        return null;
     }
 }
