@@ -5,11 +5,13 @@ namespace App\Services\IPCRV2\Rating;
 use App\Models\IPCRV2\IpcrV2Record;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Services\IPCRV2\IpcrV2ReminderService;
 use App\Services\IPCRV2\IpcrV2StudentEvalService;
 use App\Services\IPCRV2\IpcrV2WorkflowService;
 use App\Services\PerformanceManagement\CommitteeIpcrRatingService;
 use App\Services\PerformanceManagement\IPCRWorkflowService;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /** What a row's assigned rater can do with it, and the confirmation of a row that does not apply. */
@@ -43,6 +45,14 @@ class RowRatingService
 
     /** @param array<string, int> $scores keyed "{column}_rating" */
     public function rate(User $user, Model $item, array $scores, array $naColumns = [], ?string $remarks = null): Model
+    {
+        $record = $this->locked($item, fn () => $this->saveRating($user, $item, $scores, $naColumns, $remarks));
+        $this->noticeResolved($record);
+
+        return $item;
+    }
+
+    private function saveRating(User $user, Model $item, array $scores, array $naColumns, ?string $remarks): IpcrV2Record
     {
         $this->assertRater($user, $item);
         if ($item->na_requested_by !== null) {
@@ -93,35 +103,42 @@ class RowRatingService
         $item->save();
 
         $this->audit('ipcr.row.rated', $item, $old, $item->only([...array_keys($values), 'na_columns', 'row_average']));
-        $this->noticeResolved($record);
 
-        return $item;
+        return $record;
     }
 
     public function requestNa(User $user, Model $item, string $reason): void
     {
-        $this->assertRater($user, $item);
-        if (! $this->settings->allowNa()) {
-            throw ValidationException::withMessages(['reason' => 'Marking not applicable is switched off.']);
-        }
+        $record = $this->locked($item, function () use ($user, $item, $reason) {
+            $record = $this->assertRater($user, $item);
+            if (! $this->settings->allowNa()) {
+                throw ValidationException::withMessages(['reason' => 'Marking not applicable is switched off.']);
+            }
 
-        $old = $item->only(['na_requested_by', 'na_reason', 'na_confirmed_by', 'na_confirmed_at']);
-        $item->update(['na_requested_by' => $user->id, 'na_reason' => $reason, 'na_confirmed_by' => null, 'na_confirmed_at' => null]);
-        $this->audit('ipcr.row.na_requested', $item, $old, ['reason' => $reason]);
-        app(RatingNotices::class)->needsConfirmation($item->ipcr);
-        $this->noticeResolved($item->ipcr);
+            $old = $item->only(['na_requested_by', 'na_reason', 'na_confirmed_by', 'na_confirmed_at']);
+            $item->update(['na_requested_by' => $user->id, 'na_reason' => $reason, 'na_confirmed_by' => null, 'na_confirmed_at' => null]);
+            $this->audit('ipcr.row.na_requested', $item, $old, ['reason' => $reason]);
+
+            return $record;
+        });
+        app(RatingNotices::class)->needsConfirmation($record);
+        $this->noticeResolved($record);
     }
 
     public function withdrawNa(User $user, Model $item): void
     {
-        $this->assertRater($user, $item);
+        $record = $this->locked($item, function () use ($user, $item) {
+            $record = $this->assertRater($user, $item);
 
-        $old = $item->only(['na_requested_by', 'na_reason', 'na_confirmed_by', 'na_confirmed_at']);
-        $item->fill(['na_requested_by' => null, 'na_reason' => null, 'na_confirmed_by' => null, 'na_confirmed_at' => null]);
-        $item->row_average = $this->scoring->average($item);
-        $item->save();
-        $this->audit('ipcr.row.na_withdrawn', $item, $old, null);
-        $this->noticeResolved($item->ipcr);
+            $old = $item->only(['na_requested_by', 'na_reason', 'na_confirmed_by', 'na_confirmed_at']);
+            $item->fill(['na_requested_by' => null, 'na_reason' => null, 'na_confirmed_by' => null, 'na_confirmed_at' => null]);
+            $item->row_average = $this->scoring->average($item);
+            $item->save();
+            $this->audit('ipcr.row.na_withdrawn', $item, $old, null);
+
+            return $record;
+        });
+        $this->noticeResolved($record);
     }
 
     public function canConfirmNa(User $user, IpcrV2Record $record): bool
@@ -131,12 +148,16 @@ class RowRatingService
 
     public function confirmNa(User $user, Model $item): void
     {
-        $record = $this->assertRatingOpen($item);
-        abort_unless($this->canConfirmNa($user, $record), 403, "Only this employee's Division Chief or the Campus Director can confirm this.");
-        abort_if($item->na_requested_by === null, 422, 'This row has not been marked not applicable.');
+        $record = $this->locked($item, function () use ($user, $item) {
+            $record = $this->assertRatingOpen($item);
+            abort_unless($this->canConfirmNa($user, $record), 403, "Only this employee's Division Chief or the Campus Director can confirm this.");
+            abort_if($item->na_requested_by === null, 422, 'This row has not been marked not applicable.');
 
-        $item->update(['na_confirmed_by' => $user->id, 'na_confirmed_at' => now(), 'row_average' => null]);
-        $this->audit('ipcr.row.na_confirmed', $item, null, ['reason' => $item->na_reason]);
+            $item->update(['na_confirmed_by' => $user->id, 'na_confirmed_at' => now(), 'row_average' => null]);
+            $this->audit('ipcr.row.na_confirmed', $item, null, ['reason' => $item->na_reason]);
+
+            return $record;
+        });
         $this->noticeResolved($record);
     }
 
@@ -158,6 +179,16 @@ class RowRatingService
     }
 
     public function reassign(User $user, Model $item, User $newRater, string $reason): void
+    {
+        $record = $this->locked($item, fn () => $this->moveRow($user, $item, $newRater, $reason));
+
+        app(RatingNotices::class)->rowReassigned($record, $newRater);
+        // The notice above is today's word to them; the automatic reminder starts counting from it.
+        app(IpcrV2ReminderService::class)->noteTold($record, $newRater);
+        $this->noticeResolved($record);
+    }
+
+    private function moveRow(User $user, Model $item, User $newRater, string $reason): IpcrV2Record
     {
         $record = $this->assertRatingOpen($item);
         abort_unless($this->canReassign($user, $record), 403, "Only this employee's primary supervisor or an Administrator can reassign a row.");
@@ -187,8 +218,8 @@ class RowRatingService
         $item->save();
 
         $this->audit('ipcr.row.reassigned', $item, $old, ['rater_id' => $newRater->id, 'reason' => $reason]);
-        app(RatingNotices::class)->rowReassigned($record, $newRater);
-        $this->noticeResolved($record);
+
+        return $record;
     }
 
     /**
@@ -231,6 +262,20 @@ class RowRatingService
                 return $state !== 'not_applicable' && ($state !== 'rated' || $item->rater_id === null);
             })
             ->values();
+    }
+
+    /**
+     * One action at a time per IPCR: rating, N/A, reassigning and status changes all lock the same record, and the
+     * row is read again inside the lock so nothing acts on what it looked like a moment ago.
+     */
+    private function locked(Model $item, callable $act): mixed
+    {
+        return DB::transaction(function () use ($item, $act) {
+            IpcrV2Record::whereKey($item->ipcr_v2_id)->lockForUpdate()->firstOrFail();
+            $item->refresh();
+
+            return $act();
+        });
     }
 
     public function assertRater(User $user, Model $item): IpcrV2Record

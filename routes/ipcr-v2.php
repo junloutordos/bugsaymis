@@ -3,7 +3,7 @@
 use App\Http\Controllers\IPCRV2\EmployeeIpcrV2Controller;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['web', 'auth', 'pshs.email'])->group(function () {
+Route::middleware(['web', 'auth', 'pshs.email', \App\Http\Middleware\RemembersStudentEvaluations::class])->group(function () {
     Route::middleware('permission:ipcr.v2.view')->group(function () {
         Route::get('/employee-ipcr-v2', [EmployeeIpcrV2Controller::class, 'index'])->name('employee-ipcr-v2.index');
         Route::get('/employee-ipcr-v2/{id}', [EmployeeIpcrV2Controller::class, 'show'])->name('employee-ipcr-v2.show');

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { groupRows, progress, previewAverage } from '../../resources/js/Utils/rowRating.js'
+import { draftFor, groupRows, progress, previewAverage, sentBackTitle } from '../../resources/js/Utils/rowRating.js'
 
 const col = (key, weight = 1) => ({ key, label: key, weight })
 const base = { plan_off: [], columns: [col('quality'), col('efficiency'), col('timeliness')], student_eval: null, state: 'open' }
@@ -39,4 +39,28 @@ test('rows group by the same target across people, or by person', () => {
   ]
   assert.deepEqual(groupRows(rows, 'target').map((g) => [g.title, g.rows.map((r) => r.id)]), [['Club', [3]], ['Report on time', [2, 1]]])
   assert.deepEqual(groupRows(rows, 'person').map((g) => [g.title, g.rows.map((r) => r.id)]), [['Ana', [2, 3]], ['Ben', [1]]])
+})
+
+test('unsaved entries survive the row being drawn again', () => {
+  const store = {}
+  const shown = row({ type: 'core', id: 1, columns: [{ ...col('quality'), score: null }], na_columns: [], remarks: null })
+  draftFor(store, shown).scores.quality = 4
+
+  assert.equal(draftFor(store, shown).scores.quality, 4)
+})
+
+test('a row whose saved values changed starts from the saved values', () => {
+  const store = {}
+  const before = row({ type: 'core', id: 1, columns: [{ ...col('quality'), score: null }], na_columns: [], remarks: null })
+  draftFor(store, before).scores.quality = 4
+  const after = { ...before, columns: [{ ...col('quality'), score: 2 }], remarks: 'seen' }
+
+  assert.equal(draftFor(store, after).scores.quality, 2)
+  assert.equal(draftFor(store, after).remarks, 'seen')
+})
+
+test('a sent back banner speaks to whoever is reading it', () => {
+  assert.equal(sentBackTitle(true, 'Ana', 'Ben'), 'Sent back to you by Ana')
+  assert.equal(sentBackTitle(false, 'Ana', 'Ben'), 'Sent back to Ben by Ana')
+  assert.equal(sentBackTitle(false, null, null), 'Sent back to the employee')
 })

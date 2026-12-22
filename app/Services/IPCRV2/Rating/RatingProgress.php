@@ -14,18 +14,18 @@ class RatingProgress
     public function __construct(private RowScoring $scoring) {}
 
     /** @return array{divisions: list<array>, raters: list<array>, unassigned: list<array>} */
-    public function summary(?int $divisionId, int $periodId): array
+    public function summary(?array $divisionIds, int $periodId): array
     {
-        return IpcrV2StudentEvalService::remembering(fn () => $this->read($divisionId, $periodId));
+        return IpcrV2StudentEvalService::remembering(fn () => $this->read($divisionIds, $periodId));
     }
 
-    private function read(?int $divisionId, int $periodId): array
+    private function read(?array $divisionIds, int $periodId): array
     {
         $records = IpcrV2Record::with(['user', 'coreItems.employeeFunction.loadAssignment', 'supportItems.employeeFunction'])
             ->where('rating_period_id', $periodId)
             ->where('rating_rules_version', 2)
             ->where('status', IpcrV2WorkflowService::STATUS_FOR_RATING)
-            ->when($divisionId, fn ($q) => $q->whereHas('user', fn ($u) => $u->where('division_id', $divisionId)))
+            ->when($divisionIds, fn ($q) => $q->whereHas('user', fn ($u) => $u->whereIn('division_id', $divisionIds)))
             ->get();
 
         $rows = $records->flatMap(fn (IpcrV2Record $record) => $record->coreItems->concat($record->supportItems)->map(function ($item) use ($record) {
