@@ -142,6 +142,43 @@ class RaterAssignmentTest extends TestCase
         $this->assertNull($item->fresh()->actual_accomplishment);
     }
 
+    public function test_after_submission_linked_diary_entries_cannot_be_added_or_removed(): void
+    {
+        $this->adviser->roles()->first()->permissions()->syncWithoutDetaching(\App\Models\Permission::where('name', 'ipcr.v2.view')->pluck('id'));
+        $this->enableRowRaters();
+        $item = $this->record->coreItems()->first();
+        $entry = \App\Models\Accomplishment::create(['user_id' => $this->adviser->id, 'accomplishment_date' => now()->toDateString(), 'description' => 'evidence', 'ipcr_v2_core_item_id' => $item->id]);
+        $this->submit();
+
+        $this->actingAs($this->adviser->fresh())->delete(route('my-accomplishments.destroy', $entry->id))->assertForbidden();
+        $this->actingAs($this->adviser->fresh())
+            ->post(route('my-accomplishments.store'), ['accomplishment_date' => now()->toDateString(), 'description' => 'late', 'ipcr_v2_core_item_id' => $item->id])
+            ->assertForbidden();
+
+        $this->assertSame(1, \App\Models\Accomplishment::where('ipcr_v2_core_item_id', $item->id)->count());
+    }
+
+    public function test_a_row_the_employee_changes_after_it_was_returned_has_to_be_rated_again(): void
+    {
+        $this->enableRowRaters();
+        $this->submit();
+        $changed = $this->record->coreItems()->first();
+        $untouched = $this->record->supportItems()->first();
+        $scores = ['quality_rating' => 5, 'efficiency_rating' => 5, 'timeliness_rating' => 5, 'row_average' => 5, 'rated_by_id' => $this->alp->id, 'rated_at' => now()];
+        $changed->update($scores);
+        $untouched->update($scores);
+        $this->record->fresh()->update(['status' => 'Targets Approved']);
+
+        $this->actingAs($this->adviser->fresh())
+            ->put(route('employee-ipcr-v2.updateCoreItem', [$this->record->id, $changed->id]), ['actual_accomplishment' => 'revised'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertNull($changed->fresh()->row_average);
+        $this->assertNull($changed->fresh()->rated_at);
+        $this->assertSame($this->alp->id, $changed->fresh()->rater_id);
+        $this->assertSame(5.0, (float) $untouched->fresh()->row_average);
+    }
+
     public function test_a_refused_submission_changes_nothing(): void
     {
         $this->enableRowRaters();

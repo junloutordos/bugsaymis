@@ -101,18 +101,20 @@ class RowRatingService
             throw ValidationException::withMessages(['reason' => 'Marking not applicable is switched off.']);
         }
 
+        $old = $item->only(['na_requested_by', 'na_reason', 'na_confirmed_by', 'na_confirmed_at']);
         $item->update(['na_requested_by' => $user->id, 'na_reason' => $reason, 'na_confirmed_by' => null, 'na_confirmed_at' => null]);
-        $this->audit('ipcr.row.na_requested', $item, null, ['reason' => $reason]);
+        $this->audit('ipcr.row.na_requested', $item, $old, ['reason' => $reason]);
     }
 
     public function withdrawNa(User $user, Model $item): void
     {
         $this->assertRater($user, $item);
 
+        $old = $item->only(['na_requested_by', 'na_reason', 'na_confirmed_by', 'na_confirmed_at']);
         $item->fill(['na_requested_by' => null, 'na_reason' => null, 'na_confirmed_by' => null, 'na_confirmed_at' => null]);
         $item->row_average = $this->scoring->average($item);
         $item->save();
-        $this->audit('ipcr.row.na_withdrawn', $item, null, null);
+        $this->audit('ipcr.row.na_withdrawn', $item, $old, null);
     }
 
     public function canConfirmNa(User $user, IpcrV2Record $record): bool

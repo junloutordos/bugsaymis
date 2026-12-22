@@ -264,7 +264,6 @@ class AccomplishmentController extends Controller
         $record = IpcrV2Record::with('period')->findOrFail($item->ipcr_v2_id);
         abort_unless($record->user_id === $user->id, 403, 'You can only pull accomplishments into your own IPCR.');
         $this->assertV2Mutable($record);
-        abort_if($record->entriesLocked(), 403, 'This IPCR has been submitted for rating, so your entries are locked.');
         if (in_array($record->status, self::V2_TARGET_ONLY_STATUSES, true)) {
             throw ValidationException::withMessages(['item_id' => 'Accomplishments can be added once your targets are approved.']);
         }
@@ -478,6 +477,8 @@ class AccomplishmentController extends Controller
     {
         abort_if($record->isFinalized(), 403, 'This IPCR has been signed by the Director and is final.');
         abort_if($record->isPeriodClosed(), 403, 'The rating period for this IPCR is closed. Records in a closed period are read-only.');
+        // Diary entries linked to an item are the rater's evidence, so they are fixed with the rest.
+        abort_if($record->entriesLocked(), 403, 'This IPCR has been submitted for rating, so your entries are locked.');
     }
 
     private function assertDateWithinPeriod($date, IpcrV2Record $record): void
