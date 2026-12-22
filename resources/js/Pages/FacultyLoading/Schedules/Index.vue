@@ -1237,6 +1237,7 @@ import { useErrorHandler } from '@/Composables/useErrorHandler'
 import { useSectionWindowPopovers } from '@/Composables/FacultyLoading/useSectionWindowPopovers'
 import { useScheduleSwaps } from '@/Composables/FacultyLoading/useScheduleSwaps'
 import { useScheduleVersions } from '@/Composables/FacultyLoading/useScheduleVersions'
+import { escapeHtml } from '@/Utils/escapeHtml'
 const { showError } = useErrorHandler()
 
 // ── Calendar constants ───────────────────────────────────────────────────────
@@ -1465,7 +1466,7 @@ async function unlockScheduleScope(lock) {
   if (!canUnlockScope(lock)) return
   const confirmation = await Swal.fire({
     icon: 'warning',
-    title: `Unlock ${scopeLockDescription(lock)}?`,
+    titleText: `Unlock ${scopeLockDescription(lock)}?`,
     text: 'The affected section schedules can be modified again immediately.',
     showCancelButton: true,
     confirmButtonText: 'Unlock',
@@ -2149,8 +2150,8 @@ async function onBlockedDragEnd() {
 
 async function commitBlockedChange(grade, day, band, newStart, newEnd) {
   const confirmed = await Swal.fire({
-    title: `Move "${band.label}"?`,
-    html: `This changes <b>Grade ${grade}'s ${day}</b> schedule for <b>every section</b> — `
+    titleText: `Move "${band.label}"?`,
+    html: `This changes <b>Grade ${escapeHtml(grade)}'s ${escapeHtml(day)}</b> schedule for <b>every section</b> — `
       + `future generations only, already-placed classes won't move.<br><br>`
       + `New time: <b>${newStart}–${newEnd}</b>`,
     icon: 'warning', showCancelButton: true, confirmButtonText: 'Save',
@@ -2171,7 +2172,7 @@ async function commitBlockedChange(grade, day, band, newStart, newEnd) {
     await router.reload({ only: ['dayConfigsByGrade', 'bellScheduleTimetables'], preserveScroll: true })
     Swal.fire({ icon: 'success', title: 'Saved', timer: 1200, showConfirmButton: false })
   } catch (err) {
-    Swal.fire('Could not save', err.response?.data?.message ?? err.message ?? 'Please try again.', 'error')
+    Swal.fire({ icon: 'error', title: 'Could not save', text: err.response?.data?.message ?? err.message ?? 'Please try again.' })
   } finally {
     blockedSaving.value = false
   }
@@ -2291,7 +2292,7 @@ async function saveActivityPopover() {
     await router.reload({ only: ['dayConfigsByGrade', 'bellScheduleSettings'], preserveScroll: true })
     Swal.fire({ icon: 'success', title: 'Saved', timer: 1200, showConfirmButton: false })
   } catch (err) {
-    Swal.fire('Could not save', err.response?.data?.message ?? 'Please review the values.', 'error')
+    Swal.fire({ icon: 'error', title: 'Could not save', text: err.response?.data?.message ?? 'Please review the values.' })
   } finally {
     if (activityPopover.value) activityPopover.value.saving = false
   }
@@ -2554,7 +2555,7 @@ async function commitMove(schedule, day, startTime, endTime, { recordHistory = t
       await Swal.fire({
         icon: 'error',
         title: 'Cannot move schedule',
-        html: `<ul class="text-left text-sm">${result.errors.map(m => `<li>• ${m}</li>`).join('')}</ul>`,
+        html: `<ul class="text-left text-sm">${result.errors.map(m => `<li>• ${escapeHtml(m)}</li>`).join('')}</ul>`,
       })
       return
     }
@@ -2562,7 +2563,7 @@ async function commitMove(schedule, day, startTime, endTime, { recordHistory = t
       const confirmed = await Swal.fire({
         icon: 'warning',
         title: 'Move with warnings?',
-        html: `<ul class="text-left text-sm">${result.warnings.map(m => `<li>• ${m}</li>`).join('')}</ul>`,
+        html: `<ul class="text-left text-sm">${result.warnings.map(m => `<li>• ${escapeHtml(m)}</li>`).join('')}</ul>`,
         showCancelButton: true,
         confirmButtonText: 'Move anyway',
       })
@@ -2604,7 +2605,7 @@ async function commitMove(schedule, day, startTime, endTime, { recordHistory = t
     const message = errors && typeof errors === 'object'
       ? Object.values(errors).flat().join('\n')
       : 'Failed to move schedule.'
-    await Swal.fire('Error', message, 'error')
+    await Swal.fire({ icon: 'error', title: 'Error', text: message })
   } finally {
     dragBusy.value = false
   }

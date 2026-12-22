@@ -2,6 +2,7 @@ import Swal from 'sweetalert2'
 import { computed, ref } from 'vue'
 import { router } from '@inertiajs/vue3'
 
+import { escapeHtml } from '@/Utils/escapeHtml'
 /** Moved out of FacultyLoading/Schedules/Index.vue. */
 export function useSectionWindowPopovers({ blockedSaving, filters, groupHeaderInfo, props, scheduleBlockError, singleGradeFor, viewBy }) {
     // ── Per-section, per-day Lunch popover ────────────────────────────────────────
@@ -96,7 +97,7 @@ export function useSectionWindowPopovers({ blockedSaving, filters, groupHeaderIn
         await router.reload({ only: ['dayConfigsBySection', 'dayConfigsByGrade', 'sections', 'lunchByGrade', 'lunchCampus'], preserveScroll: true })
         Swal.fire({ icon: 'success', title: 'Saved', timer: 1200, showConfirmButton: false })
       } catch (err) {
-        Swal.fire('Could not save', scheduleBlockError(err), 'error')
+        Swal.fire({ icon: 'error', title: 'Could not save', text: scheduleBlockError(err) })
       } finally {
         if (sectionLunchPopover.value) sectionLunchPopover.value.saving = false
       }
@@ -194,7 +195,7 @@ export function useSectionWindowPopovers({ blockedSaving, filters, groupHeaderIn
         await router.reload({ only: ['dayConfigsBySection', 'dayConfigsByGrade', 'sections', 'recessByGrade', 'recessCampus'], preserveScroll: true })
         Swal.fire({ icon: 'success', title: 'Saved', timer: 1200, showConfirmButton: false })
       } catch (err) {
-        Swal.fire('Could not save', scheduleBlockError(err), 'error')
+        Swal.fire({ icon: 'error', title: 'Could not save', text: scheduleBlockError(err) })
       } finally {
         if (sectionRecessPopover.value) sectionRecessPopover.value.saving = false
       }
@@ -313,7 +314,7 @@ export function useSectionWindowPopovers({ blockedSaving, filters, groupHeaderIn
         await router.reload({ only: ['dayConfigsBySection', 'dayConfigsByGrade', 'sections', 'whiteSpaceByGrade', 'whiteSpaceCampus'], preserveScroll: true })
         Swal.fire({ icon: 'success', title: 'Saved', timer: 1200, showConfirmButton: false })
       } catch (err) {
-        Swal.fire('Could not save', scheduleBlockError(err), 'error')
+        Swal.fire({ icon: 'error', title: 'Could not save', text: scheduleBlockError(err) })
       } finally {
         if (whiteSpacePopover.value) whiteSpacePopover.value.saving = false
       }
@@ -430,7 +431,7 @@ export function useSectionWindowPopovers({ blockedSaving, filters, groupHeaderIn
         await router.reload({ only: ['dayConfigsBySection', 'dayConfigsByGrade', 'sections', 'wellnessByGrade', 'wellnessCampus'], preserveScroll: true })
         Swal.fire({ icon: 'success', title: 'Saved', timer: 1200, showConfirmButton: false })
       } catch (err) {
-        Swal.fire('Could not save', scheduleBlockError(err), 'error')
+        Swal.fire({ icon: 'error', title: 'Could not save', text: scheduleBlockError(err) })
       } finally {
         if (wellnessPopover.value) wellnessPopover.value.saving = false
       }
@@ -530,9 +531,9 @@ export function useSectionWindowPopovers({ blockedSaving, filters, groupHeaderIn
       const confirmed = await Swal.fire({
         title: clear ? 'Reset Consultation to the shared schedule?' : 'Set Consultation?',
         html: clear
-          ? `<b>${p.day}</b> for <b>Grade ${p.grade}</b> will go back to following the shared bell schedule.`
-          : `Scope: <b>${p.scope === 'section' ? p.sectionName : p.scope === 'grade' ? `every Grade ${p.grade} section` : 'every section campus-wide'}</b>. `
-            + `The save is allowed only when the affected calendars have no plotted schedule in this time.<br><br>New time: <b>${p.start}–${p.end}</b>`,
+          ? `<b>${escapeHtml(p.day)}</b> for <b>Grade ${escapeHtml(p.grade)}</b> will go back to following the shared bell schedule.`
+          : `Scope: <b>${escapeHtml(p.scope === 'section' ? p.sectionName : p.scope === 'grade' ? `every Grade ${p.grade} section` : 'every section campus-wide')}</b>. `
+            + `The save is allowed only when the affected calendars have no plotted schedule in this time.<br><br>New time: <b>${escapeHtml(p.start)}–${escapeHtml(p.end)}</b>`,
         icon: 'warning', showCancelButton: true, confirmButtonText: clear ? 'Reset' : 'Save',
       })
       if (!confirmed.isConfirmed) return
@@ -556,7 +557,7 @@ export function useSectionWindowPopovers({ blockedSaving, filters, groupHeaderIn
         await router.reload({ only: ['dayConfigsBySection', 'dayConfigsByGrade', 'consultationBySection', 'consultationByGrade', 'consultationCampus'], preserveScroll: true })
         Swal.fire({ icon: 'success', title: 'Saved', timer: 1200, showConfirmButton: false })
       } catch (err) {
-        Swal.fire('Could not save', scheduleBlockError(err), 'error')
+        Swal.fire({ icon: 'error', title: 'Could not save', text: scheduleBlockError(err) })
       } finally {
         if (consultationPopover.value) consultationPopover.value.saving = false
       }

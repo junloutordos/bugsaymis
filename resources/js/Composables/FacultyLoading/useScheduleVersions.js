@@ -144,7 +144,7 @@ export function useScheduleVersions({ filters, fmtTime, isAdvisory, isMyPage, is
     function restoreVersion(v) {
       Swal.fire({
         icon: 'warning',
-        title: `Restore "${v.label}"?`,
+        titleText: `Restore "${v.label}"?`,
         text: 'This replaces the current tentative schedule with this version. Any changes since not saved in a version will be lost.',
         showCancelButton: true,
         confirmButtonText: 'Restore',
@@ -161,7 +161,7 @@ export function useScheduleVersions({ filters, fmtTime, isAdvisory, isMyPage, is
     function deleteVersion(v) {
       Swal.fire({
         icon: 'warning',
-        title: `Delete "${v.label}"?`,
+        titleText: `Delete "${v.label}"?`,
         text: 'This only removes the saved checkpoint — it does not change the live schedule.',
         showCancelButton: true,
         confirmButtonText: 'Delete',
