@@ -23,7 +23,7 @@ class IpcrV2GenerationService
         $coreFunctions = $this->functionsForPeriod($user->id, $period)->core()->with('workDistributionPlans:id,success_indicator')->get();
         $supportFunctions = $this->functionsForPeriod($user->id, $period)->support()->with('workDistributionPlans:id,success_indicator')->get();
 
-        if ($blocker = $this->generationBlocker($coreFunctions, $supportFunctions)) {
+        if ($blocker = $this->generationBlocker($user, $coreFunctions, $supportFunctions)) {
             throw ValidationException::withMessages($blocker);
         }
 
@@ -50,12 +50,13 @@ class IpcrV2GenerationService
     {
         $core = $this->functionsForPeriod($user->id, $period)->core()->get();
         $support = $this->functionsForPeriod($user->id, $period)->support()->get();
-        $blocker = $this->generationBlocker($core, $support);
+        $blocker = $this->generationBlocker($user, $core, $support);
 
         return [
             'core' => $core->count(),
             'support' => $support->count(),
             'blocker' => match (array_key_first($blocker ?? [])) {
+                'campus_director' => $blocker['campus_director'],
                 'employee_function' => 'No functions are set up for you for this period yet. Ask HR or your supervisor to add them.',
                 'weight_percent' => 'Your core function weights add up to ' . (float) $core->sum('weight_percent') . '%, not 100%. Ask HR or your supervisor to fix them.',
                 default => null,
@@ -453,8 +454,12 @@ class IpcrV2GenerationService
     }
 
     /** Why targets cannot be generated, as [field => message], or null when they can. */
-    private function generationBlocker($coreFunctions, $supportFunctions): ?array
+    private function generationBlocker(User $user, $coreFunctions, $supportFunctions): ?array
     {
+        if ($user->hasRole('OCD')) {
+            return ['campus_director' => 'The Campus Director has no IPCR; the OPCR covers the Director.'];
+        }
+
         if ($coreFunctions->isEmpty() && $supportFunctions->isEmpty()) {
             return ['employee_function' => 'No functions are synced for this employee yet — sync Employee Functions first.'];
         }

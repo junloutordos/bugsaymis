@@ -11,6 +11,10 @@ use App\Models\PerformanceIndicator;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
+use App\Models\FacultyLoading\Designation;
+use App\Models\IPCRV2\IpcrRaterRule;
+use App\Models\Role;
+use Illuminate\Validation\ValidationException;
 
 class WorkDistributionPlanController extends Controller
 {
@@ -38,6 +42,13 @@ class WorkDistributionPlanController extends Controller
             'fiscalYears'        => IPCRRatingPeriod::query()->distinct()->orderByDesc('year')->pluck('year'),
             'selectedFiscalYear' => $selectedFY,
             'currentFiscalYear'  => $currentYear,
+            'canSetRater'        => $this->canSetRater($request->user()),
+            'raterRules'         => IpcrRaterRule::where('match_type', 'work_plan')->get(['match_id', 'rater_type', 'rater_ref'])->keyBy('match_id'),
+            'raterOptions'       => [
+                'designations' => Designation::where('is_active', true)->orderBy('name')->get(['id', 'name']),
+                'roles'        => Role::whereNotIn('name', ['Student', 'Parent'])->orderBy('name')->pluck('name'),
+                'users'        => User::employees()->where('status', '<>', 'inactive')->orderBy('name')->get(['id', 'name']),
+            ],
         ]);
     }
 
@@ -53,6 +64,9 @@ class WorkDistributionPlanController extends Controller
             'committee_ids'            => 'nullable|array',
             'assignment_ids'           => 'nullable|array',
             'free_text_involved'       => 'nullable|string',
+            'quality_applies'          => 'sometimes|boolean',
+            'efficiency_applies'       => 'sometimes|boolean',
+            'timeliness_applies'       => 'sometimes|boolean',
         ]);
 
         [$officeIds, $committeeIds, $assignmentIds] = $this->extractIds($request);
@@ -60,11 +74,15 @@ class WorkDistributionPlanController extends Controller
         $validated['free_text_involved'] = $validated['free_text_involved'] ?? null;
         unset($validated['office_ids'], $validated['committee_ids'], $validated['assignment_ids']);
 
+        $this->assertSomeColumnApplies($request, null);
+        $rater = $this->raterChoice($request);
+
         $plan = WorkDistributionPlan::create($validated);
         $plan->personnel()->sync($request->input('personnel_ids', []));
         $plan->offices()->sync(array_filter($officeIds, fn($id) => $id !== 'all'));
         $plan->committees()->sync($committeeIds);
         $plan->specialAssignments()->sync($assignmentIds);
+        $this->saveRater($plan, $rater);
 
         return redirect()->back();
     }
@@ -83,6 +101,9 @@ class WorkDistributionPlanController extends Controller
             'committee_ids'            => 'nullable|array',
             'assignment_ids'           => 'nullable|array',
             'free_text_involved'       => 'nullable|string',
+            'quality_applies'          => 'sometimes|boolean',
+            'efficiency_applies'       => 'sometimes|boolean',
+            'timeliness_applies'       => 'sometimes|boolean',
         ]);
 
         [$officeIds, $committeeIds, $assignmentIds] = $this->extractIds($request);
@@ -90,11 +111,15 @@ class WorkDistributionPlanController extends Controller
         $validated['free_text_involved'] = $validated['free_text_involved'] ?? null;
         unset($validated['office_ids'], $validated['committee_ids'], $validated['assignment_ids']);
 
+        $this->assertSomeColumnApplies($request, $workDistributionPlan);
+        $rater = $this->raterChoice($request);
+
         $workDistributionPlan->update($validated);
         $workDistributionPlan->personnel()->sync($request->input('personnel_ids', []));
         $workDistributionPlan->offices()->sync(array_filter($officeIds, fn($id) => $id !== 'all'));
         $workDistributionPlan->committees()->sync($committeeIds);
         $workDistributionPlan->specialAssignments()->sync($assignmentIds);
+        $this->saveRater($workDistributionPlan, $rater);
 
         return redirect()->back();
     }
@@ -103,6 +128,55 @@ class WorkDistributionPlanController extends Controller
     {
         $workDistributionPlan->delete();
         return back()->with('success', 'WDP deleted successfully');
+    }
+
+    /** At least one of Quality, Efficiency and Timeliness has to stay ticked. */
+    private function assertSomeColumnApplies(Request $request, ?WorkDistributionPlan $plan): void
+    {
+        foreach (['quality_applies', 'efficiency_applies', 'timeliness_applies'] as $column) {
+            if ($request->boolean($column, $plan?->{$column} ?? true)) {
+                return;
+            }
+        }
+
+        throw ValidationException::withMessages(['quality_applies' => 'Tick at least one of Quality, Efficiency or Timeliness.']);
+    }
+
+    /**
+     * The rating chain rater sent with the form: false to leave it as it is (not sent, or the user may not set it),
+     * null to remove it, or the rule to save.
+     */
+    private function raterChoice(Request $request): array|false|null
+    {
+        if (! $request->has('rating_rater') || ! $this->canSetRater($request->user())) {
+            return false;
+        }
+        if (! $request->input('rating_rater.rater_type')) {
+            return null;
+        }
+
+        $data = $request->validate(IpcrRaterRule::raterValidation($request->input('rating_rater.rater_type'), 'rating_rater.'))['rating_rater'];
+
+        return ['rater_type' => $data['rater_type'], 'rater_ref' => IpcrRaterRule::reference($data + ['rater_ref' => null])];
+    }
+
+    private function saveRater(WorkDistributionPlan $plan, array|false|null $rater): void
+    {
+        if ($rater === false) {
+            return;
+        }
+        $match = ['match_type' => 'work_plan', 'match_id' => $plan->id];
+        if ($rater === null) {
+            IpcrRaterRule::where($match)->delete();
+
+            return;
+        }
+        IpcrRaterRule::updateOrCreate($match, $rater + ['is_active' => true]);
+    }
+
+    private function canSetRater(?User $user): bool
+    {
+        return (bool) $user && ($user->isSuperAdmin() || $user->hasPermission('ipcr.v2.rating-chain.manage'));
     }
 
     private function extractIds(Request $request): array

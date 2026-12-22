@@ -8,6 +8,8 @@ const props = defineProps({
   raterRef: { type: [String, Number], default: '' },
   options: { type: Object, required: true },
   errors: { type: Object, default: () => ({}) },
+  label: { type: String, default: 'Rated by' },
+  placeholder: { type: String, default: 'Choose who rates' },
 })
 const emit = defineEmits(['update:raterType', 'update:raterRef'])
 
@@ -19,7 +21,7 @@ const changeType = (value) => {
 
 <template>
   <div class="space-y-3">
-    <AppSelect :model-value="props.raterType" label="Rated by" placeholder="Choose who rates" :error="errors.rater_type" @update:model-value="changeType">
+    <AppSelect :model-value="props.raterType" :label="props.label" :placeholder="props.placeholder" :error="errors.rater_type" @update:model-value="changeType">
       <option v-for="type in RATER_TYPES" :key="type.value" :value="type.value">{{ type.label }}</option>
     </AppSelect>
     <AppSelect

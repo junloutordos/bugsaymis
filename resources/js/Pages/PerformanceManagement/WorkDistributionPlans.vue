@@ -18,6 +18,13 @@ import { EyeIcon, PencilSquareIcon, TrashIcon, PlusIcon, XMarkIcon } from "@hero
 import FiscalYearFilter from "@/Components/FiscalYearFilter.vue"
 import { useWorkDistributionPlans } from "@/Composables/useWorkDistributionPlans.js"
 import AppActionCell from '@/Components/AppActionCell.vue'
+import RaterFields from '@/Components/IPCRV2/RatingChain/RaterFields.vue'
+
+const RATING_COLUMNS = [
+  { key: 'quality_applies', label: 'Quality' },
+  { key: 'efficiency_applies', label: 'Efficiency' },
+  { key: 'timeliness_applies', label: 'Timeliness' },
+]
 
 const props = defineProps({
   plans: Array,
@@ -28,6 +35,9 @@ const props = defineProps({
   fiscalYears: { type: Array, default: () => [] },
   selectedFiscalYear: { type: [String, Number], default: "" },
   currentFiscalYear: { type: Number, default: null },
+  canSetRater: { type: Boolean, default: false },
+  raterRules: { type: [Object, Array], default: () => ({}) },
+  raterOptions: { type: Object, default: () => ({ designations: [], roles: [], users: [] }) },
 })
 
 const {
@@ -238,6 +248,26 @@ const modalTitle = computed(() => {
             <option :value="null">All years (unscoped)</option>
             <option v-for="y in fiscalYears" :key="y" :value="y">FY {{ y }}</option>
           </AppSelect>
+
+          <fieldset>
+            <legend class="app-label">Rating columns that apply to this target</legend>
+            <div class="flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-700">
+              <label v-for="column in RATING_COLUMNS" :key="column.key" class="flex items-center gap-2">
+                <input v-model="form[column.key]" type="checkbox" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+                {{ column.label }}
+              </label>
+            </div>
+            <p class="mt-1 text-xs text-slate-500">An unticked column will show N/A. This takes effect with the next rating chain release; scores are unchanged for now.</p>
+          </fieldset>
+
+          <RaterFields
+            v-if="props.canSetRater"
+            v-model:rater-type="form.rater_type"
+            v-model:rater-ref="form.rater_ref"
+            :options="props.raterOptions"
+            label="Rating chain rater (IPCR V2)"
+            placeholder="Follow the rating chain"
+          />
 
           <!-- Tag-based Office/Unit Involved selector -->
           <div>

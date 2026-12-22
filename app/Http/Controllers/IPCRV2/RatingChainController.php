@@ -81,7 +81,7 @@ class RatingChainController extends Controller
             'match_id' => ['nullable', 'integer', 'min:0'],
             'covers_teaching' => ['boolean'],
             'is_active' => ['boolean'],
-            ...$this->raterValidation($request),
+            ...IpcrRaterRule::raterValidation($request->input('rater_type')),
         ]);
 
         $matchId = $this->assertMatchExists($data['match_type'], (int) ($data['match_id'] ?? 0));
@@ -90,7 +90,7 @@ class RatingChainController extends Controller
             ['match_type' => $data['match_type'], 'match_id' => $matchId],
             [
                 'rater_type' => $data['rater_type'],
-                'rater_ref' => $this->ref($data),
+                'rater_ref' => IpcrRaterRule::reference($data),
                 'covers_teaching' => (bool) ($data['covers_teaching'] ?? false),
                 'is_active' => (bool) ($data['is_active'] ?? true),
             ],
@@ -112,14 +112,14 @@ class RatingChainController extends Controller
     {
         $data = $request->validate([
             'rated_by' => ['required', 'string', 'max:255'],
-            ...$this->raterValidation($request),
+            ...IpcrRaterRule::raterValidation($request->input('rater_type')),
         ]);
 
         $count = DB::transaction(function () use ($data) {
             $mapped = IpcrRaterRule::where('match_type', 'work_plan')->pluck('match_id');
             $plans = WorkDistributionPlan::where('rated_by', $data['rated_by'])->whereNotIn('id', $mapped)->pluck('id');
             foreach ($plans as $planId) {
-                IpcrRaterRule::create(['match_type' => 'work_plan', 'match_id' => $planId, 'rater_type' => $data['rater_type'], 'rater_ref' => $this->ref($data)]);
+                IpcrRaterRule::create(['match_type' => 'work_plan', 'match_id' => $planId, 'rater_type' => $data['rater_type'], 'rater_ref' => IpcrRaterRule::reference($data)]);
             }
 
             return $plans->count();
@@ -132,26 +132,6 @@ class RatingChainController extends Controller
     private function currentTerm(): ?AcademicTerm
     {
         return AcademicTerm::with('schoolYear')->where('is_current', true)->orderByDesc('id')->first();
-    }
-
-    private function raterValidation(Request $request): array
-    {
-        $ref = match ($request->input('rater_type')) {
-            'designation' => ['required', Rule::exists('designations', 'id')],
-            'role' => ['required', Rule::exists('roles', 'name')],
-            'user' => ['required', Rule::exists('users', 'id')->whereNot('status', 'inactive')],
-            default => ['nullable'],
-        };
-
-        return [
-            'rater_type' => ['required', Rule::in(IpcrRaterRule::RATER_TYPES)],
-            'rater_ref' => $ref,
-        ];
-    }
-
-    private function ref(array $data): ?string
-    {
-        return in_array($data['rater_type'], ['designation', 'role', 'user'], true) ? (string) $data['rater_ref'] : null;
     }
 
     private function assertMatchExists(string $matchType, int $matchId): int
