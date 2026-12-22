@@ -193,7 +193,7 @@ async function submitForm(){
 }
 
 function search(){
-  router.get(route('library.collection-categories.index'), { q: q.value }, { replace: true })
+  router.get(route('library.collection-categories.index'), { q: q.value }, { replace: true, preserveState: true })
 }
 
 function deleteCategory(){

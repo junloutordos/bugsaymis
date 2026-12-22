@@ -98,7 +98,7 @@ onMounted(() => { window.addEventListener('resize', handleResize) })
 onBeforeUnmount(() => { window.removeEventListener('resize', handleResize) })
 
 function search() {
-  router.get(route('library.attendance.index'), { q: q.value }, { replace: true });
+  router.get(route('library.attendance.index'), { q: q.value }, { replace: true, preserveState: true });
 }
 function prev() {
   const url = attendances.value.prev_page_url;
