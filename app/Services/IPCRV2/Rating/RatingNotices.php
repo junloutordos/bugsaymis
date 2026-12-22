@@ -33,6 +33,12 @@ class RatingNotices
         return $counts->keys()->map(fn ($id) => (int) $id)->all();
     }
 
+    public function rowReassigned(IpcrV2Record $record, User $rater): void
+    {
+        $record->loadMissing('user', 'period');
+        $this->send($record, $rater, "A row on {$record->user?->name}'s IPCR was reassigned to you to rate", route('ipcr-v2.rating.index'));
+    }
+
     public function needsConfirmation(IpcrV2Record $record): void
     {
         $record->loadMissing('user', 'period');

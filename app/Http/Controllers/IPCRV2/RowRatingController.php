@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\IPCRV2\IpcrV2CoreItem;
 use App\Models\IPCRV2\IpcrV2Record;
 use App\Models\IPCRV2\IpcrV2SupportItem;
+use App\Models\User;
 use App\Services\IPCRV2\IpcrV2EvidenceService;
 use App\Services\IPCRV2\IpcrV2StudentEvalService;
 use App\Services\IPCRV2\IpcrV2WorkflowService;
@@ -51,6 +52,23 @@ class RowRatingController extends Controller
             ->values();
 
         return Inertia::render('IPCRV2/Rating/Index', ['rows' => $rows, 'allowNa' => $settings->allowNa()]);
+    }
+
+    /** Who a waiting row could move to. */
+    public function raters(Request $request, string $type, int $item)
+    {
+        $record = $this->row($type, $item)->ipcr()->firstOrFail();
+        abort_unless($this->rating->canReassign($request->user(), $record), 403);
+
+        return response()->json(User::where('status', '<>', 'inactive')->where('id', '<>', $record->user_id)->orderBy('name')->get(['id', 'name']));
+    }
+
+    public function reassign(Request $request, string $type, int $item)
+    {
+        $data = $request->validate(['user_id' => 'required|integer|exists:users,id', 'reason' => 'required|string|max:500']);
+        $this->rating->reassign($request->user(), $this->row($type, $item), User::findOrFail($data['user_id']), $data['reason']);
+
+        return back()->with('success', 'Row reassigned.');
     }
 
     private function rowData(string $type, Model $item, IpcrV2Record $record, string $name, array $evidence): array

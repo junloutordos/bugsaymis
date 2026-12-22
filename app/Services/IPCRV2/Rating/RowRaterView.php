@@ -47,10 +47,13 @@ class RowRaterView
         $names = User::whereIn('id', $rows->map(fn ($r) => $r[1]->rater_id)->filter()->unique())->pluck('name', 'id');
         $canConfirm = $record->status === 'Submitted for Rating' && $record->isMutable() && $this->rating->canConfirmNa($viewer, $record);
 
-        return $rows->map(function ($pair) use ($names, $canConfirm, $record) {
+        $canReassign = $record->status === 'Submitted for Rating' && $record->isMutable() && $this->rating->canReassign($viewer, $record);
+
+        return $rows->map(function ($pair) use ($names, $canConfirm, $canReassign, $record) {
             [$type, $item] = $pair;
             $item->setRelation('ipcr', $record->withoutRelations());
             $state = $this->scoring->state($item);
+            $waiting = $this->rating->isWaiting($item);
             $item->unsetRelation('ipcr');
 
             return [
@@ -63,6 +66,7 @@ class RowRaterView
                 'state' => $state,
                 'na_reason' => $item->na_reason,
                 'can_confirm' => $canConfirm && $state === 'na_pending',
+                'can_reassign' => $canReassign && $waiting,
             ];
         })->values()->all();
     }

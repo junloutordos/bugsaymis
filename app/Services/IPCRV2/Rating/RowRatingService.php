@@ -8,6 +8,7 @@ use App\Services\AuditLogger;
 use App\Services\IPCRV2\IpcrV2StudentEvalService;
 use App\Services\IPCRV2\IpcrV2WorkflowService;
 use App\Services\PerformanceManagement\CommitteeIpcrRatingService;
+use App\Services\PerformanceManagement\IPCRWorkflowService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 
@@ -20,6 +21,7 @@ class RowRatingService
         private IpcrV2StudentEvalService $studentEval,
         private IpcrV2WorkflowService $workflow,
         private CommitteeIpcrRatingService $committees,
+        private IPCRWorkflowService $chain,
     ) {}
 
     /** The columns this rater may tick as not applicable on this row. */
@@ -135,6 +137,51 @@ class RowRatingService
 
         $item->update(['na_confirmed_by' => $user->id, 'na_confirmed_at' => now(), 'row_average' => null]);
         $this->audit('ipcr.row.na_confirmed', $item, null, ['reason' => $item->na_reason]);
+        $this->noticeResolved($record);
+    }
+
+    /** The primary supervisor or an Administrator moves rows between raters; never on their own IPCR. */
+    public function canReassign(User $user, IpcrV2Record $record): bool
+    {
+        $record->loadMissing('user');
+
+        return $user->id !== $record->user_id && $record->user
+            && ($user->isSuperAdmin() || $this->chain->immediateSupervisorFor($record->user)?->id === $user->id);
+    }
+
+    /** Whether a row still waits for its rater, so it may move to another. */
+    public function isWaiting(Model $item): bool
+    {
+        $state = $this->scoring->state($item);
+
+        return $state !== 'not_applicable' && ($state !== 'rated' || $item->rater_id === null);
+    }
+
+    public function reassign(User $user, Model $item, User $newRater, string $reason): void
+    {
+        $record = $this->assertRatingOpen($item);
+        abort_unless($this->canReassign($user, $record), 403, "Only this employee's primary supervisor or an Administrator can reassign a row.");
+
+        $problem = match (true) {
+            ! $this->isWaiting($item) => 'This row is already rated.',
+            $newRater->id === $record->user_id => 'Nobody rates their own row.',
+            $newRater->status === 'inactive' => 'That account is not active.',
+            $newRater->id === $item->rater_id => 'They are already the rater of this row.',
+            default => null,
+        };
+        if ($problem) {
+            throw ValidationException::withMessages(['user_id' => $problem]);
+        }
+
+        $old = $item->only(['rater_id', 'rater_reason']);
+        // Anything half done belongs to the previous rater.
+        $item->clearRating();
+        $item->rater_id = $newRater->id;
+        $item->rater_reason = "Reassigned by {$user->name}";
+        $item->save();
+
+        $this->audit('ipcr.row.reassigned', $item, $old, ['rater_id' => $newRater->id, 'reason' => $reason]);
+        app(RatingNotices::class)->rowReassigned($record, $newRater);
         $this->noticeResolved($record);
     }
 
