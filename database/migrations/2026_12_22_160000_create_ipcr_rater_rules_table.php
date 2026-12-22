@@ -9,23 +9,28 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('ipcr_rater_rules', function (Blueprint $table) {
-            $table->id();
-            $table->string('match_type', 30);
-            $table->unsignedBigInteger('match_id')->default(0);
-            $table->string('rater_type', 30);
-            $table->string('rater_ref', 100)->nullable();
-            $table->boolean('covers_teaching')->default(false);
-            $table->boolean('is_active')->default(true);
-            $table->timestamps();
-            $table->unique(['match_type', 'match_id']);
-        });
+        // Each step is skipped when already done, so a half-finished run can simply be repeated.
+        if (! Schema::hasTable('ipcr_rater_rules')) {
+            Schema::create('ipcr_rater_rules', function (Blueprint $table) {
+                $table->id();
+                $table->string('match_type', 30);
+                $table->unsignedBigInteger('match_id')->default(0);
+                $table->string('rater_type', 30);
+                $table->string('rater_ref', 100)->nullable();
+                $table->boolean('covers_teaching')->default(false);
+                $table->boolean('is_active')->default(true);
+                $table->timestamps();
+                $table->unique(['match_type', 'match_id']);
+            });
+        }
 
-        Schema::table('work_distribution_plans', function (Blueprint $table) {
-            $table->boolean('quality_applies')->default(true)->after('success_indicator');
-            $table->boolean('efficiency_applies')->default(true)->after('quality_applies');
-            $table->boolean('timeliness_applies')->default(true)->after('efficiency_applies');
-        });
+        $after = 'success_indicator';
+        foreach (['quality_applies', 'efficiency_applies', 'timeliness_applies'] as $column) {
+            if (! Schema::hasColumn('work_distribution_plans', $column)) {
+                Schema::table('work_distribution_plans', fn (Blueprint $table) => $table->boolean($column)->default(true)->after($after));
+            }
+            $after = $column;
+        }
     }
 
     public function down(): void

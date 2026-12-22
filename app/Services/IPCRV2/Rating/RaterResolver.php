@@ -233,6 +233,7 @@ class RaterResolver
     {
         $seat = FacultyCommitteeAssignment::where('committee_id', $committeeId)->where('academic_term_id', $term->id)
             ->where('status', 'active')->whereIn('role', ['chairperson', 'co_chair'])
+            ->whereIn('user_id', User::where('status', '<>', 'inactive')->select('id'))
             ->orderByRaw("role = 'chairperson' desc")->orderBy('id')->first();
         $userId = $seat?->user_id ?? Committee::whereKey($committeeId)->value('head_id');
 

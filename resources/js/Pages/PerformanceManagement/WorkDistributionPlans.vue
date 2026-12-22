@@ -168,7 +168,7 @@ const modalTitle = computed(() => {
             <AppActionCell>
               <AppIconButton intent="view" @click="openModal('view', plan)" />
               <AppIconButton intent="edit" @click="openModal('edit', plan)" />
-              <AppIconButton intent="delete" @click="deletePlan(plan)" />
+              <AppIconButton v-if="props.canSetRater" intent="delete" @click="deletePlan(plan)" />
             </AppActionCell>
           </td>
         </tr>

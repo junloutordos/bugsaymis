@@ -203,7 +203,8 @@ export function useWorkDistributionPlans(props) {
     })
 
     if (confirm.isConfirmed) {
-      router.delete(`/work-distribution-plans/${plan.id}`, {
+      router.delete(`/work-distributions/${plan.id}`, {
+        onError: (errors) => Swal.fire("Not deleted", Object.values(errors).flat().join('\n') || "Something went wrong.", "error"),
         onSuccess: async () => {
           plansList.value = plansList.value.filter((p) => p.id !== plan.id)
           await Swal.fire("Deleted", "WDP deleted", "success")

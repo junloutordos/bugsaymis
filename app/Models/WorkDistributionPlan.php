@@ -7,6 +7,12 @@ use Illuminate\Database\Eloquent\Model;
 
 class WorkDistributionPlan extends Model
 {
+    protected static function booted(): void
+    {
+        // The plan's IPCR rating chain rule has no foreign key, so it is removed here.
+        static::deleted(fn (self $plan) => \App\Models\IPCRV2\IpcrRaterRule::where('match_type', 'work_plan')->where('match_id', $plan->id)->delete());
+    }
+
     use HasFactory;
 
     protected $fillable = [

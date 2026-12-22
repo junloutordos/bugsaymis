@@ -41,7 +41,7 @@ const matches = computed(() => (form.match_type === 'designation_category' ? pro
 const complete = computed(() => form.match_type && form.rater_type && (!tied.value || form.match_id) && (!needsReference(form.rater_type) || form.rater_ref))
 
 const save = () => submit(
-  (o) => router.post(route('ipcr-v2.rating-chain.rules.save'), { ...form, match_id: form.match_id || 0 }, o),
+  (o) => router.post(route('ipcr-v2.rating-chain.rules.save'), { ...form, match_id: form.match_id || 0, is_new: !props.rule }, o),
   { preserveScroll: true, onSuccess: () => emit('close'), onError: (e) => { errors.value = e }, resetOnSuccess: true },
 )
 </script>

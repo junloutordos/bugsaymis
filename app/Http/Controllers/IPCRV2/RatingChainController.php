@@ -20,6 +20,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 /** HR's view of who rates whom. It changes rules only; no IPCR, score or rating right is touched. */
@@ -83,10 +84,15 @@ class RatingChainController extends Controller
             'match_id' => ['nullable', 'integer', 'min:0'],
             'covers_teaching' => ['boolean'],
             'is_active' => ['boolean'],
+            'is_new' => ['boolean'],
             ...IpcrRaterRule::raterValidation($request->input('rater_type')),
         ]);
 
         $matchId = $this->assertMatchExists($data['match_type'], (int) ($data['match_id'] ?? 0));
+
+        if (($data['is_new'] ?? false) && IpcrRaterRule::where('match_type', $data['match_type'])->where('match_id', $matchId)->exists()) {
+            throw ValidationException::withMessages(['match_type' => 'A rule for this already exists. Change it from the Rules tab.']);
+        }
 
         app(RaterRuleWriter::class)->save(
             ['match_type' => $data['match_type'], 'match_id' => $matchId],

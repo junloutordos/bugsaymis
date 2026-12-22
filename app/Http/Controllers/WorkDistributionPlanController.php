@@ -7,6 +7,8 @@ use App\Models\IPCRRatingPeriod;
 use App\Models\Office;
 use App\Models\SpecialAssignment;
 use App\Models\WorkDistributionPlan;
+use App\Services\AuditLogger;
+use Illuminate\Support\Facades\DB;
 use App\Models\PerformanceIndicator;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -130,9 +132,34 @@ class WorkDistributionPlanController extends Controller
         return redirect()->back();
     }
 
-    public function destroy(WorkDistributionPlan $workDistributionPlan)
+    /** Tables whose rows would be removed along with the plan: a plan with any of these is part of the record. */
+    private const PLAN_RECORDS = [
+        'ipcrs' => 'work_distribution_plan_id',
+        'employee_ipcrs_plan' => 'plan_id',
+        'faculty_committee_accomplishments' => 'work_distribution_plan_id',
+    ];
+
+    public function destroy(Request $request, $id)
     {
-        $workDistributionPlan->delete();
+        // The plan's links, and any records on it, go with it: narrower than plan editing on purpose.
+        abort_unless($this->canSetRater($request->user()), 403);
+
+        $plan = WorkDistributionPlan::findOrFail($id);
+
+        foreach (self::PLAN_RECORDS as $table => $column) {
+            if (DB::table($table)->where($column, $plan->id)->exists()) {
+                return back()->withErrors(['delete' => 'This plan is already used in IPCR records or accomplishments, so it cannot be deleted.']);
+            }
+        }
+
+        AuditLogger::log([
+            'action' => 'ipcr.work_plan.removed',
+            'auditable_type' => WorkDistributionPlan::class,
+            'auditable_id' => $plan->id,
+            'old_values' => $plan->only(['performance_indicator_id', 'success_indicator', 'fiscal_year', 'rated_by']),
+        ]);
+        $plan->delete();
+
         return back()->with('success', 'WDP deleted successfully');
     }
 
