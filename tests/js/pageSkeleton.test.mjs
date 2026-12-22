@@ -73,3 +73,7 @@ test('tables use the shared skeleton', () => {
   assert.match(table, /SkeletonRows/)
   assert.match(read('Components/SkeletonRows.vue'), /aria-busy="true"/)
 })
+
+test('the Student Portal loads the same way', () => {
+  assert.match(read('Layouts/StudentPortalLayout.vue'), /<LoadingRegion>\s*<slot \/>\s*<\/LoadingRegion>/)
+})

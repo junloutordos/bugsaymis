@@ -8,6 +8,7 @@ import {
     MagnifyingGlassIcon, ChatBubbleBottomCenterTextIcon, EllipsisHorizontalIcon,
     ChevronDownIcon, ArrowRightStartOnRectangleIcon, XMarkIcon, DocumentTextIcon, PencilSquareIcon, UserGroupIcon,
 } from '@heroicons/vue/24/outline'
+import LoadingRegion from '@/Components/LoadingRegion.vue'
 import SosFloatingButton from '@/Components/Sos/SosFloatingButton.vue'
 import HelpInfoButton from '@/Components/Help/HelpInfoButton.vue'
 import ImpersonationBanner from '@/Components/Impersonation/ImpersonationBanner.vue'
@@ -161,7 +162,9 @@ function logout() {
 
         <!-- Page content (extra bottom padding on phones clears the tab bar) -->
         <main class="flex-1 max-w-5xl mx-auto w-full px-4 sm:px-6 py-6 pb-28 md:pb-10">
-            <slot />
+            <LoadingRegion>
+                <slot />
+            </LoadingRegion>
         </main>
 
         <footer class="print:hidden hidden md:flexitems-center justify-center gap-2 py-6 text-xs text-slate-400">
