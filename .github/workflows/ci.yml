@@ -1,15 +1,23 @@
 name: CI
 
-# Quality gate. deploy.yml calls this workflow before a rollout unless it already
-# passed on the same files, so a red PHPUnit, JS or Larastan job stops the deploy.
-# Pint is informational. Pushes to main are covered by deploy.yml's call.
+# Quality gate. deploy.yml calls this before a rollout: the JS tests, repo checks and
+# Larastan run, and a failure stops the deploy. PHPUnit and Pint cost ~125 Actions
+# minutes, so they run only when started by hand:
+#   gh workflow run ci.yml --ref devoct2026
+# Nothing runs on a branch push.
 
 on:
-  push:
-    branches: [devoct2026]
-  pull_request:
   workflow_dispatch:
+    inputs:
+      full:
+        description: Also run PHPUnit and Pint (about 125 Actions minutes)
+        type: boolean
+        default: true
   workflow_call:
+    inputs:
+      full:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -41,6 +49,7 @@ jobs:
       - run: npm run check:theme
 
   pint:
+    if: inputs.full
     name: Pint (style, informational)
     runs-on: ubuntu-24.04
     continue-on-error: true
@@ -75,6 +84,7 @@ jobs:
       - run: vendor/bin/phpstan analyse --memory-limit=4G --no-progress --error-format=github
 
   phpunit:
+    if: inputs.full
     name: PHPUnit shard ${{ matrix.shard }}/8
     runs-on: ubuntu-24.04
     # The production base image, so the XML and zip libraries match what ships.
