@@ -335,7 +335,8 @@ class LeaveCreditService
         $specialChiefs   = $specialChiefIds
             ? User::whereIn('id', $specialChiefIds)->get()
             : collect();
-        $users = $nonTeaching->merge($specialChiefs);
+        // A second account of the same person is excluded so only one of the two earns credits.
+        $users = $nonTeaching->merge($specialChiefs)->reject(fn (User $u) => (bool) $u->leave_accrual_excluded);
 
         $count = 0;
 
