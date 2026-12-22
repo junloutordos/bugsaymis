@@ -28,6 +28,7 @@ use Tests\TestCase;
 class ClassRecordCategorySplitTest extends TestCase
 {
     use RefreshDatabase;
+    use \Tests\Support\GivesTeachingLoad;
 
     private function baseRecords(): array
     {
@@ -105,6 +106,7 @@ class ClassRecordCategorySplitTest extends TestCase
         [$teacher, $sy, $option] = $this->baseRecords();
         $section = $this->section($sy, 12, 'Diamond');
         $subject = $this->subject($sy, 'RES3', 'STEM Research 3');
+        $this->giveTeachingLoad($teacher, $subject->id, $section->id, $sy->id);
         $this->classRecord($teacher, $sy, $option, $subject, $section);
 
         $this->actingAs($teacher)->postJson(route('class-records.store'), [
@@ -119,6 +121,7 @@ class ClassRecordCategorySplitTest extends TestCase
         [$teacher, $sy, $option] = $this->baseRecords();
         $section = $this->section($sy, 12, 'Diamond');
         $subject = $this->subject($sy, 'RES3', 'STEM Research 3');
+        $this->giveTeachingLoad($teacher, $subject->id, $section->id, $sy->id);
         $this->classRecord($teacher, $sy, $option, $subject, $section, 'Ongoing');
 
         $response = $this->actingAs($teacher)->postJson(route('class-records.store'), [
@@ -137,6 +140,7 @@ class ClassRecordCategorySplitTest extends TestCase
         [$teacher, $sy, $option] = $this->baseRecords();
         $section = $this->section($sy, 12, 'Diamond');
         $subject = $this->subject($sy, 'RES3', 'STEM Research 3');
+        $this->giveTeachingLoad($teacher, $subject->id, $section->id, $sy->id);
         $this->classRecord($teacher, $sy, $option, $subject, $section, 'Ongoing');
 
         $this->actingAs($teacher)->postJson(route('class-records.store'), [
@@ -152,6 +156,7 @@ class ClassRecordCategorySplitTest extends TestCase
         [$teacher, $sy, $option] = $this->baseRecords();
         $section = $this->section($sy, 12, 'Diamond');
         $subject = $this->subject($sy, 'RES3', 'STEM Research 3');
+        $this->giveTeachingLoad($teacher, $subject->id, $section->id, $sy->id);
         $this->classRecord($teacher, $sy, $option, $subject, $section);
 
         $response = $this->actingAs($teacher)->postJson(route('class-records.bulk-store'), [

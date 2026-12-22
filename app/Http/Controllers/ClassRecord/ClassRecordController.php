@@ -37,6 +37,21 @@ class ClassRecordController extends Controller
     }
 
     /**
+     * Whether this teacher may take a subject: it must be in their teaching load, on that section unless the subject
+     * is cross-section (electives and science cores pool students). Holding a record gives its student list and
+     * grades, so being signed in is not enough.
+     */
+    private function hasTeachingLoad(Subject $subject, ?int $sectionId, int $teacherId, int $schoolYearId): bool
+    {
+        return LoadAssignment::where('user_id', $teacherId)
+            ->where('school_year_id', $schoolYearId)
+            ->where('assignment_type', 'teaching')
+            ->where('subject_id', $subject->id)
+            ->when(! in_array($subject->subject_type, ['elective', 'science_core'], true), fn ($q) => $q->where('section_id', $sectionId))
+            ->exists();
+    }
+
+    /**
      * Whose class record is being created: an admin may name any teacher; a delegate may name
      * a teacher they currently cover (Access Control → Delegations); everyone else only themselves.
      */
@@ -240,12 +255,7 @@ class ClassRecordController extends Controller
         // Joining gives edit access to every grade on the record, so a teacher needs this subject on this section
         // in their teaching load (the same match the "Join" button is offered on). Administrators may add anyone.
         abort_unless(
-            $isAdmin || LoadAssignment::where('user_id', $teacherId)
-                ->where('school_year_id', $classRecord->school_year_id)
-                ->where('assignment_type', 'teaching')
-                ->where('subject_id', $subject->id)
-                ->where('section_id', $classRecord->section_id)
-                ->exists(),
+            $isAdmin || $this->hasTeachingLoad($subject, $classRecord->section_id, $teacherId, $classRecord->school_year_id),
             403,
             "{$subject->name} for this section is not in the teaching load.",
         );
@@ -433,6 +443,12 @@ class ClassRecordController extends Controller
             $yearLevelSection = "Grade {$subject->grade_level} — {$scopeName}";
         }
 
+        abort_unless(
+            $this->isAdmin() || $this->hasTeachingLoad($subject, $section?->id, $teacherId, $currentSY->id),
+            403,
+            'That subject and section are not in the teaching load.',
+        );
+
         $categoryLabel = trim((string) ($validated['category_label'] ?? '')) ?: null;
         $labelError = $this->checkCategoryLabel(
             $subjectId = (int) $validated['subject_id'],
@@ -590,6 +606,12 @@ class ClassRecordController extends Controller
 
                         continue;
                     }
+                }
+
+                if (! $isAdmin && ! $this->hasTeachingLoad($subject, $section?->id, $teacherId, $currentSY->id)) {
+                    $skipped[] = ['subject_id' => $item['subject_id'], 'reason' => 'That subject and section are not in the teaching load.'];
+
+                    continue;
                 }
 
                 $categoryLabel = trim((string) ($item['category_label'] ?? '')) ?: null;

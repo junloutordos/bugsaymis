@@ -25,10 +25,11 @@
         :subtitle="`${saln.user?.name} · ${saln.user?.employee_id ?? saln.user?.email} · As of ${fmtDate(saln.as_of_date)}`">
         <template #actions>
           <AppBadge :color="statusBadge(saln.status)">{{ saln.status_label }}</AppBadge>
-          <AppButton v-if="saln.status === 'under_review'" variant="danger" @click="showReturn = true">
+          <p v-if="saln.is_own" class="text-sm text-amber-700">This is your own SALN. Another committee member reviews it.</p>
+          <AppButton v-if="saln.status === 'under_review' && !saln.is_own" variant="danger" @click="showReturn = true">
             <ArrowUturnLeftIcon class="h-4 w-4" />Return
           </AppButton>
-          <AppButton v-if="saln.status === 'under_review'" variant="success" @click="showApprove = true">
+          <AppButton v-if="saln.status === 'under_review' && !saln.is_own" variant="success" @click="showApprove = true">
             <CheckBadgeIcon class="h-4 w-4" />Approve
           </AppButton>
         </template>
