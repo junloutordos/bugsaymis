@@ -121,6 +121,20 @@ class IpcrV2WorkflowService
         abort_unless($this->canEndorse($user, $ipcr), 403, "You are not this employee's Division Chief and cannot endorse this IPCR V2.");
     }
 
+    private function assertRowsResolved(IpcrV2Record $ipcr): void
+    {
+        if (! $ipcr->usesRowRaters() || ! app(\App\Services\IPCRV2\Rating\RowRatingSettings::class)->requireAllRows()) {
+            return;
+        }
+
+        $open = app(\App\Services\IPCRV2\Rating\RowRatingService::class)->openRows($ipcr)->count();
+        if ($open > 0) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'status' => $open . ' ' . ($open === 1 ? 'row is' : 'rows are') . ' still waiting for a rating, a rater or a not-applicable confirmation.',
+            ]);
+        }
+    }
+
     public function transition(
         IpcrV2Record $ipcr,
         string $to,
@@ -142,6 +156,10 @@ class IpcrV2WorkflowService
 
             if ($to === self::STATUS_FOR_RATING) {
                 app(\App\Services\IPCRV2\Rating\RaterAssignment::class)->assign($fresh);
+            }
+
+            if (in_array($to, [self::STATUS_RATED, self::STATUS_SUBMITTED_PMT], true)) {
+                $this->assertRowsResolved($fresh);
             }
 
             $fresh->update(array_merge($extra, ['status' => $to, 'remarks' => $remarks]));
@@ -166,7 +184,7 @@ class IpcrV2WorkflowService
             return $ipcr;
         });
 
-        $this->notifyOnTransition($updated, $to, $remarks);
+        $this->notifyOnTransition($updated, $to, $remarks, $actionType);
 
         return $updated;
     }
@@ -226,6 +244,9 @@ class IpcrV2WorkflowService
         $this->signature->assertSigningPin($director, $pin);
 
         $finalNumeric = $this->rating->computeFinalRating($ipcr);
+        if ($finalNumeric === null && $ipcr->usesRowRaters()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['status' => $this->rating->whyNoRating($ipcr)]);
+        }
 
         return $this->transition($ipcr, self::STATUS_DIRECTOR_SIGNED, [
             'director_signed_at' => now(),
@@ -244,7 +265,7 @@ class IpcrV2WorkflowService
      * by a STATUS_SUBMITTED_PMT transition in the same request
      * (DivisionChiefIpcrV2Controller::submitToPMT), which does notify.
      */
-    private function notifyOnTransition(IpcrV2Record $ipcr, string $to, ?string $remarks): void
+    private function notifyOnTransition(IpcrV2Record $ipcr, string $to, ?string $remarks, string $actionType = 'status_changed'): void
     {
         $ipcr->loadMissing('user', 'period');
         $employee = $ipcr->user;
@@ -264,18 +285,31 @@ class IpcrV2WorkflowService
             default => [],
         };
 
+        if ($to === self::STATUS_FOR_RATING && $ipcr->usesRowRaters()) {
+            // Raters get their own notice; a supervisor who rates rows is not told twice.
+            $raters = app(\App\Services\IPCRV2\Rating\RatingNotices::class)->rowsToRate($ipcr);
+            $recipients = array_filter($recipients, fn ($r) => ! in_array($r->id, $raters, true));
+            // A resubmission starts over: scores that survived the return may leave nothing to rate.
+            IpcrV2Record::whereKey($ipcr->id)->update(['rows_resolved_notified_at' => null]);
+            app(\App\Services\IPCRV2\Rating\RowRatingService::class)->noticeResolved($ipcr);
+        }
+
+        // A send back lands on "Targets Approved", which would read as if nothing were needed.
+        $sentBack = $actionType === 'sent_back';
+        $headline = $sentBack ? 'Sent back to you to fix and resubmit for rating' : $to;
+
         foreach (array_filter($recipients) as $recipient) {
             \App\Services\NotificationService::notifyUser(
                 $recipient,
                 'IPCR V2',
                 $ipcr->period?->label ?? "IPCR V2 #{$ipcr->id}",
-                $to,
+                $headline,
                 $this->urlFor($recipient, $ipcr),
                 $remarks,
             );
 
             \Illuminate\Support\Facades\Mail::to($recipient->email)->queue(
-                new \App\Mail\IpcrV2StatusMail($ipcr, $recipient, $to, $remarks)
+                new \App\Mail\IpcrV2StatusMail($ipcr, $recipient, $headline, $remarks, $sentBack ? 'Reason' : 'Remarks')
             );
         }
     }

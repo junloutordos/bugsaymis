@@ -34,6 +34,11 @@ class CommitteeAccomplishmentDiary
         if ($assignment) {
             $items = $this->rating->resolveSupportItems($assignment);
             $supportItemId = $items->count() === 1 ? $items->first()->id : null;
+            // Once the IPCR is being rated or is closed, the entry is kept but not added to its evidence.
+            $record = $supportItemId ? $items->first()->ipcr()->with('period')->first() : null;
+            if ($record && ($record->entriesLocked() || ! $record->isMutable())) {
+                $supportItemId = null;
+            }
         }
 
         $entry = Accomplishment::create([

@@ -22,7 +22,7 @@ class IpcrV2Record extends Model
         'director_signed_at', 'director_signature',
         'final_numeric_rating', 'final_adjectival_rating',
         'remarks', 'locked_at', 'locked_by_id', 'reopened_at', 'reopened_by_id',
-        'reopen_reason', 'comments_recommendations', 'rating_rules_version',
+        'reopen_reason', 'comments_recommendations', 'rating_rules_version', 'rows_resolved_notified_at',
     ];
 
     protected $casts = [
@@ -43,6 +43,12 @@ class IpcrV2Record extends Model
     public function usesRowRaters(): bool
     {
         return (int) $this->rating_rules_version >= 2;
+    }
+
+    /** The employee's accomplishments, links and self-ratings are fixed once row raters are scoring them. */
+    public function entriesLocked(): bool
+    {
+        return $this->usesRowRaters() && ! in_array($this->status, ['New Target', 'Returned for Revision', 'Targets Approved'], true);
     }
 
     public function user()

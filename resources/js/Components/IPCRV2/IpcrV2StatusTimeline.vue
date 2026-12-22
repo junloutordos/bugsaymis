@@ -11,6 +11,7 @@ function formatDate(d) {
 }
 
 const ACTION_LABEL = {
+  sent_back: "Sent back",
   submitted: "Submitted",
   approved: "Approved",
   returned: "Returned for Revision",

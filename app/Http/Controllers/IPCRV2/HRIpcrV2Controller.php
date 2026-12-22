@@ -26,13 +26,15 @@ class HRIpcrV2Controller extends Controller
         return Inertia::render('IPCRV2/HRIpcrV2Index', ['records' => $records]);
     }
 
-    public function show(int $id)
+    public function show(Request $request, int $id)
     {
         $record = IpcrV2Record::with(['user.pds.personalInfo', 'coreItems', 'supportItems', 'period', 'coachingSessions', 'statusLogs.actor'])->findOrFail($id);
         $record->user->setAttribute('formatted_name', $this->nameFormatter->formal($record->user));
         $ocdUser = \App\Models\User::havingRole('OCD')->first();
 
         return Inertia::render('IPCRV2/HRIpcrV2Show', [
+            // First: it marks the not-applicable columns the other props print.
+            'rowRaters' => app(\App\Services\IPCRV2\Rating\RowRaterView::class)->for($record, $request->user()),
             'evidence' => app(\App\Services\IPCRV2\IpcrV2EvidenceService::class)->forRecord($record),
             'ipcr' => $record,
             'strategicIndicators' => $this->strategic->currentIndicators($record->period),

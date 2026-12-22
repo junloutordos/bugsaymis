@@ -95,6 +95,11 @@
                 </tr>
             @endforeach
 
+<?php
+    // Row-rater IPCRs mark what is not applicable; everything else prints a dash while empty.
+    $score = fn ($item, $column) => in_array($column, $item->off_columns ?? [], true) ? 'N/A' : ($item->{$column.'_rating'} ?? '—');
+    $average = fn ($item, $columns = 3) => count($item->off_columns ?? []) >= $columns ? 'N/A' : ($item->row_average ?? '—');
+?>
             <tr><td colspan="11" class="band">Core Function (50%)</td></tr>
             @foreach ($ipcr->coreItems as $item)
                 @if ($item->success_indicator)
@@ -106,10 +111,10 @@
                         <td>{{ $item->success_indicator }}</td>
                         <td>{{ $item->target ?? '—' }}</td>
                         <td>{{ $item->actual_accomplishment ?? '—' }} @if($item->mov_link) <br><small>MOV: {{ $item->mov_link }}</small> @endif</td>
-                        <td class="center">{{ $item->quality_rating ?? '—' }}</td>
-                        <td class="center">{{ $item->efficiency_rating ?? '—' }}</td>
-                        <td class="center">{{ $item->timeliness_rating ?? '—' }}</td>
-                        <td class="center">{{ $item->row_average ?? '—' }}</td>
+                        <td class="center">{{ $score($item, 'quality') }}</td>
+                        <td class="center">{{ $score($item, 'efficiency') }}</td>
+                        <td class="center">{{ $score($item, 'timeliness') }}</td>
+                        <td class="center">{{ $average($item) }}</td>
                         <td>{{ $item->remarks ?? '—' }}</td>
                     </tr>
                 @else
@@ -122,7 +127,7 @@
                         <td class="center">&mdash;</td>
                         <td class="center">&mdash;</td>
                         <td class="center">&mdash;</td>
-                        <td class="center">{{ $item->student_feedback_rating ?? '—' }}</td>
+                        <td class="center">{{ $score($item, 'student_feedback') }}</td>
                         <td rowspan="5">{{ $item->remarks ?? '—' }}</td>
                     </tr>
                     <tr>
@@ -130,28 +135,28 @@
                         <td class="center">&mdash;</td>
                         <td class="center">&mdash;</td>
                         <td class="center">&mdash;</td>
-                        <td class="center">{{ $item->supervisor_feedback_rating ?? '—' }}</td>
+                        <td class="center">{{ $score($item, 'supervisor_feedback') }}</td>
                     </tr>
                     <tr>
                         <td>Instructional materials development (20%)</td>
                         <td class="center">&mdash;</td>
                         <td class="center">&mdash;</td>
                         <td class="center">&mdash;</td>
-                        <td class="center">{{ $item->im_development_rating ?? '—' }}</td>
+                        <td class="center">{{ $score($item, 'im_development') }}</td>
                     </tr>
                     <tr>
                         <td>Timely submission of forms and documents (30%)</td>
                         <td class="center">&mdash;</td>
                         <td class="center">&mdash;</td>
                         <td class="center">&mdash;</td>
-                        <td class="center">{{ $item->timeliness_rating ?? '—' }}</td>
+                        <td class="center">{{ $score($item, 'timeliness') }}</td>
                     </tr>
                     <tr>
                         <td colspan="3"><strong>Row Average</strong></td>
                         <td class="center">&mdash;</td>
                         <td class="center">&mdash;</td>
                         <td class="center">&mdash;</td>
-                        <td class="center"><strong>{{ $item->row_average ?? '—' }}</strong></td>
+                        <td class="center"><strong>{{ $average($item, 4) }}</strong></td>
                     </tr>
                 @endif
             @endforeach
@@ -166,10 +171,10 @@
                     <td>{{ $item->success_indicator ?? '—' }}</td>
                     <td>{{ $item->target ?? '—' }}</td>
                     <td>{{ $item->actual_accomplishment ?? '—' }} @if($item->mov_link) <br><small>MOV: {{ $item->mov_link }}</small> @endif</td>
-                    <td class="center">{{ $item->quality_rating ?? '—' }}</td>
-                    <td class="center">{{ $item->efficiency_rating ?? '—' }}</td>
-                    <td class="center">{{ $item->timeliness_rating ?? '—' }}</td>
-                    <td class="center">{{ $item->row_average ?? '—' }}</td>
+                    <td class="center">{{ $score($item, 'quality') }}</td>
+                    <td class="center">{{ $score($item, 'efficiency') }}</td>
+                    <td class="center">{{ $score($item, 'timeliness') }}</td>
+                    <td class="center">{{ $average($item) }}</td>
                     <td>{{ $item->remarks ?? '—' }}</td>
                 </tr>
             @endforeach

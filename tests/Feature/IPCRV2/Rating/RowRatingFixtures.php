@@ -35,7 +35,7 @@ trait RowRatingFixtures
     protected function enableRowRaters(array $settings = []): void
     {
         $by = $this->person('Settings admin ' . uniqid());
-        foreach (['ipcr.row_raters_enabled' => true] + $settings as $key => $value) {
+        foreach (array_merge(['ipcr.row_raters_enabled' => true], $settings) as $key => $value) {
             app(SystemSettings::class)->set($key, $value, $by);
         }
     }

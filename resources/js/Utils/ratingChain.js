@@ -22,6 +22,7 @@ export function healthItems(health) {
 
   const checks = [
     { list: health.no_rater, ok: null, text: () => 'Some rows would have no rater' },
+    { list: health.stranded_rows, ok: null, text: (n) => `${plural(n, 'submitted row', 'submitted rows')} with no active rater` },
     { list: health.loops, ok: 'No circular chains', text: (n) => plural(n, 'circular chain', 'circular chains') },
     { list: health.vacant, ok: 'Every rater position has a holder', text: (n) => `${plural(n, 'position', 'positions')} without a holder` },
     { list: health.two_holders, ok: null, text: (n) => `${plural(n, 'position', 'positions')} with more than one holder` },

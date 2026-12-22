@@ -15,11 +15,14 @@ class IpcrV2EvidenceService
     /** @return array{core: array<int, array>, support: array<int, array>} item id => entries */
     public function forRecord(IpcrV2Record $record): array
     {
-        $coreIds    = $record->coreItems()->pluck('id');
-        $supportIds = $record->supportItems()->pluck('id');
+        return $this->forItems($record->coreItems()->pluck('id'), $record->supportItems()->pluck('id'), [$record->user_id]);
+    }
 
+    /** Evidence for any set of items, each owner's own entries only. */
+    public function forItems($coreIds, $supportIds, array $ownerIds): array
+    {
         $entries = Accomplishment::with(['photos', 'milestone:id,title', 'taskUpdate.task.committee:id,name'])
-            ->where('user_id', $record->user_id)
+            ->whereIn('user_id', $ownerIds)
             ->where(fn ($q) => $q->whereIn('ipcr_v2_core_item_id', $coreIds)->orWhereIn('ipcr_v2_support_item_id', $supportIds))
             ->orderBy('accomplishment_date')
             ->get();

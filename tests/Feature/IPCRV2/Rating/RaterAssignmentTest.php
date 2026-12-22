@@ -127,6 +127,70 @@ class RaterAssignmentTest extends TestCase
         $this->actingAs($this->adviser->fresh())->post(route('employee-ipcr-v2.syncFunctions', $this->record->id))->assertForbidden();
     }
 
+    public function test_after_submission_diary_entries_cannot_be_pulled_in(): void
+    {
+        $this->adviser->roles()->first()->permissions()->syncWithoutDetaching(\App\Models\Permission::where('name', 'ipcr.v2.view')->pluck('id'));
+        $this->enableRowRaters();
+        $this->submit();
+        $item = $this->record->coreItems()->first();
+        $entry = \App\Models\Accomplishment::create(['user_id' => $this->adviser->id, 'accomplishment_date' => now()->toDateString(), 'description' => 'late entry']);
+
+        $this->actingAs($this->adviser->fresh())
+            ->post(route('my-accomplishments.pull-into-ipcr'), ['item_type' => 'core', 'item_id' => $item->id, 'accomplishment_ids' => [$entry->id]])
+            ->assertForbidden();
+
+        $this->assertNull($item->fresh()->actual_accomplishment);
+    }
+
+    public function test_after_submission_linked_diary_entries_cannot_be_added_or_removed(): void
+    {
+        $this->adviser->roles()->first()->permissions()->syncWithoutDetaching(\App\Models\Permission::where('name', 'ipcr.v2.view')->pluck('id'));
+        $this->enableRowRaters();
+        $item = $this->record->coreItems()->first();
+        $entry = \App\Models\Accomplishment::create(['user_id' => $this->adviser->id, 'accomplishment_date' => now()->toDateString(), 'description' => 'evidence', 'ipcr_v2_core_item_id' => $item->id]);
+        $this->submit();
+
+        $this->actingAs($this->adviser->fresh())->delete(route('my-accomplishments.destroy', $entry->id))->assertForbidden();
+        $this->actingAs($this->adviser->fresh())
+            ->post(route('my-accomplishments.store'), ['accomplishment_date' => now()->toDateString(), 'description' => 'late', 'ipcr_v2_core_item_id' => $item->id])
+            ->assertForbidden();
+
+        $this->assertSame(1, \App\Models\Accomplishment::where('ipcr_v2_core_item_id', $item->id)->count());
+    }
+
+    public function test_a_row_the_employee_changes_after_it_was_returned_has_to_be_rated_again(): void
+    {
+        $this->enableRowRaters();
+        $this->submit();
+        $changed = $this->record->coreItems()->first();
+        $untouched = $this->record->supportItems()->first();
+        $scores = ['quality_rating' => 5, 'efficiency_rating' => 5, 'timeliness_rating' => 5, 'row_average' => 5, 'rated_by_id' => $this->alp->id, 'rated_at' => now()];
+        $changed->update($scores);
+        $untouched->update($scores);
+        $this->record->fresh()->update(['status' => 'Targets Approved']);
+
+        $this->actingAs($this->adviser->fresh())
+            ->put(route('employee-ipcr-v2.updateCoreItem', [$this->record->id, $changed->id]), ['actual_accomplishment' => 'revised'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertNull($changed->fresh()->row_average);
+        $this->assertNull($changed->fresh()->rated_at);
+        $this->assertSame($this->alp->id, $changed->fresh()->rater_id);
+        $this->assertSame(5.0, (float) $untouched->fresh()->row_average);
+    }
+
+    public function test_a_refused_submission_changes_nothing(): void
+    {
+        $this->enableRowRaters();
+        $item = $this->record->coreItems()->first();
+        $item->update(['self_row_average' => 2]);
+        $this->record->supportItems()->first()->update(['self_quality_rating' => null]);
+
+        $this->submit()->assertSessionHasErrors('self_rating');
+
+        $this->assertSame(2.0, (float) $item->fresh()->self_row_average);
+    }
+
     public function test_without_row_raters_the_employee_can_still_edit_after_submission(): void
     {
         $this->submit();

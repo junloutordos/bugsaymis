@@ -82,6 +82,8 @@ class MyUnitIpcrV2Controller extends Controller
         $ocdUser = User::havingRole('OCD')->first();
 
         return Inertia::render('IPCRV2/MyUnitIpcrV2Show', [
+            // First: it marks the not-applicable columns the other props print.
+            'rowRaters' => app(\App\Services\IPCRV2\Rating\RowRaterView::class)->for($record, $request->user()),
             'evidence' => app(\App\Services\IPCRV2\IpcrV2EvidenceService::class)->forRecord($record),
             'trail' => app(\App\Services\IPCRV2\IpcrV2TrailService::class)->forRecord($record, $request->user()),
             'ipcr' => $record,

@@ -56,6 +56,8 @@ class DivisionChiefIpcrV2Controller extends Controller
         );
 
         return Inertia::render('IPCRV2/DivisionChiefIpcrV2Show', [
+            // First: it marks the not-applicable columns the other props print.
+            'rowRaters' => app(\App\Services\IPCRV2\Rating\RowRaterView::class)->for($record, $request->user()),
             'evidence' => app(\App\Services\IPCRV2\IpcrV2EvidenceService::class)->forRecord($record),
             'trail' => app(\App\Services\IPCRV2\IpcrV2TrailService::class)->forRecord($record, $request->user()),
             'ipcr' => $record,
@@ -141,6 +143,7 @@ class DivisionChiefIpcrV2Controller extends Controller
         $record = IpcrV2Record::findOrFail($id);
         $this->workflow->assertCanManage($request->user(), $record);
         abort_if($coreItem->ipcr_v2_id !== $record->id, 404);
+        abort_if($record->usesRowRaters(), 403, 'Each row of this IPCR is rated by its own rater, under Rows to Rate.');
 
         // A WDP-tagged materialized row (success_indicator set) is rated
         // Quality/Efficiency/Timeliness like a Support item; an untagged
@@ -202,6 +205,7 @@ class DivisionChiefIpcrV2Controller extends Controller
         $record = IpcrV2Record::findOrFail($id);
         $this->workflow->assertCanManage($request->user(), $record);
         abort_if($supportItem->ipcr_v2_id !== $record->id, 404);
+        abort_if($record->usesRowRaters(), 403, 'Each row of this IPCR is rated by its own rater, under Rows to Rate.');
         abort_if(
             $this->committeeRating->isCommitteeSourced($supportItem),
             403,

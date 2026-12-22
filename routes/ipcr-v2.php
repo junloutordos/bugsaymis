@@ -82,10 +82,29 @@ Route::middleware(['web', 'auth', 'pshs.email'])->group(function () {
         Route::post('/hr/ipcr-v2/batch-submit-to-pmt', [\App\Http\Controllers\IPCRV2\HRIpcrV2Controller::class, 'batchSubmitToPMT'])->name('hr-ipcr-v2.batchSubmitToPMT');
     });
 
+    Route::middleware('permission:ipcr.v2.view')->get('/ipcr-v2/rating', [\App\Http\Controllers\IPCRV2\RowRatingController::class, 'index'])->name('ipcr-v2.rating.index');
+
+    Route::middleware('permission:ipcr.v2.view')->post('/ipcr-v2/rating/{record}/send-back', [\App\Http\Controllers\IPCRV2\RowRatingController::class, 'sendBack'])->whereNumber('record')->name('ipcr-v2.rating.send-back');
+
+    Route::middleware('permission:ipcr.v2.view')->get('/ipcr-v2/rating/progress', [\App\Http\Controllers\IPCRV2\RowRatingController::class, 'progress'])->name('ipcr-v2.rating.progress');
+
+    // Row raters: any employee may be one, so each action checks the row itself.
+    Route::middleware('permission:ipcr.v2.view')->prefix('ipcr-v2/rating/rows/{type}/{item}')->whereIn('type', ['core', 'support'])->whereNumber('item')->group(function () {
+        $rating = \App\Http\Controllers\IPCRV2\RowRatingController::class;
+        Route::put('/', [$rating, 'rate'])->name('ipcr-v2.rating.rate');
+        Route::post('/na', [$rating, 'requestNa'])->name('ipcr-v2.rating.na');
+        Route::delete('/na', [$rating, 'withdrawNa'])->name('ipcr-v2.rating.na.withdraw');
+        Route::post('/na/confirm', [$rating, 'confirmNa'])->name('ipcr-v2.rating.na.confirm');
+        Route::get('/raters', [$rating, 'raters'])->name('ipcr-v2.rating.raters');
+        Route::post('/reassign', [$rating, 'reassign'])->name('ipcr-v2.rating.reassign');
+        Route::post('/remind', [$rating, 'remind'])->name('ipcr-v2.rating.remind');
+    });
+
     Route::middleware('permission:ipcr.v2.rating-chain.manage')->group(function () {
         $chain = \App\Http\Controllers\IPCRV2\RatingChainController::class;
         Route::get('/ipcr-v2/rating-chain', [$chain, 'index'])->name('ipcr-v2.rating-chain.index');
         Route::get('/ipcr-v2/rating-chain/check/{user}', [$chain, 'check'])->name('ipcr-v2.rating-chain.check');
+        Route::put('/ipcr-v2/rating-chain/settings', [$chain, 'saveSettings'])->name('ipcr-v2.rating-chain.settings');
         Route::post('/ipcr-v2/rating-chain/rules', [$chain, 'saveRule'])->name('ipcr-v2.rating-chain.rules.save');
         Route::delete('/ipcr-v2/rating-chain/rules/{rule}', [$chain, 'destroyRule'])->name('ipcr-v2.rating-chain.rules.destroy');
         Route::post('/ipcr-v2/rating-chain/map-legacy', [$chain, 'mapLegacy'])->name('ipcr-v2.rating-chain.map-legacy');

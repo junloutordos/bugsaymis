@@ -4,6 +4,7 @@ import { computed, ref } from "vue"
 import AdminLayout from "@/Layouts/AdminLayout.vue"
 import AppPageHeader from "@/Components/AppPageHeader.vue"
 import IpcrV2JourneyBar from "@/Components/IPCRV2/IpcrV2JourneyBar.vue"
+import RowRaterPanel from "@/Components/IPCRV2/RowRaterPanel.vue"
 import AppButton from "@/Components/AppButton.vue"
 import FlashMessage from "@/Components/FlashMessage.vue"
 import { ArrowPathIcon } from "@heroicons/vue/24/outline"
@@ -23,6 +24,8 @@ import { useSubmit } from "@/Composables/useSubmit"
 import { usePinConfirm } from "@/Composables/usePinConfirm"
 
 const props = defineProps({
+  rowRaters: { type: Array, default: null },
+  entriesLocked: { type: Boolean, default: false },
   evidence: { type: Object, default: () => ({ core: {}, support: {} }) },
   ipcr: Object,
   strategicIndicators: Array,
@@ -73,6 +76,13 @@ function onJourneyAction(key) {
   if (key === "submitReview") submitForReview()
   else if (key === "submitRating") submitForRating()
 }
+
+// The reason shows while the latest thing that happened is the send back.
+const sentBack = computed(() => {
+  if (props.ipcr.status !== "Targets Approved") return null
+  const last = [...(props.ipcr.status_logs ?? [])].sort((a, b) => b.id - a.id)[0]
+  return last?.action_type === "sent_back" ? last : null
+})
 </script>
 
 <template>
@@ -83,7 +93,7 @@ function onJourneyAction(key) {
         <a :href="route('ipcr-v2-pdf.show', ipcr.id)" target="_blank" rel="noopener">
           <AppButton variant="secondary">Print PDF</AppButton>
         </a>
-        <AppButton v-if="isOwner && isMutable" variant="secondary" :disabled="isSubmitting" @click="syncFunctions">
+        <AppButton v-if="isOwner && isMutable && !entriesLocked" variant="secondary" :disabled="isSubmitting" @click="syncFunctions">
           <ArrowPathIcon class="w-4 h-4 mr-1" /> Sync from Employee Functions
         </AppButton>
         <span class="text-xs px-2 py-1 rounded-full ml-2" :class="ipcrStatusClass(ipcr.status)">{{ ipcr.status }}</span>
@@ -107,6 +117,14 @@ function onJourneyAction(key) {
       :busy="isSubmitting"
       @action="onJourneyAction"
     />
+
+    <div v-if="sentBack" role="status" class="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+      <p class="font-semibold">Sent back to you{{ sentBack.actor?.name ? ` by ${sentBack.actor.name}` : '' }}</p>
+      <p class="break-words">{{ sentBack.remarks }}</p>
+      <p class="mt-1 text-xs">Fix it, then submit for rating again. A row you change will be rated again.</p>
+    </div>
+
+    <RowRaterPanel v-if="rowRaters" :rows="rowRaters" class="mb-4" />
 
     <IpcrV2FunctionRequestPanel
       v-if="isOwner"
@@ -149,8 +167,8 @@ function onJourneyAction(key) {
             </tr>
           </thead>
           <IpcrV2StrategicSection :indicators="strategicIndicators" />
-          <IpcrV2CoreItemsTable :evidence="evidence.core" :ipcr-id="ipcr.id" :items="ipcr.core_items" :is-owner="isOwner" :is-mutable="isMutable" :ipcr-status="ipcr.status" :request-meta="requestMeta" @request-removal="openRequestForm('remove', $event)" />
-          <IpcrV2SupportItemsTable :evidence="evidence.support" :ipcr-id="ipcr.id" :items="ipcr.support_items" :is-owner="isOwner" :is-mutable="isMutable" :ipcr-status="ipcr.status" :request-meta="requestMeta" @request-removal="openRequestForm('remove', $event)" />
+          <IpcrV2CoreItemsTable :evidence="evidence.core" :ipcr-id="ipcr.id" :items="ipcr.core_items" :is-owner="isOwner" :is-mutable="isMutable && !entriesLocked" :ipcr-status="ipcr.status" :request-meta="requestMeta" @request-removal="openRequestForm('remove', $event)" />
+          <IpcrV2SupportItemsTable :evidence="evidence.support" :ipcr-id="ipcr.id" :items="ipcr.support_items" :is-owner="isOwner" :is-mutable="isMutable && !entriesLocked" :ipcr-status="ipcr.status" :request-meta="requestMeta" @request-removal="openRequestForm('remove', $event)" />
         </table>
       </div>
     </div>

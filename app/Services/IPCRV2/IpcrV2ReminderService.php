@@ -6,6 +6,10 @@ use App\Models\Division;
 use App\Models\IPCRV2\IpcrV2ProgressReport;
 use App\Models\IPCRV2\IpcrV2Record;
 use App\Models\User;
+use App\Services\IPCRV2\Rating\RatingNotices;
+use App\Services\IPCRV2\Rating\RowRatingService;
+use App\Services\IPCRV2\Rating\RowRatingSettings;
+use App\Services\IPCRV2\Rating\RowScoring;
 use App\Services\NotificationService;
 use App\Services\PerformanceManagement\IPCRWorkflowService;
 use Carbon\Carbon;
@@ -90,6 +94,82 @@ class IpcrV2ReminderService
         }
 
         return ['sent' => $sent, 'lines' => $lines];
+    }
+
+    /**
+     * Reminds raters who still have rows to score, every `ipcr.rating_reminder_days` after submission.
+     *
+     * @return array{sent: int, lines: list<string>}
+     */
+    public function remindRaters(?Carbon $today = null, bool $dryRun = false): array
+    {
+        $today = ($today ?? Carbon::today())->copy()->startOfDay();
+        $every = app(RowRatingSettings::class)->reminderDays();
+        $sent = 0;
+        $lines = [];
+        if ($every < 1) {
+            return ['sent' => 0, 'lines' => []];
+        }
+
+        $records = IpcrV2Record::with(['user', 'period'])
+            ->where('rating_rules_version', 2)
+            ->where('status', IpcrV2WorkflowService::STATUS_FOR_RATING)
+            ->whereHas('period', fn ($q) => $q->where('status', 'open'))
+            ->get();
+
+        foreach ($records as $record) {
+            if (! $record->submitted_for_rating_at || $record->submitted_for_rating_at->copy()->startOfDay()->addDays($every)->gt($today)) {
+                continue;
+            }
+            foreach ($this->waiting($record) as $raterId => $count) {
+                $recent = DB::table('ipcr_v2_reminder_log')
+                    ->where(['ipcr_v2_id' => $record->id, 'stage' => "rd:{$raterId}"])
+                    ->where('sent_at', '>=', $today->copy()->subDays($every - 1))->exists();
+                $rater = User::where('status', '<>', 'inactive')->find($raterId);
+                if ($recent || ! $rater) {
+                    continue;
+                }
+                if (! $dryRun && ! $this->sendRatingReminder($record, $rater, $count, $today)) {
+                    continue;
+                }
+                $sent++;
+                $lines[] = "[rating_due] {$rater->name}: {$count} to rate for {$record->user?->name}";
+            }
+        }
+
+        return ['sent' => $sent, 'lines' => $lines];
+    }
+
+    /** The "Remind" button: false when this rater was already reminded about this record today. */
+    public function remindRater(IpcrV2Record $record, User $rater): bool
+    {
+        $count = $this->waiting($record)[$rater->id] ?? 0;
+
+        return $count > 0 && $this->sendRatingReminder($record, $rater, $count, Carbon::today());
+    }
+
+    /** @return array<int, int> rater id => rows they still have to score */
+    private function waiting(IpcrV2Record $record): array
+    {
+        $scoring = app(RowScoring::class);
+
+        return app(RowRatingService::class)->openRows($record)
+            ->filter(fn ($item) => $item->rater_id !== null && $item->rater_id !== $record->user_id && $scoring->state($item) === 'open')
+            ->countBy('rater_id')->all();
+    }
+
+    private function sendRatingReminder(IpcrV2Record $record, User $rater, int $count, Carbon $day): bool
+    {
+        // The unique key on (record, cycle, stage) holds each rater to one a day, even if two runs overlap.
+        $inserted = DB::table('ipcr_v2_reminder_log')->insertOrIgnore([
+            'ipcr_v2_id' => $record->id, 'cycle_key' => 'R' . $day->format('Ymd'), 'stage' => "rd:{$rater->id}",
+            'recipient_id' => $rater->id, 'sent_at' => $day, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        if ($inserted) {
+            app(RatingNotices::class)->reminder($record, $rater, $count);
+        }
+
+        return (bool) $inserted;
     }
 
     private function send(IpcrV2Record $record, array $cycle, string $stage, User $to, string $message, string $url, array &$sent, array &$lines, bool $dryRun): void

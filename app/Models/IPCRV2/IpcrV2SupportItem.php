@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class IpcrV2SupportItem extends Model
 {
+    use \App\Models\IPCRV2\Concerns\ResetsRatingWhenEntriesChange;
+
     protected $table = 'ipcr_v2_support_items';
 
     protected $fillable = [

@@ -302,6 +302,12 @@ class AccomplishmentController extends Controller
         }
         $item->update($update);
 
+        // A bulk update fires no model events: rows losing an entry to this one have to be rated again.
+        \App\Services\IPCRV2\Rating\EvidenceChange::on(
+            $entries->pluck('ipcr_v2_core_item_id')->reject(fn ($id) => $data['item_type'] === 'core' && $id === $item->id),
+            $entries->pluck('ipcr_v2_support_item_id')->reject(fn ($id) => $data['item_type'] === 'support' && $id === $item->id),
+        );
+
         Accomplishment::whereIn('id', $entries->pluck('id'))->update([
             'ipcr_plan_id'           => null,
             'ipcr_v2_core_item_id'   => $data['item_type'] === 'core' ? $item->id : null,
@@ -477,6 +483,8 @@ class AccomplishmentController extends Controller
     {
         abort_if($record->isFinalized(), 403, 'This IPCR has been signed by the Director and is final.');
         abort_if($record->isPeriodClosed(), 403, 'The rating period for this IPCR is closed. Records in a closed period are read-only.');
+        // Diary entries linked to an item are the rater's evidence, so they are fixed with the rest.
+        abort_if($record->entriesLocked(), 403, 'This IPCR has been submitted for rating, so your entries are locked.');
     }
 
     private function assertDateWithinPeriod($date, IpcrV2Record $record): void
@@ -531,6 +539,13 @@ class AccomplishmentController extends Controller
             return true;
         }
         if ($viewer->hasAnyPermission(['ipcr.admin', 'ipcr.monitor', 'ipcr.v2.monitor'])) {
+            return true;
+        }
+        // A row's assigned rater has to see the evidence they are scoring.
+        $rates = fn (string $model, ?int $id) => $id && $model::whereKey($id)->where('rater_id', $viewer->id)
+            ->whereHas('ipcr', fn ($q) => $q->where('rating_rules_version', 2))->exists();
+        if ($rates(\App\Models\IPCRV2\IpcrV2CoreItem::class, $a->ipcr_v2_core_item_id)
+            || $rates(\App\Models\IPCRV2\IpcrV2SupportItem::class, $a->ipcr_v2_support_item_id)) {
             return true;
         }
 

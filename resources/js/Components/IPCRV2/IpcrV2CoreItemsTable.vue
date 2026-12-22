@@ -28,6 +28,10 @@ const { submit } = useSubmit()
 
 const rows = computed(() => groupConsecutiveByFunction(props.items))
 
+// Row-rater IPCRs send the columns that are not applicable, and their scores come from the row's rater, not the DC.
+const scored = (item, key) => (item.off_columns?.includes(key) ? "N/A" : item[`${key}_rating`] ?? "—")
+const by = (item) => (item.off_columns ? "Rater" : "DC")
+
 const CRITERIA = [
   { key: "student_feedback_rating", label: "Positive feedback from students (30%)" },
   { key: "supervisor_feedback_rating", label: "Positive feedback from immediate supervisor (20%)" },
@@ -160,19 +164,19 @@ function selfRowAverage(item) {
         </td>
         <td class="border border-slate-200 px-4 py-3 text-center text-sm">
           <div class="text-xs text-slate-400">Self: {{ row.item.self_quality_rating ?? "—" }}</div>
-          <div>DC: {{ row.item.quality_rating ?? "—" }}</div>
+          <div>{{ by(row.item) }}: {{ scored(row.item, "quality") }}</div>
         </td>
         <td class="border border-slate-200 px-4 py-3 text-center text-sm">
           <div class="text-xs text-slate-400">Self: {{ row.item.self_efficiency_rating ?? "—" }}</div>
-          <div>DC: {{ row.item.efficiency_rating ?? "—" }}</div>
+          <div>{{ by(row.item) }}: {{ scored(row.item, "efficiency") }}</div>
         </td>
         <td class="border border-slate-200 px-4 py-3 text-center text-sm">
           <div class="text-xs text-slate-400">Self: {{ row.item.self_timeliness_rating ?? "—" }}</div>
-          <div>DC: {{ row.item.timeliness_rating ?? "—" }}</div>
+          <div>{{ by(row.item) }}: {{ scored(row.item, "timeliness") }}</div>
         </td>
         <td class="border border-slate-200 px-4 py-3 text-center text-sm font-semibold">
           <div class="text-xs text-slate-400 font-normal">Self: {{ row.item.self_row_average ?? "—" }}</div>
-          <div>DC: {{ row.item.row_average ?? "—" }}</div>
+          <div>{{ by(row.item) }}: {{ row.item.off_columns?.length === 3 ? "N/A" : row.item.row_average ?? "—" }}</div>
         </td>
         <td :class="TD" class="border border-slate-200 align-top">
           {{ row.item.remarks ?? "—" }}
@@ -202,7 +206,7 @@ function selfRowAverage(item) {
           <td class="border border-slate-200 px-4 py-3 text-center text-sm text-slate-300">—</td>
           <td class="border border-slate-200 px-4 py-3 text-center text-sm">
             <div class="text-xs text-slate-400">Self: {{ row.item['self_' + criterion.key] ?? "—" }}</div>
-            <div>DC: {{ row.item[criterion.key] ?? "—" }}</div>
+            <div>{{ by(row.item) }}: {{ scored(row.item, criterion.key.replace("_rating", "")) }}</div>
           </td>
           <td v-if="idx === 0" rowspan="5" :class="TD" class="border border-slate-200 align-top">
             {{ row.item.remarks ?? "—" }}
@@ -215,7 +219,7 @@ function selfRowAverage(item) {
           <td class="border border-slate-200 px-4 py-3 text-center text-sm text-slate-300">—</td>
           <td class="border border-slate-200 px-4 py-3 text-center text-sm font-semibold">
             <div class="text-xs text-slate-400 font-normal">Self: {{ row.item.self_row_average ?? selfRowAverage(row.item) }}</div>
-            <div>DC: {{ row.item.row_average ?? rowAverage(row.item) }}</div>
+            <div>{{ by(row.item) }}: {{ row.item.off_columns?.length === 4 ? "N/A" : row.item.row_average ?? rowAverage(row.item) }}</div>
           </td>
         </tr>
       </template>

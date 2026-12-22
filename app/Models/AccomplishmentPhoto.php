@@ -6,6 +6,18 @@ use Illuminate\Database\Eloquent\Model;
 
 class AccomplishmentPhoto extends Model
 {
+    protected static function booted(): void
+    {
+        $reset = function (self $photo) {
+            $entry = Accomplishment::find($photo->accomplishment_id);
+            if ($entry) {
+                \App\Services\IPCRV2\Rating\EvidenceChange::on([$entry->ipcr_v2_core_item_id], [$entry->ipcr_v2_support_item_id]);
+            }
+        };
+        static::created($reset);
+        static::deleted($reset);
+    }
+
     protected $fillable = [
         'accomplishment_id',
         'google_drive_file_id',

@@ -8,6 +8,8 @@ use App\Models\FacultyLoading\Designation;
 use App\Models\FacultyLoading\DesignationCategory;
 use App\Models\FacultyLoading\LoadAssignment;
 use App\Models\IPCRV2\IpcrRaterRule;
+use App\Models\IPCRV2\IpcrV2Record;
+use App\Services\IPCRV2\IpcrV2WorkflowService;
 use App\Models\User;
 use Illuminate\Support\Collection;
 
@@ -61,8 +63,22 @@ class RatingChainOverview
             'no_rater' => collect($nodes)->firstWhere('key', self::ROOT)['holders']
                 ? []
                 : ['No one holds the Campus Director (OCD) role'],
+            'stranded_rows' => $this->strandedRows(),
             'unmapped_plans' => LegacyRaterText::unmapped()->count(),
         ];
+    }
+
+    /** Rows on submitted IPCRs that nobody can rate: no rater, or the rater is no longer active. */
+    private function strandedRows(): array
+    {
+        $rating = app(RowRatingService::class);
+        $active = User::where('status', '<>', 'inactive')->pluck('id')->flip();
+
+        return IpcrV2Record::with('user')->where('rating_rules_version', 2)->where('status', IpcrV2WorkflowService::STATUS_FOR_RATING)->get()
+            ->flatMap(fn ($record) => $rating->openRows($record)
+                ->filter(fn ($item) => $item->rater_id === null || ! $active->has($item->rater_id))
+                ->map(fn ($item) => "{$record->user?->name}: {$item->label}"))
+            ->values()->all();
     }
 
     /** @return array{0: list<array>, 1: list<string>} the nodes, and positions whose rules form a loop */

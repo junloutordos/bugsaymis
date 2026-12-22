@@ -13,6 +13,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 class IpcrV2CoreItem extends Model
 {
+    use \App\Models\IPCRV2\Concerns\ResetsRatingWhenEntriesChange;
+
     protected $table = 'ipcr_v2_core_items';
 
     protected $fillable = [

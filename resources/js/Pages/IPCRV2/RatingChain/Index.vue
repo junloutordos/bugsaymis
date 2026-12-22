@@ -15,6 +15,7 @@ import PaginationControl from '@/Components/PaginationControl.vue'
 import ChainTree from '@/Components/IPCRV2/RatingChain/ChainTree.vue'
 import RuleModal from '@/Components/IPCRV2/RatingChain/RuleModal.vue'
 import PersonCheck from '@/Components/IPCRV2/RatingChain/PersonCheck.vue'
+import RowRaterSettings from '@/Components/IPCRV2/RatingChain/RowRaterSettings.vue'
 import LegacyMapping from '@/Components/IPCRV2/RatingChain/LegacyMapping.vue'
 import { confirmDelete } from '@/Composables/useConfirm.js'
 import { buildTree, healthItems } from '@/Utils/ratingChain.js'
@@ -26,6 +27,7 @@ const props = defineProps({
   rules: { type: Array, required: true },
   options: { type: Object, required: true },
   legacyRaters: { type: Array, required: true },
+  rowRaterSettings: { type: Object, required: true },
 })
 
 const tab = ref('chain')
@@ -85,9 +87,7 @@ const KINDS = {
       </template>
     </AppPageHeader>
 
-    <p class="mb-4 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
-      Set up and check the chain here. It does not change any rating yet.
-    </p>
+    <RowRaterSettings :settings="rowRaterSettings" />
 
     <AppTabs v-model="tab" :tabs="tabs">
       <template #tab-chain>
