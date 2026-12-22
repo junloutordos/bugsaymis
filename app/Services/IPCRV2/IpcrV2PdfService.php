@@ -63,7 +63,7 @@ class IpcrV2PdfService
 
         return view('ipcr-v2.pdf', [
             'ipcr' => $record,
-            'strategicIndicators' => $this->strategic->currentIndicators(),
+            'strategicIndicators' => $this->strategic->currentIndicators($record->period),
             'summary' => $this->summary->buildRows($record),
             'supervisor' => $supervisor,
             'ocdUser' => $ocdUser,

@@ -101,7 +101,7 @@ class EmployeeIpcrV2Controller extends Controller
         return Inertia::render('IPCRV2/EmployeeIpcrV2Show', [
             'evidence' => app(\App\Services\IPCRV2\IpcrV2EvidenceService::class)->forRecord($record),
             'ipcr' => $record,
-            'strategicIndicators' => $this->strategic->currentIndicators(),
+            'strategicIndicators' => $this->strategic->currentIndicators($record->period),
             'supervisor' => $supervisor ? [...$supervisor->only('name', 'position'), 'formatted_name' => $this->nameFormatter->formal($supervisor)] : null,
             'ocdUser' => $ocdUser ? [...$ocdUser->only('name', 'position'), 'formatted_name' => $this->nameFormatter->formal($ocdUser)] : null,
             'summary' => $this->summaryService->buildRows($record),

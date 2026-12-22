@@ -2,6 +2,7 @@
 
 namespace App\Services\IPCRV2;
 
+use App\Models\IPCRRatingPeriod;
 use App\Models\IPCRV2\IpcrV2Record;
 
 class IpcrV2SummaryService
@@ -16,7 +17,7 @@ class IpcrV2SummaryService
         $record->loadMissing(['coreItems.employeeFunction', 'supportItems.employeeFunction']);
 
         return [
-            'strategic' => $this->strategicRows(),
+            'strategic' => $this->strategicRows($record->period),
             'core' => $this->functionRows($record->coreItems),
             'support' => $this->functionRows($record->supportItems),
         ];
@@ -113,9 +114,9 @@ class IpcrV2SummaryService
         return round($rated->sum(fn ($i) => (float) $i->{$field} * (float) $i->weight_percent) / $weight, 2);
     }
 
-    private function strategicRows(): array
+    private function strategicRows(?IPCRRatingPeriod $period): array
     {
-        return $this->strategic->currentIndicators()
+        return $this->strategic->currentIndicators($period)
             ->groupBy(fn ($i) => $i->agencyOutcome?->outcome ?? '—')
             ->map(function ($indicators, $programLabel) {
                 $average = $indicators->pluck('rating_average')->filter(fn ($v) => $v !== null)->avg();

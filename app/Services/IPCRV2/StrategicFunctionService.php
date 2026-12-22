@@ -8,7 +8,7 @@ use Illuminate\Support\Collection;
 
 /**
  * Strategic Function is read-only, identical for every employee, and
- * inherited from the PRIOR fiscal year's OPCR — a year's own OPCR rating
+ * inherited from the OPCR of the fiscal year PRIOR to the IPCR's own period — a year's own OPCR rating
  * isn't knowable until that year is essentially over, so an IPCR for
  * fiscal year N reads fiscal year N-1's OPCR indicators. No snapshot,
  * ever (spec: "true to all employees," campus-wide, not a per-employee
@@ -16,16 +16,17 @@ use Illuminate\Support\Collection;
  */
 class StrategicFunctionService
 {
-    public function ratingFiscalYear(): ?int
+    /** @param IPCRRatingPeriod|null $period the IPCR's own period; the current one when there is no IPCR yet */
+    public function ratingFiscalYear(?IPCRRatingPeriod $period = null): ?int
     {
-        $currentYear = IPCRRatingPeriod::current()->value('year');
+        $year = $period?->year ?? IPCRRatingPeriod::current()->value('year');
 
-        return $currentYear ? $currentYear - 1 : null;
+        return $year ? $year - 1 : null;
     }
 
-    public function currentIndicators(): Collection
+    public function currentIndicators(?IPCRRatingPeriod $period = null): Collection
     {
-        $year = $this->ratingFiscalYear();
+        $year = $this->ratingFiscalYear($period);
         if (! $year) {
             return collect();
         }
