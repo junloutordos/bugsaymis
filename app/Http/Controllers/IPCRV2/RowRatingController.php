@@ -4,8 +4,15 @@ namespace App\Http\Controllers\IPCRV2;
 
 use App\Http\Controllers\Controller;
 use App\Models\IPCRV2\IpcrV2CoreItem;
+use App\Models\IPCRV2\IpcrV2Record;
 use App\Models\IPCRV2\IpcrV2SupportItem;
+use App\Services\IPCRV2\IpcrV2EvidenceService;
+use App\Services\IPCRV2\IpcrV2StudentEvalService;
+use App\Services\IPCRV2\IpcrV2WorkflowService;
 use App\Services\IPCRV2\Rating\RowRatingService;
+use App\Services\IPCRV2\Rating\RowRatingSettings;
+use App\Services\IPCRV2\Rating\RowScoring;
+use Inertia\Inertia;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 
@@ -13,6 +20,75 @@ use Illuminate\Http\Request;
 class RowRatingController extends Controller
 {
     public function __construct(private RowRatingService $rating) {}
+
+    /** The viewer's own rows on every IPCR that is open for rating. */
+    public function index(Request $request, IpcrV2EvidenceService $evidence, RowRatingSettings $settings)
+    {
+        $userId = $request->user()->id;
+        $records = IpcrV2Record::with(['user', 'period'])
+            ->where('status', IpcrV2WorkflowService::STATUS_FOR_RATING)
+            ->where('rating_rules_version', '>=', 2)
+            ->where('user_id', '<>', $userId)
+            ->where(fn ($q) => $q
+                ->whereHas('coreItems', fn ($i) => $i->where('rater_id', $userId))
+                ->orWhereHas('supportItems', fn ($i) => $i->where('rater_id', $userId)))
+            ->get()
+            ->filter(fn (IpcrV2Record $r) => $r->isMutable())
+            ->keyBy('id');
+
+        $core = IpcrV2CoreItem::whereIn('ipcr_v2_id', $records->keys())->where('rater_id', $userId)->orderBy('id')->get();
+        $support = IpcrV2SupportItem::whereIn('ipcr_v2_id', $records->keys())->where('rater_id', $userId)->orderBy('id')->get();
+        $found = $evidence->forItems($core->pluck('id'), $support->pluck('id'), $records->pluck('user_id')->unique()->values()->all());
+
+        $rows = $core->map(fn ($item) => ['core', $item])->concat($support->map(fn ($item) => ['support', $item]))
+            ->map(function ($pair) use ($records, $found) {
+                [$type, $item] = $pair;
+                $record = $records[$item->ipcr_v2_id];
+                $item->setRelation('ipcr', $record);
+
+                return $this->rowData($type, $item, $record, $record->user->name, $found[$type][$item->id] ?? []);
+            })
+            ->values();
+
+        return Inertia::render('IPCRV2/Rating/Index', ['rows' => $rows, 'allowNa' => $settings->allowNa()]);
+    }
+
+    private function rowData(string $type, Model $item, IpcrV2Record $record, string $name, array $evidence): array
+    {
+        $scoring = app(RowScoring::class);
+        $rubric = $scoring->isRubric($item);
+        $studentEval = $item instanceof IpcrV2CoreItem && app(IpcrV2StudentEvalService::class)->isStudentEvalRow($item);
+        $score = fn ($value) => $value === null ? null : (int) $value;
+
+        return [
+            'type' => $type,
+            'id' => $item->id,
+            'person' => ['id' => $record->user_id, 'name' => $name],
+            'period' => $record->period?->label,
+            'label' => $item->label,
+            'target' => $item->success_indicator,
+            'planned' => $item->target,
+            'accomplishment' => $item->actual_accomplishment,
+            // Only web links are clickable; anything else the employee typed is left out.
+            'mov_link' => preg_match('#^https?://#i', (string) $item->mov_link) ? $item->mov_link : null,
+            'columns' => array_map(fn ($key) => [
+                'key' => $key,
+                'label' => ucfirst(str_replace('_', ' ', $key === 'im_development' ? 'IM_development' : $key)),
+                'weight' => $rubric ? RowScoring::RUBRIC[$key] : 1,
+                'self' => $score($item->{"self_{$key}_rating"}),
+                'score' => $score($item->getRawOriginal("{$key}_rating")),
+            ], $scoring->columns($item)),
+            'plan_off' => array_values($item->plan_na_columns ?? $scoring->planOff($item)),
+            'tickable' => $this->rating->tickable($item),
+            'na_columns' => $item->na_columns ?? [],
+            'student_eval' => $studentEval ? ['value' => app(IpcrV2StudentEvalService::class)->resolve($item)] : null,
+            'remarks' => $type === 'support' && $item->chair_remarks ? $item->chair_remarks : $item->remarks,
+            'state' => $scoring->state($item),
+            'na_reason' => $item->na_reason,
+            'reason' => $item->rater_reason,
+            'evidence' => $evidence,
+        ];
+    }
 
     public function rate(Request $request, string $type, int $item)
     {
@@ -29,7 +105,7 @@ class RowRatingController extends Controller
             'required|integer|min:1|max:5',
         ));
 
-        $this->rating->rate($request->user(), $row, $scores, $data['na_columns'] ?? [], $data['remarks'] ?? null);
+        $this->rating->rate($request->user(), $row, $scores, $data['na_columns'] ?? [], array_key_exists('remarks', $data) ? (string) $data['remarks'] : null);
 
         return back()->with('success', 'Rating saved.');
     }

@@ -886,6 +886,13 @@ export const menuItems = [
         permissions: ["ipcr.v2.view"],
       },
       {
+        label: "Rows to Rate",
+        routeName: "ipcr-v2.rating.index",
+        href: route("ipcr-v2.rating.index"),
+        icon: ClipboardDocumentListIcon,
+        permissions: ["ipcr.v2.view"],
+      },
+      {
         label: "Committees",
         routeName: "pm-committees.index",
         href: route("pm-committees.index"),
