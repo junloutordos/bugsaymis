@@ -162,7 +162,7 @@ TXT;
         $report->update(['triage_status' => 'failed', 'triage_error' => $reason]);
         $this->reports->recordEvent($report, 'triage_failed', $reason);
 
-        foreach ($this->reports->misList(['id', 'name', 'email']) as $mis) {
+        foreach ($this->reports->misRecipients() as $mis) {
             try {
                 NotificationService::notifyUser($mis, 'Error Report', $report->report_no, 'AI analysis failed', route('error-reports.index'), 'Review it manually.');
             } catch (\Throwable $n) {

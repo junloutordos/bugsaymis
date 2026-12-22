@@ -221,6 +221,17 @@ class ErrorReportService
         return User::havingPermission('error-reports.manage')->get($columns);
     }
 
+    /**
+     * The MIS users who should be emailed or notified: misList() without departed or suspended accounts.
+     * misList() itself keeps them, so past assignments and workload figures still show.
+     */
+    public function misRecipients(): \Illuminate\Support\Collection
+    {
+        return $this->misList(['id', 'name', 'email', 'status', 'suspended_at', 'suspended_until'])
+            ->filter(fn (User $user) => $user->status !== 'inactive' && ! $user->isSuspended() && filled($user->email))
+            ->values();
+    }
+
     // ── Report lifecycle helpers ──────────────────────────────────────────────
 
     public function recordEvent(ErrorReport $report, string $type, ?string $body = null, ?int $actorId = null): \App\Models\ErrorReportEvent
@@ -437,7 +448,7 @@ class ErrorReportService
 
     public function notifyMis(ErrorReport $report): void
     {
-        $misUsers = $this->misList(['id', 'name', 'email']);
+        $misUsers = $this->misRecipients();
 
         foreach ($misUsers as $mis) {
             try {

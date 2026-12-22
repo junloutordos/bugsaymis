@@ -86,4 +86,25 @@ class ErrorReportMisListTest extends TestCase
 
         Mail::assertQueued(ErrorReportSubmittedMail::class, fn ($mail) => $mail->hasTo($newMisMember->email));
     }
+
+    public function test_departed_and_suspended_accounts_get_no_report_email_or_notice(): void
+    {
+        Mail::fake();
+
+        $active = User::factory()->create(['status' => 'active']);
+        $departed = User::factory()->create(['status' => 'inactive']);
+        $suspended = User::factory()->create();
+        $suspended->forceFill(['suspended_at' => now()->subDay()])->save();
+        foreach ([$active, $departed, $suspended] as $user) {
+            $this->grantErrorReportsManage($user);
+        }
+        $reporter = User::factory()->create();
+        $report = ErrorReport::create(['report_no' => 'ERR-2026-0096', 'user_id' => $reporter->id, 'title' => 'Test', 'description' => 'Test']);
+
+        app(\App\Services\ErrorReportService::class)->notifyMis($report->load('reporter:id,name'));
+
+        Mail::assertQueued(ErrorReportSubmittedMail::class, 1);
+        Mail::assertQueued(ErrorReportSubmittedMail::class, fn ($mail) => $mail->hasTo($active->email));
+        $this->assertSame([$active->id], app(\App\Services\ErrorReportService::class)->misRecipients()->pluck('id')->all());
+    }
 }
