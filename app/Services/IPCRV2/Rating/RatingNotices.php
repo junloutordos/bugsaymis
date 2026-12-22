@@ -39,6 +39,12 @@ class RatingNotices
         $this->send($record, $rater, "A row on {$record->user?->name}'s IPCR was reassigned to you to rate", route('ipcr-v2.rating.index'));
     }
 
+    public function reminder(IpcrV2Record $record, User $rater, int $rows): void
+    {
+        $record->loadMissing('user', 'period');
+        $this->send($record, $rater, "Reminder: {$rows} " . ($rows === 1 ? 'row' : 'rows') . " still to rate for {$record->user?->name}", route('ipcr-v2.rating.index'));
+    }
+
     public function needsConfirmation(IpcrV2Record $record): void
     {
         $record->loadMissing('user', 'period');

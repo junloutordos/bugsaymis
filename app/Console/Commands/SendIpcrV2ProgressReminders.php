@@ -25,6 +25,12 @@ class SendIpcrV2ProgressReminders extends Command
         $total = array_sum($result['sent']);
         $this->info(($this->option('dry-run') ? 'Would send ' : 'Sent ') . $total . ' reminder(s): ' . json_encode($result['sent']));
 
+        $raters = $reminders->remindRaters(null, (bool) $this->option('dry-run'));
+        foreach ($raters['lines'] as $line) {
+            $this->line($line);
+        }
+        $this->info(($this->option('dry-run') ? 'Would send ' : 'Sent ') . $raters['sent'] . ' rating reminder(s).');
+
         return self::SUCCESS;
     }
 }

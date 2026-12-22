@@ -8,6 +8,8 @@ use App\Models\IPCRV2\IpcrV2Record;
 use App\Models\IPCRV2\IpcrV2SupportItem;
 use App\Models\User;
 use App\Services\IPCRV2\IpcrV2EvidenceService;
+use App\Services\IPCRV2\IpcrV2ReminderService;
+use Illuminate\Validation\ValidationException;
 use App\Services\IPCRV2\IpcrV2StudentEvalService;
 use App\Services\IPCRV2\IpcrV2WorkflowService;
 use App\Services\IPCRV2\Rating\RowRatingService;
@@ -69,6 +71,21 @@ class RowRatingController extends Controller
         $this->rating->reassign($request->user(), $this->row($type, $item), User::findOrFail($data['user_id']), $data['reason']);
 
         return back()->with('success', 'Row reassigned.');
+    }
+
+    public function remind(Request $request, IpcrV2ReminderService $reminders, string $type, int $item)
+    {
+        $row = $this->row($type, $item);
+        $record = $row->ipcr()->firstOrFail();
+        abort_unless($this->rating->canReassign($request->user(), $record), 403);
+        abort_unless($record->usesRowRaters() && $record->status === IpcrV2WorkflowService::STATUS_FOR_RATING && $record->isMutable(), 403, 'This IPCR is not open for rating.');
+
+        $rater = User::where('status', '<>', 'inactive')->find($row->rater_id);
+        if (! $rater || ! $reminders->remindRater($record, $rater)) {
+            throw ValidationException::withMessages(['remind' => 'No reminder sent: they were already reminded today, or have nothing left to score.']);
+        }
+
+        return back()->with('success', "Reminder sent to {$rater->name}.");
     }
 
     private function rowData(string $type, Model $item, IpcrV2Record $record, string $name, array $evidence): array

@@ -19,7 +19,7 @@ const STATES = {
 const done = computed(() => props.rows.filter((r) => ['rated', 'not_applicable'].includes(r.state)).length)
 const busy = ref(false)
 // A refused "Submit to PMT" or signature lands here, next to the rows that caused it.
-const refusal = computed(() => usePage().props.errors?.status ?? null)
+const refusal = computed(() => usePage().props.errors?.status ?? usePage().props.errors?.remind ?? null)
 
 // Reassigning opens under its row; the list of people is fetched when first needed.
 const moving = ref(null)
@@ -41,6 +41,12 @@ const move = (row) => router.post(route('ipcr-v2.rating.reassign', [row.type, ro
   preserveScroll: true,
   onStart: () => { busy.value = true },
   onSuccess: () => { moving.value = null },
+  onFinish: () => { busy.value = false },
+})
+
+const remind = (row) => router.post(route('ipcr-v2.rating.remind', [row.type, row.id]), {}, {
+  preserveScroll: true,
+  onStart: () => { busy.value = true },
   onFinish: () => { busy.value = false },
 })
 
@@ -71,6 +77,7 @@ const confirmNa = (row) => router.post(route('ipcr-v2.rating.na.confirm', [row.t
         <span class="flex items-center gap-2">
           <AppBadge :color="STATES[row.state][0]">{{ STATES[row.state][1] }}</AppBadge>
           <AppButton v-if="row.can_confirm" variant="secondary" :disabled="busy" @click="confirmNa(row)">Confirm N/A</AppButton>
+          <AppButton v-if="row.can_reassign && row.rater && row.state === 'open'" variant="ghost" :disabled="busy" @click="remind(row)">Remind</AppButton>
           <AppButton v-if="row.can_reassign && moving !== keyOf(row)" variant="secondary" @click="startMove(row)">Reassign</AppButton>
         </span>
         <form v-if="row.can_reassign && moving === keyOf(row)" class="w-full space-y-2 rounded-lg bg-slate-50 p-3" @submit.prevent="move(row)">

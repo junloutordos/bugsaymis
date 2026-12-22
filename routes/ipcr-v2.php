@@ -93,6 +93,7 @@ Route::middleware(['web', 'auth', 'pshs.email'])->group(function () {
         Route::post('/na/confirm', [$rating, 'confirmNa'])->name('ipcr-v2.rating.na.confirm');
         Route::get('/raters', [$rating, 'raters'])->name('ipcr-v2.rating.raters');
         Route::post('/reassign', [$rating, 'reassign'])->name('ipcr-v2.rating.reassign');
+        Route::post('/remind', [$rating, 'remind'])->name('ipcr-v2.rating.remind');
     });
 
     Route::middleware('permission:ipcr.v2.rating-chain.manage')->group(function () {
