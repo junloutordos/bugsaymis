@@ -55,6 +55,7 @@ return [
         'dtr' => ['tools' => ['get_my_dtr_summary', 'get_attendance_monitoring', 'get_dtr_summary']],
         'wfh' => ['tools' => ['get_module_records', 'get_wfh_monitoring']],
         'gatepass' => ['tools' => ['get_module_records', 'get_gate_passes']],
+        'iheat' => ['gap' => 'private: health and hazard self-assessments are never exposed through chat'],
         'online_punch' => ['tools' => ['get_module_records', 'get_online_punch_monitoring']],
         'faculty_loading' => ['tools' => ['get_faculty_load_distribution', 'get_faculty_loads']],
         'class_scheduling' => ['tools' => ['get_class_schedule']],
