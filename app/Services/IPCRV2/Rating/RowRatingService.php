@@ -73,7 +73,6 @@ class RowRatingService
         }
 
         $record = $item->ipcr;
-        $wasOpen = $this->openRows($record)->isNotEmpty();
         $old = $item->only([...array_keys($values), 'na_columns', 'row_average']);
         $item->fill($values + [
             'na_columns' => $naColumns,
@@ -92,7 +91,7 @@ class RowRatingService
         $item->save();
 
         $this->audit('ipcr.row.rated', $item, $old, $item->only([...array_keys($values), 'na_columns', 'row_average']));
-        $this->tellWhenResolved($record, $wasOpen);
+        $this->noticeResolved($record);
 
         return $item;
     }
@@ -108,6 +107,7 @@ class RowRatingService
         $item->update(['na_requested_by' => $user->id, 'na_reason' => $reason, 'na_confirmed_by' => null, 'na_confirmed_at' => null]);
         $this->audit('ipcr.row.na_requested', $item, $old, ['reason' => $reason]);
         app(RatingNotices::class)->needsConfirmation($item->ipcr);
+        $this->noticeResolved($item->ipcr);
     }
 
     public function withdrawNa(User $user, Model $item): void
@@ -119,6 +119,7 @@ class RowRatingService
         $item->row_average = $this->scoring->average($item);
         $item->save();
         $this->audit('ipcr.row.na_withdrawn', $item, $old, null);
+        $this->noticeResolved($item->ipcr);
     }
 
     public function canConfirmNa(User $user, IpcrV2Record $record): bool
@@ -132,18 +133,38 @@ class RowRatingService
         abort_unless($this->canConfirmNa($user, $record), 403, "Only this employee's Division Chief or the Campus Director can confirm this.");
         abort_if($item->na_requested_by === null, 422, 'This row has not been marked not applicable.');
 
-        $wasOpen = $this->openRows($record)->isNotEmpty();
         $item->update(['na_confirmed_by' => $user->id, 'na_confirmed_at' => now(), 'row_average' => null]);
         $this->audit('ipcr.row.na_confirmed', $item, null, ['reason' => $item->na_reason]);
-        $this->tellWhenResolved($record, $wasOpen);
+        $this->noticeResolved($record);
     }
 
-    /** Only on the action that resolves the last row, so a re-saved rating tells nobody again. */
-    private function tellWhenResolved(IpcrV2Record $record, bool $wasOpen): void
+    /**
+     * Tells the Division Chief once when every row on a submitted IPCR is resolved, however it got there; a row that
+     * reopens arms the notice again.
+     */
+    public function noticeResolved(IpcrV2Record $record): void
     {
-        if ($wasOpen && $this->openRows($record)->isEmpty()) {
+        if (! $record->usesRowRaters() || $record->status !== IpcrV2WorkflowService::STATUS_FOR_RATING) {
+            return;
+        }
+        $mine = IpcrV2Record::whereKey($record->id);
+        if ($this->openRows($record)->isNotEmpty()) {
+            $mine->update(['rows_resolved_notified_at' => null]);
+
+            return;
+        }
+        $hasRows = $record->coreItems()->exists() || $record->supportItems()->exists();
+        // Claimed in one statement, so two raters finishing together send one notice.
+        if ($hasRows && $mine->whereNull('rows_resolved_notified_at')->update(['rows_resolved_notified_at' => now()])) {
             app(RatingNotices::class)->allResolved($record);
         }
+    }
+
+    /** For rows that resolve with no rating action, such as a student evaluation result arriving. */
+    public function noticeAllResolved(): void
+    {
+        IpcrV2Record::where('rating_rules_version', 2)->where('status', IpcrV2WorkflowService::STATUS_FOR_RATING)->get()
+            ->each(fn (IpcrV2Record $record) => $this->noticeResolved($record));
     }
 
     /** Rows that still need something: a rater, a score or a confirmation. */

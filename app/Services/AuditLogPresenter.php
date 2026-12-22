@@ -35,6 +35,7 @@ class AuditLogPresenter
     public const PHRASES = [
         'ipcr.rater_rule.saved' => 'Changed who rates an IPCR item',
         'ipcr.row.rated' => 'Rated an IPCR row',
+        'ipcr.row.rating_cleared' => 'Cleared an IPCR row score because the row changed or its rater did not enter it',
         'ipcr.row.na_requested' => 'Marked an IPCR row not applicable',
         'ipcr.row.na_withdrawn' => 'Withdrew a not-applicable mark on an IPCR row',
         'ipcr.row.na_confirmed' => 'Confirmed an IPCR row as not applicable',

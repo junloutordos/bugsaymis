@@ -33,11 +33,30 @@ trait ResetsRatingWhenEntriesChange
 
     public function rowCanBeReset(): bool
     {
-        return ($this->rated_at !== null || $this->na_requested_by !== null) && (bool) $this->ipcr?->usesRowRaters();
+        $scored = $this->rated_at !== null || $this->na_requested_by !== null || ($this->getAttributes()['chair_rated_at'] ?? null) !== null;
+
+        return $scored && $this->ipcr && app(\App\Services\IPCRV2\Rating\RaterAssignment::class)->appliesTo($this->ipcr);
+    }
+
+    /** A score that disappears is logged with what it was. */
+    public function auditClearedScores(): void
+    {
+        $had = collect($this->getAttributes())
+            ->filter(fn ($value, $field) => $value !== null && ($field === 'row_average' || (str_ends_with($field, '_rating') && ! str_starts_with($field, 'self_'))));
+        if ($had->isNotEmpty()) {
+            \App\Services\AuditLogger::log([
+                'action' => 'ipcr.row.rating_cleared',
+                'auditable_type' => static::class,
+                'auditable_id' => $this->getKey(),
+                'old_values' => $had->all(),
+            ]);
+        }
     }
 
     public function clearRating(): void
     {
+        $this->auditClearedScores();
+
         $cleared = [
             'row_average', 'rated_by_id', 'rated_at', 'na_columns', 'na_columns_by_id',
             'na_reason', 'na_requested_by', 'na_confirmed_by', 'na_confirmed_at',

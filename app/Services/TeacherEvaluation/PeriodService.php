@@ -100,7 +100,7 @@ class PeriodService
             throw new \DomainException('Close the evaluation before finalizing results.');
         }
 
-        return DB::transaction(function () use ($period, $by) {
+        $finalized = DB::transaction(function () use ($period, $by) {
             // Unsubmitted drafts are identified opinions that never enter results: drop them at finalize.
             Task::where('period_id', $period->id)->where('status', '!=', 'submitted')->update(['draft' => null]);
             $this->results->compute($period);
@@ -108,6 +108,11 @@ class PeriodService
 
             return $period;
         });
+
+        // The student evaluation fills Quality on some IPCR rows, which may have been the last thing they waited for.
+        app(\App\Services\IPCRV2\Rating\RowRatingService::class)->noticeAllResolved();
+
+        return $finalized;
     }
 
     private function assertPublished(int $formId): void

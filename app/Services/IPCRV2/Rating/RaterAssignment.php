@@ -19,7 +19,8 @@ class RaterAssignment
     /** Whether this record's rows follow the row-rater rules now, or will once it is submitted. */
     public function appliesTo(IpcrV2Record $record): bool
     {
-        return $record->usesRowRaters() || $this->settings->enabled();
+        // An IPCR already submitted under the old method keeps it, also when it comes back and is resubmitted.
+        return $record->usesRowRaters() || ($this->settings->enabled() && $record->submitted_for_rating_at === null);
     }
 
     /** @return Collection<int, \Illuminate\Database\Eloquent\Model> */
@@ -36,9 +37,16 @@ class RaterAssignment
         if ($by !== null && $by === $item->rater_id) {
             $item->rated_by_id = $by;
             $item->rated_at ??= $item->getAttributes()['chair_rated_at'] ?? now();
+            // Entered before the work plan's not-applicable columns were fixed, so drop those and average again.
+            foreach (array_diff($this->scoring->columns($item), $this->scoring->applicable($item)) as $column) {
+                $item->{"{$column}_rating"} = null;
+            }
+            $item->row_average = $this->scoring->average($item);
 
             return;
         }
+
+        $item->auditClearedScores();
 
         foreach ($this->scoring->columns($item) as $column) {
             $item->{"{$column}_rating"} = null;

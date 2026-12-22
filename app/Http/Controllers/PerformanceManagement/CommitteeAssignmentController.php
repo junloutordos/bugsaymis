@@ -967,6 +967,11 @@ class CommitteeAssignmentController extends Controller
                 'row_average'           => $item->row_average,
                 'off_columns'           => $item->ipcr->usesRowRaters() ? app(\App\Services\IPCRV2\Rating\RowRaterView::class)->offColumns($item) : [],
                 'ipcr_status'           => $item->ipcr->status,
+                'row_raters'            => $item->ipcr->usesRowRaters(),
+                // With row raters only the row's rater may rate it, and only while it is submitted.
+                'can_rate'              => $item->ipcr->usesRowRaters()
+                    ? $item->rater_id === $authUser->id && $item->ipcr->status === 'Submitted for Rating'
+                    : $this->access->canRateAssignment($authUser, $a) && in_array($item->ipcr->status, ['Targets Approved', 'Submitted for Rating'], true),
                 'chair_remarks'         => $item->chair_remarks,
                 'chair_rated_at'        => $item->chair_rated_at?->toIso8601String(),
             ])->values();

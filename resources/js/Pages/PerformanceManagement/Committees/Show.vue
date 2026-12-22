@@ -200,11 +200,11 @@ const liveAvg = computed(() => {
 
 // The chair rates while targets are approved or the IPCR awaits rating; the server enforces the same window and that
 // nobody rates their own seat (member.can_rate).
-const RATABLE_STATUSES = ['Targets Approved', 'Submitted for Rating']
 function canRateItem(member, item) {
-  return member.can_rate && RATABLE_STATUSES.includes(item.ipcr_status)
+  return item.can_rate
 }
 function rateHint(member, item) {
+  if (item.row_raters) return item.ipcr_status === 'Submitted for Rating' ? 'Rated by the assigned rater' : ''
   if (!member.can_rate) return ''
   if (NOT_YET_RATABLE_STATUSES.includes(item.ipcr_status)) return 'Targets not yet approved'
   return 'Already rated by the supervisor'

@@ -9,7 +9,7 @@ return [
         'icon'     => 'ClipboardDocumentListIcon',
         'summary'  => 'Set your targets, record accomplishments, and move your IPCR through rating and review.',
         'keywords' => ['ipcr', 'ipcr v2', 'targets', 'accomplishment', 'rating', 'strategic', 'core', 'support', 'function', 'pmt', 'director sign', 'rating period', 'semester', 'spms', 'division chief', 'auh', 'acidaa'],
-        'access'   => ['permissions' => ['ipcr.view', 'ipcr.v2.view', 'ipcr.approve', 'ipcr.v2.approve', 'ipcr.monitor', 'ipcr.v2.monitor', 'ipcr.admin']],
+        'access'   => ['permissions' => ['ipcr.view', 'ipcr.v2.view', 'ipcr.approve', 'ipcr.v2.approve', 'ipcr.monitor', 'ipcr.v2.monitor', 'ipcr.admin', 'ipcr.v2.rating-chain.manage']],
         'route'    => 'employee-ipcr-v2.index',
         'audience' => ['All employees', 'Academic unit heads', 'Division chiefs', 'PMT', 'HR', 'Campus Director'],
         'overview' => [
@@ -51,6 +51,27 @@ return [
                 'tip' => 'Under the rating table, the Submission rating evidence panel shows how the unit head rated this employee’s submitted documents in the period, and which targets each is tagged to. It is a reference only and never fills in a rating. See Submission Ratings.',
             ],
             [
+                'id'    => 'rate-rows',
+                'title' => 'Rate the rows assigned to you',
+                'who'   => 'Raters',
+                'steps' => [
+                    'Open Rows to Rate. It lists only the rows you are the assigned rater of, by target or by person.',
+                    'Read the accomplishment and its proof, give each column a score from 1 to 5, and save the row.',
+                    'Tick N/A on a column that does not apply. If the whole row does not apply, mark it not applicable and give the reason; the Division Chief confirms it.',
+                ],
+                'tip' => 'This page is used when the campus has row raters switched on. A score counts only when the assigned rater enters it.',
+            ],
+            [
+                'id'    => 'rating-chain',
+                'title' => 'Set up who rates whom',
+                'who'   => 'HR, Administrators',
+                'steps' => [
+                    'Open Rating Chain and check the map, then use Check a person to see who would rate each of their rows.',
+                    'Fix what the health panel lists, such as positions without a holder or rows with no active rater.',
+                    'When the chain is right, switch on row raters. It applies to IPCRs submitted for rating from then on.',
+                ],
+            ],
+            [
                 'id'    => 'pmt-review',
                 'title' => 'PMT review and director signature',
                 'who'   => 'PMT, Campus Director',
@@ -83,12 +104,14 @@ return [
             ['q' => 'Who rates me?', 'a' => 'Staff are rated by their Division Chief, then reviewed by the PMT and signed by the Campus Director. Faculty follow the academic chain through their Academic Unit Head. The record shows the chain.'],
         ],
         'related' => ['opcr-and-strategic-plan', 'committees-and-assignments', 'submission-ratings'],
-        'routes' => ['employee-ipcr-v2.*', 'my-unit-ipcr-v2.*', 'division-chief-ipcr-v2.*', 'hr-ipcr-v2.*', 'pmt-ipcr-v2.*', 'admin-ipcr-v2.*', 'ipcr-rating-periods.*', 'employee-ipcr.*'],
+        'routes' => ['employee-ipcr-v2.*', 'my-unit-ipcr-v2.*', 'division-chief-ipcr-v2.*', 'hr-ipcr-v2.*', 'pmt-ipcr-v2.*', 'admin-ipcr-v2.*', 'ipcr-v2.rating.*', 'ipcr-v2.rating-chain.*', 'ipcr-rating-periods.*', 'employee-ipcr.*'],
         'page_tasks' => [
             'employee-ipcr-v2.index' => 'set-targets',
             'my-unit-ipcr-v2.index' => 'rate-subordinate',
             'division-chief-ipcr-v2.index' => 'rate-subordinate',
             'pmt-ipcr-v2.index' => 'pmt-review',
+            'ipcr-v2.rating.index' => 'rate-rows',
+            'ipcr-v2.rating-chain.index' => 'rating-chain',
             'ipcr-rating-periods.index' => 'ipcr-periods',
         ],
         'tours' => [
@@ -106,7 +129,7 @@ return [
                 ],
             ],
         ],
-        'updated' => '2026-10-24',
+        'updated' => '2026-12-22',
     ],
     [
         'slug'     => 'opcr-and-strategic-plan',

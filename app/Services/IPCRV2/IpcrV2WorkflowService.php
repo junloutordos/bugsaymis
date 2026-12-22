@@ -289,6 +289,9 @@ class IpcrV2WorkflowService
             // Raters get their own notice; a supervisor who rates rows is not told twice.
             $raters = app(\App\Services\IPCRV2\Rating\RatingNotices::class)->rowsToRate($ipcr);
             $recipients = array_filter($recipients, fn ($r) => ! in_array($r->id, $raters, true));
+            // A resubmission starts over: scores that survived the return may leave nothing to rate.
+            IpcrV2Record::whereKey($ipcr->id)->update(['rows_resolved_notified_at' => null]);
+            app(\App\Services\IPCRV2\Rating\RowRatingService::class)->noticeResolved($ipcr);
         }
 
         foreach (array_filter($recipients) as $recipient) {

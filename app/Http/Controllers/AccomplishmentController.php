@@ -541,6 +541,13 @@ class AccomplishmentController extends Controller
         if ($viewer->hasAnyPermission(['ipcr.admin', 'ipcr.monitor', 'ipcr.v2.monitor'])) {
             return true;
         }
+        // A row's assigned rater has to see the evidence they are scoring.
+        $rates = fn (string $model, ?int $id) => $id && $model::whereKey($id)->where('rater_id', $viewer->id)
+            ->whereHas('ipcr', fn ($q) => $q->where('rating_rules_version', 2))->exists();
+        if ($rates(\App\Models\IPCRV2\IpcrV2CoreItem::class, $a->ipcr_v2_core_item_id)
+            || $rates(\App\Models\IPCRV2\IpcrV2SupportItem::class, $a->ipcr_v2_support_item_id)) {
+            return true;
+        }
 
         $owner = $a->user;
         if (! $owner) {
