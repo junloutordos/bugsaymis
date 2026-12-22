@@ -72,6 +72,16 @@ return [
                 ],
             ],
             [
+                'id'    => 'rating-progress',
+                'title' => 'Follow up on rating',
+                'who'   => 'Supervisors, Division Chiefs, HR',
+                'steps' => [
+                    'Open Rating Progress to see rows done by division, raters who still have rows, and rows with no active rater.',
+                    'On a record, the primary supervisor or an Administrator can reassign a waiting row, remind its rater, or send the IPCR back to the employee with a reason.',
+                    'Raters are also reminded automatically every few days, as set on the Rating Chain page.',
+                ],
+            ],
+            [
                 'id'    => 'pmt-review',
                 'title' => 'PMT review and director signature',
                 'who'   => 'PMT, Campus Director',
@@ -111,6 +121,7 @@ return [
             'division-chief-ipcr-v2.index' => 'rate-subordinate',
             'pmt-ipcr-v2.index' => 'pmt-review',
             'ipcr-v2.rating.index' => 'rate-rows',
+            'ipcr-v2.rating.progress' => 'rating-progress',
             'ipcr-v2.rating-chain.index' => 'rating-chain',
             'ipcr-rating-periods.index' => 'ipcr-periods',
         ],

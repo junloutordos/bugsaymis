@@ -3,6 +3,9 @@
 namespace App\Http\Controllers\IPCRV2;
 
 use App\Http\Controllers\Controller;
+use App\Models\Division;
+use App\Models\IPCRRatingPeriod;
+use App\Services\IPCRV2\Rating\RatingProgress;
 use App\Models\IPCRV2\IpcrV2CoreItem;
 use App\Models\IPCRV2\IpcrV2Record;
 use App\Models\IPCRV2\IpcrV2SupportItem;
@@ -100,6 +103,26 @@ class RowRatingController extends Controller
         $workflow->transition($ipcr, IpcrV2WorkflowService::STATUS_TARGETS_APPROVED, actor: $request->user(), remarks: $data['reason'], actionType: 'sent_back');
 
         return back()->with('success', 'Sent back to the employee.');
+    }
+
+    /** HR, monitors and Administrators see the campus; a Division Chief sees their division. */
+    public function progress(Request $request, RatingProgress $progress)
+    {
+        $user = $request->user();
+        // Roles, not ipcr.v2.monitor: Division Chiefs hold that permission too and see only their division.
+        $all = $user->isSuperAdmin() || $user->hasAnyRole(['HR', 'OCD']);
+        $divisionId = $all ? null : Division::where('division_chief_id', $user->id)->value('id');
+        abort_unless($all || $divisionId, 403, 'Rating progress is for HR, Administrators and Division Chiefs.');
+
+        $periods = IPCRRatingPeriod::orderByDesc('year')->orderByDesc('semester')->get(['id', 'label', 'is_current']);
+        $periodId = $periods->firstWhere('id', $request->integer('period'))?->id
+            ?? $periods->firstWhere('is_current', true)?->id ?? $periods->first()?->id;
+        $page = $user->isSuperAdmin() ? 'admin-ipcr-v2.show' : ($all ? 'hr-ipcr-v2.show' : 'division-chief-ipcr-v2.show');
+
+        $summary = $periodId ? $progress->summary($divisionId, $periodId) : ['divisions' => [], 'raters' => [], 'unassigned' => []];
+        $summary['unassigned'] = array_map(fn ($row) => $row + ['url' => route($page, $row['record_id'])], $summary['unassigned']);
+
+        return Inertia::render('IPCRV2/Rating/Progress', ['summary' => $summary, 'periods' => $periods, 'periodId' => $periodId]);
     }
 
     private function rowData(string $type, Model $item, IpcrV2Record $record, string $name, array $evidence): array
