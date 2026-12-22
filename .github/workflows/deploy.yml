@@ -3,6 +3,17 @@ name: CRCMIS Deploy
 on:
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      skip_tests:
+        description: Deploy without waiting for tests (hotfix)
+        type: boolean
+        default: false
+
+# One deploy at a time, so an older push waiting on its tests can never overtake a newer one.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
 
 permissions:
   contents: write # push release tags (vX.Y.Z)
@@ -16,7 +27,33 @@ env:
   OTEL_SDK_DISABLED: true
 
 jobs:
-  deploy:
+  gate:
+    name: Do the tests still need to run?
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      mode: ${{ steps.gate.outputs.mode }}
+    steps:
+      - uses: actions/checkout@v6.1.0
+      - id: gate
+        run: bash .github/scripts/deploy-gate.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SKIP_TESTS: ${{ inputs.skip_tests }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+
+  tests:
+    needs: gate
+    if: needs.gate.outputs.mode == 'test'
+    uses: ./.github/workflows/ci.yml
+
+  # Builds while the tests run; nothing reaches production until the deploy job.
+  build:
+    name: Build and push image
+    needs: gate
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6.1.0
@@ -69,6 +106,27 @@ jobs:
             --build-arg VITE_VAPID_PUBLIC_KEY=BGjayfMJ-1SnmGT9rb3rLrdBbUWM5418Zgqa0-ihCTef_EvmxejnBnC22AwVxKbI6-jcHC60KQalylpWV6FYXNU \
             -t $ECR/crcmis/app:${{ github.sha }} \
             --push .
+
+  deploy:
+    needs: [gate, tests, build]
+    # !cancelled() lets this run when "tests" was skipped on purpose; every other outcome must be a success.
+    if: >-
+      !cancelled() && needs.gate.result == 'success' && needs.build.result == 'success'
+      && (needs.tests.result == 'success' || (needs.tests.result == 'skipped' && needs.gate.outputs.mode != 'test'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          fetch-depth: 0 # full history + tags for release computation
+
+      - name: Compute release version + changelog
+        run: bash .github/scripts/compute-release.sh
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: arn:aws:iam::971422671747:role/crcmis-github-deploy
+          aws-region: ${{ env.AWS_REGION }}
 
       - name: Update ECS task definition and deploy
         env:
