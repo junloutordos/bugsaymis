@@ -251,7 +251,9 @@ class IpcrV2WorkflowService
         $recipients = match ($to) {
             self::STATUS_FOR_REVIEW, self::STATUS_FOR_RATING => array_filter([$this->chain->immediateSupervisorFor($employee)]),
             self::STATUS_TARGETS_APPROVED, self::STATUS_RETURNED,
-            self::STATUS_PMT_APPROVED, self::STATUS_DIRECTOR_SIGNED => [$employee],
+            self::STATUS_DIRECTOR_SIGNED => [$employee],
+            // Only the Campus Director can sign, so they have to hear that one is waiting.
+            self::STATUS_PMT_APPROVED => collect([$employee])->merge(User::havingRole('OCD')->get())->unique('id')->all(),
             // The PMT returns the IPCR to the Division Chief, who is the one who can reopen it, so they must hear of it too.
             self::STATUS_PMT_RETURNED => [$employee, $this->divisionChiefFor($employee)],
             self::STATUS_SUBMITTED_PMT => User::havingRole('PMT')->get()->all(),
