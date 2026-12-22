@@ -28,6 +28,7 @@ class EveryVerifyQrIsCoveredTest extends TestCase
         'app/Services/DigitalSignatureService.php' => 'the shared builders; they tag the request themselves',
         'app/Services/Signature/SignedPdfRegistry.php' => 'the registry',
         'app/Services/Payroll/Workbench/PayrollFormPdfService.php' => 'delivered over HTTP only; its QR comes from generateQrSvg(token), which tags the request, and CaptureSignedPdfs fingerprints the response',
+        'app/Services/IHeat/IHeatSigningService.php' => 'delivered over HTTP only; its footer comes from documentFooter(), which tags the request, and CaptureSignedPdfs fingerprints the response',
     ];
 
     public function test_every_file_that_builds_a_verification_qr_fingerprints_its_pdf(): void

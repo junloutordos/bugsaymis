@@ -449,7 +449,7 @@ const answeredColor = (k) => (k === 'e' ? (answers.e.length ? 'green' : 'slate')
         </aside>
       </div>
     </template>
-    <DigitalSignaturePin v-if="showPinModal" :show="showPinModal" :loading="submitting" :server-error="pinError"
+    <DigitalSignaturePin v-if="showPinModal" :show="showPinModal" :signature-uri="$page.props.auth.user.electronic_signature" :loading="submitting" :server-error="pinError"
     :confirm-label="revising ? 'Sign and save changes' : 'Sign and submit'" @confirm="confirmPin" @cancel="cancelPin" />
   </IHeatShell>
 </template>

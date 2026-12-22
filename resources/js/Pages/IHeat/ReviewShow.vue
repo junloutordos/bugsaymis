@@ -240,6 +240,6 @@ const decided = computed(() => ['approved', 'returned', 'declined'].includes(a.v
           </ol>
         </section>
     </div>
-    <DigitalSignaturePin v-if="showPinModal" :show="showPinModal" :loading="busy" :server-error="pinError" confirm-label="Sign and approve" @confirm="confirmPin" @cancel="cancelPin" />
+    <DigitalSignaturePin v-if="showPinModal" :show="showPinModal" :signature-uri="$page.props.auth.user.electronic_signature" :loading="busy" :server-error="pinError" confirm-label="Sign and approve" @confirm="confirmPin" @cancel="cancelPin" />
   </IHeatShell>
 </template>
