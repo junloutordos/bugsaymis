@@ -10,7 +10,7 @@ defineProps({
 </script>
 
 <template>
-  <div role="status" aria-busy="true" :aria-label="label" class="skeleton-group">
+  <div role="status" aria-busy="true" :aria-label="label" class="skeleton-group print:hidden">
     <div v-if="variant === 'cards'" class="grid gap-3" :class="cols">
       <div v-for="n in rows" :key="n" class="skeleton rounded-xl" :class="height" />
     </div>

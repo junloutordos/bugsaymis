@@ -4,7 +4,7 @@
  * page runs its setup under the skeleton (charts and calendars need their DOM and size), and a
  * search box keeps its focus while the list behind it reloads.
  */
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import PageSkeleton from '@/Components/PageSkeleton.vue'
 import { navigationLoading } from '@/Composables/navigationLoading.js'
 import { shapeFor, titleFor } from '@/Composables/pageSkeleton.js'
@@ -12,6 +12,11 @@ import { shapeFor, titleFor } from '@/Composables/pageSkeleton.js'
 const props = defineProps({ menu: { type: Array, default: () => [] } })
 
 const isPage = computed(() => navigationLoading.mode === 'page')
+
+// A region created while the skeleton is up holds the page that is arriving. It must stay usable,
+// or a field it focuses on mount is silently refused. Only a page being left is locked.
+const arriving = ref(navigationLoading.mode === 'page')
+watch(() => [navigationLoading.mode, navigationLoading.path], () => { arriving.value = false })
 const shape = computed(() => shapeFor(navigationLoading.path ?? '/'))
 const title = computed(() => titleFor(navigationLoading.path ?? '/', props.menu))
 </script>
@@ -20,7 +25,7 @@ const title = computed(() => titleFor(navigationLoading.path ?? '/', props.menu)
   <div class="relative">
     <!-- Isolated only while covered, so sticky table headers cannot poke through the skeleton
          and page modals are never trapped the rest of the time. -->
-    <div :class="isPage ? 'relative isolate z-0' : ''" :inert="isPage">
+    <div :class="isPage ? 'relative isolate z-0' : ''" :inert="isPage && !arriving">
       <slot />
     </div>
 

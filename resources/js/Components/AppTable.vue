@@ -112,7 +112,7 @@ onBeforeUnmount(() => {
         </thead>
 
         <!-- Body: loading skeleton -->
-        <tbody v-if="loading" class="divide-y divide-slate-100 bg-white">
+        <tbody v-if="loading" class="divide-y divide-slate-100 bg-white print:hidden">
           <tr v-for="r in 5" :key="r">
             <td v-for="c in skeletonCols" :key="c" class="px-4 py-3">
               <div class="skeleton h-3.5 rounded-full" :class="widthFor(c)" />

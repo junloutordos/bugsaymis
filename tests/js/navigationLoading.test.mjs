@@ -58,6 +58,24 @@ test('a second click keeps the skeleton up', () => {
   assert.equal(seen.at(-1).path, '/b')
 })
 
+test('a second click on a slow load never drops the skeleton', () => {
+  const { controller, tick, seen } = harness()
+  controller.start('page', '/a'); tick(1150)
+  const from = seen.length
+  // Inertia finishes the interrupted visit, then starts the next one, in the same tick
+  controller.finish(); controller.start('page', '/b'); tick(100)
+  assert.ok(seen.slice(from).every((s) => s.mode === 'page'))
+  assert.equal(seen.at(-1).path, '/b')
+})
+
+test('a new filter request does not blink the progress line', () => {
+  const { controller, tick, seen } = harness()
+  controller.start('refresh', '/a'); tick(1000)
+  const from = seen.length
+  controller.finish(); controller.start('refresh', '/a'); tick(100)
+  assert.ok(seen.slice(from).every((s) => s.mode === 'refresh'))
+})
+
 test('a failed or cancelled visit clears', () => {
   const { controller, tick, mode } = harness()
   controller.start('page', '/a'); tick(1000); controller.finish(); tick(0)
@@ -68,7 +86,7 @@ test('a refresh shows and clears without a hold', () => {
   const { controller, tick, mode } = harness()
   controller.start('refresh', '/a'); tick(150)
   assert.equal(mode(), 'refresh')
-  controller.finish()
+  controller.finish(); tick(0)
   assert.equal(mode(), null)
 })
 
@@ -95,5 +113,6 @@ test('background and save visits are ignored', (t) => {
   t.mock.timers.tick(1000)
   assert.equal(navigationLoading.mode, 'page')
   emit('finish', { method: 'get', async: false, url })
+  t.mock.timers.tick(1)
   assert.equal(navigationLoading.mode, null)
 })

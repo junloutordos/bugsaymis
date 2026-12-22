@@ -44,9 +44,11 @@ export const createLoadingController = ({
     },
     finish() {
       stop()
+      if (!mode) return
+      // Always on a timer, even with no wait: Inertia finishes an interrupted visit just before it
+      // starts the next one, and that start() cancels this instead of blinking the screen.
       const wait = mode === 'page' ? Math.max(0, min - (now() - shownAt)) : 0
-      if (wait) hideTimer = setTimer(() => set(null, null), wait)
-      else if (mode) set(null, null)
+      hideTimer = setTimer(() => set(null, null), wait)
     },
   }
 }

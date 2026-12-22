@@ -77,3 +77,8 @@ test('tables use the shared skeleton', () => {
 test('the Student Portal loads the same way', () => {
   assert.match(read('Layouts/StudentPortalLayout.vue'), /<LoadingRegion>\s*<slot \/>\s*<\/LoadingRegion>/)
 })
+
+test('panel and table placeholders are not printed', () => {
+  assert.match(read('Components/SkeletonRows.vue'), /class="skeleton-group print:hidden"/)
+  assert.match(read('Components/AppTable.vue'), /<tbody v-if="loading" class="[^"]*print:hidden/)
+})
