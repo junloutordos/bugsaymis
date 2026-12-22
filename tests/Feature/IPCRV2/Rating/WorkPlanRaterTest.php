@@ -80,4 +80,52 @@ class WorkPlanRaterTest extends TestCase
         $this->expectExceptionMessage('OPCR');
         $service->generateTargets($director, $period);
     }
+
+    public function test_only_rating_chain_managers_can_untick_a_rating_column(): void
+    {
+        $plan = $this->plan('Mine');
+
+        $this->actingAs($this->editor(false))->put(route('workdistribution.update', $plan->id), $this->payload([
+            'quality_applies' => false, 'efficiency_applies' => false, 'timeliness_applies' => true,
+        ]))->assertSessionHasNoErrors();
+
+        $this->assertSame([true, true], [$plan->fresh()->quality_applies, $plan->fresh()->efficiency_applies]);
+    }
+
+    public function test_the_work_plan_page_sends_rater_data_only_to_rating_chain_managers(): void
+    {
+        $this->withoutVite();
+        $plan = $this->plan('Mine');
+        IpcrRaterRule::create(['match_type' => 'work_plan', 'match_id' => $plan->id, 'rater_type' => 'campus_director']);
+
+        $this->actingAs($this->editor(false))->get(route('workdistribution.index', ['fiscal_year' => 'all']))
+            ->assertInertia(fn ($page) => $page->where('canSetRater', false)->where('raterRules', [])
+                ->where('raterOptions.users', [])->where('raterOptions.roles', [])->where('raterOptions.designations', []));
+
+        $this->actingAs($this->editor())->get(route('workdistribution.index', ['fiscal_year' => 'all']))
+            ->assertInertia(fn ($page) => $page->where('canSetRater', true)->where("raterRules.{$plan->id}.rater_type", 'campus_director'));
+    }
+
+    public function test_changing_a_rater_from_the_work_plan_form_is_logged(): void
+    {
+        $plan = $this->plan('Mine');
+        $this->actingAs($this->editor());
+
+        $this->put(route('workdistribution.update', $plan->id), $this->payload(['rating_rater' => ['rater_type' => 'campus_director']]));
+        $this->assertDatabaseHas('audit_logs', ['action' => 'ipcr.rater_rule.saved']);
+
+        $this->put(route('workdistribution.update', $plan->id), $this->payload(['rating_rater' => null]));
+        $this->assertDatabaseHas('audit_logs', ['action' => 'ipcr.rater_rule.removed']);
+    }
+
+    public function test_saving_a_plan_without_changing_its_rater_logs_nothing(): void
+    {
+        $plan = $this->plan('Mine');
+        $this->actingAs($this->editor());
+
+        $this->put(route('workdistribution.update', $plan->id), $this->payload(['rating_rater' => null]));
+
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'ipcr.rater_rule.removed']);
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'ipcr.rater_rule.saved']);
+    }
 }

@@ -157,12 +157,9 @@ export function useWorkDistributionPlans(props) {
       assignment_ids: assignmentIds,
       free_text_involved: freeText,
       fiscal_year: form.value.fiscal_year ? Number(form.value.fiscal_year) : null,
-      quality_applies: form.value.quality_applies,
-      efficiency_applies: form.value.efficiency_applies,
-      timeliness_applies: form.value.timeliness_applies,
-      // Sent only by those who may set it, so other editors leave the rule alone.
+      // Sent only by those who may set them, so other editors leave them alone.
       ...(props.canSetRater
-        ? { rating_rater: form.value.rater_type ? { rater_type: form.value.rater_type, rater_ref: form.value.rater_ref || null } : null }
+        ? { quality_applies: form.value.quality_applies, efficiency_applies: form.value.efficiency_applies, timeliness_applies: form.value.timeliness_applies, rating_rater: form.value.rater_type ? { rater_type: form.value.rater_type, rater_ref: form.value.rater_ref || null } : null }
         : {}),
     }
   }

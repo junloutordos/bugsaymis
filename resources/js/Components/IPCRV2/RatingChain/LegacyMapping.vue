@@ -24,7 +24,7 @@ watch(() => props.raters, (raters) => {
 const ready = (text) => choices[text].rater_type && (!needsReference(choices[text].rater_type) || choices[text].rater_ref)
 
 const apply = async (item) => {
-  const ok = await confirmAction({ title: 'Set the rater?', text: `"${item.text}" is on ${item.unmapped} work plan(s) without a rule. Set the chosen rater on them?`, confirmText: 'Set rater' })
+  const ok = await confirmAction({ title: 'Set the rater?', text: `"${item.text}" is on ${item.unmapped} work plan(s) that need a rater. Set the chosen rater on them?`, confirmText: 'Set rater' })
   if (!ok) return
   submit(
     (o) => router.post(route('ipcr-v2.rating-chain.map-legacy'), { rated_by: item.text, ...choices[item.text] }, o),
@@ -42,8 +42,11 @@ const apply = async (item) => {
     <div v-for="item in raters" :key="item.text" class="rounded-lg border border-slate-200 bg-white p-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <p class="break-words text-sm font-semibold text-slate-900">“{{ item.text }}”</p>
-        <AppBadge :color="item.unmapped ? 'amber' : 'green'">{{ item.unmapped ? `${item.unmapped} of ${item.plans} without a rule` : `All ${item.plans} set` }}</AppBadge>
+        <AppBadge :color="item.unmapped ? 'amber' : 'green'">{{ item.unmapped ? `${item.unmapped} of ${item.plans} to set` : 'Nothing left to set' }}</AppBadge>
       </div>
+      <p v-if="item.covered" class="mt-1 text-xs text-slate-500">
+        {{ item.covered }} already follow the chain (teaching, designation or committee) and are left as they are.
+      </p>
       <div v-if="item.unmapped" class="mt-3 grid items-end gap-3 sm:grid-cols-[1fr_auto]">
         <RaterFields v-model:rater-type="choices[item.text].rater_type" v-model:rater-ref="choices[item.text].rater_ref" :options="options" :errors="errors[item.text]" />
         <AppButton :disabled="!ready(item.text)" :loading="isSubmitting" @click="apply(item)">Apply</AppButton>

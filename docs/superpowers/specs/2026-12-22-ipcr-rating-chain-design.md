@@ -51,6 +51,8 @@ Each IPCR row is rated by the person who knows that work, following a rating cha
 ## Resolution
 Most specific wins: reassignment on this row → work plan rule → designation rule (or committee seat) → designation category rule → primary supervisor → Campus Director.
 
+One exception, for teaching and research rows: where the chain names a rater for the ratee's own position (Division Chiefs, Assistant CID Chiefs, Unit Heads), that wins over a work plan rule, because one teaching plan is shared by every teacher. A work plan rule naming a specific person still wins.
+
 - Rater types: primary supervisor; holder of a designation; holder of a role; the ratee's Academic Unit Head; the committee's chair; Campus Director; a named person.
 - **Never self.** If the resolved rater is the ratee, or the position is vacant or inactive, move to the rule of the rater position's own rater, ending at the Campus Director.
 - Holders are read from the rating period's academic term. More than one holder: the chain map flags it and the rule must name one.
@@ -83,7 +85,7 @@ N/A is skipped, never counted as zero. It works at three levels.
 | Whole row | The row rater, with a reason; Division Chief confirms | The row is left out and the other weights in that part adjust. |
 | Whole part (Core or Support with nothing left, or none assigned) | Follows from the rows | Its weight is shared across the other parts in proportion. |
 
-- A work plan has a tick per column, "applies to this target", all on by default. Columns it turns off show N/A to the employee and the rater, and the rater can't score them.
+- A work plan has a tick per column, "applies to this target", all on by default. Columns it turns off show N/A to the employee and the rater, and the rater can't score them. Only those who manage the rating chain can change the ticks.
 - A rater's column tick needs no confirmation. It is shown on the row and in the history with who ticked it.
 - At least one column must be scored. If none apply, use whole-row N/A.
 - Self-ratings follow the same columns, so an N/A column never blocks the employee's submission.

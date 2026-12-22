@@ -9,7 +9,6 @@ use App\Models\FacultyLoading\DesignationCategory;
 use App\Models\FacultyLoading\LoadAssignment;
 use App\Models\IPCRV2\IpcrRaterRule;
 use App\Models\User;
-use App\Models\WorkDistributionPlan;
 use Illuminate\Support\Collection;
 
 /** The rating chain as HR sees it: a tree of rater positions, and what needs attention. */
@@ -40,7 +39,7 @@ class RatingChainOverview
         $vacant = collect($nodes)->where('vacant', true)->pluck('title')->values()->all();
 
         $twoHolders = collect($nodes)
-            ->filter(fn ($n) => count($n['holders']) > 1 && preg_match('/^(designation|role):/', $n['key']))
+            ->filter(fn ($n) => count($n['holders']) > 1 && preg_match('/^(campus_director$|designation:|role:)/', $n['key']))
             ->map(fn ($n) => $n['title'] . ' (' . implode(', ', $n['holders']) . ')')->values()->all();
 
         $noRule = $this->designations->only($this->holderIds->keys()->all())
@@ -53,8 +52,6 @@ class RatingChainOverview
             return $parent && array_intersect($n['holders'], $parent['holders']);
         })->pluck('title')->values()->all();
 
-        $mapped = IpcrRaterRule::where('match_type', 'work_plan')->pluck('match_id');
-
         return [
             'vacant' => $vacant,
             'two_holders' => $twoHolders,
@@ -64,8 +61,7 @@ class RatingChainOverview
             'no_rater' => collect($nodes)->firstWhere('key', self::ROOT)['holders']
                 ? []
                 : ['No one holds the Campus Director (OCD) role'],
-            'unmapped_plans' => WorkDistributionPlan::whereNotNull('rated_by')->where('rated_by', '<>', '')
-                ->whereNotIn('id', $mapped)->count(),
+            'unmapped_plans' => LegacyRaterText::unmapped()->count(),
         ];
     }
 
