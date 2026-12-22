@@ -33,6 +33,7 @@ class ApproverEmailTest extends TestCase
         $u = User::factory()->create(['email' => 'hr@example.com']);
         $role = Role::create(['name' => 'HR Test']);
         $role->permissions()->attach(Permission::firstOrCreate(['name' => 'hr.leave.approve'], ['module' => 'HR', 'description' => 'x']));
+        $role->permissions()->attach(Permission::firstOrCreate(['name' => 'hr.employees.manage'], ['module' => 'HR', 'description' => 'x']));
         $u->roles()->attach($role);
 
         return $u;

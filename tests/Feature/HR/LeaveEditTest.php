@@ -31,7 +31,7 @@ class LeaveEditTest extends TestCase
         Carbon::setTestNow(Carbon::parse('2026-12-10 09:00', 'Asia/Manila'));
 
         $this->employee = $this->userWith(['hr.leave.file', 'hr.leave.view']);
-        $this->hr = $this->userWith(['hr.leave.approve', 'hr.leave.view']);
+        $this->hr = $this->userWith(['hr.leave.approve', 'hr.leave.view', 'hr.employees.manage']);
     }
 
     protected function tearDown(): void

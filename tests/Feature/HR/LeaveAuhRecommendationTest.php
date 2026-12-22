@@ -150,6 +150,7 @@ class LeaveAuhRecommendationTest extends TestCase
 
         $hrOfficer = User::factory()->create();
         $hrOfficer->roles()->attach($this->rolePermission('hr.leave.approve'));
+        $hrOfficer->roles()->attach($this->rolePermission('hr.employees.manage'));
 
         $ocd = User::factory()->create(['name' => 'Campus Director']);
         Division::create([
@@ -192,6 +193,7 @@ class LeaveAuhRecommendationTest extends TestCase
         // Stage 4: Campus Director approves
         $campusDirectorApprover = User::factory()->create();
         $campusDirectorApprover->roles()->attach($this->rolePermission('hr.leave.approve'));
+        $campusDirectorApprover->roles()->attach(Role::firstOrCreate(['name' => 'OCD']));
         $this->actingAs($campusDirectorApprover)
             ->post(route('hr.leave.approve', $application), [
                 'stage' => 'campus_director', 'action' => 'approved', 'remarks' => '',
