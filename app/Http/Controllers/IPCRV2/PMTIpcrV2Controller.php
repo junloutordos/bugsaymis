@@ -48,6 +48,8 @@ class PMTIpcrV2Controller extends Controller
             'ocdUser' => $ocdUser ? [...$ocdUser->only('name', 'position'), 'formatted_name' => $this->nameFormatter->formal($ocdUser)] : null,
             'summary' => $this->summaryService->buildRows($record),
             'isMutable' => $record->isMutable(),
+            'canApprove' => $this->workflow->canPmtApprove($request->user(), $record),
+            'canDirectorSign' => $this->workflow->canDirectorSign($request->user()),
             'hasPin' => ! empty($request->user()->signature_pin),
             'signatureUri' => $this->sigService->getSignatureDataUri($request->user()),
         ]);
@@ -55,9 +57,8 @@ class PMTIpcrV2Controller extends Controller
 
     public function approve(Request $request, int $id)
     {
-        $this->assertPmtOrCampusDirector($request);
-
         $record = IpcrV2Record::findOrFail($id);
+        abort_unless($this->workflow->canPmtApprove($request->user(), $record), 403, 'You cannot approve this IPCR as PMT.');
 
         $data = $request->validate(['pin' => 'nullable|string']);
         $this->sigService->assertSigningPin($request->user(), $data['pin'] ?? null);
@@ -75,7 +76,7 @@ class PMTIpcrV2Controller extends Controller
 
     public function returnForRevision(Request $request, int $id)
     {
-        $this->assertPmtOrCampusDirector($request);
+        abort_unless($this->workflow->canActAsPmt($request->user()), 403, 'Only the PMT or the Campus Director can do this.');
 
         $record = IpcrV2Record::findOrFail($id);
 
@@ -94,7 +95,7 @@ class PMTIpcrV2Controller extends Controller
 
     public function directorSign(Request $request, int $id)
     {
-        $this->assertPmtOrCampusDirector($request);
+        abort_unless($this->workflow->canDirectorSign($request->user()), 403, 'Only the Campus Director can sign as Director.');
 
         $record = IpcrV2Record::findOrFail($id);
         $data = $request->validate(['pin' => 'nullable|string']);
@@ -102,20 +103,5 @@ class PMTIpcrV2Controller extends Controller
         $this->workflow->finalize($record, $request->user(), $data['pin'] ?? null);
 
         return back()->with('success', 'Director signed.');
-    }
-
-    /**
-     * The route's `ipcr.v2.approve` permission is also held by Division Chiefs for their own actions, so the PMT
-     * stage needs its own check. Without it a Chief could approve as PMT and record the Director's signature.
-     */
-    private function assertPmtOrCampusDirector(Request $request): void
-    {
-        $user = $request->user();
-
-        abort_unless(
-            $user->isSuperAdmin() || $user->hasAnyRole(['PMT', 'OCD']),
-            403,
-            'Only the PMT or the Campus Director can do this.'
-        );
     }
 }

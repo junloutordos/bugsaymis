@@ -26,6 +26,8 @@ const props = defineProps({
   isMutable: Boolean,
   hasPin: Boolean,
   signatureUri: String,
+  canApprove: Boolean,
+  canDirectorSign: Boolean,
 })
 const { isSubmitting, submit } = useSubmit()
 const { showPinModal, requestPin, confirmPin, cancelPin } = usePinConfirm()
@@ -82,6 +84,8 @@ function onJourneyAction(key) {
       :signed-at="ipcr.director_signed_at"
       :is-mutable="isMutable"
       :busy="isSubmitting"
+      :can-approve="canApprove"
+      :can-director-sign="canDirectorSign"
       @action="onJourneyAction"
     />
 
@@ -132,8 +136,8 @@ function onJourneyAction(key) {
 
     <div v-if="isMutable" class="mt-6 flex justify-end gap-2">
       <AppButton v-if="ipcr.status === 'Submitted to PMT'" variant="secondary" :disabled="isSubmitting" @click="returnForRevision">Return</AppButton>
-      <AppButton v-if="ipcr.status === 'Submitted to PMT'" :disabled="isSubmitting" @click="approve">Approve</AppButton>
-      <AppButton v-if="ipcr.status === 'Approved by PMT'" :disabled="isSubmitting" @click="directorSign">Director Sign</AppButton>
+      <AppButton v-if="ipcr.status === 'Submitted to PMT' && canApprove" :disabled="isSubmitting" @click="approve">Approve</AppButton>
+      <AppButton v-if="ipcr.status === 'Approved by PMT' && canDirectorSign" :disabled="isSubmitting" @click="directorSign">Director Sign</AppButton>
     </div>
 
     <DigitalSignaturePin

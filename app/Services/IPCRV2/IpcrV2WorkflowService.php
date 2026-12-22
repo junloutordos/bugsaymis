@@ -95,6 +95,27 @@ class IpcrV2WorkflowService
         return $user->hasRole('OCD') || ($divisionChiefId && $user->id == $divisionChiefId);
     }
 
+    /**
+     * The PMT stage. The route's `ipcr.v2.approve` permission is also held by Division Chiefs for their own
+     * actions, so it is not enough on its own.
+     */
+    public function canActAsPmt(User $user): bool
+    {
+        return $user->isSuperAdmin() || $user->hasAnyRole(['PMT', 'OCD']);
+    }
+
+    /** Nobody approves their own IPCR, except the Campus Director, who has no one above them on campus. */
+    public function canPmtApprove(User $user, IpcrV2Record $ipcr): bool
+    {
+        return $this->canActAsPmt($user) && ($user->hasRole('OCD') || $ipcr->user_id !== $user->id);
+    }
+
+    /** The signature stored is the clicker's own, so only the Campus Director may record it. */
+    public function canDirectorSign(User $user): bool
+    {
+        return $user->hasRole('OCD');
+    }
+
     public function assertCanEndorse(User $user, IpcrV2Record $ipcr): void
     {
         abort_unless($this->canEndorse($user, $ipcr), 403, "You are not this employee's Division Chief and cannot endorse this IPCR V2.");

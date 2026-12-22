@@ -40,7 +40,7 @@ const SUPERVISOR = {
 
 const PMT = {
   pmt: { steps: ['Review the ratings, the comments and the evidence on each row.', 'Click Approve if it is in order, or Return and explain what must change.', 'Approving asks for your signing PIN.'], tips: ['A return goes back to the Division Chief and needs remarks.'] },
-  approved: { steps: ['You approved this IPCR. The Director signs next.', 'Click Director Sign when the Director\'s signature is to be recorded.'], tips: [PIN] },
+  approved: { steps: ['You approved this IPCR. The Director signs next.', 'Only the Campus Director can click Director Sign, which records their own signature.'], tips: [PIN] },
   signed: { steps: ['This IPCR is signed and final.', 'Use Print PDF for the official copy.'], tips: [] },
 }
 

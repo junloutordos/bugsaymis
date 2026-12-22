@@ -21,6 +21,8 @@ const props = defineProps({
   statusLogs: { type: Array, default: () => [] },
   signedAt: { type: String, default: null },
   busy: { type: Boolean, default: false },
+  canApprove: { type: Boolean, default: true },
+  canDirectorSign: { type: Boolean, default: true },
 })
 
 const emit = defineEmits(["action"])
@@ -29,6 +31,7 @@ const journey = computed(() => journeyFor({
   status: props.status, viewer: props.viewer, isOwner: props.isOwner, isMutable: props.isMutable,
   employeeName: props.employeeName, supervisorName: props.supervisorName, items: props.items,
   statusLogs: props.statusLogs, signedAt: props.signedAt,
+  canApprove: props.canApprove, canDirectorSign: props.canDirectorSign,
 }))
 const guide = computed(() => guideFor({ status: props.status, viewer: props.viewer, isOwner: props.isOwner }))
 
