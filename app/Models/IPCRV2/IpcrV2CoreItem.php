@@ -7,6 +7,10 @@ use App\Services\IPCRV2\IpcrV2StudentEvalService;
 use App\Services\IPCRV2\Rating\RowScoring;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Added by a migration that builds its columns in a loop, which static analysis cannot read:
+ * @property \Illuminate\Support\Carbon|null $na_confirmed_at
+ */
 class IpcrV2CoreItem extends Model
 {
     protected $table = 'ipcr_v2_core_items';
@@ -37,7 +41,7 @@ class IpcrV2CoreItem extends Model
         'self_row_average' => 'decimal:2',
     ];
 
-    public function ipcr()
+    public function ipcr(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(IpcrV2Record::class, 'ipcr_v2_id');
     }
