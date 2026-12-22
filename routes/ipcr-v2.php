@@ -82,6 +82,15 @@ Route::middleware(['web', 'auth', 'pshs.email'])->group(function () {
         Route::post('/hr/ipcr-v2/batch-submit-to-pmt', [\App\Http\Controllers\IPCRV2\HRIpcrV2Controller::class, 'batchSubmitToPMT'])->name('hr-ipcr-v2.batchSubmitToPMT');
     });
 
+    Route::middleware('permission:ipcr.v2.rating-chain.manage')->group(function () {
+        $chain = \App\Http\Controllers\IPCRV2\RatingChainController::class;
+        Route::get('/ipcr-v2/rating-chain', [$chain, 'index'])->name('ipcr-v2.rating-chain.index');
+        Route::get('/ipcr-v2/rating-chain/check/{user}', [$chain, 'check'])->name('ipcr-v2.rating-chain.check');
+        Route::post('/ipcr-v2/rating-chain/rules', [$chain, 'saveRule'])->name('ipcr-v2.rating-chain.rules.save');
+        Route::delete('/ipcr-v2/rating-chain/rules/{rule}', [$chain, 'destroyRule'])->name('ipcr-v2.rating-chain.rules.destroy');
+        Route::post('/ipcr-v2/rating-chain/map-legacy', [$chain, 'mapLegacy'])->name('ipcr-v2.rating-chain.map-legacy');
+    });
+
     Route::middleware('role:Administrator')->group(function () {
         Route::get('/admin/ipcr-v2', [\App\Http\Controllers\IPCRV2\AdminIpcrV2Controller::class, 'index'])->name('admin-ipcr-v2.index');
         Route::get('/admin/ipcr-v2/{id}', [\App\Http\Controllers\IPCRV2\AdminIpcrV2Controller::class, 'show'])->name('admin-ipcr-v2.show');
