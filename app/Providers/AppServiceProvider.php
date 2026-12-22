@@ -194,6 +194,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        \App\Support\LazyLoadingGuard::register();
+
         // A PIN-gated action with no signature record is written once the response shows it went through.
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Foundation\Http\Events\RequestHandled::class, function ($event) {
             $failed = $event->response->getStatusCode() >= 400
