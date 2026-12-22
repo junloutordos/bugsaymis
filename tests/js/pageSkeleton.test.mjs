@@ -61,3 +61,8 @@ test('the title comes from the sidebar menu, including child items', () => {
   assert.equal(titleFor('/users', menu), 'Employees')
   assert.equal(titleFor('/nowhere', menu), null)
 })
+
+test('every shape has its own layout', () => {
+  const skeleton = read('Components/PageSkeleton.vue')
+  for (const s of ['dashboard', 'detail', 'form', 'cards', 'calendar', 'chat']) assert.match(skeleton, new RegExp(`type === '${s}'`), s)
+})

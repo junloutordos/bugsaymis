@@ -67,7 +67,7 @@
 /* Loading placeholders: tinted blocks, one sheen moving across the whole group */
 /* ============================= */
 @layer components {
-  .skeleton { @apply shrink-0 bg-slate-100; }
+  .skeleton { @apply shrink-0 bg-slate-200/70; }
   .skeleton-group { position: relative; overflow: hidden; }
   .skeleton-group::after {
     content: '';
