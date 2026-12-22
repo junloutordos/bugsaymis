@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * Added by a migration that builds its columns in a loop, which static analysis cannot read:
  * @property \Illuminate\Support\Carbon|null $na_confirmed_at
+ * @property int|null $na_requested_by
+ * @property \Illuminate\Support\Carbon|null $rated_at
  */
 class IpcrV2CoreItem extends Model
 {

@@ -92,4 +92,9 @@ class RatingProgressTest extends TestCase
 
         $this->assertSame($before, $count());
     }
+
+    public function test_an_empty_list_of_divisions_shows_nothing_rather_than_everything(): void
+    {
+        $this->assertSame([], app(RatingProgress::class)->summary([], $this->period()->id)['divisions']);
+    }
 }

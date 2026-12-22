@@ -25,7 +25,7 @@ class RatingProgress
             ->where('rating_period_id', $periodId)
             ->where('rating_rules_version', 2)
             ->where('status', IpcrV2WorkflowService::STATUS_FOR_RATING)
-            ->when($divisionIds, fn ($q) => $q->whereHas('user', fn ($u) => $u->whereIn('division_id', $divisionIds)))
+            ->when($divisionIds !== null, fn ($q) => $q->whereHas('user', fn ($u) => $u->whereIn('division_id', $divisionIds)))
             ->get();
 
         $rows = $records->flatMap(fn (IpcrV2Record $record) => $record->coreItems->concat($record->supportItems)->map(function ($item) use ($record) {
