@@ -4,6 +4,7 @@ namespace App\Models\IPCRV2;
 
 use App\Models\EmployeeFunction;
 use App\Services\IPCRV2\IpcrV2StudentEvalService;
+use App\Services\IPCRV2\Rating\RowScoring;
 use Illuminate\Database\Eloquent\Model;
 
 class IpcrV2CoreItem extends Model
@@ -61,14 +62,23 @@ class IpcrV2CoreItem extends Model
     public function getQualityRatingAttribute($value)
     {
         $service = app(IpcrV2StudentEvalService::class);
+        if (! $service->isStudentEvalRow($this)) {
+            return $value;
+        }
+        if ($this->ipcr?->usesRowRaters() && ! in_array('quality', app(RowScoring::class)->applicable($this), true)) {
+            return null;
+        }
 
-        return $service->isStudentEvalRow($this) ? $service->resolve($this) : $value;
+        return $service->resolve($this);
     }
 
     public function getRowAverageAttribute($value)
     {
         if (! app(IpcrV2StudentEvalService::class)->isStudentEvalRow($this)) {
             return $value;
+        }
+        if ($this->ipcr?->usesRowRaters()) {
+            return $this->na_confirmed_at ? null : app(RowScoring::class)->average($this);
         }
         $parts = [$this->quality_rating, $this->attributes['efficiency_rating'] ?? null, $this->attributes['timeliness_rating'] ?? null];
 
