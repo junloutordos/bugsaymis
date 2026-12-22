@@ -5,17 +5,23 @@ namespace App\Services\IPCRV2\Rating;
 use App\Models\Division;
 use App\Models\IPCRV2\IpcrV2Record;
 use App\Models\User;
+use App\Services\IPCRV2\IpcrV2StudentEvalService;
 use App\Services\IPCRV2\IpcrV2WorkflowService;
 
 /** Where rating stands for a period: by division, by rater still waiting, and rows nobody can rate. */
 class RatingProgress
 {
-    public function __construct(private RowScoring $scoring, private RowRatingService $rating) {}
+    public function __construct(private RowScoring $scoring) {}
 
     /** @return array{divisions: list<array>, raters: list<array>, unassigned: list<array>} */
     public function summary(?int $divisionId, int $periodId): array
     {
-        $records = IpcrV2Record::with(['user', 'coreItems.employeeFunction', 'supportItems.employeeFunction'])
+        return IpcrV2StudentEvalService::remembering(fn () => $this->read($divisionId, $periodId));
+    }
+
+    private function read(?int $divisionId, int $periodId): array
+    {
+        $records = IpcrV2Record::with(['user', 'coreItems.employeeFunction.loadAssignment', 'supportItems.employeeFunction'])
             ->where('rating_period_id', $periodId)
             ->where('rating_rules_version', 2)
             ->where('status', IpcrV2WorkflowService::STATUS_FOR_RATING)
@@ -24,12 +30,14 @@ class RatingProgress
 
         $rows = $records->flatMap(fn (IpcrV2Record $record) => $record->coreItems->concat($record->supportItems)->map(function ($item) use ($record) {
             $item->setRelation('ipcr', $record->withoutRelations());
+            $state = $this->scoring->state($item);
 
             return [
                 'record' => $record,
                 'item' => $item,
-                'state' => $this->scoring->state($item),
-                'waiting' => $this->rating->isWaiting($item),
+                'state' => $state,
+                // Same rule as RowRatingService::isWaiting, without working the state out twice.
+                'waiting' => $state !== 'not_applicable' && ($state !== 'rated' || $item->rater_id === null),
             ];
         }));
 

@@ -52,6 +52,7 @@ const remind = (row) => router.post(route('ipcr-v2.rating.remind', [row.type, ro
 
 const sendingBack = ref(false)
 const backReason = ref('')
+const backFailure = computed(() => usePage().props.errors?.reason ?? null)
 const canSendBack = computed(() => !!props.rows[0]?.can_send_back)
 
 const sendBack = () => router.post(route('ipcr-v2.rating.send-back', props.rows[0].record_id), { reason: backReason.value }, {
@@ -80,6 +81,7 @@ const confirmNa = (row) => router.post(route('ipcr-v2.rating.na.confirm', [row.t
     <form v-if="canSendBack && sendingBack" class="space-y-2 border-b border-slate-200 bg-slate-50 px-4 py-3" @submit.prevent="sendBack">
       <label class="block text-xs text-slate-600" for="send-back-reason">What should the employee fix? Scores already given are kept, except on rows they change.</label>
       <textarea id="send-back-reason" v-model="backReason" required maxlength="1000" rows="2" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+      <p v-if="backFailure" role="alert" class="text-xs text-red-600">{{ backFailure }}</p>
       <div class="flex justify-end gap-2">
         <AppButton variant="secondary" type="button" @click="sendingBack = false">Cancel</AppButton>
         <AppButton type="submit" :disabled="busy">Send back</AppButton>

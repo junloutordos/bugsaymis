@@ -19,7 +19,7 @@
 
 @if(!empty($remarks))
 <div class="callout callout-amber">
-    <div class="callout-title">Remarks</div>
+    <div class="callout-title">{{ $remarksTitle }}</div>
     {{ $remarks }}
 </div>
 @endif

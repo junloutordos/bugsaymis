@@ -177,6 +177,11 @@ class RowRatingService
         $old = $item->only(['rater_id', 'rater_reason']);
         // Anything half done belongs to the previous rater.
         $item->clearRating();
+        $item->remarks = null;
+        // Only committee-capable rows have the chair's remarks column.
+        if ($item instanceof \App\Models\IPCRV2\IpcrV2SupportItem) {
+            $item->chair_remarks = null;
+        }
         $item->rater_id = $newRater->id;
         $item->rater_reason = "Reassigned by {$user->name}";
         $item->save();

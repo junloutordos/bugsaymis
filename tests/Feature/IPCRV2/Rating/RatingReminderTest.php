@@ -92,4 +92,15 @@ class RatingReminderTest extends TestCase
 
         Mail::assertQueued(IpcrV2RowsToRateMail::class, 1);
     }
+
+    public function test_reminding_a_departed_rater_says_to_reassign(): void
+    {
+        $admin = $this->withRole($this->person('Root', ['email' => 'root@crc.pshs.edu.ph']), 'Administrator');
+        \App\Models\Role::where('name', 'Administrator')->first()->permissions()->syncWithoutDetaching(\App\Models\Permission::where('name', 'ipcr.v2.view')->pluck('id'));
+        $this->rater->update(['status' => 'inactive']);
+
+        $this->actingAs($admin->fresh())->post(route('ipcr-v2.rating.remind', ['support', $this->items[0]->id]))->assertSessionHasErrors('remind');
+
+        $this->assertStringContainsString('Reassign the row', session('errors')->first('remind'));
+    }
 }

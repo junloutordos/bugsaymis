@@ -117,4 +117,14 @@ class RowReassignTest extends TestCase
 
         $this->actingAs($this->chief)->getJson(route('ipcr-v2.rating.raters', ['support', $this->item->id]))->assertForbidden();
     }
+
+    public function test_the_previous_raters_remarks_do_not_pass_to_the_new_rater(): void
+    {
+        $this->item->update(['remarks' => 'my view', 'chair_remarks' => 'my view']);
+
+        $this->reassign($this->chief, $this->new);
+
+        $this->assertNull($this->item->fresh()->remarks);
+        $this->assertNull($this->item->fresh()->chair_remarks);
+    }
 }

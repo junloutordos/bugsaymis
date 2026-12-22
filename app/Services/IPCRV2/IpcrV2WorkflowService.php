@@ -184,7 +184,7 @@ class IpcrV2WorkflowService
             return $ipcr;
         });
 
-        $this->notifyOnTransition($updated, $to, $remarks);
+        $this->notifyOnTransition($updated, $to, $remarks, $actionType);
 
         return $updated;
     }
@@ -265,7 +265,7 @@ class IpcrV2WorkflowService
      * by a STATUS_SUBMITTED_PMT transition in the same request
      * (DivisionChiefIpcrV2Controller::submitToPMT), which does notify.
      */
-    private function notifyOnTransition(IpcrV2Record $ipcr, string $to, ?string $remarks): void
+    private function notifyOnTransition(IpcrV2Record $ipcr, string $to, ?string $remarks, string $actionType = 'status_changed'): void
     {
         $ipcr->loadMissing('user', 'period');
         $employee = $ipcr->user;
@@ -294,18 +294,22 @@ class IpcrV2WorkflowService
             app(\App\Services\IPCRV2\Rating\RowRatingService::class)->noticeResolved($ipcr);
         }
 
+        // A send back lands on "Targets Approved", which would read as if nothing were needed.
+        $sentBack = $actionType === 'sent_back';
+        $headline = $sentBack ? 'Sent back to you to fix and resubmit for rating' : $to;
+
         foreach (array_filter($recipients) as $recipient) {
             \App\Services\NotificationService::notifyUser(
                 $recipient,
                 'IPCR V2',
                 $ipcr->period?->label ?? "IPCR V2 #{$ipcr->id}",
-                $to,
+                $headline,
                 $this->urlFor($recipient, $ipcr),
                 $remarks,
             );
 
             \Illuminate\Support\Facades\Mail::to($recipient->email)->queue(
-                new \App\Mail\IpcrV2StatusMail($ipcr, $recipient, $to, $remarks)
+                new \App\Mail\IpcrV2StatusMail($ipcr, $recipient, $headline, $remarks, $sentBack ? 'Reason' : 'Remarks')
             );
         }
     }

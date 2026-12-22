@@ -27,7 +27,22 @@ class IpcrV2StudentEvalService
         IpcrV2WorkflowService::STATUS_FOR_RATING,
     ];
 
+    /** Per-term lookups shared while `remembering()` runs; null means always query. */
+    private static ?array $memo = null;
+
     public function __construct(private readonly ResultService $results) {}
+
+    /** For reading many rows at once: one query per term instead of two per row. */
+    public static function remembering(callable $read): mixed
+    {
+        $outer = self::$memo;
+        self::$memo ??= [];
+        try {
+            return $read();
+        } finally {
+            self::$memo = $outer;
+        }
+    }
 
     public function isStudentEvalRow(IpcrV2CoreItem $item): bool
     {
@@ -64,15 +79,22 @@ class IpcrV2StudentEvalService
         if (! $assignment || ! $item->ipcr) {
             return null;
         }
-        $periodIds = Period::where('academic_term_id', $assignment->academic_term_id)
-            ->where('status', 'finalized')->pluck('id');
-        if ($periodIds->isEmpty()) {
-            return null;
+        $term = $assignment->academic_term_id;
+        $finalized = fn () => Period::where('academic_term_id', $term)->where('status', 'finalized')->pluck('id');
+
+        if (self::$memo === null) {
+            $periodIds = $finalized();
+            if ($periodIds->isEmpty()) {
+                return null;
+            }
+            $results = Result::whereIn('period_id', $periodIds)
+                ->where('teacher_id', $item->ipcr->user_id)
+                ->where('subject_id', $assignment->subject_id)
+                ->get();
+        } else {
+            $all = self::$memo[$term] ??= Result::whereIn('period_id', $finalized())->get();
+            $results = $all->where('teacher_id', $item->ipcr->user_id)->where('subject_id', $assignment->subject_id);
         }
-        $results = Result::whereIn('period_id', $periodIds)
-            ->where('teacher_id', $item->ipcr->user_id)
-            ->where('subject_id', $assignment->subject_id)
-            ->get();
         $overall = $this->results->rollup($results)['overall'];
 
         return $overall === null ? null : round($overall, 2);

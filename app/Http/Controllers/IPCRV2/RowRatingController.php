@@ -85,7 +85,10 @@ class RowRatingController extends Controller
         abort_unless($record->usesRowRaters() && $record->status === IpcrV2WorkflowService::STATUS_FOR_RATING && $record->isMutable(), 403, 'This IPCR is not open for rating.');
 
         $rater = User::where('status', '<>', 'inactive')->find($row->rater_id);
-        if (! $rater || ! $reminders->remindRater($record, $rater)) {
+        if (! $rater) {
+            throw ValidationException::withMessages(['remind' => "This rater's account is no longer active. Reassign the row."]);
+        }
+        if (! $reminders->remindRater($record, $rater)) {
             throw ValidationException::withMessages(['remind' => 'No reminder sent: they were already reminded today, or have nothing left to score.']);
         }
 
@@ -102,10 +105,13 @@ class RowRatingController extends Controller
 
         $workflow->transition($ipcr, IpcrV2WorkflowService::STATUS_TARGETS_APPROVED, actor: $request->user(), remarks: $data['reason'], actionType: 'sent_back');
 
-        return back()->with('success', 'Sent back to the employee.');
+        // The My Unit record page refuses an IPCR that is no longer submitted, so go to its list instead.
+        $fromMyUnit = str_starts_with(url()->previous(), route('my-unit-ipcr-v2.show', $ipcr->id));
+
+        return ($fromMyUnit ? redirect()->route('my-unit-ipcr-v2.index') : back())->with('success', 'Sent back to the employee.');
     }
 
-    /** HR, monitors and Administrators see the campus; a Division Chief sees their division. */
+    /** HR, the Campus Director and Administrators see the campus; a Division Chief sees their division. */
     public function progress(Request $request, RatingProgress $progress)
     {
         $user = $request->user();

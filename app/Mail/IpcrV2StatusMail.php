@@ -17,6 +17,7 @@ class IpcrV2StatusMail extends Mailable
         public User $recipient,
         public string $newStatus,
         public ?string $remarks = null,
+        public string $remarksTitle = 'Remarks',
     ) {}
 
     public function build()

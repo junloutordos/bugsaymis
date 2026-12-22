@@ -75,4 +75,22 @@ class RatingSendBackTest extends TestCase
         $this->sendBack($this->admin)->assertForbidden();
         $this->assertSame('Submitted for Rating', $this->record->fresh()->status);
     }
+
+    public function test_sending_back_from_my_unit_does_not_land_on_a_closed_page(): void
+    {
+        $this->actingAs($this->admin->fresh())->from(route('my-unit-ipcr-v2.show', $this->record->id))
+            ->post(route('ipcr-v2.rating.send-back', $this->record->id), ['reason' => 'x'])
+            ->assertRedirect(route('my-unit-ipcr-v2.index'));
+    }
+
+    public function test_the_notice_says_it_was_sent_back_rather_than_approved(): void
+    {
+        $this->sendBack($this->admin);
+
+        $mail = Mail::queued(IpcrV2StatusMail::class)->first();
+        $this->assertSame('Sent back to you to fix and resubmit for rating', $mail->newStatus);
+        $html = $mail->render();
+        $this->assertStringContainsString('Reason', $html);
+        $this->assertStringNotContainsString('Targets Approved', $html);
+    }
 }
