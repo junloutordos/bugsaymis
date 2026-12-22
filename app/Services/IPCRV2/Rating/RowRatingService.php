@@ -130,6 +130,19 @@ class RowRatingService
         $this->audit('ipcr.row.na_confirmed', $item, null, ['reason' => $item->na_reason]);
     }
 
+    /** Rows that still need something: a rater, a score or a confirmation. */
+    public function openRows(IpcrV2Record $record): \Illuminate\Support\Collection
+    {
+        return collect($record->coreItems()->get())->concat($record->supportItems()->get())
+            ->filter(function (Model $item) use ($record) {
+                $item->setRelation('ipcr', $record);
+                $state = $this->scoring->state($item);
+
+                return $state !== 'not_applicable' && ($state !== 'rated' || $item->rater_id === null);
+            })
+            ->values();
+    }
+
     public function assertRater(User $user, Model $item): IpcrV2Record
     {
         $record = $this->assertRatingOpen($item);

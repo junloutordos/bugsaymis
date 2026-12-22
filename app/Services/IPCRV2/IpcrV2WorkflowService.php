@@ -121,6 +121,20 @@ class IpcrV2WorkflowService
         abort_unless($this->canEndorse($user, $ipcr), 403, "You are not this employee's Division Chief and cannot endorse this IPCR V2.");
     }
 
+    private function assertRowsResolved(IpcrV2Record $ipcr): void
+    {
+        if (! $ipcr->usesRowRaters() || ! app(\App\Services\IPCRV2\Rating\RowRatingSettings::class)->requireAllRows()) {
+            return;
+        }
+
+        $open = app(\App\Services\IPCRV2\Rating\RowRatingService::class)->openRows($ipcr)->count();
+        if ($open > 0) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'status' => $open . ' ' . ($open === 1 ? 'row is' : 'rows are') . ' still waiting for a rating, a rater or a not-applicable confirmation.',
+            ]);
+        }
+    }
+
     public function transition(
         IpcrV2Record $ipcr,
         string $to,
@@ -142,6 +156,10 @@ class IpcrV2WorkflowService
 
             if ($to === self::STATUS_FOR_RATING) {
                 app(\App\Services\IPCRV2\Rating\RaterAssignment::class)->assign($fresh);
+            }
+
+            if (in_array($to, [self::STATUS_RATED, self::STATUS_SUBMITTED_PMT], true)) {
+                $this->assertRowsResolved($fresh);
             }
 
             $fresh->update(array_merge($extra, ['status' => $to, 'remarks' => $remarks]));
@@ -226,6 +244,9 @@ class IpcrV2WorkflowService
         $this->signature->assertSigningPin($director, $pin);
 
         $finalNumeric = $this->rating->computeFinalRating($ipcr);
+        if ($finalNumeric === null && $ipcr->usesRowRaters()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['status' => $this->rating->whyNoRating($ipcr)]);
+        }
 
         return $this->transition($ipcr, self::STATUS_DIRECTOR_SIGNED, [
             'director_signed_at' => now(),
