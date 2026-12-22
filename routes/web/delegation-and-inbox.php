@@ -362,7 +362,6 @@ use App\Http\Controllers\ActivityController;
     Route::post('/it-job-requests/{jobRequest}/confirm',[ITJobRequestController::class, 'confirmCompletion'])->name('jobrequests.confirm');
     Route::post('/it-job-requests/{jobRequest}/sign-completion', [ITJobRequestController::class, 'signCompletion'])->name('jobrequests.sign-completion');
 
-    Route::get('/itjr/{jobRequest}/division-chief/{action}',[ITJobRequestController::class, 'approveByDivisionChief'])->name('itjr.dc.action');
     
 
     // Division Chief In-App Approval Dashboards

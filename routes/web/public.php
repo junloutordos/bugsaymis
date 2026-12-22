@@ -77,20 +77,24 @@ Route::get('/enroll/success/{referenceNo}', [\App\Http\Controllers\Registrar\Enr
     ->name('enrollment-application.success')
     ->where('referenceNo', 'ENR-[0-9]{4}-[0-9]+');
 
-    // Library Borrowings
-    Route::get('/library/borrowings', [\App\Http\Controllers\LibraryBorrowingsController::class, 'index'])
-        ->name('library.borrowings.index');
-    Route::post('/library/borrowings', [\App\Http\Controllers\LibraryBorrowingsController::class, 'store'])
-        ->name('library.borrowings.store');
-    Route::post('/library/borrowings/{id}/return', [\App\Http\Controllers\LibraryBorrowingsController::class, 'processReturn'])
-        ->name('library.borrowings.return');
-    Route::post('/library/borrowings/{id}/override', [\App\Http\Controllers\LibraryBorrowingsController::class, 'overrideDueDate'])
-        ->name('library.borrowings.override');
+    // Library borrowing records name the borrowers (mostly students): signed-in library staff only.
+    Route::middleware(['auth', 'pshs.email'])->group(function () {
+        // Library Borrowings
+        Route::get('/library/borrowings', [\App\Http\Controllers\LibraryBorrowingsController::class, 'index'])
+            ->name('library.borrowings.index');
+        Route::post('/library/borrowings', [\App\Http\Controllers\LibraryBorrowingsController::class, 'store'])
+            ->name('library.borrowings.store');
+        Route::post('/library/borrowings/{id}/return', [\App\Http\Controllers\LibraryBorrowingsController::class, 'processReturn'])
+            ->name('library.borrowings.return');
+        Route::post('/library/borrowings/{id}/override', [\App\Http\Controllers\LibraryBorrowingsController::class, 'overrideDueDate'])
+            ->name('library.borrowings.override');
+
+        Route::get('/library/collections/{id}/history', [\App\Http\Controllers\LibraryBorrowingsController::class, 'collectionHistory'])->name('library.collections.history');
+        Route::get('/library/borrowers/{type}/{id}/history', [\App\Http\Controllers\LibraryBorrowingsController::class, 'borrowerHistory'])->name('library.borrowers.history');
+    });
 
     // Library Collections
     Route::get('/library/collections/{id}', [\App\Http\Controllers\LibraryCollectionsController::class, 'show'])->where('id', '[0-9]+')->name('library.collections.show');
-    Route::get('/library/collections/{id}/history', [\App\Http\Controllers\LibraryBorrowingsController::class, 'collectionHistory'])->name('library.collections.history');
-    Route::get('/library/borrowers/{type}/{id}/history', [\App\Http\Controllers\LibraryBorrowingsController::class, 'borrowerHistory'])->name('library.borrowers.history');
 
 // ── System health check (auth required — internal monitoring only) ────────────
 Route::get('/_status', [\App\Http\Controllers\HealthController::class, 'check'])
