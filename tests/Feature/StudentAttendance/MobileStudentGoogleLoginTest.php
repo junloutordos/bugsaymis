@@ -14,6 +14,14 @@ class MobileStudentGoogleLoginTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // `students` is MyISAM, so RefreshDatabase does not roll it back: another test's student with the same PISAY ID
+        // would otherwise be the one signed in against.
+        DB::table('students')->whereIn('pisaysystemID', ['13-2023-031', '13-2023-032'])->delete();
+    }
+
     private function mockGoogleClient(array $payload): void
     {
         $googleClient = Mockery::mock(GoogleClient::class);

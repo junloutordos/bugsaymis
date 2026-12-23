@@ -2,6 +2,7 @@
 import { computed, ref, shallowRef, watch } from 'vue'
 import { router } from '@inertiajs/vue3'
 import AppButton from '@/Components/AppButton.vue'
+import { confirmThen } from '@/Composables/useConfirm.js'
 import AppBadge from '@/Components/AppBadge.vue'
 import IpcrV2EvidenceList from '@/Components/IPCRV2/IpcrV2EvidenceList.vue'
 import ScoreButtons from '@/Components/IPCRV2/Rating/ScoreButtons.vue'
@@ -55,7 +56,10 @@ const save = () => {
   router.put(route('ipcr-v2.rating.rate', params.value), data, options())
 }
 const markNa = () => router.post(route('ipcr-v2.rating.na', params.value), { reason: draft.value.naReason }, options())
-const withdrawNa = () => router.delete(route('ipcr-v2.rating.na.withdraw', params.value), options())
+const withdrawNa = () => confirmThen(
+  { title: 'Score this row after all?', text: 'The not applicable mark is removed. A confirmed mark would need confirming again.', confirmText: 'Withdraw N/A' },
+  () => router.delete(route('ipcr-v2.rating.na.withdraw', params.value), options()),
+)
 </script>
 
 <template>

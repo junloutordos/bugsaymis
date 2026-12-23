@@ -5,6 +5,12 @@ namespace App\Models\IPCRV2;
 use App\Models\EmployeeFunction;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Added by a migration that builds its columns in a loop, which static analysis cannot read:
+ * @property \Illuminate\Support\Carbon|null $na_confirmed_at
+ * @property int|null $na_requested_by
+ * @property \Illuminate\Support\Carbon|null $rated_at
+ */
 class IpcrV2SupportItem extends Model
 {
     use \App\Models\IPCRV2\Concerns\ResetsRatingWhenEntriesChange;
@@ -32,7 +38,7 @@ class IpcrV2SupportItem extends Model
         'chair_rated_at' => 'datetime',
     ];
 
-    public function ipcr()
+    public function ipcr(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(IpcrV2Record::class, 'ipcr_v2_id');
     }
