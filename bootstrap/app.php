@@ -93,6 +93,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'hazard.access' => \App\Http\Middleware\EnsureHazardAccess::class,
             'iheat.access' => \App\Http\Middleware\EnsureIHeatAccess::class,
             'no-self-approval' => \App\Http\Middleware\NoSelfApproval::class,
+            'link-recipient' => \App\Http\Middleware\EnsureLinkRecipient::class,
             'pshs.email'    => \App\Http\Middleware\EnsurePshsEmail::class,
             'employee'      => \App\Http\Middleware\EnsureEmployeeAccount::class,
             'student.portal'=> \App\Http\Middleware\StudentPortalMiddleware::class,

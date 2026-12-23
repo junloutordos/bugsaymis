@@ -348,8 +348,12 @@ public function index(Request $request)
             abort(403);
         }
 
-        // Generate the POST action URL (without signed middleware)
-        $postAction = route('it-job-requests.dc.decline.submit', [$jobRequest, $chief]);
+        if ($jobRequest->status !== 'Pending Division Chief Approval') {
+            return view('emails.itjr.already_approved', compact('jobRequest'));
+        }
+
+        // The POST route checks the signature too, so the form posts to its own signed URL.
+        $postAction = URL::signedRoute('it-job-requests.dc.decline.submit', ['jobRequest' => $jobRequest->id, 'chief' => $chief], now()->addDays(7));
 
         return view('emails.itjr.decline_form', [
             'jobRequest' => $jobRequest,
@@ -365,6 +369,11 @@ public function index(Request $request)
             abort(403);
         }
 
+        // An old link must not reject a request that has already moved on.
+        if ($jobRequest->status !== 'Pending Division Chief Approval') {
+            return view('emails.itjr.already_approved', compact('jobRequest'));
+        }
+
         $validated = $request->validate([
             'reason' => 'required|string|max:1000',
         ]);
@@ -372,8 +381,6 @@ public function index(Request $request)
         // Update job request
         $jobRequest->update([
             'status' => 'Rejected by Division Chief',
-            'decline_reason' => $validated['reason'],
-            'declined_at' => now(),
         ]);
 
         // Log the action
@@ -475,10 +482,12 @@ public function showOCDDeclineForm(ITJobRequest $jobRequest, $ocd)
             abort(403, 'Unauthorized action.');
         }
 
-        $postAction = route('it-job-requests.ocd.decline.submit', [
-            'jobRequest' => $jobRequest->id,
-            'ocd' => $ocd
-        ]);
+        if ($jobRequest->status !== 'Pending OCD Approval') {
+            return view('emails.itjr.already_approved', compact('jobRequest'));
+        }
+
+        // The POST route checks the signature too, so the form posts to its own signed URL.
+        $postAction = URL::signedRoute('it-job-requests.ocd.decline.submit', ['jobRequest' => $jobRequest->id, 'ocd' => $ocd], now()->addDays(7));
 
         return view('emails.itjr.ocd_decline_form', [
             'jobRequest' => $jobRequest,
@@ -494,14 +503,17 @@ public function showOCDDeclineForm(ITJobRequest $jobRequest, $ocd)
             abort(403, 'Unauthorized action.');
         }
 
+        // An old link must not reject a request that has already moved on.
+        if ($jobRequest->status !== 'Pending OCD Approval') {
+            return view('emails.itjr.already_approved', compact('jobRequest'));
+        }
+
         $validated = $request->validate([
             'reason' => 'required|string|max:1000',
         ]);
 
         $jobRequest->update([
             'status' => 'Rejected by OCD',
-            'decline_reason' => $validated['reason'],
-            'declined_at' => now(),
         ]);
 
         // Log the action

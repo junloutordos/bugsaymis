@@ -1,5 +1,4 @@
 import { computed, ref } from 'vue'
-import { router } from '@inertiajs/vue3'
 
 // Sidebar children that open a date-range modal instead of navigating.
 // One entry per route name; the layout renders a single ReportDateRangeModal.
@@ -33,11 +32,6 @@ const REPORTS = {
         console.warn('health.statistics.report route not defined yet')
       }
     },
-  },
-  'hr.attendance.index': {
-    title: 'Attendance Logs',
-    action: 'View',
-    submit: ({ start, end }) => router.get(route('hr.attendance.index'), { start, end }),
   },
 }
 

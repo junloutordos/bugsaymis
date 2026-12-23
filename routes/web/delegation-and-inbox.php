@@ -5,7 +5,6 @@ use App\Http\Controllers\ApprovalInboxController;
 use App\Http\Controllers\VehicleRequestController;
 use App\Http\Controllers\WorkRequestController;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\ActivityController;
 
     // ── Lost & Found (GSU custody) ────────────────────────────────────────────
     // Any authenticated employee can view the board and file reports; custody
@@ -255,11 +254,11 @@ use App\Http\Controllers\ActivityController;
 
     Route::get('/hr/gatepass/{id}/decline/{chief}', [\App\Http\Controllers\HumanResource\GatePassController::class, 'showDeclineForm'])
         ->name('gatepass.decline')
-        ->middleware(['signed']);
+        ->middleware(['signed', 'link-recipient']);
 
     Route::post('/hr/gatepass/{id}/decline/{chief}', [\App\Http\Controllers\HumanResource\GatePassController::class, 'submitDecline'])
         ->name('gatepass.decline.submit')
-        ->middleware(['signed']);
+        ->middleware(['signed', 'link-recipient']);
 
     // OCD signed routes for gatepass (Office of the Campus Director)
     // GET only shows the gate pass; the POST (same signed URL) is what approves.
@@ -273,11 +272,11 @@ use App\Http\Controllers\ActivityController;
 
     Route::get('/hr/gatepass/{id}/ocd/decline/{ocd}', [\App\Http\Controllers\HumanResource\GatePassController::class, 'showOcdDeclineForm'])
         ->name('gatepass.ocd.decline')
-        ->middleware(['signed']);
+        ->middleware(['signed', 'link-recipient']);
 
     Route::post('/hr/gatepass/{id}/ocd/decline/{ocd}', [\App\Http\Controllers\HumanResource\GatePassController::class, 'submitOcdDecline'])
         ->name('gatepass.ocd.decline.submit')
-        ->middleware(['signed']);
+        ->middleware(['signed', 'link-recipient']);
     Route::get('/hr/gatepass/{id}/print', [\App\Http\Controllers\HumanResource\GatePassController::class, 'printView'])
         ->name('gatepass.print')
         ->middleware('auth');
@@ -304,16 +303,16 @@ use App\Http\Controllers\ActivityController;
     // Division Chief cancellation decision via signed email link
     Route::get('/hr/gatepass/{id}/cancel/approve/{chief}', [\App\Http\Controllers\HumanResource\GatePassController::class, 'approveCancellationByDivisionChief'])
         ->name('gatepass.cancel.approve')
-        ->middleware(['signed']);
+        ->middleware(['signed', 'link-recipient']);
     Route::post('/hr/gatepass/{id}/cancel/approve/{chief}', [\App\Http\Controllers\HumanResource\GatePassController::class, 'submitCancellationApproval'])
         ->name('gatepass.cancel.approve.submit')
-        ->middleware(['signed']);
+        ->middleware(['signed', 'link-recipient']);
     Route::get('/hr/gatepass/{id}/cancel/decline/{chief}', [\App\Http\Controllers\HumanResource\GatePassController::class, 'showCancellationDeclineForm'])
         ->name('gatepass.cancel.decline')
-        ->middleware(['signed']);
+        ->middleware(['signed', 'link-recipient']);
     Route::post('/hr/gatepass/{id}/cancel/decline/{chief}', [\App\Http\Controllers\HumanResource\GatePassController::class, 'submitCancellationDecline'])
         ->name('gatepass.cancel.decline.submit')
-        ->middleware(['signed']);
+        ->middleware(['signed', 'link-recipient']);
 
 
     /*
@@ -350,7 +349,6 @@ use App\Http\Controllers\ActivityController;
     Route::get('/job-requests/queue', [ITJobRequestController::class, 'queue'])->name('jobrequests.queue');
     Route::put('/job-requests/{jobRequest}/priority', [ITJobRequestController::class, 'updatePriority'])->name('jobrequests.update-priority');
     Route::get('/job-requests', [ITJobRequestController::class, 'index'])->name('jobrequests.index');
-    Route::get('/job-requests/create', [ITJobRequestController::class, 'create'])->name('jobrequests.create');
     Route::post('/job-requests', [ITJobRequestController::class, 'store'])->name('jobrequests.store');
     Route::delete('/job-requests/{jobRequest}', [ITJobRequestController::class, 'destroy'])
         ->middleware('permission:it.requests.manage')
@@ -407,11 +405,6 @@ use App\Http\Controllers\ActivityController;
     Route::get('/facility-bookings', [\App\Http\Controllers\FacilityRequestController::class, 'bookings'])->name('facility-requests.bookings');
     // Facility requests for a specific date (used by dashboard date modal)
     Route::get('/facility-requests/by-date', [\App\Http\Controllers\FacilityRequestController::class, 'byDate'])->name('facility-requests.byDate');
-    // Activity Planner
-    Route::get('/activities', [ActivityController::class, 'index'])->name('activities.index');
-    Route::post('/activities', [ActivityController::class, 'store'])->name('activities.store');
-    Route::put('/activities/{activity}', [ActivityController::class, 'update'])->name('activities.update');
-    Route::delete('/activities/{activity}', [ActivityController::class, 'destroy'])->name('activities.destroy');
     // Facility Requests
     Route::get('/facility-requests', [\App\Http\Controllers\FacilityRequestController::class, 'index'])->name('facility-requests.index');
     Route::post('/facility-requests', [\App\Http\Controllers\FacilityRequestController::class, 'store'])->name('facility-requests.store');

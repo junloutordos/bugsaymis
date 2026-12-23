@@ -42,8 +42,6 @@ class ITJobRequest extends Model
         'rating',
         'rating_remarks',
         'rated_at',
-        'decline_reason',
-        'declined_at',
         'priority',
         'queued_at',
     ];

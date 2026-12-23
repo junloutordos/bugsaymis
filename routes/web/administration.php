@@ -91,5 +91,3 @@ Route::middleware(['auth','permission:hr.employees.manage'])->prefix('hr')->name
     Route::get('/study-leave/{period}/document',             [\App\Http\Controllers\HR\StudyLeaveController::class, 'document'])->name('document');
 });
 
-    // Human Resource attendance viewer (scoped for Staff/Faculty)
-    Route::middleware('auth')->get('/human-resource/attendance', [\App\Http\Controllers\HumanResource\AttendanceController::class, 'index'])->name('hr.attendance.index');

@@ -108,9 +108,6 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/pds/{pds}/print', [PDSController::class, 'printPDS'])
         ->name('pds.print');
 
-    // Save overlay coordinates for PDF stamping/overlay alignment
-    Route::post('/pds/overlay/save', [PDSController::class, 'saveOverlayCoordinates'])
-        ->name('pds.overlay.save');
     
     Route::post('/pds/{pds}/sign', [PDSController::class, 'sign'])->middleware('throttle:10,1')->name('pds.sign');
 
