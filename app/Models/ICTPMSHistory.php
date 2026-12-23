@@ -16,8 +16,10 @@ class IctPmsHistory extends Model
         'ict_pms_id',
         'equipment_id',
         'pms_date',
+        'scheduled_date',
         'description',
         'type',
+        'reason',
         'cost_of_repair',
         'remarks',
         'created_by',
@@ -25,6 +27,7 @@ class IctPmsHistory extends Model
 
     protected $casts = [
         'pms_date' => 'date:Y-m-d',
+        'scheduled_date' => 'date:Y-m-d',
         'cost_of_repair' => 'decimal:2',
     ];
 

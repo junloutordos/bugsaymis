@@ -74,7 +74,7 @@ class SeedPmsSchedule extends Command
                 'room'     => $room,
                 'ids'      => $ids,
                 'existing' => $existing,
-                'missing'  => $existing ? array_values(array_diff($ids, $existing->equipments()->pluck('ict_equipments.id')->all())) : $ids,
+                'missing'  => $existing ? array_values(array_diff($ids, $existing->allEquipments()->pluck('ict_equipments.id')->all())) : $ids,
             ];
         }
 
@@ -138,7 +138,7 @@ class SeedPmsSchedule extends Command
             foreach ($plan as $i => $p) {
                 if ($p['existing']) {
                     if ($p['missing']) {
-                        $p['existing']->equipments()->syncWithoutDetaching($p['missing']);
+                        $p['existing']->allEquipments()->syncWithoutDetaching($p['missing']);
                     }
                     continue;
                 }

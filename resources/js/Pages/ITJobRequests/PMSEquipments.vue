@@ -1,450 +1,264 @@
 <script setup>
-import { Head, useForm } from "@inertiajs/vue3"
-import AdminLayout from "@/Layouts/AdminLayout.vue"
-import { computed, ref, reactive } from "vue"
-import html2pdf from "html2pdf.js"
-import { ArrowDownTrayIcon } from "@heroicons/vue/24/outline"
-import Swal from "sweetalert2"
-import { useSubmit } from "@/Composables/useSubmit"
-import AppPageHeader from "@/Components/AppPageHeader.vue"
-import AppButton from "@/Components/AppButton.vue"
-import AppCard from "@/Components/AppCard.vue"
-import AppModal from "@/Components/AppModal.vue"
-import AppInput from "@/Components/AppInput.vue"
-import AppTextarea from "@/Components/AppTextarea.vue"
+import { Head, Link, router, usePage } from '@inertiajs/vue3'
+import { computed, ref } from 'vue'
+import { ArrowDownTrayIcon, ArrowLeftIcon, ArrowUturnLeftIcon, MagnifyingGlassIcon } from '@heroicons/vue/24/outline'
+import AdminLayout from '@/Layouts/AdminLayout.vue'
+import AppPageHeader from '@/Components/AppPageHeader.vue'
+import AppButton from '@/Components/AppButton.vue'
+import AppCard from '@/Components/AppCard.vue'
+import AppInput from '@/Components/AppInput.vue'
+import AppSelect from '@/Components/AppSelect.vue'
+import EmptyState from '@/Components/EmptyState.vue'
+import FlashMessage from '@/Components/FlashMessage.vue'
+import TrackerTable from '@/Components/PMS/TrackerTable.vue'
+import TrackerCards from '@/Components/PMS/TrackerCards.vue'
+import MarkModal from '@/Components/PMS/MarkModal.vue'
+import RemoveModal from '@/Components/PMS/RemoveModal.vue'
+import ItemModal from '@/Components/PMS/ItemModal.vue'
+import PrintSheet from '@/Components/PMS/PrintSheet.vue'
+import { equipmentChecklist } from '@/Composables/pmsChecklists.js'
+import { REASONS, formatDate, itemState, markFor, monthIndex, periodSummary, scheduledMonths } from '@/Composables/pmsSheet.js'
 
 const props = defineProps({
   pms: Object,
-  equipments: Array, // equipments should now include `history_dates` array from backend
+  equipments: Array,
+  rooms: { type: Array, default: () => [] },
+  can_manage: Boolean,
   prepared_by: Object,
   noted_by: Object,
   approval_status: String,
   declined_reason: String,
 })
 
-const { isSubmitting, submit } = useSubmit()
+const page = usePage()
+const dates = computed(() => props.pms.schedule_dates ?? [])
+const scheduled = computed(() => scheduledMonths(dates.value))
+// Open on the first scheduled date that still needs work.
+const period = ref((dates.value.find((d) => d.status !== 'done') ?? dates.value.at(-1))?.schedule_date ?? null)
+const periodMonth = computed(() => (period.value ? monthIndex(period.value) : null))
 
-function formatSignedDate(iso) {
-  if (!iso) return ''
-  const d = new Date(iso)
-  return isNaN(d) ? '' : d.toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' })
-}
+const active = computed(() => props.equipments.filter((e) => !e.removed))
+const removed = computed(() => props.equipments.filter((e) => e.removed))
+const summary = computed(() => periodSummary(props.equipments, period.value))
+const progress = computed(() => (summary.value.total ? Math.round(((summary.value.done + summary.value.notAttended) / summary.value.total) * 100) : 0))
 
-// Months
-const months = [
-  "Aug", "Sept", "Oct", "Nov", "Dec",
-  "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul"
-]
-
-// Modal state
-const showModal = ref(false)
-const selectedEquipment = ref(null)
-const selectedMonth = ref(null)
-const checklistItems = ref([])
-const checklistStatus = reactive([])
-
-// Additional modal inputs
-const modalData = reactive({
-  actualDate: "",
-  pmsType: "PMS",
-  cost: 0,
-  remarks: ""
+// ── Filters ────────────────────────────────────────────────────────────────
+const search = ref('')
+const category = ref('')
+const state = ref('')
+const categories = computed(() => [...new Set(active.value.map((e) => e.category).filter(Boolean))].sort())
+const items = computed(() => {
+  const q = search.value.trim().toLowerCase()
+  return active.value.filter((e) =>
+    (!q || [e.description, e.serial_no, e.property_no, e.room, e.owner].some((v) => v?.toLowerCase().includes(q)))
+    && (!category.value || e.category === category.value)
+    && (!state.value || (state.value === 'moved' ? e.moved : itemState(e, period.value) === state.value)))
 })
 
-// Equipment checklist mapping
-const equipmentChecklist = {
-  "CPU/System Unit": [
-    "Clean external casing and vents",
-    "Check power cables and plugs",
-    "Verify fans and temperature",
-    "Update OS & antivirus",
-    "Backup important files",
-    "Inspect for unusual noises or errors"
-  ],
-  "Monitor": [
-    "Clean screen and casing",
-    "Inspect power cable and connectors",
-    "Check display brightness & resolution",
-    "Look for dead pixels or flickering"
-  ],
-  "Mouse": [
-    "Clean exterior",
-    "Check cable or wireless connection",
-    "Test responsiveness and buttons"
-  ],
-  "Keyboard": [
-    "Clean keys and casing",
-    "Test all keys",
-    "Check connection/cable or wireless functionality"
-  ],
-  "UPS": [
-    "Check battery health and charge",
-    "Inspect cables and connections",
-    "Test output voltage and backup duration"
-  ],
-  "AVR (Automatic Voltage Regulator)": [
-    "Inspect input/output connections",
-    "Check voltage regulation performance",
-    "Test overload and protection functionality"
-  ],
-  "Printer": [
-    "Clean exterior and interior (rollers, trays)",
-    "Check cartridges/toner levels",
-    "Test print quality",
-    "Inspect cables and connections"
-  ],
-  "Laptop": [
-    "Clean screen, keyboard, and touchpad",
-    "Check battery health and charging",
-    "Update OS & antivirus",
-    "Backup critical files"
-  ],
-  "Scanner": [
-    "Clean scanning surface and exterior",
-    "Check cables and connection",
-    "Test scanning quality and calibration"
-  ],
-  "Projector": [
-    "Clean lens and vents",
-    "Check lamp hours",
-    "Test display quality",
-    "Inspect cables and connectivity"
-  ],
-  "Network Devices": [
-    "Inspect cables, ports, and connectors",
-    "Check firmware updates",
-    "Test network speed and connectivity",
-    "Clean dust from vents"
-  ],
-  "CCTV Camera": [
-    "Clean lens and exterior",
-    "Verify positioning and focus",
-    "Check cabling and connections",
-    "Test video feed"
-  ],
-  "CCTV NVR/DVR": [
-    "Check hard drive health",
-    "Verify recording settings",
-    "Update firmware",
-    "Inspect power and network connections"
-  ],
-  "Access Point": [
-    "Check signal strength and coverage",
-    "Inspect cabling and power supply",
-    "Update firmware",
-    "Test connectivity"
-  ],
-  "Other": [
-    "Follow manufacturer's recommended preventive maintenance",
-    "Clean, inspect, and test functionality as applicable"
-  ]
+const stats = computed(() => [
+  { key: '', label: 'On this schedule', value: summary.value.total, tone: 'text-slate-900' },
+  { key: 'done', label: 'Done', value: summary.value.done, tone: 'text-indigo-700' },
+  { key: 'not_attended', label: 'Not attended', value: summary.value.notAttended, tone: 'text-danger-700' },
+  { key: 'pending', label: 'Still pending', value: summary.value.pending, tone: 'text-warning-700' },
+])
+
+// ── Selection and dialogs ──────────────────────────────────────────────────
+const selected = ref(new Set())
+const selectedItems = computed(() => active.value.filter((e) => selected.value.has(e.id)))
+const toggle = (id) => {
+  const next = new Set(selected.value)
+  next.has(id) ? next.delete(id) : next.add(id)
+  selected.value = next
 }
+const toggleAll = (on) => { selected.value = new Set(on ? items.value.map((e) => e.id) : []) }
 
-// Open modal
-const openModal = (equipment, monthIdx) => {
-  selectedEquipment.value = equipment
-  selectedMonth.value = monthIdx
-  checklistItems.value = equipmentChecklist[equipment.category] || ["No checklist available."]
+const marking = ref({ show: false, items: [], date: null, outcome: 'done' })
+const removing = ref({ show: false, items: [] })
+const openId = ref(null)
+const opened = computed(() => props.equipments.find((e) => e.id === openId.value) ?? null)
 
-  // Init checklist state
-  if (!selectedEquipment.value.checklistStatus) selectedEquipment.value.checklistStatus = {}
-  if (!selectedEquipment.value.checklistStatus[monthIdx]) {
-    selectedEquipment.value.checklistStatus[monthIdx] = checklistItems.value.map(() => false)
-  }
+const openMark = (list, date, outcome = 'done') => { marking.value = { show: true, items: list, date, outcome } }
+// A cell opens on what is already recorded there.
+const openCell = (eq, date) => openMark([eq], date, markFor(eq, monthIndex(date))?.outcome ?? 'done')
+const openRemove = (list) => { openId.value = null; removing.value = { show: true, items: list } }
+const closeMark = () => { marking.value = { ...marking.value, show: false } }
+const closeRemove = () => { removing.value = { ...removing.value, show: false } }
+const afterSave = () => { closeMark(); closeRemove(); selected.value = new Set() }
 
-  checklistStatus.length = 0
-  checklistStatus.push(...selectedEquipment.value.checklistStatus[monthIdx])
-
-  // Reset modal inputs
-  modalData.actualDate = ""
-  modalData.pmsType = "PMS"
-  modalData.cost = 0
-  modalData.remarks = ""
-
-  showModal.value = true
-}
-
-// Inertia form
-const form = useForm({
-  ict_pms_id: props.pms.id,
-  equipment_id: null,
-  pms_date: "",
-  description: "",
-  type: "PMS",
-  cost_of_repair: 0,
-  remarks: ""
+const restore = (item) => router.post(route('ict-pms.equipment.restore', props.pms.id), { equipment_ids: [item.id] }, {
+  preserveScroll: true,
+  preserveState: true,
+  onSuccess: () => { openId.value = null },
 })
 
-// Save activity
-const saveActivity = () => {
-  const description = checklistItems.value
-    .filter((_, idx) => checklistStatus[idx])
-    .join(", ")
+// ── Official form ──────────────────────────────────────────────────────────
+const view = ref('tracker')
+const printArea = ref(null)
+const sheetProps = computed(() => ({
+  pms: props.pms,
+  equipments: props.equipments,
+  scheduled: scheduled.value,
+  prepared_by: props.prepared_by,
+  noted_by: props.noted_by,
+  approval_status: props.approval_status,
+  declined_reason: props.declined_reason,
+}))
 
-  // ✅ Always PMS regardless of checked items
-  const type = "PMS"
-
-  form.ict_pms_id = props.pms.id
-  form.equipment_id = selectedEquipment.value.id
-  form.pms_date = modalData.actualDate || new Date().toISOString().split("T")[0]
-  form.description = description
-  form.type = type
-  form.cost_of_repair = modalData.cost
-  form.remarks = modalData.remarks
-
-  submit.post(route("ict-pms-history.store"), form, {
-    preserveScroll: true,
-    onSuccess: () => {
-      // immediately reflect done state
-      if (!selectedEquipment.value.history_dates) {
-        selectedEquipment.value.history_dates = []
-      }
-      selectedEquipment.value.history_dates.push(form.pms_date)
-
-      Swal.fire({
-        icon: "success",
-        title: "Saved!",
-        text: "PMS history has been recorded successfully.",
-        timer: 2000,
-        showConfirmButton: false
-      })
-
-      showModal.value = false
-      form.reset("equipment_id", "pms_date", "description", "type", "cost_of_repair", "remarks")
-    },
-    onError: () => {
-      Swal.fire({
-        icon: "error",
-        title: "Error",
-        text: "Failed to save PMS history. Please try again."
-      })
-    }
-  })
-}
-
-
-// Export PDF
-const exportPDF = () => {
-  const content = document.getElementById("pdfContent")
-  const opt = {
-    margin: 0.5,
-    filename: `PMS_${props.pms.office_area}_${props.pms.school_year}.pdf`,
-    image: { type: "jpeg", quality: 0.98 },
-    html2canvas: { scale: 2, backgroundColor: null },
-    jsPDF: { unit: "in", format: "a4", orientation: "landscape" }
-  }
-  // Open the PDF in a browser tab (like the ITJR PDF) instead of auto-downloading it. The tab is opened
-  // synchronously on click so the popup blocker allows it; the PDF is rendered, then loaded into it.
-  const tab = window.open("", "_blank")
-  html2pdf().set(opt).from(content).outputPdf("blob").then((blob) => {
-    const url = URL.createObjectURL(new Blob([blob], { type: "application/pdf" }))
+const exporting = ref(false)
+async function exportPDF() {
+  // The tab is opened on the click itself so the popup blocker allows it.
+  const tab = window.open('', '_blank')
+  exporting.value = true
+  // Tailwind makes images block-level, which makes html2canvas draw text low, onto the grid lines.
+  // It measures text in the live page, so the override has to be there while it renders.
+  const fix = document.head.appendChild(Object.assign(document.createElement('style'), { textContent: 'img { display: inline-block; }' }))
+  try {
+    const { default: html2pdf } = await import('html2pdf.js')
+    const blob = await html2pdf().set({
+      margin: 0.5,
+      filename: `PMS_${props.pms.office_area}_${props.pms.school_year}.pdf`,
+      image: { type: 'jpeg', quality: 0.98 },
+      // Never cut a row or the signature block across two pages.
+      pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', '.avoid-break'] },
+      html2canvas: { scale: 2, backgroundColor: null },
+      jsPDF: { unit: 'in', format: 'a4', orientation: 'landscape' },
+    }).from(printArea.value).outputPdf('blob')
+    const url = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }))
     if (tab) tab.location.href = url
     else window.location.href = url
-  }).catch(() => { if (tab) tab.close() })
-}
-
-// Scheduled map
-const monthStatusMap = computed(() => {
-  const map = {}
-  if (props.pms?.schedule_dates?.length) {
-    props.pms.schedule_dates.forEach(d => {
-      const date = new Date(d.schedule_date)
-      const month = date.toLocaleString("en-US", { month: "short" })
-      const idx = months.findIndex(m => m.toLowerCase().startsWith(month.toLowerCase()))
-      if (idx !== -1) {
-        map[idx] = d.status
-      }
-    })
+  } catch (e) {
+    tab?.close()
+    throw e
+  } finally {
+    fix.remove()
+    exporting.value = false
   }
-  return map
-})
-
-// History map: equipment -> [monthIdx]
-const equipmentHistoryMap = computed(() => {
-  const map = {}
-  props.equipments.forEach(eq => {
-    map[eq.id] = []
-    if (eq.history_dates?.length) {
-      eq.history_dates.forEach(d => {
-        const date = new Date(d)
-        const month = date.toLocaleString("en-US", { month: "short" })
-        const idx = months.findIndex(m => m.toLowerCase().startsWith(month.toLowerCase()))
-        if (idx !== -1) map[eq.id].push(idx)
-      })
-    }
-  })
-  return map
-})
+}
 </script>
 
 <template>
   <Head title="Preventive Maintenance Schedule" />
   <AdminLayout title="Preventive Maintenance Schedule">
-
-    <!-- Page Header -->
-    <AppPageHeader title="PMS Equipment Details" :subtitle="`${pms.office_area} — ${pms.school_year}`">
+    <Link :href="route('ict-pms.index')" class="mb-2 inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-indigo-700">
+      <ArrowLeftIcon class="h-3.5 w-3.5" /> All schedules
+    </Link>
+    <AppPageHeader :title="pms.office_area || pms.title" :subtitle="`SY ${pms.school_year} · ${pms.frequency} maintenance`">
       <template #actions>
-        <AppButton variant="secondary" @click="exportPDF">
-          <ArrowDownTrayIcon class="w-4 h-4" />
-          Export PDF
+        <div class="flex rounded-lg bg-slate-100 p-1" role="tablist" aria-label="View">
+          <button v-for="t in [['tracker', 'Tracker'], ['form', 'Official form']]" :key="t[0]" type="button" role="tab" :aria-selected="view === t[0]"
+            class="rounded-md px-3 py-1.5 text-xs font-medium" :class="view === t[0] ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500'"
+            @click="view = t[0]">{{ t[1] }}</button>
+        </div>
+        <AppButton variant="secondary" :loading="exporting" @click="exportPDF">
+          <ArrowDownTrayIcon class="w-4 h-4" /> Export PDF
         </AppButton>
       </template>
     </AppPageHeader>
 
-    <!-- Card Display -->
-    <AppCard>
-      <div id="pdfContent" class="theme-light bg-white">
-        <!-- Header -->
-        <div class="text-center mb-4">
-          <h2 class="text-sm font-semibold">PHILIPPINE SCIENCE HIGH SCHOOL SYSTEM</h2>
-          <h3 class="text-sm">CAMPUS: CARAGA REGION</h3>
-          <h1 class="font-heading text-xl sm:text-2xl font-semibold mt-2 underline text-slate-900 tracking-tight">PREVENTIVE MAINTENANCE SCHEDULE</h1>
-          <p class="mt-1">For the School Year <span class="underline">{{ pms.school_year }}</span></p>
+    <FlashMessage :success="page.props.flash?.success" :error="page.props.flash?.error" />
+
+    <template v-if="view === 'tracker'">
+      <!-- Scheduled dates -->
+      <div v-if="dates.length" class="mb-3 flex gap-2 overflow-x-auto pb-1">
+        <button v-for="d in dates" :key="d.schedule_date" type="button" :aria-pressed="period === d.schedule_date" @click="period = d.schedule_date"
+          class="shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium"
+          :class="period === d.schedule_date ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-indigo-300'">
+          {{ formatDate(d.schedule_date) }}<span v-if="d.status === 'done'"> · complete</span>
+        </button>
+      </div>
+
+      <!-- Summary for the chosen date; each card filters the list -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+        <button v-for="s in stats" :key="s.label" type="button" :aria-pressed="state === s.key" @click="state = s.key"
+          class="rounded-xl bg-white p-4 text-left shadow-sm ring-1 transition"
+          :class="state === s.key ? 'ring-2 ring-indigo-500' : 'ring-slate-200/70 hover:ring-indigo-300'">
+          <p class="text-xs font-medium text-slate-500">{{ s.label }}</p>
+          <p class="mt-1 text-2xl font-semibold tabular-nums" :class="s.tone">{{ s.value }}</p>
+        </button>
+      </div>
+      <div class="mb-4 flex items-center gap-3">
+        <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200" role="progressbar" :aria-valuenow="progress" aria-valuemin="0" aria-valuemax="100" aria-label="Recorded for this date">
+          <div class="h-full rounded-full bg-indigo-600 transition-all" :style="{ width: `${progress}%` }" />
+        </div>
+        <p class="text-xs tabular-nums text-slate-500">{{ progress }}% recorded</p>
+      </div>
+
+      <AppCard padding="none">
+        <div class="grid gap-2 border-b border-slate-100 p-3 sm:grid-cols-[1fr_14rem_14rem]">
+          <div class="relative">
+            <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <AppInput v-model="search" placeholder="Search equipment, serial, room, owner…" class="pl-9" aria-label="Search equipment" />
+          </div>
+          <AppSelect v-model="category" placeholder="All categories" aria-label="Category">
+            <option v-for="c in categories" :key="c" :value="c">{{ c }}</option>
+          </AppSelect>
+          <AppSelect v-model="state" placeholder="All items" aria-label="Show">
+            <option value="pending">Still pending</option>
+            <option value="done">Done</option>
+            <option value="not_attended">Not attended</option>
+            <option value="moved">Moved to another room</option>
+          </AppSelect>
         </div>
 
-        <!-- Area / Page -->
-        <div class="flex justify-between text-sm mb-4">
-          <p><strong>AREA:</strong> <span class="underline">{{ pms.office_area }}</span></p>
-          <p><strong>Page:</strong>  ___ of ____</p>
+        <!-- Bulk actions -->
+        <div v-if="selectedItems.length" class="flex flex-wrap items-center gap-2 border-b border-indigo-100 bg-indigo-50 px-4 py-2.5">
+          <p class="mr-auto text-sm font-medium text-indigo-800">{{ selectedItems.length }} selected</p>
+          <AppButton size="sm" :disabled="!period" @click="openMark(selectedItems, period, 'done')">Mark done</AppButton>
+          <AppButton size="sm" variant="secondary" :disabled="!period" @click="openMark(selectedItems, period, 'not_attended')">Not attended</AppButton>
+          <AppButton size="sm" variant="secondary" @click="openRemove(selectedItems)">Remove</AppButton>
+          <AppButton size="sm" variant="ghost" @click="selected = new Set()">Clear</AppButton>
         </div>
 
-        <!-- Table -->
-        <div class="overflow-x-auto">
-          <table class="border-collapse w-full text-center text-[10pt] border border-black">
-            <thead>
-              <tr>
-                <th class="border border-black p-1">Eqpt/Instrmt No.</th>
-                <th class="border border-black p-1">Description</th>
-                <th class="border border-black p-1">Location</th>
-                <th class="border border-black p-1">Frequency</th>
-                <th v-for="m in months" :key="m" class="border border-black p-1">{{ m }}</th>
-              </tr>
-            </thead>
-            <tbody>
-            <tr v-for="(eq, i) in equipments" :key="eq.id">
-              <td class="border border-black p-1">{{ i + 1 }}</td>
-              <td class="border border-black p-1">{{ eq.description }}</td>
-              <td class="border border-black p-1">{{ eq.room || '-' }}</td>
-              <td class="border border-black p-1">{{ pms.frequency }}</td>
+        <EmptyState v-if="!items.length" :title="active.length ? 'No equipment matches these filters.' : 'No equipment on this schedule.'" />
+        <template v-else>
+          <div class="hidden sm:block">
+            <TrackerTable :items="items" :scheduled="scheduled" :period="period" :period-month="periodMonth" :selected="selected" :can-manage="can_manage"
+              @toggle="toggle" @toggle-all="toggleAll" @mark="openCell" @open="openId = $event.id" />
+          </div>
+          <div class="sm:hidden">
+            <TrackerCards :items="items" :scheduled="scheduled" :selected="selected" :can-manage="can_manage"
+              @toggle="toggle" @mark="openCell" @open="openId = $event.id" />
+          </div>
+        </template>
 
-              <!-- PMS history per month -->
-              <td v-for="(m, idx) in months" :key="m" class="border border-black p-1 text-center">
-                <!-- PMS history exists -->
-                <span
-                  v-if="equipmentHistoryMap[eq.id]?.includes(idx)"
-                  class="text-blue-600 text-2xl font-bold"
-                >*</span>
-
-                <!-- Scheduled but not yet done -->
-                <span
-                  v-else-if="monthStatusMap[idx]"
-                  class="text-green-600 text-2xl font-bold cursor-pointer"
-                  @click="openModal(eq, idx)"
-                >✓</span>
-              </td>
-            </tr>
-
-            <!-- No equipments fallback -->
-            <tr v-if="equipments.length === 0">
-              <td :colspan="months.length + 4" class="border border-black p-1 text-slate-500 text-center">
-                No equipments assigned.
-              </td>
-            </tr>
-          </tbody>
-
-          </table>
+        <div class="flex flex-wrap gap-x-5 gap-y-1 border-t border-slate-100 px-4 py-2.5 text-xs text-slate-500">
+          <span class="inline-flex items-center gap-1.5"><span class="h-3 w-3 rounded border border-dashed border-slate-400" /> Scheduled</span>
+          <span class="inline-flex items-center gap-1.5"><span class="h-3 w-3 rounded bg-indigo-600" /> Done</span>
+          <span class="inline-flex items-center gap-1.5"><span class="h-3 w-3 rounded bg-danger-50 ring-1 ring-danger-500/40" /> Not attended</span>
         </div>
+      </AppCard>
 
-        <!-- Legend -->
-        <div class="mt-4 text-xs">
-          <p>
-            <strong>Legend:</strong> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-            <span class="text-green-600">✓</span> - scheduled; &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-            <span class="text-red-600">×</span> - not attended; &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-            <span class="text-blue-600">*</span> - done as scheduled
-          </p>
-        </div>
+      <AppCard v-if="removed.length" padding="none" class="mt-4" title="Removed from this schedule" :subtitle="`${removed.length} kept on record`">
+        <ul class="divide-y divide-slate-100">
+          <li v-for="eq in removed" :key="eq.id" class="flex flex-wrap items-center gap-3 px-5 py-3">
+            <button type="button" class="min-w-0 flex-1 text-left" @click="openId = eq.id">
+              <p class="text-sm font-medium text-slate-700 break-words">{{ eq.description }}</p>
+              <p class="text-xs text-slate-500">
+                {{ REASONS[eq.removed.reason] ?? eq.removed.reason }} · {{ formatDate(eq.removed.at) }}<template v-if="eq.removed.by"> · {{ eq.removed.by }}</template>
+              </p>
+            </button>
+            <AppButton v-if="can_manage" size="sm" variant="secondary" @click="restore(eq)">
+              <ArrowUturnLeftIcon class="h-3.5 w-3.5" /> Restore
+            </AppButton>
+          </li>
+        </ul>
+      </AppCard>
+    </template>
 
-        <!-- Footer -->
-        <div class="mt-4 border text-sm">
-          <table class="w-full border-collapse">
-            <tbody>
-              <tr>
-                <td class="border border-black px-2 py-2 align-top w-1/4">
-                  <p class="mb-2">Prepared By:</p>
-                  <div class="h-10 flex items-end justify-center">
-                    <img v-if="prepared_by?.signature_uri" :src="prepared_by.signature_uri" alt="Signature" class="theme-light max-h-10 object-contain" />
-                  </div>
-                  <p class="font-semibold underline text-center uppercase">
-                    {{ prepared_by?.name || "________________" }}
-                  </p>
-                  <p class="text-center">
-                    {{ prepared_by?.position || "________________" }}
-                  </p>
-                </td>
-                <td class="border border-black px-2 py-2 w-1/4 align-top">
-                  <p>Date: {{ formatSignedDate(prepared_by?.signed_at) }}</p>
-                </td>
-                <td class="border border-black px-2 py-2 align-top w-1/4">
-                  <p class="mb-2">Noted By:</p>
-                  <div class="h-10 flex items-end justify-center">
-                    <img v-if="noted_by?.signature_uri" :src="noted_by.signature_uri" alt="Signature" class="theme-light max-h-10 object-contain" />
-                  </div>
-                  <template v-if="noted_by">
-                    <p class="font-semibold underline text-center uppercase">{{ noted_by.name }}</p>
-                    <p class="text-center">{{ noted_by.position || "________________" }}</p>
-                  </template>
-                  <template v-else>
-                    <p class="text-center text-slate-500 italic">
-                      {{ approval_status === 'declined' ? `Declined${declined_reason ? ': ' + declined_reason : ''}` : 'Pending OCD Approval' }}
-                    </p>
-                  </template>
-                </td>
-                <td class="border border-black px-2 py-2 w-1/4 align-top">
-                  <p>Date: {{ formatSignedDate(noted_by?.signed_at) }}</p>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <div class="flex justify-between text-sm mb-4 mt-2">
-          <p>PSHS-00-F-GSM-06-Ver02-Rev0-02/01/20</p>
-        </div>
+    <AppCard v-else>
+      <div class="overflow-x-auto">
+        <div class="min-w-[960px]"><PrintSheet v-bind="sheetProps" /></div>
       </div>
     </AppCard>
 
-    <!-- PMS Checklist Modal -->
-    <AppModal :show="showModal" title="PMS Checklist" @close="showModal = false">
-      <div class="space-y-4">
-        <div class="text-sm text-slate-700 space-y-1">
-          <p><span class="font-medium text-slate-600">Equipment:</span> {{ selectedEquipment.description }}</p>
-          <p><span class="font-medium text-slate-600">Month:</span> {{ months[selectedMonth] }}</p>
-        </div>
+    <!-- Off-screen copy at a fixed width, so the PDF is the same from a phone or a desktop -->
+    <div class="fixed left-[-12000px] top-0 w-[1040px]" aria-hidden="true">
+      <div ref="printArea"><PrintSheet v-bind="sheetProps" /></div>
+    </div>
 
-        <!-- Checklist -->
-        <div class="space-y-2">
-          <label v-for="(item, idx) in checklistItems" :key="idx" class="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
-            <input type="checkbox" v-model="checklistStatus[idx]" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
-            <span>{{ item }}</span>
-          </label>
-        </div>
-
-        <!-- Additional Inputs -->
-        <div class="space-y-3 pt-2 border-t border-slate-100">
-          <AppInput type="date" v-model="modalData.actualDate" label="Actual PMS Date" />
-          <input type="hidden" v-model="modalData.pmsType" />
-          <AppInput type="number" v-model="modalData.cost" min="0" step="0.01" label="Cost of Repair (if any)" />
-          <AppTextarea v-model="modalData.remarks" :rows="2" label="Remarks" />
-        </div>
-      </div>
-
-      <template #footer>
-        <AppButton variant="secondary" @click="showModal = false">Cancel</AppButton>
-        <AppButton :loading="isSubmitting" :disabled="isSubmitting" @click="saveActivity">
-          {{ isSubmitting ? 'Saving…' : 'Save' }}
-        </AppButton>
-      </template>
-    </AppModal>
+    <MarkModal :show="marking.show" :pms-id="pms.id" :items="marking.items" :date="marking.date" :outcome="marking.outcome"
+      :checklists="equipmentChecklist" :rooms="rooms" @close="closeMark" @saved="afterSave" />
+    <RemoveModal :show="removing.show" :pms-id="pms.id" :items="removing.items" :rooms="rooms" @close="closeRemove" @saved="afterSave" />
+    <ItemModal :item="opened" :can-manage="can_manage" @close="openId = null" @remove="openRemove([$event])" @restore="restore" />
   </AdminLayout>
 </template>

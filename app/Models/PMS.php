@@ -39,12 +39,18 @@ class PMS extends Model
      */
     public function equipments()
     {
+        return $this->allEquipments()->wherePivotNull('removed_at');
+    }
+
+    /** Every equipment ever placed on this schedule, including the removed ones. */
+    public function allEquipments()
+    {
         return $this->belongsToMany(
             ICTEquipment::class,
             'ict_pms_equipment',
             'ict_pms_id',
             'equipment_id'
-        )->withTimestamps();
+        )->withPivot('removed_at', 'removed_by', 'removal_reason', 'removal_remarks')->withTimestamps();
     }
 
     /**
