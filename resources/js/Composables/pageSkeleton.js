@@ -1,3 +1,5 @@
+import { DASHBOARD_LAYOUTS } from './dashboardLayouts.js'
+
 // Only a move to another page blanks the content. Background reloads (polling) must not.
 export const isPageChange = (visit) => visit.method === 'get' && !visit.async
 
@@ -11,7 +13,8 @@ export const navigationKind = (visit, currentPath) => {
 
 // Addresses the rules below would get wrong.
 const SHAPE_OVERRIDES = {
-  '/': 'dashboard',
+  '/': 'home',
+  '/dashboard': 'home',
   '/profile': 'form',
   '/student-portal/profile': 'form',
   '/student-portal/learn': 'cards',
@@ -22,6 +25,7 @@ const RECORD_ID = /^(\d+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 export const shapeFor = (pathname) => {
   const path = trimmed(pathname)
   if (SHAPE_OVERRIDES[path]) return SHAPE_OVERRIDES[path]
+  if (DASHBOARD_LAYOUTS[path]) return 'module'
   const parts = path.split('/').filter(Boolean)
   const last = parts[parts.length - 1] ?? ''
   if (last === 'dashboard' || last.endsWith('-dashboard')) return 'dashboard'

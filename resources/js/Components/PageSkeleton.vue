@@ -1,8 +1,16 @@
 <template>
-  <div role="status" aria-busy="true" :aria-label="title ? `Loading ${title}` : 'Loading'" class="skeleton-group w-full">
+  <div role="status" aria-busy="true" :aria-label="title ? `Loading ${title}` : 'Loading'" class="skeleton-group w-full" :class="type === 'home' || type === 'module' ? '-m-px p-px !w-auto' : ''">
+
+    <!-- The main dashboard has its own shape, with no page header -->
+    <HomeSkeleton v-if="type === 'home'" :variant="homeVariant" />
+
+    <!-- Module dashboards with a known layout -->
+    <div v-else-if="layout" :class="layout.wrap">
+      <BlockSkeleton :blocks="layout.blocks" />
+    </div>
 
     <!-- Page header -->
-    <div class="mb-6 flex items-start gap-4">
+    <div v-if="type !== 'home' && !layout" class="mb-6 flex items-start gap-4">
       <div class="min-w-0 flex-1 space-y-2">
         <h1 v-if="title" class="font-heading text-xl font-semibold text-slate-900">{{ title }}</h1>
         <div v-else class="skeleton h-7 w-2/5 rounded-lg" />
@@ -11,8 +19,10 @@
       <div v-if="type === 'list'" class="skeleton h-9 w-28 rounded-lg" />
     </div>
 
-    <!-- Dashboard: stat cards, then a chart beside a short list -->
-    <template v-if="type === 'dashboard'">
+    <template v-if="type === 'home' || layout" />
+
+    <!-- A dashboard with no entry in dashboardLayouts.js -->
+    <template v-else-if="type === 'dashboard'">
       <div class="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <div v-for="n in 4" :key="n" class="app-card space-y-3 p-4">
           <div class="skeleton h-3 w-1/2 rounded" />
@@ -143,10 +153,19 @@
 </template>
 
 <script setup>
-defineProps({
+import { computed } from 'vue'
+import BlockSkeleton from '@/Components/BlockSkeleton.vue'
+import HomeSkeleton from '@/Components/HomeSkeleton.vue'
+import { DASHBOARD_LAYOUTS } from '@/Composables/dashboardLayouts.js'
+
+const props = defineProps({
   type: { type: String, default: 'list' },
   title: { type: String, default: null },
+  homeVariant: { type: String, default: 'staff' },
+  path: { type: String, default: '' },
 })
+
+const layout = computed(() => (props.type === 'module' ? DASHBOARD_LAYOUTS[props.path.replace(/\/+$/, '')] : null))
 
 const bars = ['45%', '70%', '55%', '85%', '60%', '75%', '40%', '65%']
 
