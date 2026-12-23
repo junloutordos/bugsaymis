@@ -42,3 +42,8 @@
 
 - [ ] Throwaway `_preview/sk-*` harness: real dashboard beside the placeholder, staff and faculty, desktop and 390 px, day and night. Compare block positions, adjust, delete the harness.
 - [ ] Commit by name on `devoct2026`.
+
+### Task 4: Module and student dashboards (added 2026-12-23)
+
+- [x] `Composables/dashboardLayouts.js` holds one layout per dashboard address; `Components/BlockSkeleton.vue` draws it; `shapeFor` returns `module` for those addresses.
+- [x] Heights measured against the real pages at 1440 px with sample data.

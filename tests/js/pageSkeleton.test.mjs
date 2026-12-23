@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { recalledHomeVariant, rememberHomeVariant } from '../../resources/js/Composables/homeVariant.js'
+import { DASHBOARD_LAYOUTS } from '../../resources/js/Composables/dashboardLayouts.js'
 import { isPageChange, navigationKind, shapeFor, titleFor } from '../../resources/js/Composables/pageSkeleton.js'
 
 const layout = readFileSync(new URL('../../resources/js/Layouts/AdminLayout.vue', import.meta.url), 'utf8')
@@ -48,11 +49,11 @@ test('a different path is a page load, the same path is a refresh', () => {
 
 test('the shape follows the address', () => {
   const cases = {
-    '/dashboard': 'home', '/library/dashboard': 'dashboard', '/atlas-sentinel/health-dashboard': 'dashboard',
+    '/dashboard': 'home', '/library/dashboard': 'module', '/atlas-sentinel/health-dashboard': 'module', '/science-lab': 'module', '/saln/dashboard': 'dashboard',
     '/users/create': 'form', '/users/5/edit': 'form', '/profile': 'form',
     '/calendar': 'calendar', '/class-records/4/section-calendar': 'calendar', '/chat': 'chat',
     '/users/5': 'detail', '/cycles/9f1c2b7a-1d2e-4c3b-9a8f-0123456789ab': 'detail',
-    '/student-portal/learn': 'cards', '/users': 'list', '/': 'home', '/hr/dashboard': 'dashboard',
+    '/student-portal/learn': 'cards', '/users': 'list', '/': 'home', '/hr/dashboard': 'module', '/hr/wfh/': 'module',
   }
   for (const [path, shape] of Object.entries(cases)) assert.equal(shapeFor(path), shape, path)
 })
@@ -124,4 +125,18 @@ test('the dashboard and its placeholder use the same grids', () => {
 
 test('the placeholder is no wider than the page', () => {
   assert.match(read('Components/LoadingRegion.vue'), /max-w-\[1600px\]/)
+})
+
+test('every block in a dashboard layout can be drawn', () => {
+  const renderer = read('Components/BlockSkeleton.vue')
+  const walk = (blocks, where) => blocks.forEach((b) => {
+    assert.ok(renderer.includes(`block.type === '${b.type}'`), `${where}: ${b.type}`)
+    if (b.blocks) walk(b.blocks, where)
+  })
+  for (const [path, layout] of Object.entries(DASHBOARD_LAYOUTS)) walk(layout.blocks, path)
+})
+
+test('the layout classes are built by Tailwind', () => {
+  const config = readFileSync(new URL('../../tailwind.config.js', import.meta.url), 'utf8')
+  assert.match(config, /dashboardLayouts\.js/)
 })

@@ -36,7 +36,7 @@ const homeVariant = computed(() => (shape.value === 'home' ? recalledHomeVariant
     <Transition leave-active-class="transition-opacity duration-150" leave-to-class="opacity-0">
       <div v-if="isPage" class="absolute -inset-1 z-[5] min-h-[70vh] bg-canvas p-1 print:hidden">
         <div class="sticky top-16 mx-auto w-full max-w-[1600px]">
-          <PageSkeleton :type="shape" :title="title" :home-variant="homeVariant" />
+          <PageSkeleton :type="shape" :title="title" :home-variant="homeVariant" :path="navigationLoading.path ?? ''" />
         </div>
       </div>
     </Transition>
