@@ -74,8 +74,8 @@ const exportOpen = ref(false)
 
 async function remove(r) {
   const ok = await confirmDelete(
-    `It will be removed from the queue and from ${r.requester ?? 'the requester'}'s list.`,
-    { title: `Delete ${r.request_no}: "${r.title}"?` },
+    `${r.request_no}: "${r.title}" will be removed from the queue and from ${r.requester ?? 'the requester'}'s list.`,
+    { title: 'Delete this request?' },
   )
   if (!ok) return
 
