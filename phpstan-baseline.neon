@@ -25,12 +25,6 @@ parameters:
 			path: app/Console/Commands/HR/BackfillLeaveApprovalSnapshots.php
 
 		-
-			message: '#^Class App\\Models\\IctPmsHistory referenced with incorrect case\: App\\Models\\ICTPMSHistory\.$#'
-			identifier: class.nameCase
-			count: 3
-			path: app/Console/Commands/ImportNetworkDevicePmsHistoryFromItjrSql.php
-
-		-
 			message: '#^Called ''env'' outside of the config directory which returns null when the config is cached, use ''config''\.$#'
 			identifier: larastan.noEnvCallsOutsideOfConfig
 			count: 2
@@ -47,24 +41,6 @@ parameters:
 			identifier: nullCoalesce.variable
 			count: 1
 			path: app/Http/Controllers/GuidanceConsultationController.php
-
-		-
-			message: '#^Class App\\Models\\IctPmsHistory referenced with incorrect case\: App\\Models\\ICTPMSHistory\.$#'
-			identifier: class.nameCase
-			count: 2
-			path: app/Http/Controllers/ICTEquipmentController.php
-
-		-
-			message: '#^Class App\\Models\\IctPmsHistory referenced with incorrect case\: App\\Models\\ICTPMSHistory\.$#'
-			identifier: class.nameCase
-			count: 2
-			path: app/Http/Controllers/ICTPMSHistoryController.php
-
-		-
-			message: '#^Class App\\Models\\IctPmsHistory referenced with incorrect case\: App\\Models\\ICTPMSHistory\.$#'
-			identifier: class.nameCase
-			count: 2
-			path: app/Http/Controllers/ITJobRequestController.php
 
 		-
 			message: '#^Called ''env'' outside of the config directory which returns null when the config is cached, use ''config''\.$#'
@@ -179,12 +155,6 @@ parameters:
 			identifier: nullCoalesce.offset
 			count: 1
 			path: app/Models/HomeroomAttendance/AdmissionSlip.php
-
-		-
-			message: '#^Class App\\Models\\IctPmsHistory referenced with incorrect case\: App\\Models\\ICTPMSHistory\.$#'
-			identifier: class.nameCase
-			count: 2
-			path: app/Models/ICTEquipment.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\IPCRV2\\IpcrV2Record\:\:\$period\.$#'
@@ -347,12 +317,6 @@ parameters:
 			identifier: arguments.count
 			count: 2
 			path: app/Services/Atlas/WorkspaceSyncService.php
-
-		-
-			message: '#^Class App\\Models\\IctPmsHistory referenced with incorrect case\: App\\Models\\ICTPMSHistory\.$#'
-			identifier: class.nameCase
-			count: 3
-			path: app/Services/AtlasSentinelHealthEvaluator.php
 
 		-
 			message: '#^Variable \$slots in empty\(\) always exists and is not falsy\.$#'
