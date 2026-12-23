@@ -106,7 +106,7 @@ class StatusUpdateTest extends TestCase
             $this->move($r, $to)->assertStatus(422);
             $this->move($r, $to, '   ')->assertStatus(422);
             $this->assertSame($from, $r->fresh()->status);
-            $r->delete();
+            $r->forceDelete();
         }
     }
 

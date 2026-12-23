@@ -39,6 +39,10 @@ onBeforeUnmount(() => { document.body.style.overflow = '' })
     </div>
 
     <div :class="['flex flex-wrap items-end gap-x-3 gap-y-3', ($slots.actions || resultLabel) ? 'max-sm:mt-3' : '']">
+      <div v-if="$slots.search" class="hidden min-w-[14rem] flex-1 sm:block sm:max-w-sm">
+        <slot name="search" />
+      </div>
+
       <!-- Sheet backdrop (phone only) -->
       <div v-if="open" class="fixed inset-0 z-40 bg-slate-900/50 sm:hidden" @click="open = false" />
 

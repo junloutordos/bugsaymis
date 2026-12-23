@@ -5,12 +5,19 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class SoftwareRequest extends Model
 {
+    // A deleted request leaves every list but stays on record, and its number is never reissued.
+    use SoftDeletes;
+
     public const TYPES = ['new_module', 'enhancement', 'modification'];
     public const URGENCIES = ['low', 'normal', 'high'];
     public const STATUSES = ['submitted', 'triaged', 'needs_info', 'approved', 'declined', 'deferred', 'in_development', 'released'];
+
+    /** Work that is being built or has shipped is a record, so it cannot be deleted. */
+    public const UNDELETABLE = ['in_development', 'released'];
 
     /** Statuses from which the administrator may record a decision. */
     public const DECIDABLE = ['submitted', 'triaged', 'needs_info', 'deferred'];

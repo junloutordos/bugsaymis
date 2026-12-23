@@ -9,6 +9,7 @@ use App\Models\SoftwareRequestEvent;
 use App\Mail\SoftwareRequestDecisionMail;
 use App\Mail\SoftwareRequestManagerMail;
 use App\Models\User;
+use App\Services\AuditLogger;
 use App\Services\NotificationService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
@@ -71,11 +72,29 @@ class SoftwareRequestService
         return $request;
     }
 
+    public function delete(SoftwareRequest $request, User $by): void
+    {
+        DB::transaction(function () use ($request, $by) {
+            $locked = SoftwareRequest::whereKey($request->id)->lockForUpdate()->firstOrFail();
+            if (in_array($locked->status, SoftwareRequest::UNDELETABLE, true)) {
+                throw new \DomainException('A request that is in development or released cannot be deleted.');
+            }
+
+            $this->addEvent($locked, 'deleted', null, $by->id);
+            $locked->delete();
+
+            AuditLogger::log([
+                'action'     => 'software_request.deleted',
+                'new_values' => ['request_no' => $locked->request_no, 'title' => $locked->title, 'status' => $locked->status],
+            ]);
+        });
+    }
+
     public function generateNo(): string
     {
         $prefix = 'SWR-' . now()->format('Y');
 
-        $seq = SoftwareRequest::where('request_no', 'like', "{$prefix}-%")
+        $seq = SoftwareRequest::withTrashed()->where('request_no', 'like', "{$prefix}-%")
             ->lockForUpdate()
             ->select(DB::raw("MAX(CAST(SUBSTRING_INDEX(request_no, '-', -1) AS UNSIGNED)) as seq"))
             ->value('seq') ?? 0;
@@ -452,6 +471,7 @@ class SoftwareRequestService
                 'module_key'    => $r->module_key,
                 'urgency'       => $r->urgency,
                 'status'        => $r->status,
+                'deletable'     => ! in_array($r->status, SoftwareRequest::UNDELETABLE, true),
                 'triage_status' => $r->triage_status,
                 'effort'        => $r->triage['effort'] ?? null,
                 'top_risk'      => $levels->contains('high') ? 'high' : ($levels->contains('medium') ? 'medium' : ($levels->isNotEmpty() ? 'low' : null)),

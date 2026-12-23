@@ -16,6 +16,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -172,6 +173,22 @@ class SoftwareRequestReviewController extends Controller
         }
 
         $this->service->requestTriage($softwareRequest);
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function destroy(SoftwareRequest $softwareRequest): JsonResponse
+    {
+        $this->authorize('software-requests.manage');
+
+        try {
+            $this->service->delete($softwareRequest, Auth::user());
+        } catch (\DomainException $e) {
+            return response()->json(['message' => $e->getMessage()], 409);
+        }
+
+        // The sidebar counts are cached for a minute.
+        Cache::forget('badge.swr_queue.u'.Auth::id());
 
         return response()->json(['ok' => true]);
     }
