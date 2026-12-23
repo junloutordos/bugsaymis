@@ -41,10 +41,7 @@ const homeVariant = computed(() => (shape.value === 'home' ? recalledHomeVariant
       </div>
     </Transition>
 
-    <div v-if="navigationLoading.mode === 'refresh'" class="pointer-events-none absolute inset-0 z-[15] bg-canvas/40 print:hidden" role="status" aria-label="Updating">
-      <div class="sticky top-16 h-0.5 overflow-hidden rounded-full bg-indigo-100">
-        <div class="skeleton-progress h-full w-1/3 rounded-full bg-indigo-500" />
-      </div>
-    </div>
+    <!-- Only a dim: the progress bar at the top of the window already shows that it is loading -->
+    <div v-if="navigationLoading.mode === 'refresh'" class="pointer-events-none absolute inset-0 z-[15] bg-canvas/40 print:hidden" role="status" aria-label="Updating" />
   </div>
 </template>
