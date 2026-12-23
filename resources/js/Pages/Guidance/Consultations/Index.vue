@@ -391,6 +391,7 @@
 </template>
 
 <script setup>
+import { escapeHtml } from '@/Utils/escapeHtml'
 import { ref, computed, watch, nextTick } from 'vue'
 import Swal from 'sweetalert2'
 import { Head, Link, usePage, router } from '@inertiajs/vue3'
@@ -987,7 +988,7 @@ async function submitSessionReport() {
       Swal.fire({
         icon: 'success',
         title: 'Session report created.',
-        html: `CS No: <strong>${data.report?.cs_no ?? ''}</strong><br/><a href="/guidance/session-reports/${data.report?.id}/print" target="_blank" class="text-indigo-600 underline text-sm">Print now</a>`,
+        html: `CS No: <strong>${escapeHtml(data.report?.cs_no)}</strong><br/><a href="/guidance/session-reports/${data.report?.id}/print" target="_blank" class="text-indigo-600 underline text-sm">Print now</a>`,
         confirmButtonText: 'OK',
       })
     } else {

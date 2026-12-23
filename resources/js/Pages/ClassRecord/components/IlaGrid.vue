@@ -1,4 +1,5 @@
 <script setup>
+import { escapeHtml } from '@/Utils/escapeHtml'
 import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { ref, reactive, computed, onMounted, watch } from 'vue'
 import axios from 'axios'
@@ -267,7 +268,7 @@ async function gradeDate(dateObj) {
   }
 
   const categoryOptions = props.leafCategories
-    .map(c => `<option value="${c.id}">${c.name}</option>`).join('')
+    .map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('')
 
   const { value: formValues } = await Swal.fire({
     title: `Grade ILA — ${formatDate(dateObj.date)}`,
@@ -276,7 +277,7 @@ async function gradeDate(dateObj) {
         <label class="block text-xs font-semibold text-slate-500 mt-1">Grading Category</label>
         <select id="ila-grade-category" class="swal2-select" style="width:100%;margin:0">${categoryOptions}</select>
         <label class="block text-xs font-semibold text-slate-500 mt-2">Title</label>
-        <input id="ila-grade-title" class="swal2-input" style="width:100%;margin:0" value="${dateObj.title || `Independent Learning Activity — ${formatDate(dateObj.date)}`}" />
+        <input id="ila-grade-title" class="swal2-input" style="width:100%;margin:0" value="${escapeHtml(dateObj.title || `Independent Learning Activity — ${formatDate(dateObj.date)}`)}" />
         <label class="block text-xs font-semibold text-slate-500 mt-2">Max Score</label>
         <input id="ila-grade-max" type="number" min="1" step="0.01" class="swal2-input" style="width:100%;margin:0" value="100" />
       </div>

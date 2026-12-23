@@ -1,4 +1,5 @@
 <script setup>
+import { escapeHtml } from '@/Utils/escapeHtml'
 import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { Head, usePage, router } from "@inertiajs/vue3"
 import AdminLayout from "@/Layouts/AdminLayout.vue"
@@ -289,7 +290,7 @@ async function confirmUninstall(eq, sw) {
   const result = await Swal.fire({
     icon: 'warning',
     title: `Uninstall ${sw.name}?`,
-    html: `This will permanently remove <strong>${sw.name}</strong> from <strong>${eq.agent_device.hostname}</strong>. This cannot be undone.`,
+    html: `This will permanently remove <strong>${escapeHtml(sw.name)}</strong> from <strong>${escapeHtml(eq.agent_device.hostname)}</strong>. This cannot be undone.`,
     showCancelButton: true,
     confirmButtonText: 'Uninstall',
     confirmButtonColor: '#dc2626',

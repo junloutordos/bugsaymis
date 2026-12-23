@@ -1,4 +1,5 @@
 <script setup>
+import { escapeHtml } from '@/Utils/escapeHtml'
 import { ref, computed } from 'vue'
 import { Head, Link, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -67,7 +68,7 @@ const clearFilters = () => {
 const approve = async (record) => {
   const res = await Swal.fire({
     title: 'Approve this service credit?',
-    html: `<b>${record.user?.name}</b> — ${Number(record.days_equivalent).toFixed(2)} day(s) on ${fmtDate(record.service_date)}`,
+    html: `<b>${escapeHtml(record.user?.name)}</b> — ${Number(record.days_equivalent).toFixed(2)} day(s) on ${fmtDate(record.service_date)}`,
     icon: 'question', showCancelButton: true,
     confirmButtonText: 'Yes, approve', reverseButtons: true,
   })

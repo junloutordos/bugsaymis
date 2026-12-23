@@ -10,8 +10,12 @@ import { createApp, h, Fragment } from 'vue';
 import { vStackTable } from '@/Utils/stackTable';
 import { vTip } from '@/Utils/tooltip';
 import { syncTheme, watchDevice } from '@/Utils/theme.mjs';
+import Swal from 'sweetalert2';
+import { installPlainDialogs } from '@/Utils/plainDialogs';
 import { ZiggyVue } from '../../vendor/tightenco/ziggy';
 import PaginationControl from './Components/PaginationControl.vue';
+
+installPlainDialogs(Swal);
 
 const appName = import.meta.env.VITE_APP_NAME || 'Atlas';
 const appUrl   = import.meta.env.VITE_APP_URL;

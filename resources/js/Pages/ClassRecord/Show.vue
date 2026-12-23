@@ -1,4 +1,5 @@
 <script setup>
+import { escapeHtml } from '@/Utils/escapeHtml'
 import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { ref, computed, watch, onMounted } from 'vue'
 import StudentSortToggle from '@/Components/StudentSortToggle.vue'
@@ -520,7 +521,7 @@ async function saveSetup() {
     }
     const { data } = response
     if (data.warnings?.length) {
-      await Swal.fire({ icon: 'warning', title: 'Saved — please double-check', html: data.warnings.join('<br>') })
+      await Swal.fire({ icon: 'warning', title: 'Saved — please double-check', html: data.warnings.map(escapeHtml).join('<br>') })
     } else {
       await Swal.fire({ icon: 'success', title: 'Setup saved!', timer: 1000, showConfirmButton: false })
     }
@@ -1130,7 +1131,7 @@ async function applyToSections() {
     await Swal.fire({
       icon: skippedLines.length && !appliedLines.length ? 'warning' : 'success',
       title: 'Apply to Other Sections',
-      html: [...appliedLines, ...skippedLines].map(l => `<div class="text-left text-xs">${l}</div>`).join(''),
+      html: [...appliedLines, ...skippedLines].map(l => `<div class="text-left text-xs">${escapeHtml(l)}</div>`).join(''),
     })
   } catch (err) {
     showError(err, { fallback: 'Failed to apply setup.' })

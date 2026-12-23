@@ -502,6 +502,7 @@
 </template>
 
 <script setup>
+import { escapeHtml } from '@/Utils/escapeHtml'
 import { ref, computed, reactive } from 'vue'
 import { Head } from '@inertiajs/vue3'
 import axios from 'axios'
@@ -762,8 +763,8 @@ async function applySchedules() {
       title: 'Error',
       icon:  'error',
       html:  conflicts.length
-        ? `<p>${message}</p><ul class="text-left text-sm mt-2">${conflicts.map(c => `<li>• ${c}</li>`).join('')}</ul>`
-        : message,
+        ? `<p>${escapeHtml(message)}</p><ul class="text-left text-sm mt-2">${conflicts.map(c => `<li>• ${escapeHtml(c)}</li>`).join('')}</ul>`
+        : escapeHtml(message),
     })
   } finally {
     applying.value = false

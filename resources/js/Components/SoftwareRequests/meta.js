@@ -66,3 +66,15 @@ export function timeAgo(iso) {
 export function formatSize(bytes) {
   return bytes > 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`
 }
+
+// The manager's queue names statuses after the queue they sit in, so a row and its count card agree.
+export const QUEUE_STATUS_META = {
+  submitted:      { label: 'Needs review',         badge: 'bg-indigo-50 text-indigo-700 ring-indigo-200',    dot: 'bg-indigo-500' },
+  triaged:        { label: 'Needs review',         badge: 'bg-indigo-50 text-indigo-700 ring-indigo-200',    dot: 'bg-indigo-500' },
+  deferred:       { label: 'Deferred',             badge: 'bg-slate-50 text-slate-600 ring-slate-200',       dot: 'bg-slate-400' },
+  needs_info:     { label: 'Waiting on requester', badge: 'bg-amber-50 text-amber-700 ring-amber-200',       dot: 'bg-amber-500' },
+  approved:       { label: 'Approved',             badge: 'bg-emerald-50 text-emerald-700 ring-emerald-200', dot: 'bg-emerald-500' },
+  in_development: { label: 'In development',       badge: 'bg-sky-50 text-sky-700 ring-sky-200',             dot: 'bg-sky-500' },
+  released:       { label: 'Released',             badge: 'bg-emerald-600 text-white ring-emerald-600',      dot: 'bg-white' },
+  declined:       { label: 'Declined',             badge: 'bg-red-50 text-red-700 ring-red-200',             dot: 'bg-red-500' },
+}

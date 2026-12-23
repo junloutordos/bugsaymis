@@ -159,6 +159,7 @@ class AuditLogPresenter
         'approve' => 'Approved',
         'decline' => 'Declined',
         'report.exported' => 'Exported a report',
+        'software_request.deleted' => 'Deleted a software request',
         'class_record.setup_coordinator_edit' => 'Changed a class record Setup as Homeroom Coordinator',
         'rbac.role_created' => 'Created a role',
         'rbac.role_updated' => 'Updated a role',

@@ -13,6 +13,7 @@ Route::middleware('auth')->prefix('software-requests')->name('software-requests.
         Route::get('/export', [SoftwareRequestReviewController::class, 'export'])->name('export');
         Route::get('/print', [SoftwareRequestReviewController::class, 'print'])->name('print');
         Route::get('/{softwareRequest}', [SoftwareRequestReviewController::class, 'review'])->whereNumber('softwareRequest')->name('review');
+        Route::delete('/{softwareRequest}', [SoftwareRequestReviewController::class, 'destroy'])->whereNumber('softwareRequest')->name('destroy');
         Route::put('/{softwareRequest}/plan', [SoftwareRequestReviewController::class, 'updatePlan'])->whereNumber('softwareRequest')->name('plan');
         Route::post('/{softwareRequest}/decision', [SoftwareRequestReviewController::class, 'decide'])->whereNumber('softwareRequest')->name('decision');
         Route::post('/{softwareRequest}/status', [SoftwareRequestReviewController::class, 'updateStatus'])->whereNumber('softwareRequest')->name('status');
