@@ -22,6 +22,8 @@ use App\Services\DigitalSignatureService;
 use App\Services\IssuanceService;
 use App\Services\NotificationService;
 use App\Services\AuditLogger;
+use App\Support\IssuanceHtml;
+use App\Support\SafeFile;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -222,7 +224,7 @@ class IssuanceController extends Controller
                 'year' => $parent->year,
                 'month' => $parent->month,
                 'title' => $validated['title'],
-                'content' => $validated['content'] ?? null,
+                'content' => IssuanceHtml::clean($validated['content'] ?? null),
                 'attachment_path' => $attachmentPath,
                 'attachment_filename' => $attachmentFilename,
                 'attachment_mime' => $attachmentMime,
@@ -252,7 +254,7 @@ class IssuanceController extends Controller
             'content'            => 'nullable|string',
             'scan_base64'        => 'nullable|string',
             'scan_filename'      => 'nullable|string|max:255',
-            'scan_mime'          => 'nullable|string',
+            'scan_mime'          => 'required_with:scan_base64|nullable|string|in:application/pdf,image/jpeg,image/png',
             'should_release'     => 'nullable|boolean',
             'pin'                => 'nullable|string',
         ], $this->recipientTargetingRules()));
@@ -289,7 +291,7 @@ class IssuanceController extends Controller
                 'year'               => $year,
                 'month'              => $month,
                 'title'              => $validated['title'],
-                'content'            => $validated['content'] ?? null,
+                'content'            => IssuanceHtml::clean($validated['content'] ?? null),
                 'attachment_path'    => $attachmentPath,
                 'attachment_filename'=> $attachmentFilename,
                 'attachment_mime'    => $attachmentMime,
@@ -724,11 +726,8 @@ class IssuanceController extends Controller
         abort_if(! $issuance->attachment_path, 404);
 
         $content = Storage::disk('s3')->get($issuance->attachment_path);
-        return response($content, 200, [
-            'Content-Type'        => $issuance->attachment_mime ?? 'application/pdf',
-            'Content-Disposition' => 'inline; filename="' . $issuance->attachment_filename . '"',
-            'Cache-Control'       => 'private, max-age=300',
-        ]);
+        return response($content, 200, SafeFile::headers($content, $issuance->attachment_filename ?? 'document')
+            + ['Cache-Control' => 'private, max-age=300']);
     }
 
     // ── Add recipients (post-release) ───────────────────────────────────────

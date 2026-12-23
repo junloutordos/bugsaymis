@@ -9,6 +9,7 @@ use App\Models\OedIssuanceCategory;
 use App\Models\Office;
 use App\Models\User;
 use App\Services\KnowledgeManagementService;
+use App\Support\SafeFile;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -289,11 +290,8 @@ class KnowledgeManagementController extends Controller
 
         $content = Storage::disk('s3')->get($oedIssuance->file_path);
 
-        return response($content, 200, [
-            'Content-Type'        => $oedIssuance->file_mime ?: 'application/pdf',
-            'Content-Disposition' => 'inline; filename="' . $oedIssuance->file_name . '"',
-            'Cache-Control'       => 'private, max-age=300',
-        ]);
+        return response($content, 200, SafeFile::headers($content, $oedIssuance->file_name ?? 'document')
+            + ['Cache-Control' => 'private, max-age=300']);
     }
 
     public function download(Request $request, OedIssuance $oedIssuance)
@@ -305,10 +303,10 @@ class KnowledgeManagementController extends Controller
 
         $content = Storage::disk('s3')->get($oedIssuance->file_path);
 
-        return response($content, 200, [
-            'Content-Type'        => $oedIssuance->file_mime ?: 'application/pdf',
-            'Content-Disposition' => 'attachment; filename="' . $oedIssuance->file_name . '"',
-        ]);
+        $headers = SafeFile::headers($content, $oedIssuance->file_name ?? 'document');
+        $headers['Content-Disposition'] = preg_replace('/^inline/', 'attachment', $headers['Content-Disposition']);
+
+        return response($content, 200, $headers);
     }
 
     // ── Category management ───────────────────────────────────────────────────
