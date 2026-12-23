@@ -29,7 +29,7 @@ class StorageProxyAccessTest extends TestCase
     public function test_allowlisted_prefixes_are_served(): void
     {
         $user = User::factory()->create();
-        foreach (['profile_pictures/a.png', 'signatures/b.png', 'rewards/gantimpala/signatures/c.png', 'announcements/d.jpg'] as $key) {
+        foreach (['profile_pictures/a.png', 'announcements/d.jpg'] as $key) {
             Storage::disk('s3')->put($key, 'x');
             $this->actingAs($user)->get('/media/' . $key)->assertOk();
         }
@@ -64,5 +64,34 @@ class StorageProxyAccessTest extends TestCase
         Storage::disk('s3')->put('chat/attachments/9/orphan.png', 'x');
 
         $this->actingAs($user)->get('/media/chat/attachments/9/orphan.png')->assertNotFound();
+    }
+
+    public function test_a_signature_image_is_served_only_to_its_owner(): void
+    {
+        [$owner, $other] = User::factory()->count(2)->create();
+        $current = "signatures/user_{$owner->id}_200.png";
+        $previous = "signatures/user_{$owner->id}_100.png";
+        $owner->forceFill(['electronic_signature' => $current])->save();
+        foreach ([$current, $previous, 'signatures/divisions/division_1_1.png'] as $key) {
+            Storage::disk('s3')->put($key, 'x');
+        }
+
+        $this->actingAs($owner)->get('/media/'.$current)->assertOk();
+        $this->actingAs($owner)->get('/media/'.$previous)->assertOk();
+        $this->actingAs($other)->get('/media/'.$current)->assertNotFound();
+        $this->actingAs($other)->get('/media/'.$previous)->assertNotFound();
+        $this->actingAs($other)->get('/media/signatures/divisions/division_1_1.png')->assertNotFound();
+    }
+
+    public function test_nomination_signatures_need_the_nomination_permission(): void
+    {
+        Storage::disk('s3')->put('rewards/gantimpala/signatures/c.png', 'x');
+        $viewer = User::factory()->create();
+        $role = \App\Models\Role::create(['name' => 'Gantimpala '.uniqid()]);
+        $role->permissions()->attach(\App\Models\Permission::firstOrCreate(['name' => 'rewards.gantimpala.view'], ['module' => 'Rewards', 'description' => 'x']));
+        $viewer->roles()->attach($role);
+
+        $this->actingAs($viewer)->get('/media/rewards/gantimpala/signatures/c.png')->assertOk();
+        $this->actingAs(User::factory()->create())->get('/media/rewards/gantimpala/signatures/c.png')->assertNotFound();
     }
 }

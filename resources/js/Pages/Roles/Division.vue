@@ -191,6 +191,8 @@
           <input type="file" accept="image/*" class="mt-2 text-sm text-slate-600" @change="onFileChange" />
         </div>
 
+        <p v-if="!previewUrl && uploadDivision?.signature_path" class="text-xs text-slate-500">A signature is on file. Choose an image to replace it.</p>
+
         <div v-if="previewUrl">
           <p class="text-xs text-slate-500 mb-1">Preview:</p>
           <img :src="previewUrl" alt="preview" class="h-24 mt-2 object-contain" />
@@ -219,7 +221,6 @@ import EmptyState from "@/Components/EmptyState.vue"
 import PaginationControl from "@/Components/PaginationControl.vue"
 import { EyeIcon, PencilSquareIcon, TrashIcon, PlusIcon, ArrowUpOnSquareIcon } from "@heroicons/vue/24/outline"
 import { useDivisions } from "@/Composables/useDivisions.js"
-import { storageUrl } from "@/Composables/useStorage.js"
 import { ref } from 'vue'
 import { useSubmit } from "@/Composables/useSubmit"
 import AppActionCell from '@/Components/AppActionCell.vue'
@@ -261,7 +262,7 @@ const openUploadModal = (division) => {
   uploadDivision.value = division
   showUploadModal.value = true
   uploadFile.value = null
-  previewUrl.value = storageUrl(division.signature_path)
+  previewUrl.value = null
 }
 
 const closeUploadModal = () => {

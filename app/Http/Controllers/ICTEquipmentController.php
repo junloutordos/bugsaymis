@@ -317,7 +317,7 @@ class ICTEquipmentController extends Controller
     public function publicShow(ICTEquipment $ictEquipment)
     {
         $ictEquipment->load([
-            'owner',
+            'owner:id,name', // any signed-in employee can open this page: never the whole account record
             'room', // ✅ LOAD ROOM RELATIONSHIP
         ]);
 

@@ -403,7 +403,7 @@ class DocumentTrackingController extends Controller
             'switchMine'      => $switchMine,
             'stageCounts'     => $stageCounts,
             'documentTypes'   => fn() => DocumentType::where('is_active', true)->whereNotIn('code', \App\Services\HR\DtrDocumentTypes::CODES)->orderBy('name')
-                                    ->with(['routingSteps.office', 'routingSteps.assignedUser'])
+                                    ->with(['routingSteps.office', 'routingSteps.assignedUser:id,name'])
                                     ->get(['id', 'name', 'code', 'routing_type', 'applicable_to', 'lead_time_hours', 'requires_calendar']),
             'users'           => fn() => User::employees()->where('status', '<>', 'inactive')->orderBy('name')->get(['id', 'name', 'email', 'office_id']),
             'canLogExternal'  => $isAdmin || $isRecords,

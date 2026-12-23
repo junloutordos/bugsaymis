@@ -25,6 +25,10 @@ class StorageProxyController extends Controller
 
     private const CHAT_PREFIX = 'chat/attachments/';
 
+    private const SIGNATURE_PREFIX = 'signatures/';
+
+    private const GANTIMPALA_SIGNATURE_PREFIX = 'rewards/gantimpala/signatures/';
+
     /**
      * Serve a private S3 file through the app.
      * Requires authentication — prevents unauthenticated scraping.
@@ -89,6 +93,23 @@ class StorageProxyController extends Controller
         }
         if (! $allowed) {
             return false;
+        }
+
+        // A signature image is only ever served to the person it belongs to; documents embed it server-side.
+        if (str_starts_with($path, self::SIGNATURE_PREFIX)) {
+            $user = $request->user();
+
+            return $user instanceof User
+                && ($path === $user->electronic_signature
+                    || $path === self::SIGNATURE_PREFIX.$user->electronic_signature
+                    || str_starts_with($path, self::SIGNATURE_PREFIX."user_{$user->getKey()}_"));
+        }
+
+        // Copies kept on a nomination: only for those who can open the nomination page that shows them.
+        if (str_starts_with($path, self::GANTIMPALA_SIGNATURE_PREFIX)) {
+            $user = $request->user();
+
+            return $user instanceof User && $user->hasPermission('rewards.gantimpala.view');
         }
 
         // Conversation attachments are private to the conversation's participants.
