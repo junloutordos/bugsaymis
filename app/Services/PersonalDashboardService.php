@@ -19,6 +19,7 @@ use App\Models\User;
 use App\Models\VehicleRequest;
 use App\Models\WorkRequest;
 use Carbon\Carbon;
+use App\Support\EvaluationLink;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -231,14 +232,13 @@ class PersonalDashboardService
                 ->filter(fn (ActivityParticipant $participant) => $participant->activity !== null)
                 ->map(function (ActivityParticipant $participant) use ($user) {
                     $activity = $participant->activity;
-                    $hash = md5($user->id.'-'.$activity->id);
 
                     return [
                         'id' => $participant->id,
                         'title' => $activity->title,
                         'reference' => 'Activity evaluation',
                         'date' => $activity->end_date?->toIso8601String() ?? $activity->start_date?->toIso8601String(),
-                        'url' => route('ams.activities.evaluate.show', [$activity->id, $hash]),
+                        'url' => EvaluationLink::url($activity->id, 'employee', $user->id),
                     ];
                 })
                 ->values()

@@ -327,7 +327,7 @@ class InHouseSpeakerEvaluationTest extends TestCase
             'hours_attended' => 8,
         ]);
 
-        return md5($attendee->id.'-'.$activity->id);
+        return \App\Support\EvaluationLink::token($activity->id, 'employee', $attendee->id);
     }
 
     private function submitSpeakerEvaluationRow(Activity $activity, ActivitySpeaker $speaker): void

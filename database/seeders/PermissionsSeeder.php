@@ -303,6 +303,7 @@ class PermissionsSeeder extends Seeder
             ['module' => 'Student Attendance', 'name' => 'students.attendance.view',   'description' => 'View gate attendance logs and parent contacts'],
             ['module' => 'Student Attendance', 'name' => 'students.attendance.scan',   'description' => 'Operate the gate kiosk scanner'],
             ['module' => 'Student Attendance', 'name' => 'students.attendance.manage', 'description' => 'Full gate attendance management'],
+            ['module' => 'Student Attendance', 'name' => 'students.parents.manage',    'description' => 'Add, edit and remove parent contacts (includes the email a parent signs in with)'],
 
             // ── Activity Management System (AMS) ─────────────────────────────
             ['module' => 'AMS', 'name' => 'activities.manage',  'description' => 'Create and manage own activities, participants, and certificates'],

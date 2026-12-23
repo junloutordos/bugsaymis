@@ -7,6 +7,7 @@ use App\Models\AMS\Activity;
 use App\Models\AMS\ActivityParticipant;
 use App\Models\User;
 use App\Services\NotificationService;
+use App\Support\EvaluationLink;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -64,8 +65,7 @@ class SendActivityEvaluationLinks implements ShouldQueue
                 continue;
             }
 
-            $hash          = md5($p->participant_id.'-'.$activity->id);
-            $evaluationUrl = route('ams.activities.evaluate.show', [$activity->id, $hash]);
+            $evaluationUrl = EvaluationLink::url($activity->id, 'employee', $p->participant_id);
 
             try {
                 Mail::to($user->email)->send(
