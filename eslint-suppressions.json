@@ -1417,11 +1417,6 @@
       "count": 2
     }
   },
-  "resources/js/Pages/Rewards/Dashboard.vue": {
-    "no-unused-vars": {
-      "count": 2
-    }
-  },
   "resources/js/Pages/Rewards/Evaluations/Panel.vue": {
     "no-unused-vars": {
       "count": 1

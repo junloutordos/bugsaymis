@@ -48,7 +48,7 @@ function save() {
         <option v-for="(label, key) in REASONS" :key="key" :value="key">{{ label }}</option>
       </AppSelect>
       <AppTextarea v-model="form.remarks" :rows="2" :label="form.reason === 'other' ? 'Remarks (required)' : 'Remarks'" :error="form.errors.remarks" />
-      <InventoryFields :form="form" :rooms="rooms" />
+      <InventoryFields v-model:action="form.inventory_action" v-model:room-id="form.room_id" :errors="form.errors" :rooms="rooms" />
     </div>
     <template #footer>
       <AppButton variant="secondary" @click="emit('close')">Cancel</AppButton>

@@ -7,6 +7,7 @@ import AppButton from '@/Components/AppButton.vue'
 import AppInput from '@/Components/AppInput.vue'
 import AppTextarea from '@/Components/AppTextarea.vue'
 import InventoryFields from './InventoryFields.vue'
+import { confirmDelete } from '@/Composables/useConfirm.js'
 import { REASONS, formatDate, markFor, monthIndex } from '@/Composables/pmsSheet.js'
 
 const props = defineProps({
@@ -74,7 +75,9 @@ function save() {
   })
 }
 
-function undo() {
+async function undo() {
+  const what = `${single.value.description}, scheduled ${formatDate(props.date)}`
+  if (!(await confirmDelete(`Clear the record for ${what}?`, { title: 'Clear this record?', confirmText: 'Clear' }))) return
   undoing.value = true
   router.delete(route('ict-pms.marks.destroy', [props.pmsId, existing.value.id]), {
     preserveScroll: true,
@@ -137,7 +140,7 @@ function undo() {
           <p v-if="form.errors.reason" class="mt-1 text-xs text-danger-600">{{ form.errors.reason }}</p>
         </div>
         <AppTextarea v-model="form.remarks" :rows="2" :label="form.reason === 'other' ? 'Remarks (required)' : 'Remarks'" :error="form.errors.remarks" />
-        <InventoryFields :form="form" :rooms="rooms" />
+        <InventoryFields v-model:action="form.inventory_action" v-model:room-id="form.room_id" :errors="form.errors" :rooms="rooms" />
         <label class="flex items-start gap-2.5 text-sm text-slate-700">
           <input v-model="form.remove" type="checkbox" class="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
           <span>Also remove from this schedule<span class="block text-xs text-slate-500">It stays in the records and can be restored.</span></span>
