@@ -64,10 +64,11 @@ export const DASHBOARD_LAYOUTS = {
     row('grid grid-cols-1 gap-6 xl:grid-cols-3', card(0, 575, 'xl:col-span-2'), card(0, 575)),
     row('grid grid-cols-1 gap-6 xl:grid-cols-3', card(0, 363, 'xl:col-span-2'), card(0, 363)),
   ),
-  // The page's KPI cards and quick links do not render in the production build, so none are drawn.
   '/rewards/dashboard': layout(
     head('Rewards & Recognition (PRAISE)', { sub: false, actions: 1 }),
-    row('grid grid-cols-1 gap-6 pt-6 lg:grid-cols-2', card(53, 218), card(53, 218)),
+    tiles('grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-7', 7, 86),
+    row('grid grid-cols-1 gap-6 lg:grid-cols-2', card(53, 218), card(53, 218)),
+    tiles('grid grid-cols-2 gap-4 sm:grid-cols-4', 4, 66),
   ),
   '/executive-dashboard': {
     wrap: 'space-y-5',

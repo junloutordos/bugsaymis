@@ -9,13 +9,10 @@
 
       <!-- Stats Grid -->
       <div class="dash-section grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-7" style="--stagger: 1">
-        <StatCard label="Total Nominations" :value="kpiValues[0] ?? stats.total_nominations" color="indigo" />
-        <StatCard label="Submitted" :value="kpiValues[1] ?? stats.submitted" color="amber" />
-        <StatCard label="Under Evaluation" :value="kpiValues[2] ?? stats.under_evaluation" color="blue" />
-        <StatCard label="Evaluated" :value="kpiValues[3] ?? stats.evaluated" color="blue" />
-        <StatCard label="Approved" :value="kpiValues[4] ?? stats.approved" color="success" />
-        <StatCard label="Rejected" :value="kpiValues[5] ?? stats.rejected" color="red" />
-        <StatCard label="Awarded" :value="kpiValues[6] ?? stats.awarded" color="success" />
+        <div v-for="(card, i) in statCards" :key="card.label" class="app-card p-4 text-center">
+          <p class="text-2xl font-bold tabular-nums" :class="card.color">{{ kpiValues[i] ?? card.value }}</p>
+          <p class="mt-1 text-xs text-slate-500">{{ card.label }}</p>
+        </div>
       </div>
 
       <div class="dash-section grid grid-cols-1 gap-6 lg:grid-cols-2" style="--stagger: 2">
@@ -56,10 +53,11 @@
 
       <!-- Quick Links -->
       <div class="dash-section grid grid-cols-2 gap-4 sm:grid-cols-4" style="--stagger: 3">
-        <QuickLink :href="route('rewards.nominations.index')" label="All Nominations" icon="📋" />
-        <QuickLink :href="route('rewards.evaluations.panel')" label="Evaluation Panel" icon="📊" />
-        <QuickLink :href="route('rewards.approvals.index')" label="Approvals" icon="✅" />
-        <QuickLink :href="route('rewards.reports')" label="Reports" icon="📈" />
+        <Link v-for="link in quickLinks" :key="link.route" :href="route(link.route)"
+          class="app-card flex items-center gap-3 p-4 transition-colors hover:bg-slate-50">
+          <span class="text-2xl" aria-hidden="true">{{ link.icon }}</span>
+          <span class="text-sm font-medium text-slate-700">{{ link.label }}</span>
+        </Link>
       </div>
     </div>
   </AdminLayout>
@@ -81,37 +79,28 @@ const props = defineProps({
   recentAwards: Array,
 })
 
-const { values: kpiValues } = useCountUp(() => [
-  props.stats.total_nominations, props.stats.submitted, props.stats.under_evaluation,
-  props.stats.evaluated, props.stats.approved, props.stats.rejected, props.stats.awarded,
+// Whole class names, so Tailwind builds them
+const statCards = computed(() => [
+  { label: 'Total Nominations', value: props.stats.total_nominations, color: 'text-indigo-600' },
+  { label: 'Submitted', value: props.stats.submitted, color: 'text-amber-600' },
+  { label: 'Under Evaluation', value: props.stats.under_evaluation, color: 'text-blue-600' },
+  { label: 'Evaluated', value: props.stats.evaluated, color: 'text-blue-600' },
+  { label: 'Approved', value: props.stats.approved, color: 'text-success-600' },
+  { label: 'Rejected', value: props.stats.rejected, color: 'text-red-600' },
+  { label: 'Awarded', value: props.stats.awarded, color: 'text-success-600' },
 ])
+
+const quickLinks = [
+  { route: 'rewards.nominations.index', label: 'All Nominations', icon: '📋' },
+  { route: 'rewards.evaluations.panel', label: 'Evaluation Panel', icon: '📊' },
+  { route: 'rewards.approvals.index', label: 'Approvals', icon: '✅' },
+  { route: 'rewards.reports', label: 'Reports', icon: '📈' },
+]
+
+const { values: kpiValues } = useCountUp(() => statCards.value.map(card => card.value))
 
 function formatDate(d) {
   if (!d) return '—'
   return new Date(d).toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' })
 }
-</script>
-
-<script>
-// Sub-components defined locally
-const StatCard = {
-  props: ['label', 'value', 'color'],
-  template: `
-    <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-4 text-center">
-      <p class="text-2xl font-bold" :class="'text-' + color + '-600'">{{ value }}</p>
-      <p class="mt-1 text-xs text-slate-500">{{ label }}</p>
-    </div>
-  `,
-}
-const QuickLink = {
-  props: ['href', 'label', 'icon'],
-  template: `
-    <a :href="href"
-      class="flex items-center gap-3 bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-4 hover:bg-slate-50 transition-colors">
-      <span class="text-2xl">{{ icon }}</span>
-      <span class="text-sm font-medium text-slate-700">{{ label }}</span>
-    </a>
-  `,
-}
-export default { components: { StatCard, QuickLink } }
 </script>
