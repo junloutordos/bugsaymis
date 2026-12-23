@@ -1,4 +1,5 @@
 <script setup>
+import { escapeHtml } from '@/Utils/escapeHtml'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import { useForm, router } from '@inertiajs/vue3'
 import { useSubmit } from '@/Composables/useSubmit'
@@ -429,7 +430,7 @@ const submit = () => {
     activeTab.value = 1
 
     // Combine all error messages into one string
-    const errorMessages = Object.values(errors).join('<br>')
+    const errorMessages = Object.values(errors).map(escapeHtml).join('<br>')
 
     Swal.fire({
       icon: 'error',
@@ -450,7 +451,7 @@ const submit = () => {
       onError: (errors) => {
         const firstKey = Object.keys(errors)[0]
         if (firstKey) activeTab.value = tabForError(firstKey)
-        const serverErrors = Object.values(errors).join('<br>')
+        const serverErrors = Object.values(errors).map(escapeHtml).join('<br>')
         Swal.fire({
           icon: 'error',
           title: 'Server Error',
@@ -468,7 +469,7 @@ const submit = () => {
       onError: (errors) => {
         const firstKey = Object.keys(errors)[0]
         if (firstKey) activeTab.value = tabForError(firstKey)
-        const serverErrors = Object.values(errors).join('<br>')
+        const serverErrors = Object.values(errors).map(escapeHtml).join('<br>')
         Swal.fire({
           icon: 'error',
           title: 'Server Error',

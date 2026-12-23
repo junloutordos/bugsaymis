@@ -1,4 +1,5 @@
 <script setup>
+import { escapeHtml } from '@/Utils/escapeHtml'
 import SkeletonRows from '@/Components/SkeletonRows.vue'
 import { ref, computed, watch, onMounted } from 'vue'
 import axios from 'axios'
@@ -96,7 +97,7 @@ async function save() {
 async function endIt(d) {
   const r = await Swal.fire({
     title: 'End this delegation?',
-    html: `<b>${d.delegate.name}</b> will immediately lose access to <b>${d.delegator.name}</b>'s work. Anything they already did or signed stays on record.`,
+    html: `<b>${escapeHtml(d.delegate.name)}</b> will immediately lose access to <b>${escapeHtml(d.delegator.name)}</b>'s work. Anything they already did or signed stays on record.`,
     icon: 'warning',
     input: 'text',
     inputPlaceholder: 'Reason (optional)',
