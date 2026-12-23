@@ -11,7 +11,8 @@ export const navigationKind = (visit, currentPath) => {
 
 // Addresses the rules below would get wrong.
 const SHAPE_OVERRIDES = {
-  '/': 'dashboard',
+  '/': 'home',
+  '/dashboard': 'home',
   '/profile': 'form',
   '/student-portal/profile': 'form',
   '/student-portal/learn': 'cards',

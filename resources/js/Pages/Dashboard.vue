@@ -1,10 +1,11 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { Head, Link, router, usePage } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppButton from '@/Components/AppButton.vue'
 import { storageUrl } from '@/Composables/useStorage.js'
 import { useCountUp } from '@/Composables/useCountUp.js'
+import { rememberHomeVariant } from '@/Composables/homeVariant.js'
 import MiniMonth from '@/Components/Calendar/MiniMonth.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import FacultyCidPanel from '@/Pages/Dashboard/FacultyCidPanel.vue'
@@ -42,6 +43,9 @@ const props = defineProps({
 
 const page = usePage()
 const authUser = computed(() => page.props.auth?.user)
+// So the next visit's placeholder draws the same layout
+watch(() => !!props.faculty, (isFaculty) => rememberHomeVariant(authUser.value?.id, isFaculty), { immediate: true })
+
 const unreadAnnouncementCount = computed(() => props.announcements.filter(a => !a.is_read).length)
 
 const greeting = computed(() => {

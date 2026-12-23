@@ -5,7 +5,9 @@
  * search box keeps its focus while the list behind it reloads.
  */
 import { computed, ref, watch } from 'vue'
+import { usePage } from '@inertiajs/vue3'
 import PageSkeleton from '@/Components/PageSkeleton.vue'
+import { recalledHomeVariant } from '@/Composables/homeVariant.js'
 import { navigationLoading } from '@/Composables/navigationLoading.js'
 import { shapeFor, titleFor } from '@/Composables/pageSkeleton.js'
 
@@ -19,6 +21,8 @@ const arriving = ref(navigationLoading.mode === 'page')
 watch(() => [navigationLoading.mode, navigationLoading.path], () => { arriving.value = false })
 const shape = computed(() => shapeFor(navigationLoading.path ?? '/'))
 const title = computed(() => titleFor(navigationLoading.path ?? '/', props.menu))
+const page = usePage()
+const homeVariant = computed(() => (shape.value === 'home' ? recalledHomeVariant(page.props.auth?.user?.id) : 'staff'))
 </script>
 
 <template>
@@ -31,8 +35,8 @@ const title = computed(() => titleFor(navigationLoading.path ?? '/', props.menu)
 
     <Transition leave-active-class="transition-opacity duration-150" leave-to-class="opacity-0">
       <div v-if="isPage" class="absolute -inset-1 z-[5] min-h-[70vh] bg-canvas p-1 print:hidden">
-        <div class="sticky top-16">
-          <PageSkeleton :type="shape" :title="title" />
+        <div class="sticky top-16 mx-auto w-full max-w-[1600px]">
+          <PageSkeleton :type="shape" :title="title" :home-variant="homeVariant" />
         </div>
       </div>
     </Transition>
