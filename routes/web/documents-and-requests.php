@@ -10,6 +10,7 @@ use App\Http\Controllers\EmployeeFunctionController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\RolesController;
 use App\Http\Controllers\PMSController;
+use App\Http\Controllers\PmsAttendanceController;
 use App\Http\Controllers\AgencyOutcomeController;
 use App\Http\Controllers\DostChainController;
 use App\Http\Controllers\DostPillarController;
@@ -292,6 +293,14 @@ use App\Http\Controllers\FacilityController;
         ->name('ict-pms.assign-equipments');
     Route::get('/ict-pms/{pms}/equipments', [PMSController::class, 'showEquipments'])->middleware('permission:it.equipment.view|it.equipment.manage')
         ->name('ict-pms.show-equipments');
+
+    // Attendance on the equipment sheet: done / not attended / removed from the schedule
+    Route::middleware('permission:it.equipment.manage')->group(function () {
+        Route::post('/ict-pms/{pms}/marks', [PmsAttendanceController::class, 'store'])->name('ict-pms.marks.store');
+        Route::delete('/ict-pms/{pms}/marks/{mark}', [PmsAttendanceController::class, 'destroy'])->name('ict-pms.marks.destroy');
+        Route::post('/ict-pms/{pms}/equipment/remove', [PmsAttendanceController::class, 'remove'])->name('ict-pms.equipment.remove');
+        Route::post('/ict-pms/{pms}/equipment/restore', [PmsAttendanceController::class, 'restore'])->name('ict-pms.equipment.restore');
+    });
     
     // Vehicles & Facilities management
     Route::middleware('permission:vehicles.manage')->group(function () {

@@ -10,8 +10,10 @@ use App\Models\ICTEquipment;
 use App\Models\Room;
 use App\Models\FacultyLoading\SchoolYear;
 use App\Services\DigitalSignatureService;
+use App\Services\PmsAttendanceService;
 use App\Services\SnapshotService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 
@@ -22,6 +24,7 @@ class PMSController extends Controller
     public function __construct(
         private SnapshotService         $snapshots,
         private DigitalSignatureService $sigService,
+        private PmsAttendanceService    $attendance,
     ) {}
 
     public function index(Request $request)
@@ -234,13 +237,14 @@ class PMSController extends Controller
             'performed_by' => Auth::id(),
         ]);
 
-        // Replace old dates with new ones
-        $pms->dates()->delete();
-        foreach ($data['schedule_dates'] as $date) {
-            $pms->dates()->create([
-                'schedule_date' => $date['date'],
-            ]);
+        // Only add and drop what changed, so dates that stay keep their done status.
+        $wanted = collect($data['schedule_dates'])->map(fn ($d) => Carbon::parse($d['date'])->toDateString())->unique();
+        $current = $pms->dates()->get()->keyBy(fn ($d) => $d->schedule_date->format('Y-m-d'));
+        $current->toBase()->except($wanted->all())->each->delete();
+        foreach ($wanted->diff($current->keys()) as $date) {
+            $pms->dates()->create(['schedule_date' => $date]);
         }
+        $this->attendance->refreshDateStatuses($pms);
 
         return redirect()->back()->with('success', 'PMS Schedule updated successfully.');
     }
@@ -333,50 +337,75 @@ class PMSController extends Controller
         ]);
 
         $pms = PMS::findOrFail($pmsId);
-        $pms->equipments()->syncWithoutDetaching($data['equipment_ids']);
+        // Adding an item that was removed earlier restores it rather than making a second row.
+        $pms->allEquipments()->syncWithoutDetaching($data['equipment_ids']);
+        $this->attendance->restore($pms, $data['equipment_ids']);
 
         return redirect()->back()->with('success', 'Equipments assigned to PMS successfully.');
     }
 
-    public function showEquipments(PMS $pms)
+    public function showEquipments(Request $request, PMS $pms)
     {
-        // Load equipments with histories and related room + owner, also PMS dates.
-        // Histories must be scoped to THIS schedule — equipment gets reassigned to a
-        // new PMS schedule every school year/quarter, and an unscoped hasMany would
-        // otherwise pull in completion records logged under a previous schedule.
+        // Only real attendance records count: Atlas Sentinel "Agent Check" entries also hang off
+        // the schedule and must not show up as maintenance done. Scoped to THIS schedule.
         $pms->load([
-            'equipments.histories' => fn ($q) => $q->where('ict_pms_id', $pms->id),
-            'equipments.room:id,name,code',   // room for location
-            'equipments.owner:id,name',       // optional, if needed
-            'dates',
+            'allEquipments' => fn ($q) => $q->orderBy('ict_pms_equipment.id'),
+            'allEquipments.histories' => fn ($q) => $q->where('ict_pms_id', $pms->id)
+                ->whereIn('type', PmsAttendanceService::MARK_TYPES)
+                ->with('creator:id,name')
+                ->orderBy('id'),
+            'allEquipments.room:id,name,code',
+            'allEquipments.owner:id,name',
+            'dates' => fn ($q) => $q->orderBy('schedule_date'),
             'createdBy:id,name,position',
             'approvedBy:id,name,position',
         ]);
 
         $sigs = $this->loadSigsForPrint(PMS::class, $pms->id);
 
-        // Map schedule dates
-        $pms->schedule_dates = $pms->dates->map(fn($d) => [
-            'schedule_date' => $d->schedule_date,
+        $pms->schedule_dates = $pms->dates->map(fn ($d) => [
+            'schedule_date' => $d->schedule_date->format('Y-m-d'),
             'status'        => $d->status,
         ]);
 
-        // Map equipments with histories and room location
-        $equipments = $pms->equipments->map(function ($eq) {
-            return [
-                'id'            => $eq->id,
-                'description'   => $eq->description,
-                'serial_no'     => $eq->serial_no,
-                'category'      => $eq->category,
-                'room'          => $eq->room ? $eq->room->code : 'No Location',
-                'owner'         => $eq->owner ? $eq->owner->name : 'No Owner',
-                'history_dates' => $eq->histories->pluck('pms_date'),
-            ];
-        });
+        $removers = User::whereIn('id', $pms->allEquipments->pluck('pivot.removed_by')->filter())->pluck('name', 'id');
+
+        $equipments = $pms->allEquipments->map(fn ($eq) => [
+            'id'          => $eq->id,
+            'description' => $eq->description,
+            'serial_no'   => $eq->serial_no,
+            'property_no' => $eq->property_no,
+            'category'    => $eq->category,
+            'status'      => $eq->status,
+            'room'        => $eq->room ? ($eq->room->code ?: $eq->room->name) : null,
+            'moved'       => $pms->room_id !== null && $eq->room_id !== $pms->room_id,
+            'owner'       => $eq->owner?->name,
+            'removed'     => $eq->pivot->removed_at ? [
+                'at'      => Carbon::parse($eq->pivot->removed_at)->toIso8601String(),
+                'by'      => $removers[$eq->pivot->removed_by] ?? null,
+                'reason'  => $eq->pivot->removal_reason,
+                'remarks' => $eq->pivot->removal_remarks,
+            ] : null,
+            'marks'       => $eq->histories->map(fn ($h) => [
+                'id'             => $h->id,
+                'outcome'        => $h->type === PmsAttendanceService::DONE ? 'done' : 'not_attended',
+                'scheduled_date' => $h->scheduled_date?->format('Y-m-d'),
+                'actual_date'    => $h->pms_date?->format('Y-m-d'),
+                'reason'         => $h->reason,
+                'description'    => $h->description,
+                'remarks'        => $h->remarks,
+                'cost_of_repair' => (float) $h->cost_of_repair,
+                'by'             => $h->creator?->name,
+            ])->values(),
+        ])->values();
+
+        $pms->unsetRelation('allEquipments');
 
         return Inertia::render('ITJobRequests/PMSEquipments', [
             'pms'        => $pms,
             'equipments' => $equipments,
+            'rooms'      => Room::orderBy('name')->get(['id', 'name', 'code']),
+            'can_manage' => $request->user()->hasPermission('it.equipment.manage'),
             'prepared_by' => [
                 'name'          => $pms->createdBy?->name,
                 'position'      => $pms->createdBy?->position,
@@ -393,8 +422,5 @@ class PMSController extends Controller
             'declined_reason' => $pms->declined_reason,
         ]);
     }
-
-
-
 
 }
