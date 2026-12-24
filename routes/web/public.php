@@ -274,3 +274,9 @@ Route::prefix('it-job-requests')->group(function () {
 
 
 });
+
+// ── Holiday break greeting (System Settings > Holiday break) ──────────────────
+Route::middleware('auth')->group(function () {
+    Route::get('/holiday-break', [\App\Http\Controllers\HolidayBreakController::class, 'show'])->name('holiday.show');
+    Route::post('/holiday-break/continue', [\App\Http\Controllers\HolidayBreakController::class, 'continue'])->name('holiday.continue');
+});

@@ -3,6 +3,9 @@ import { ref, computed, onMounted } from 'vue'
 import axios from 'axios'
 import { storageUrl } from '@/Composables/useStorage'
 
+// The holiday greeting shows emergencies only; announcements stay pending until the person is back in Atlas.
+const props = defineProps({ emergencyOnly: { type: Boolean, default: false } })
+
 const pending = ref({ emergency_alerts: [], announcements: [] })
 const loaded = ref(false)
 const fullscreenImage = ref(null)
@@ -21,7 +24,7 @@ function closeFullscreen() {
 // wait behind "no classes Friday" in the queue.
 const queue = computed(() => [
   ...pending.value.emergency_alerts.map(e => ({ ...e, kind: 'emergency-alert' })),
-  ...pending.value.announcements.map(a => ({ ...a, kind: 'announcement' })),
+  ...(props.emergencyOnly ? [] : pending.value.announcements).map(a => ({ ...a, kind: 'announcement' })),
 ])
 const current = computed(() => queue.value[0] ?? null)
 const currentIndex = computed(() => current.value ? queue.value.indexOf(current.value) : -1)

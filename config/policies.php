@@ -17,10 +17,10 @@ return [
     'snooze_hours' => 24,
 
     // Routes the screen never blocks: signing out, two-step sign-in, the policies themselves,
-    // and everything that raises or answers an emergency.
+    // and everything that raises or answers an emergency. EnforceHolidayBreak uses the same list.
     'exempt_routes' => [
         'logout', 'student-portal.logout', 'auth.google', 'auth.google.callback', 'health',
-        'mfa.*', 'policies.*', 'student-portal.policies.*', 'privacy.*',
+        'mfa.*', 'holiday.*', 'student-portal.holiday.*', 'policies.*', 'student-portal.policies.*', 'privacy.*',
         'sos.*', 'student-portal.sos.*', 'notices.*', 'impersonation.*',
         // Pictures attached to an emergency alert.
         'storage.proxy',

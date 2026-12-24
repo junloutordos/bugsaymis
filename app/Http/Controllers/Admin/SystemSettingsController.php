@@ -13,6 +13,7 @@ class SystemSettingsController extends Controller
     private const GROUPS = [
         'maintenance' => 'Maintenance',
         'banner' => 'Announcement banner',
+        'holiday' => 'Holiday break',
         'security' => 'Security',
         'notifications' => 'Notifications',
     ];
@@ -72,8 +73,8 @@ class SystemSettingsController extends Controller
         $payload = ['key' => $groupKey, 'label' => self::GROUPS[$groupKey], 'settings' => $items];
 
         // Read-only extra so the UI can show names for the saved bypass user ids.
-        if ($groupKey === 'maintenance') {
-            $ids = array_map('intval', (array) ($values['maintenance.bypass_user_ids'] ?? []));
+        if (in_array($groupKey, ['maintenance', 'holiday'], true)) {
+            $ids = array_map('intval', (array) ($values[$groupKey.'.bypass_user_ids'] ?? []));
             $payload['bypass_users'] = $ids === [] ? [] : User::whereIn('id', $ids)->orderBy('name')->get(['id', 'name'])
                 ->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name])->values()->all();
         }

@@ -141,6 +141,8 @@ function cancelSilentPress() {
   if (silentPressTimer) clearTimeout(silentPressTimer)
 }
 
+defineExpose({ openPicker })
+
 onBeforeUnmount(() => {
   cancelHold()
   if (countdownTimer) clearInterval(countdownTimer)
