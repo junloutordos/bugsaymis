@@ -644,9 +644,7 @@ function formatSg(user) {
                 <div>
                   <p class="text-xs font-medium text-slate-600 mb-1">Electronic Signature</p>
                   <div class="theme-light w-48 h-16 bg-white rounded overflow-hidden border border-slate-200 flex items-center justify-center">
-                    <img v-if="selectedUser.electronic_signature"
-                      :src="storageUrl(selectedUser.electronic_signature.startsWith('signatures/') ? selectedUser.electronic_signature : 'signatures/' + selectedUser.electronic_signature)"
-                      alt="signature" class="max-h-12" />
+                    <div v-if="selectedUser.electronic_signature" class="text-slate-600 text-xs">Signature on file</div>
                     <div v-else class="text-slate-400 text-xs">No signature</div>
                   </div>
                 </div>

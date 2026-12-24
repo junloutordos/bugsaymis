@@ -64,7 +64,7 @@ body { font-family:Arial, sans-serif; font-size:10pt; color:#1e293b; line-height
 {{-- Body content (editor mode only — scan mode uses stampQrOnScan) --}}
 @if($issuance->content)
 <div class="body-content">
-  {!! $issuance->content !!}
+  {!! \App\Support\IssuanceHtml::clean($issuance->content) !!}
 </div>
 @endif
 

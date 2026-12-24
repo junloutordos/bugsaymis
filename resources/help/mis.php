@@ -64,7 +64,6 @@ return [
         'related' => ['mis-dashboard', 'approvals-inbox', 'csm-feedback'],
         'routes'  => ['jobrequests.*'],
         'page_tasks' => [
-            'jobrequests.create' => 'file-itjr',
             'jobrequests.queue'  => 'itjr-mis-queue',
         ],
         'tours' => [

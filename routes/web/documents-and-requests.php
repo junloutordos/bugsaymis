@@ -126,7 +126,7 @@ use App\Http\Controllers\FacilityController;
 
     Route::post('/vehicle-requests/{vehicleRequest}/decline/{chief}', [VehicleRequestController::class, 'submitDecline'])
         ->name('vehicle-requests.decline.submit')
-        ->middleware(['signed']);
+        ->middleware(['signed', 'link-recipient']);
     Route::middleware('permission:vehicles.manage')->group(function () {
         Route::put('/vehicle-requests/{vehicleRequest}', [VehicleRequestController::class, 'update'])->name('vehicle-requests.update');
         Route::delete('/vehicle-requests/{vehicleRequest}', [VehicleRequestController::class, 'destroy'])->name('vehicle-requests.destroy');
@@ -346,8 +346,6 @@ use App\Http\Controllers\FacilityController;
     Route::post('/job-requests/{jobRequest}/ocd-action', [ITJobRequestController::class, 'approveByOCD'])
         ->name('job-requests.ocd-action');
     });
-    Route::get('/job-requests/{jobRequest}', [ITJobRequestController::class, 'show'])
-        ->name('job-requests.show');
 
     /*
     |--------------------------------------------------------------------------

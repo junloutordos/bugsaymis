@@ -207,18 +207,22 @@ Route::post('/verify/pdf-check', [\App\Http\Controllers\PdfCheckController::clas
 
 Route::get('/verify/{token}', [\App\Http\Controllers\DocumentVerificationController::class, 'show'])
     ->name('document.verify')
+    ->middleware('throttle:30,1')
     ->where('token', '[0-9a-f\-]{36}');
 
 Route::get('/verify/itjr/{itjrNo}', [\App\Http\Controllers\DocumentVerificationController::class, 'showItjr'])
     ->name('itjr.verify')
+    ->middleware('throttle:30,1')
     ->where('itjrNo', '[0-9\-]+');
 
 Route::get('/verify/issuance/{token}', [\App\Http\Controllers\DocumentVerificationController::class, 'showIssuance'])
     ->name('issuances.verify')
+    ->middleware('throttle:30,1')
     ->where('token', '[0-9a-f\-]{36}');
 
 Route::get('/verify/issuance/{token}/document', [\App\Http\Controllers\DocumentVerificationController::class, 'issuanceDocument'])
     ->name('issuances.verify.document')
+    ->middleware('throttle:30,1')
     ->where('token', '[0-9a-f\-]{36}');
 
 Route::get('/verify/coa/{token}', [\App\Http\Controllers\DocumentVerificationController::class, 'showCoa'])
@@ -233,5 +237,6 @@ Route::get('/verify/coa/{token}/document', [\App\Http\Controllers\DocumentVerifi
 
 Route::get('/verify/doc/{type}/{id}', [\App\Http\Controllers\DocumentVerificationController::class, 'showDocument'])
     ->name('document.verify.doc')
+    ->middleware('throttle:30,1')
     ->whereIn('type', ['facility', 'vehicle', 'work-request', 'service', 'gatepass', 'leave', 'messengerial', 'alp-cycle', 'alp-document', 'alp-class-list', 'alp-officer', 'alp-report', 'alp-activity', 'class-record', 'class-record-quarter'])
     ->where('id', '[0-9]+');

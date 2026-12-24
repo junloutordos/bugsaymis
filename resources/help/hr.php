@@ -487,7 +487,7 @@ return [
             ['q' => 'Many logs are Unresolved.', 'a' => 'The device IDs are not linked to employees yet. Resolve one log per person, or ask MIS to import the badge ID mapping.'],
         ],
         'related' => ['daily-time-record'],
-        'routes'  => ['hr.biometric.*', 'hr.attendance-monitoring.*', 'hr.attendance.*'],
+        'routes'  => ['hr.biometric.*', 'hr.attendance-monitoring.*'],
         'page_tasks' => [
             'hr.biometric.index'             => 'upload-logs',
             'hr.attendance-monitoring.index' => 'monitor-attendance',

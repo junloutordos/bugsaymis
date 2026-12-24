@@ -290,13 +290,13 @@ Route::middleware(['auth'])->prefix('student-attendance')->name('student-attenda
         ->middleware('permission:students.attendance.view');
     Route::post('/parents', [\App\Http\Controllers\StudentAttendance\ParentContactController::class, 'store'])
         ->name('parents.store')
-        ->middleware('permission:students.attendance.view');
+        ->middleware('permission:students.parents.manage');
     Route::put('/parents/{parentContact}', [\App\Http\Controllers\StudentAttendance\ParentContactController::class, 'update'])
         ->name('parents.update')
-        ->middleware('permission:students.attendance.view');
+        ->middleware('permission:students.parents.manage');
     Route::delete('/parents/{parentContact}', [\App\Http\Controllers\StudentAttendance\ParentContactController::class, 'destroy'])
         ->name('parents.destroy')
-        ->middleware('permission:students.attendance.view');
+        ->middleware('permission:students.parents.manage');
 });
 
 // Development-only: send a test email

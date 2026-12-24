@@ -118,7 +118,7 @@ class EvaluationPeriodTest extends TestCase
             'activity_id' => $activity->id, 'participant_id' => $attendee->id,
             'participant_type' => 'employee', 'attended' => 'yes',
         ]);
-        $hash = md5($attendee->id . '-' . $activity->id);
+        $hash = \App\Support\EvaluationLink::token($activity->id, 'employee', $attendee->id);
 
         $this->get(route('ams.activities.evaluate.show', [$activity, $hash]))
             ->assertOk()
@@ -137,7 +137,7 @@ class EvaluationPeriodTest extends TestCase
             'activity_id' => $activity->id, 'participant_id' => $attendee->id,
             'participant_type' => 'employee', 'attended' => 'yes',
         ]);
-        $hash = md5($attendee->id . '-' . $activity->id);
+        $hash = \App\Support\EvaluationLink::token($activity->id, 'employee', $attendee->id);
 
         $this->post(route('ams.activities.evaluate.store', [$activity, $hash]), [
             'obj_1' => 'agree', 'obj_2' => 'agree', 'obj_3' => 'agree', 'obj_4' => 'agree',
@@ -162,7 +162,7 @@ class EvaluationPeriodTest extends TestCase
             'activity_id' => $activity->id, 'participant_id' => $attendee->id,
             'participant_type' => 'employee', 'attended' => 'yes',
         ]);
-        $hash = md5($attendee->id . '-' . $activity->id);
+        $hash = \App\Support\EvaluationLink::token($activity->id, 'employee', $attendee->id);
 
         $this->post(route('ams.activities.evaluate.store', [$activity, $hash]), [
             'content_1' => 'agree', 'content_2' => 'agree', 'content_3' => 'agree',
@@ -215,7 +215,7 @@ class EvaluationPeriodTest extends TestCase
             'activity_id' => $activity->id, 'participant_id' => $attendee->id,
             'participant_type' => 'employee', 'attended' => 'yes',
         ]);
-        $hash = md5($attendee->id . '-' . $activity->id);
+        $hash = \App\Support\EvaluationLink::token($activity->id, 'employee', $attendee->id);
 
         $this->post(route('ams.activities.evaluate.store', [$activity, $hash]), [
             'obj_1' => 'agree', 'obj_2' => 'agree', 'obj_3' => 'agree', 'obj_4' => 'agree',

@@ -11,6 +11,7 @@ use App\Models\AMS\ActivityStudentAttendance;
 use App\Models\AMS\ActivityTwsEvaluation;
 use App\Models\Student;
 use App\Models\User;
+use App\Support\EvaluationLink;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -29,7 +30,7 @@ class EvaluationController extends Controller
         $participant = ActivityParticipant::where('activity_id', $activity->id)
             ->where('participant_type', 'employee')
             ->get()
-            ->first(fn($p) => md5($p->participant_id . '-' . $activity->id) === $hash);
+            ->first(fn ($p) => EvaluationLink::matches($hash, $activity->id, 'employee', $p->participant_id));
 
         if ($participant) {
             $user = User::find($participant->participant_id);
@@ -43,7 +44,7 @@ class EvaluationController extends Controller
         // Check student participants
         $studentRow = ActivityStudentAttendance::where('activity_id', $activity->id)
             ->get()
-            ->first(fn($r) => md5($r->participant_id . '-' . $activity->id) === $hash);
+            ->first(fn ($r) => EvaluationLink::matches($hash, $activity->id, 'student', $r->participant_id));
 
         if ($studentRow) {
             $student = Student::find($studentRow->participant_id);

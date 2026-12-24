@@ -24,6 +24,7 @@ use App\Services\AMS\ActivityEvaluationSummaryService;
 use App\Services\AMS\ActivityFileService;
 use App\Services\AMS\CertificateService;
 use App\Services\GoogleCalendarService;
+use App\Support\EvaluationLink;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -130,10 +131,9 @@ class ActivityController extends Controller
                 ->groupBy(fn ($row) => $row->participant_type . ':' . $row->participant_id)
             : collect();
 
-        $participants = $activity->participants->map(function ($p) use ($sectionsMap, $employeesMap, $studentsMap, $studentAttendanceMap, $evaluations, $activity, $attendanceDays) {
-            $evalHash      = md5($p->participant_id . '-' . $activity->id);
-            $evaluateUrl   = route('ams.activities.evaluate.show', [$activity->id, $evalHash]);
+        [$canEdit, $canManage] = $this->abilities($activity);
 
+        $participants = $activity->participants->map(function ($p) use ($sectionsMap, $employeesMap, $studentsMap, $studentAttendanceMap, $evaluations, $activity, $attendanceDays, $canManage) {
             if ($p->participant_type === 'section') {
                 $s = $sectionsMap[$p->participant_id] ?? null;
                 return [
@@ -144,7 +144,6 @@ class ActivityController extends Controller
                     'attended'       => $p->attended,
                     'hours_attended' => $p->hours_attended,
                     'evaluated'      => isset($evaluations['section:' . $p->participant_id]),
-                    'evaluate_url'   => $evaluateUrl,
                 ];
             }
             if ($p->participant_type === 'student') {
@@ -174,13 +173,12 @@ class ActivityController extends Controller
                 'hours_attended' => $p->hours_attended,
                 'evaluated'      => isset($evaluations['employee:' . $p->participant_id]),
                 'has_certificate' => (bool) $p->certificate_path,
-                'evaluate_url'   => $evaluateUrl,
+                // Whoever holds the link answers as this person: only for those who run the activity and hand it out.
+                'evaluate_url'   => $canManage ? EvaluationLink::url($activity->id, 'employee', $p->participant_id) : null,
                 'daily'          => $attendanceDays->get('employee:' . $p->participant_id, collect())
                     ->mapWithKeys(fn ($row) => [$row->date => ['attended' => $row->attended, 'hours' => (float) $row->hours_attended]]),
             ];
         })->values()->all();
-
-        [$canEdit, $canManage] = $this->abilities($activity);
 
         return Inertia::render('AMS/Show', [
             'activity'     => $this->mapActivity($activity),

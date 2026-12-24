@@ -8,6 +8,7 @@ use App\Models\AMS\ActivityEvaluation;
 use App\Models\AMS\ActivityParticipant;
 use App\Models\AMS\ActivityTwsEvaluation;
 use App\Services\AMS\ActivityEvaluationEligibilityService;
+use App\Support\EvaluationLink;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
@@ -51,7 +52,6 @@ class MyActivityController extends Controller
                 $evaluated = $activity->isTrainingWorkshopSeminar()
                     ? isset($twsEvaluatedIds[$activity->id])
                     : isset($inHouseEvaluatedIds[$activity->id]);
-                $hash      = md5($p->participant_id . '-' . $activity->id);
 
                 return [
                     'participant_row_id' => $p->id,
@@ -64,7 +64,7 @@ class MyActivityController extends Controller
                     'attended'           => $p->attended,          // 'yes' | 'no'
                     'evaluated'          => $evaluated,
                     'has_certificate'    => $evaluated && $p->attended === 'yes' && (bool) $p->certificate_path,
-                    'evaluate_url'       => route('ams.activities.evaluate.show', [$activity->id, $hash]),
+                    'evaluate_url'       => EvaluationLink::url($activity->id, 'employee', $p->participant_id),
                 ];
             });
 
@@ -85,8 +85,6 @@ class MyActivityController extends Controller
             ->firstOrFail();
 
         $evaluated = $this->evaluationEligibility->hasEvaluated($activity, 'employee', $userId);
-
-        $hash = md5($userId . '-' . $activity->id);
 
         return Inertia::render('AMS/MyActivities/Show', [
             'activity' => [
@@ -111,7 +109,7 @@ class MyActivityController extends Controller
                 'has_certificate' => $evaluated && $participant->attended === 'yes' && (bool) $participant->certificate_path,
             ],
             'evaluated'    => $evaluated,
-            'evaluate_url' => route('ams.activities.evaluate.show', [$activity->id, $hash]),
+            'evaluate_url' => EvaluationLink::url($activity->id, 'employee', $userId),
             'cert_url'     => $evaluated && $participant->attended === 'yes' && $participant->certificate_path
                 ? route('ams.my-activities.certificate', $activity->id)
                 : null,

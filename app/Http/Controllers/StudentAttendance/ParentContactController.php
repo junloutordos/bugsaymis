@@ -25,7 +25,7 @@ class ParentContactController extends Controller
 
     public function store(Request $request)
     {
-        $this->authorize('students.attendance.view');
+        $this->authorize('students.parents.manage');
 
         $validated = $this->validateContact($request);
 
@@ -36,7 +36,7 @@ class ParentContactController extends Controller
 
     public function update(Request $request, ParentContact $parentContact)
     {
-        $this->authorize('students.attendance.view');
+        $this->authorize('students.parents.manage');
 
         $validated = $this->validateContact($request, $parentContact->id);
 
@@ -47,7 +47,7 @@ class ParentContactController extends Controller
 
     public function destroy(ParentContact $parentContact)
     {
-        $this->authorize('students.attendance.view');
+        $this->authorize('students.parents.manage');
 
         $parentContact->delete();
 

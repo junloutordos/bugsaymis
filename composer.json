@@ -12,6 +12,7 @@
     "require": {
         "php": "^8.2",
         "doctrine/dbal": "^4.4",
+        "ezyang/htmlpurifier": "^4.15",
         "fakerphp/faker": "^1.23",
         "google/apiclient": "^2.15",
         "google/protobuf": "^4.31",

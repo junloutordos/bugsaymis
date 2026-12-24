@@ -27,6 +27,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 
+/**
+ * Public pages behind the QR codes on printed documents. They say who signed, when, and whether the signature is still
+ * valid. They never carry a signature image or a badge number: anyone can open them, and the document ids can be guessed.
+ */
 class DocumentVerificationController extends Controller
 {
     public function __construct(
@@ -58,23 +62,22 @@ class DocumentVerificationController extends Controller
 
         $signatures = DigitalSignature::where('signable_type', ITJobRequest::class)
             ->where('signable_id', $jobRequest->id)
-            ->with('signer:id,name,position,badge_id,electronic_signature')
+            ->with('signer:id,name,position')
             ->orderBy('signed_at')
             ->get();
 
         $entries = $signatures->map(function (DigitalSignature $sig) {
             $valid  = $this->svc->verify($sig->verification_token) !== null;
             $stage  = $sig->metadata['stage'] ?? 'unknown';
-            $sigUri = $sig->signer ? $this->svc->getSignatureDataUri($sig->signer) : null;
 
             return [
                 'stage'              => self::STAGE_LABELS[$stage] ?? ucfirst($stage),
                 'signer'             => $sig->signer?->name ?? '—',
                 'position'           => $sig->signer?->position ?? '—',
-                'badge_id'           => $sig->signer?->badge_id ?? null,
+                'badge_id'           => null,
                 'signed_at'          => DigitalSignatureService::formatSignedAt($sig->signed_at),
                 'valid'              => $valid,
-                'signature_uri'      => $sigUri,
+                'signature_uri'      => null,
                 'verification_token' => $sig->verification_token,
                 'metadata'           => $sig->metadata ?? [],
             ];
@@ -185,8 +188,6 @@ class DocumentVerificationController extends Controller
             return $this->showIHeat($record);
         }
 
-        $signerSignatureUri = $this->svc->getSignatureDataUri($record->signer);
-
         // Every signature on the same document (the scanned one included), so one QR
         // shows the whole signing chain — same as the ITJR document-level page.
         $signatures = DigitalSignature::where('signable_type', $record->signable_type)
@@ -205,7 +206,7 @@ class DocumentVerificationController extends Controller
             'name'      => $sig->signer?->name,
             'position'  => $sig->signer?->position,
             'signed_at' => $sig->signed_at->toIso8601String(),
-            'image'     => $sig->signer ? $this->svc->getSignatureDataUri($sig->signer) : null,
+            'image'     => null,
             'valid'     => $this->svc->verify($sig->verification_token) !== null,
             'scanned'   => $sig->id === $record->id,
         ])->values();
@@ -221,10 +222,10 @@ class DocumentVerificationController extends Controller
                 'signer' => [
                     'name'     => $record->signer->name,
                     'position' => $record->signer->position,
-                    'badge_id' => $record->signer->badge_id,
+                    'badge_id' => null,
                 ],
             ],
-            'signerSignatureUri' => $signerSignatureUri,
+            'signerSignatureUri' => null,
             'pdfRef' => $record->signable_id ? PdfCheckController::refFor($record->signable_type, (int) $record->signable_id) : null,
         ]);
     }
@@ -311,7 +312,7 @@ class DocumentVerificationController extends Controller
     public function showIssuance(string $token)
     {
         $issuance = Issuance::where('qr_token', $token)->with([
-            'creator:id,name,position', 'signature.signer:id,name,position,electronic_signature',
+            'creator:id,name,position', 'signature.signer:id,name,position',
             'parentIssuance:id,control_number,title,qr_token,status,archived_at',
             'supplements' => fn ($q) => $q->where('status', 'released')
                 ->with('creator:id,name,position'),
@@ -326,7 +327,6 @@ class DocumentVerificationController extends Controller
         }
 
         $sig    = $issuance->signature;
-        $sigUri = $sig?->signer ? $this->svc->getSignatureDataUri($sig->signer) : null;
 
         if ($sig) {
             // Cryptographic check: recompute the content hash from the LIVE row and
@@ -365,7 +365,7 @@ class DocumentVerificationController extends Controller
             'reason'      => $reason,
             'issuance'    => $issuance,
             'sig'         => $sig,
-            'sigUri'      => $sigUri,
+            'sigUri'      => null,
             'documentUrl' => route('issuances.verify.document', $token),
             'pdfRef'      => PdfCheckController::refFor(Issuance::class, $issuance->id),
             'supplements' => $issuance->isSupplement() ? collect() : $issuance->supplements,
@@ -512,21 +512,20 @@ class DocumentVerificationController extends Controller
         $all = DigitalSignature::where('signable_type', $config['signable_type'])->where('signable_id', $id)->orderBy('signed_at')->get();
         $studentRows = $all->filter(fn (DigitalSignature $s) => $s->isStudentSigned());
         abort_if($studentRows->isNotEmpty() && ! request()->hasValidSignature(), 403);
-        $signatures = $all->reject(fn (DigitalSignature $s) => $s->isStudentSigned())->load('signer:id,name,position,badge_id,electronic_signature');
+        $signatures = $all->reject(fn (DigitalSignature $s) => $s->isStudentSigned())->load('signer:id,name,position');
 
         $entries = $signatures->map(function (DigitalSignature $sig) {
             $valid  = $this->svc->verify($sig->verification_token) !== null;
             $stage  = $sig->metadata['stage'] ?? 'unknown';
-            $sigUri = $sig->signer ? $this->svc->getSignatureDataUri($sig->signer) : null;
 
             return [
                 'stage'              => ucwords(str_replace('_', ' ', $stage)),
                 'signer'             => $sig->signer?->name ?? '—',
                 'position'           => $sig->signer?->position ?? '—',
-                'badge_id'           => $sig->signer?->badge_id ?? null,
+                'badge_id'           => null,
                 'signed_at'          => DigitalSignatureService::formatSignedAt($sig->signed_at),
                 'valid'              => $valid,
-                'signature_uri'      => $sigUri,
+                'signature_uri'      => null,
                 'verification_token' => $sig->verification_token,
                 'metadata'           => $sig->metadata ?? [],
             ];

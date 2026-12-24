@@ -250,11 +250,11 @@ Route::prefix('it-job-requests')->group(function () {
     // GET — Signed link to show decline form
     Route::get('dc/decline/{jobRequest}/{chief}', [ITJobRequestController::class, 'showDivisionChiefDeclineForm'])
         ->name('it-job-requests.dc.decline')
-        ->middleware('signed');
+        ->middleware(['auth', 'pshs.email', 'signed', 'link-recipient']);
 
     Route::post('dc/decline/{jobRequest}/{chief}', [ITJobRequestController::class, 'submitDivisionChiefDecline'])
         ->name('it-job-requests.dc.decline.submit')
-        ->middleware('signed');
+        ->middleware(['auth', 'pshs.email', 'signed', 'link-recipient']);
 
 
     // OCD signed routes
@@ -266,11 +266,11 @@ Route::prefix('it-job-requests')->group(function () {
     // OCD Approval Decline
     Route::get('it-job-requests/ocd/decline/{jobRequest}/{ocd}', [ITJobRequestController::class, 'showOCDDeclineForm'])
         ->name('it-job-requests.ocd.decline')
-        ->middleware('signed');
+        ->middleware(['auth', 'pshs.email', 'signed', 'link-recipient']);
 
     Route::post('it-job-requests/ocd/decline/{jobRequest}/{ocd}', [ITJobRequestController::class, 'submitOCDDecline'])
         ->name('it-job-requests.ocd.decline.submit')
-        ->middleware('signed');
+        ->middleware(['auth', 'pshs.email', 'signed', 'link-recipient']);
 
 
 });

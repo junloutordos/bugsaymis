@@ -14,6 +14,7 @@ use App\Services\Committee\CommitteeAccess;
 use App\Services\DigitalSignatureService;
 use App\Services\IssuanceService;
 use App\Services\NotificationService;
+use App\Support\IssuanceHtml;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -127,7 +128,7 @@ class CommitteeIssuanceController extends Controller
                 'year'                => $year,
                 'month'               => $month,
                 'title'               => $validated['title'],
-                'content'             => $validated['content'] ?? null,
+                'content'             => IssuanceHtml::clean($validated['content'] ?? null),
                 'attachment_path'     => $path,
                 'attachment_filename' => $filename,
                 'attachment_mime'     => $mime,
@@ -235,7 +236,7 @@ class CommitteeIssuanceController extends Controller
             if ($issuance->attachment_path) {
                 Storage::disk('s3')->delete($issuance->attachment_path);
             }
-            $changes += ['content' => $validated['content'], 'attachment_path' => null, 'attachment_filename' => null, 'attachment_mime' => null];
+            $changes += ['content' => IssuanceHtml::clean($validated['content']), 'attachment_path' => null, 'attachment_filename' => null, 'attachment_mime' => null];
         }
 
         $issuance->update($changes);
