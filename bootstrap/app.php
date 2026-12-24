@@ -60,6 +60,8 @@ return Application::configure(basePath: dirname(__DIR__))
             // before EnsureMfa so a suspended account never reaches the second-factor screens.
             \App\Http\Middleware\EnsureNotSuspended::class,
             \App\Http\Middleware\EnsureMfa::class,
+            // Holiday greeting in place of the signed-in pages. After MFA, so it never stands in for the second factor.
+            \App\Http\Middleware\EnforceHolidayBreak::class,
             // Last: only a fully signed-in person is asked to accept policies. Off until one is published.
             \App\Http\Middleware\EnsurePolicyAccepted::class,
         ]);

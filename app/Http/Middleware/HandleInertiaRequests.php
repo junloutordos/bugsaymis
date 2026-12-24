@@ -65,7 +65,7 @@ class HandleInertiaRequests extends Middleware
         $shared = $this->sharedProps($request);
 
         // The policy screen is not the first real page: leave the one-shot setup prompts for the page after it.
-        if ($request->routeIs('policies.review', 'student-portal.policies.review')) {
+        if ($request->routeIs('policies.review', 'student-portal.policies.review', 'holiday.show', 'student-portal.holiday.show')) {
             $shared = array_merge($shared, [
                 'promptSignatureSetup' => false,
                 'promptEmployeeIdSetup' => false,
@@ -186,6 +186,14 @@ class HandleInertiaRequests extends Middleware
             // In-page "i" guide: which Help Center article explains this page (null = none).
             'help' => fn () => app(\App\Services\HelpCenterService::class)
                 ->contextFor($request->route()?->getName(), $authUser),
+            // Reminder bar for the people who can use Atlas during a holiday break; null for everyone else.
+            'holidayBreak' => function () use ($authUser) {
+                $break = app(\App\Services\HolidayBreak::class);
+
+                return $authUser && $break->active() && $break->canSkip($authUser)
+                    ? ['endsAt' => $break->endsAt()->toIso8601String(), 'settings' => $authUser->isSuperAdmin()]
+                    : null;
+            },
             // Site-wide announcement banner (System Settings > Announcement banner); null when empty or expired.
             // Shared for guests too, but only AdminLayout renders SystemBanner today; GuestLayout (login) does not,
             // so guests receive the prop without seeing it.

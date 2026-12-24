@@ -44,6 +44,27 @@ return [
             'group' => 'banner', 'type' => 'datetime', 'default' => null,
             'rules' => ['nullable', 'date'], 'label' => 'Banner expires at',
         ],
+        'holiday.enabled' => [
+            'group' => 'holiday', 'type' => 'bool', 'default' => false,
+            'rules' => ['required', 'boolean'], 'label' => 'Holiday break on',
+        ],
+        'holiday.starts_at' => [
+            'group' => 'holiday', 'type' => 'datetime', 'default' => null,
+            'rules' => ['nullable', 'date'], 'label' => 'Holiday break starts at',
+        ],
+        'holiday.ends_at' => [
+            'group' => 'holiday', 'type' => 'datetime', 'default' => '2026-12-28T00:00:00+08:00',
+            'rules' => ['required', 'date'], 'label' => 'Atlas opens again at',
+        ],
+        'holiday.message' => [
+            'group' => 'holiday', 'type' => 'string',
+            'default' => 'It’s time to pause from work and enjoy the season with your family.',
+            'rules' => ['required', 'string', 'max:200'], 'label' => 'Holiday message',
+        ],
+        'holiday.bypass_user_ids' => [
+            'group' => 'holiday', 'type' => 'array', 'default' => [],
+            'rules' => ['array'], 'item_rules' => ['integer', 'min:1'], 'item_cast' => 'int', 'label' => 'Users who can continue to Atlas',
+        ],
         'security.session_lifetime_minutes' => [
             'group' => 'security', 'type' => 'int', 'default' => 120, 'default_config' => 'session.lifetime',
             'rules' => ['required', 'integer', 'min:15', 'max:1440'], 'label' => 'Session lifetime (minutes)',

@@ -14,6 +14,7 @@ import AdminTopbar from '@/Components/Layout/AdminTopbar.vue';
 import ActingAsBanner from '@/Components/Layout/ActingAsBanner.vue';
 import ImpersonationBanner from '@/Components/Impersonation/ImpersonationBanner.vue';
 import SystemBanner from '@/Components/SystemBanner.vue';
+import HolidayBreakBar from '@/Components/Layout/HolidayBreakBar.vue';
 import EnforcementBanner from '@/Components/Mfa/EnforcementBanner.vue';
 import StepUpModal from '@/Components/Mfa/StepUpModal.vue';
 import ReportDateRangeModal from '@/Components/Layout/ReportDateRangeModal.vue';
@@ -357,6 +358,7 @@ const sidebarSearchResultCount = computed(() =>
     <ImpersonationBanner />
     <ActingAsBanner />
     <SystemBanner v-if="page.props.systemBanner" :text="page.props.systemBanner.text" :level="page.props.systemBanner.level" />
+    <HolidayBreakBar v-if="page.props.holidayBreak" :ends-at="page.props.holidayBreak.endsAt" :settings="page.props.holidayBreak.settings" />
     <div class="flex min-h-screen flex-1">
       <!-- Mobile backdrop -->
       <Transition

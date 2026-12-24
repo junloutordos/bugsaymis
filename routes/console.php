@@ -20,10 +20,12 @@ Artisan::command('inspire', function () {
 |--------------------------------------------------------------------------
 */
 //Schedule::command('db:backup')->everyMinute();
+// Holiday break: work reminders and digests wait until it ends. Emergency, security and data jobs are never skipped.
+$onHolidayBreak = fn () => app(\App\Services\HolidayBreak::class)->active();
 Schedule::command('mfa:cutover')->everyFiveMinutes()->withoutOverlapping(); // signs out old Dyna tokens once two-step sign-in becomes required
-Schedule::command('approvals:email-pending')->everyFiveMinutes()->withoutOverlapping(10); // one email per new item to each approver
-Schedule::command('digests:dispatch')->everyFifteenMinutes()->withoutOverlapping(10); // Atlas Digests: creates each due edition once, queues one email per person
-Schedule::command('rc:survey-reminders')->dailyAt('09:00')->withoutOverlapping(); // Request Center: one reminder to rate a released request
+Schedule::command('approvals:email-pending')->everyFiveMinutes()->withoutOverlapping(10)->skip($onHolidayBreak); // one email per new item to each approver
+Schedule::command('digests:dispatch')->everyFifteenMinutes()->withoutOverlapping(10)->skip($onHolidayBreak); // Atlas Digests: creates each due edition once, queues one email per person
+Schedule::command('rc:survey-reminders')->dailyAt('09:00')->withoutOverlapping()->skip($onHolidayBreak); // Request Center: one reminder to rate a released request
 Schedule::command('delegation:expire')->dailyAt('00:10')->withoutOverlapping(); // Delegation of Authority: end approved delegations whose Special Order period is over
 Schedule::command('atlas:usage-rollup')->hourlyAt(5)->withoutOverlapping(); // WatchTower: roll buffered per-user/module usage into atlas_usage_hourly
 Schedule::command('atlas:presence-snapshot')->everyFiveMinutes()->withoutOverlapping(); // WatchTower: keep Live Access hourly peaks (empty while collection is off)
@@ -37,9 +39,9 @@ Schedule::command('hr:dtr:daily')->dailyAt('00:05')->withoutOverlapping();
 Schedule::command('study-leave:sync')->dailyAt('00:02')->withoutOverlapping(); // Full-time study leave starts/ends on its dates (Faculty Loading + hazard exclusions)
 Schedule::command('leave:scan-punch-conflicts')->dailyAt('06:20')->withoutOverlapping(); // approved leave days with DTR punches → HR review list + notices
 // ── HR: lock unsubmitted DTR periods past their lock date, then remind/escalate ──
-Schedule::command('dtr:submissions:auto-lock')->dailyAt('06:55')->withoutOverlapping();
-Schedule::command('gatepass:return-reminders')->dailyAt('07:15')->withoutOverlapping(); // unreturned gate passes; both switches are off until HR turns them on
-Schedule::command('dtr:submission-reminders')->dailyAt('07:05')->withoutOverlapping();
+Schedule::command('dtr:submissions:auto-lock')->dailyAt('06:55')->withoutOverlapping()->skip(fn () => app(\App\Services\HolidayBreak::class)->pausesDtrLock());
+Schedule::command('gatepass:return-reminders')->dailyAt('07:15')->withoutOverlapping()->skip($onHolidayBreak); // unreturned gate passes; both switches are off until HR turns them on
+Schedule::command('dtr:submission-reminders')->dailyAt('07:05')->withoutOverlapping()->skip($onHolidayBreak);
 
 // ── Payroll: accrue monthly leave credits on the 1st of each month ───────
 Schedule::command('payroll:accrue-leave')->monthlyOn(1, '00:10')->withoutOverlapping();
@@ -48,9 +50,9 @@ Schedule::command('payroll:accrue-leave')->monthlyOn(1, '00:10')->withoutOverlap
 Schedule::command('log:health')->dailyAt('06:00');
 // New or repeated server errors and failed jobs, emailed to MIS (off until switched on in System Settings).
 Schedule::command('errors:alert')->everyTenMinutes()->withoutOverlapping();
-Schedule::command('teacher-eval:send-reminders')->dailyAt('06:30')->withoutOverlapping(); // in-app reminders; CID board shows the last run
-Schedule::command('class-records:send-approval-reminders')->dailyAt('06:45')->withoutOverlapping(); // class record approvals; Monitor shows the last run
-Schedule::command('class-records:send-character-rating-reminders')->dailyAt('06:50')->withoutOverlapping(); // CIM 4.6 character rating nudges
+Schedule::command('teacher-eval:send-reminders')->dailyAt('06:30')->withoutOverlapping()->skip($onHolidayBreak); // in-app reminders; CID board shows the last run
+Schedule::command('class-records:send-approval-reminders')->dailyAt('06:45')->withoutOverlapping()->skip($onHolidayBreak); // class record approvals; Monitor shows the last run
+Schedule::command('class-records:send-character-rating-reminders')->dailyAt('06:50')->withoutOverlapping()->skip($onHolidayBreak); // CIM 4.6 character rating nudges
 
 // ── Residence Hall: 8:00 AM clinic referral notice to the Clinic Nurse (+ next-day reminder, day-3 escalation to the Dormitory Manager) ──
 Schedule::command('rh:send-clinic-referral-notices')->dailyAt('08:00')->withoutOverlapping();
@@ -62,9 +64,9 @@ Schedule::command('rh:send-housekeeping-reminder')->weekdays()->dailyAt('08:00')
 // ── Weekly Assessment Tracker review reminders (bell + email): coordinators (Thursday 5PM review deadline), ACIDAA (Friday 12NN),
 //    teachers with requested revisions, ACIDAA/CID Chief waiting signatures. Weekdays 07:00, plus last calls
 //    Thursday 16:00 (coordinators) and Friday 11:00 (ACIDAA) — one hour before each deadline. ─────────────────────────────────────────────────────────
-Schedule::command('wat:send-review-reminders')->weekdays()->at('07:00')->withoutOverlapping();
-Schedule::command('wat:send-review-reminders')->thursdays()->at('16:00')->withoutOverlapping();
-Schedule::command('wat:send-review-reminders')->fridays()->at('11:00')->withoutOverlapping();
+Schedule::command('wat:send-review-reminders')->weekdays()->at('07:00')->withoutOverlapping()->skip($onHolidayBreak);
+Schedule::command('wat:send-review-reminders')->thursdays()->at('16:00')->withoutOverlapping()->skip($onHolidayBreak);
+Schedule::command('wat:send-review-reminders')->fridays()->at('11:00')->withoutOverlapping()->skip($onHolidayBreak);
 
 // ── Backup recency check: was a backup uploaded to Drive in the last 25h? ─
 Schedule::command('backup:verify')->dailyAt('06:30')->withoutOverlapping();
@@ -74,9 +76,9 @@ Schedule::command('pds:notify-annual-update')->dailyAt('07:00')->withoutOverlapp
 
 // ── Research Advisory: submission requirement reminders + overdue notices ─
 // ── Homeroom Advisory: 5 PM reminder to subject teachers with unlogged class attendance (+ escalation to advisers/coordinators)
-Schedule::command('homeroom:send-attendance-reminders')->weekdays()->at('17:00')->withoutOverlapping();
+Schedule::command('homeroom:send-attendance-reminders')->weekdays()->at('17:00')->withoutOverlapping()->skip($onHolidayBreak);
 
-Schedule::command('research:send-requirement-reminders')->dailyAt('07:30')->withoutOverlapping();
+Schedule::command('research:send-requirement-reminders')->dailyAt('07:30')->withoutOverlapping()->skip($onHolidayBreak);
 
 // ── Computer Laboratories: reconcile priority reservations with any class
 //    schedule changes made through bulk imports/restores that bypass model events.
@@ -103,10 +105,10 @@ Schedule::command('class-record:generate-ila-dates')->dailyAt('05:30')->withoutO
 Schedule::command('committees:vacancy-alerts')->dailyAt('07:45')->withoutOverlapping();
 
 // ── Committees: notify assignees/board managers of overdue recurring task accomplishments ───
-Schedule::command('committees:cadence-reminders')->dailyAt('08:00')->withoutOverlapping();
+Schedule::command('committees:cadence-reminders')->dailyAt('08:00')->withoutOverlapping()->skip($onHolidayBreak);
 
 // ── IPCR V2: progress-report reminders to employees/supervisors, escalation to the Division Chief ───
-Schedule::command('ipcr-v2:progress-reminders')->weekdays()->dailyAt('08:15')->withoutOverlapping();
+Schedule::command('ipcr-v2:progress-reminders')->weekdays()->dailyAt('08:15')->withoutOverlapping()->skip($onHolidayBreak);
 
 // ── Committees: remind members of meetings starting within the reminder window ───
 Schedule::command('committees:meeting-reminders')->hourly()->withoutOverlapping();

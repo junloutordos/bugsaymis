@@ -4,6 +4,7 @@ import { Head } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import MaintenanceGroup from '@/Components/Settings/MaintenanceGroup.vue'
 import BannerGroup from '@/Components/Settings/BannerGroup.vue'
+import HolidayGroup from '@/Components/Settings/HolidayGroup.vue'
 import SecurityGroup from '@/Components/Settings/SecurityGroup.vue'
 import NotificationsGroup from '@/Components/Settings/NotificationsGroup.vue'
 
@@ -21,6 +22,7 @@ function onSaved(fresh) {
 const components = {
   maintenance: MaintenanceGroup,
   banner: BannerGroup,
+  holiday: HolidayGroup,
   security: SecurityGroup,
   notifications: NotificationsGroup,
 }
