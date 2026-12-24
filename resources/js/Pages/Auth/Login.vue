@@ -1,10 +1,9 @@
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { Head } from '@inertiajs/vue3'
 import Swal from 'sweetalert2'
 import { usePage } from '@inertiajs/vue3'
 import {
-  LockClosedIcon,
   DevicePhoneMobileIcon,
 } from '@heroicons/vue/24/outline'
 
@@ -27,6 +26,11 @@ onMounted(() => {
     prefersReducedMotion.value = false
   }
 })
+
+// Coming back from Google with the Back button restores this page as it was left, so make the button usable again.
+const onPageShow = (e) => { if (e.persisted) isLoading.value = false }
+onMounted(() => window.addEventListener('pageshow', onPageShow))
+onBeforeUnmount(() => window.removeEventListener('pageshow', onPageShow))
 
 // Server-side Google OAuth reports failures (wrong domain, no account, inactive…) as a flash.
 watch(() => page.props.flash?.error, (msg) => {
@@ -62,9 +66,14 @@ const googleLogin = () => {
   <Head title="Atlas — Centralized MIS" />
 
   <div class="site">
-    <a href="/" class="brand-mark" aria-label="Atlas home">
-      <img src="/images/atlas-logo-white.png?v=2" alt="Atlas" class="brand-logo" />
-    </a>
+    <div class="school">
+      <img src="/images/login/pshs-emblem.png" alt="" class="school-logo" />
+      <p class="school-name">
+        <span class="school-full">Philippine Science High School</span>
+        <span class="school-short">PSHS-CRC</span>
+        <span class="school-campus">Caraga Region Campus in Butuan City</span>
+      </p>
+    </div>
 
     <div class="app-link-wrap">
       <button type="button" class="app-link" aria-label="Get the AtlasGo mobile app" :aria-expanded="showMobileAppMenu" @click="showMobileAppMenu = !showMobileAppMenu">
@@ -94,10 +103,9 @@ const googleLogin = () => {
         <div class="panel-brand-base" />
         <div class="panel-brand-glow" />
         <div class="panel-brand-dotgrid" aria-hidden="true" />
+        <img src="/images/login/campus-facade.svg" alt="" class="panel-brand-campus" />
 
         <div class="panel-brand-inner">
-          <p class="kicker"><span class="kicker-dot" />PSHS-CRC in Butuan City</p>
-
           <!-- Constellation: the logo's node motif as a living network. Five core
                nodes (the "a" mark's arrangement), satellite nodes, and one
                position-marker orbiting — the panel's single ambient motion. -->
@@ -171,11 +179,12 @@ const googleLogin = () => {
             </circle>
           </svg>
 
-          <h1 class="tagline font-brand">Charting the way forward to <span class="tagline-accent">digital transformation.</span></h1>
+          <img src="/images/atlas-logo-white.png?v=2" alt="Atlas" class="atlas-logo" />
+
+          <h1 class="tagline font-brand">Charting the way forward to digital transformation.</h1>
 
           <p class="lede">
-            Atlas is the centralized, cloud-native campus management system of PSHS-CRC —
-            HR, faculty loading, student services, and operations, unified in one platform.
+            The centralized campus management system for HR, faculty loading, student services and operations.
           </p>
         </div>
       </div>
@@ -191,28 +200,21 @@ const googleLogin = () => {
           <h2 class="form-title">Sign in to Atlas</h2>
 
           <button @click="googleLogin" :disabled="isLoading" class="gbtn">
-            <span class="g-icon-wrap">
-              <svg class="g-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-                <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-                <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/>
-                <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
-              </svg>
-            </span>
-            <span class="g-label">{{ isLoading ? 'Signing in…' : 'Continue with your PSHS-CRC Google Account' }}</span>
+            <svg class="g-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+              <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+              <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/>
+              <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+            </svg>
+            <span>{{ isLoading ? 'Signing in…' : 'Continue with Google' }}</span>
             <svg v-if="isLoading" class="g-spin" fill="none" viewBox="0 0 24 24">
               <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
               <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4l3-3-3-3v4a8 8 0 00-8 8h4z"/>
             </svg>
           </button>
 
-          <div class="lc-notice">
-            <LockClosedIcon class="notice-icon" />
-            <span>Only <strong>@crc.pshs.edu.ph</strong> accounts are authorized to sign in.</span>
-          </div>
-
           <div class="form-foot">
-            <span>© 2026 PSHS-CRC</span>
+            <span>© {{ new Date().getFullYear() }} PSHS-CRC</span>
             <span class="form-foot-sep" />
             <span>v{{ appVersion }}</span>
             <span class="form-foot-sep" />
@@ -240,12 +242,11 @@ const googleLogin = () => {
   --cyan-lt:   #92CBFC;
   --cyan-pale: #BFE0FD;
   --orange:    #6FD0FF;
-  --gold:      #6FD0FF;
-
+  
   --bg:        #ffffff;
   --bg-tint:   #F5F9FF;
   --border:    #e6edf5;
-  --ink:       #0a1040;
+  --ink:       #0A2A5E;
   --body:      #3a4a63;
   --muted:     #64748b;
 
@@ -258,10 +259,14 @@ const googleLogin = () => {
 }
 
 /* ── Corner chrome ─────────── */
-.brand-mark { position: absolute; top: 32px; left: 40px; z-index: 5; line-height: 0; }
-.brand-logo { height: 46px; width: auto; }
+.school { position: absolute; top: 40px; left: 64px; z-index: 5; display: flex; align-items: center; gap: 14px; color: #fff; }
+.school-logo { width: 48px; height: 48px; flex-shrink: 0; }
+.school-name { display: flex; flex-direction: column; gap: 2px; line-height: 1.3; }
+.school-full, .school-short { font-size: 1rem; font-weight: 600; letter-spacing: -.01em; }
+.school-short { display: none; }
+.school-campus { font-size: .84rem; color: #DCEDFE; }
 
-.app-link-wrap { position: absolute; top: 26px; right: 40px; z-index: 5; }
+.app-link-wrap { position: absolute; top: 47px; right: 64px; z-index: 5; }
 .app-link {
   display: flex; align-items: center; gap: 7px;
   padding: 8px 15px; background: #fff; border: 1px solid var(--border);
@@ -327,9 +332,14 @@ a.app-menu-option:hover { background: var(--bg-tint); }
   -webkit-mask-image: radial-gradient(ellipse 70% 60% at 30% 20%, #000 30%, transparent 80%);
   mask-image: radial-gradient(ellipse 70% 60% at 30% 20%, #000 30%, transparent 80%);
 }
+/* The academic building, drawn faint in the file itself so the panel still reads as Atlas blue. */
+.panel-brand-campus {
+  position: absolute; z-index: -1; left: 0; bottom: 0; width: 100%; height: auto;
+  pointer-events: none;
+}
 .panel-brand-inner {
   position: relative; z-index: 1;
-  max-width: 480px; margin: 0 auto; width: 100%;
+  max-width: 620px; width: 100%;
   animation: fade-rise .5s ease-out both;
 }
 
@@ -354,15 +364,8 @@ a.app-menu-option:hover { background: var(--bg-tint); }
 }
 
 /* ── Brand panel content ─────────── */
-.kicker {
-  display: inline-flex; align-items: center; gap: 8px;
-  font-size: .8rem; font-weight: 600; color: #fff;
-  margin-bottom: 20px;
-}
-.kicker-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 4px rgba(111,208,255,.18), 0 0 10px rgba(111,208,255,.8); flex-shrink: 0; }
-
 /* ── System illustration ─────────── */
-.system-illustration { display: block; width: 400px; max-width: 100%; height: auto; margin-bottom: 26px; overflow: visible; }
+.system-illustration { display: block; width: 400px; max-width: 100%; height: auto; margin: 0 0 30px -40px; overflow: visible; }
 .illustration-ring { fill: none; stroke: rgba(146,203,252,.16); stroke-width: 1; }
 .illustration-ring-inner { stroke-dasharray: 2 6; stroke: rgba(146,203,252,.22); }
 .illustration-orbit-path { fill: none; stroke: none; }
@@ -376,12 +379,10 @@ a.app-menu-option:hover { background: var(--bg-tint); }
 .illustration-pulse { fill: none; stroke: #8FD3FF; stroke-width: 1.5; }
 
 .tagline {
-  font-size: 2.05rem; font-weight: 800; color: #ffffff;
-  line-height: 1.25; letter-spacing: -.02em; margin-bottom: 16px;
+  font-size: clamp(2rem, 3vw, 3.1rem); font-weight: 600; color: #fff;
+  line-height: 1.16; letter-spacing: -.028em; text-wrap: balance; margin-bottom: 18px;
 }
-
-.tagline-accent { color: #fff; }
-.lede { font-size: .89rem; color: var(--cyan-pale); line-height: 1.75; max-width: 420px; }
+.lede { font-size: 1.05rem; line-height: 1.6; color: #DCEDFE; max-width: 29em; text-wrap: pretty; }
 
 /* ── Sign-in content ─────────── */
 .lc-icon-wrap {
@@ -393,55 +394,34 @@ a.app-menu-option:hover { background: var(--bg-tint); }
 }
 .lc-icon { width: 34px; height: 34px; object-fit: contain; }
 
-.form-title { font-size: 1.45rem; font-weight: 800; color: var(--ink); letter-spacing: -.01em; margin-bottom: 28px; }
+.form-title { font-size: 1.6rem; font-weight: 700; color: var(--ink); letter-spacing: -.02em; margin-bottom: 24px; }
 .form-sub   { font-size: .85rem; color: var(--muted); margin-bottom: 30px; }
 
 .gbtn {
-  display: flex; align-items: center; gap: 12px; width: 100%;
-  padding: 14px 18px; background: #fff; border: 1px solid var(--border);
-  border-radius: 14px; font-size: .875rem; font-weight: 600;
-  color: var(--ink); cursor: pointer;
-  box-shadow: 0 2px 10px rgba(10,42,94,.06);
-  transition: transform .2s, box-shadow .2s, border-color .2s;
+  display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%;
+  min-height: 58px; padding: 0 20px; background: #fff; border: 1px solid #D3E0F0; border-radius: 29px;
+  font-size: 1.05rem; font-weight: 600; color: var(--ink); cursor: pointer;
+  box-shadow: 0 10px 26px rgba(10,42,94,.12);
+  transition: background-color .15s, border-color .15s, box-shadow .15s;
 }
-@media (hover: hover) {
-  .gbtn:hover:not(:disabled) {
-    transform: translateY(-2px);
-    border-color: var(--cyan-lt);
-    box-shadow: 0 10px 30px rgba(0,104,214,.18);
-  }
-}
-.gbtn:active:not(:disabled) { transform: translateY(0); background: var(--bg-tint); border-color: var(--cyan-lt); }
+.gbtn:hover:not(:disabled) { border-color: var(--cyan-lt); box-shadow: 0 12px 30px rgba(0,104,214,.2); }
+.gbtn:active:not(:disabled) { background: #EAF3FE; }
 .gbtn:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
-.gbtn:disabled { opacity: .6; cursor: not-allowed; }
-.g-icon-wrap {
-  width: 36px; height: 36px; background: var(--bg-tint);
-  border: 1px solid var(--border); border-radius: 10px;
-  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
-}
-.g-icon  { width: 20px; height: 20px; }
-.g-label { flex: 1; text-align: left; }
+.gbtn:disabled { cursor: progress; }
+.g-icon { width: 22px; height: 22px; flex-shrink: 0; }
+.atlas-logo { display: none; }
 .g-spin  { width: 16px; height: 16px; animation: spin .75s linear infinite; color: var(--blue); flex-shrink: 0; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-.lc-notice {
-  display: flex; align-items: flex-start; gap: 8px;
-  background: var(--bg-tint); border: 1px solid var(--border);
-  border-radius: 12px; padding: 11px 13px;
-  font-size: .74rem; color: var(--blue); margin-top: 20px; line-height: 1.5;
-}
-.lc-notice strong { white-space: nowrap; }
-.notice-icon { width: 13px; height: 13px; flex-shrink: 0; color: var(--blue); }
-
 .form-foot {
   display: flex; align-items: center; flex-wrap: wrap; row-gap: 8px;
-  margin-top: 28px; font-size: .68rem; color: #94a3b8;
+  margin-top: 28px; font-size: .68rem; color: var(--muted);
 }
 .form-foot-sep {
   width: 1px; height: 10px; flex-shrink: 0;
   background: var(--border); margin: 0 10px;
 }
-.dev-link { color: #94a3b8; text-decoration: none; transition: color .2s; width: fit-content; }
+.dev-link { color: var(--muted); text-decoration: none; transition: color .2s; width: fit-content; }
 .dev-link:hover { color: var(--blue); }
 
 @media (prefers-reduced-motion: reduce) {
@@ -449,63 +429,86 @@ a.app-menu-option:hover { background: var(--bg-tint); }
 }
 
 /* ── Responsive ─────────── */
+/* Side by side: lift the text so it ends above the roof; laptops get a slightly smaller graphic. */
+@media (min-width: 861px) {
+  .panel-brand { padding-top: 104px; padding-bottom: 206px; }
+}
+@media (min-width: 861px) and (max-height: 860px) {
+  .system-illustration { width: 300px; margin: 0 0 18px -30px; }
+}
+
 @media (max-width: 1000px) {
-  .tagline { font-size: 1.85rem; }
-  .panel-brand { padding: 56px 40px; }
+  .school { left: 40px; }
+  .app-link-wrap { right: 40px; }
+  .lede { font-size: .95rem; }
   .form-inner { padding: 0; }
   .panel-form { padding: 56px 40px; }
 }
 
-/* ── Phones and small tablets: a compact brand band with the sign-in sheet rising into it,
-      so the one action on this page is on the first screen. Desktop is untouched. ── */
+/* ── Phones and small tablets: one full blue screen. School on top, Atlas and the button in the
+      middle, campus and links at the bottom. The two panels become plain halves of that screen. ── */
 @media (max-width: 860px) {
-  .split { flex-direction: column; min-height: 100vh; min-height: 100dvh; }
-  .panel-brand, .panel-form { flex: none; }
+  .split { flex-direction: column; position: relative; isolation: isolate; overflow: hidden; }
+  .panel { position: static; justify-content: center; background: none; padding: 0 28px; }
+  .panel-brand { flex: 1 0 0; align-items: flex-end; overflow: visible; isolation: auto; padding-top: calc(92px + env(safe-area-inset-top)); }
+  .panel-form { flex: 1 0 0; align-items: stretch; }
+  .panel-brand-base { background: linear-gradient(180deg, #0055BD 0%, #0068D6 58%, #0064CE 100%); }
+  .panel-brand-glow, .panel-brand-dotgrid, .panel-form-glow, .system-illustration, .lede, .lc-icon-wrap, .form-foot-sep { display: none; }
 
-  .brand-mark { top: calc(20px + env(safe-area-inset-top)); left: 24px; }
-  .brand-logo { height: 40px; }
+  /* The shadow carries the lawn down behind the links. */
+  .panel-brand-campus {
+    --w: max(100vw, 600px);
+    left: clamp(calc(100vw - var(--w)), calc(50vw - var(--w) * .4), 0px); /* flagpole in the middle, never a gap at the sides */
+    bottom: calc(92px + env(safe-area-inset-bottom)); width: var(--w); max-width: none; box-shadow: 0 126px 0 rgba(91,166,242,.16);
+  }
+
+  .school { top: calc(20px + env(safe-area-inset-top)); left: 24px; gap: 10px; }
+  .school-logo { width: 40px; height: 40px; }
+  .school-full, .school-campus { display: none; }
+  .school-short { display: block; font-size: 1.05rem; }
   .app-link-wrap { top: calc(18px + env(safe-area-inset-top)); right: 24px; }
-  .app-link { height: 44px; padding: 0 14px; gap: 8px; font-size: .85rem; border-radius: 12px; background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.22); color: #fff; box-shadow: none; }
-  .app-link:hover { background: rgba(255,255,255,.16); border-color: rgba(255,255,255,.4); color: #fff; box-shadow: none; }
-  .app-link-icon { width: 20px; height: 20px; }
+  .app-link { height: 44px; padding: 0 14px; gap: 7px; font-size: .85rem; border-radius: 22px; background: rgba(255,255,255,.12); border-color: transparent; color: #fff; box-shadow: none; }
+  .app-link:hover { background: rgba(255,255,255,.2); border-color: transparent; color: #fff; box-shadow: none; }
+  .app-link:focus-visible, .gbtn:focus-visible { outline-color: #fff; }
+  .app-link-icon { width: 18px; height: 18px; }
   .app-menu { position: fixed; top: calc(72px + env(safe-area-inset-top)); left: 16px; right: 16px; width: auto; }
   .app-menu-option { padding: 13px 12px; }
   .app-menu-option-label { font-size: .9rem; }
   .app-menu-option-sub { font-size: .75rem; }
   .app-menu-note { font-size: .7rem; }
 
-  /* Brand band: logo row, headline, and the constellation as a faint texture behind it. */
-  .panel-brand { padding: calc(88px + env(safe-area-inset-top)) 24px 64px; min-height: 40vh; min-height: 40dvh; align-items: flex-end; }
-  .panel-brand-glow, .panel-form-glow, .kicker, .lede { display: none; }
-  .panel-brand-inner { max-width: none; margin: 0; }
-  .system-illustration {
-    position: absolute; bottom: calc(100% - 6px); right: -44px; width: 250px; margin: 0;
-    opacity: .34; pointer-events: none;
-  }
-  .tagline { position: relative; font-size: 1.6rem; line-height: 1.22; margin: 0; max-width: 15em; }
-  .tagline-accent { color: inherit; }
+  .panel-brand-inner { max-width: 460px; text-align: center; }
+  .atlas-logo { display: block; height: 64px; width: auto; margin: 0 auto 22px; }
+  .tagline { font-size: 1.5rem; font-weight: 500; line-height: 1.3; letter-spacing: -.015em; margin: 0 0 32px; }
 
-  /* Sign-in sheet */
-  .panel-form {
-    flex: 1 1 auto; align-items: stretch; justify-content: flex-start;
-    margin-top: -28px; border-radius: 24px 24px 0 0; z-index: 2;
-    padding: 32px 24px calc(24px + env(safe-area-inset-bottom));
-  }
-  .form-inner { display: flex; flex-direction: column; flex: 1; max-width: 480px; margin: 0 auto; }
-  .lc-icon-wrap { display: none; }
-  .form-title { font-size: 1.5rem; margin-bottom: 20px; }
-  .gbtn { min-height: 56px; padding: 10px 16px; font-size: 1rem; line-height: 1.3; }
-  .lc-notice { font-size: .8rem; }
-  .form-foot { margin-top: auto; padding-top: 32px; font-size: .75rem; column-gap: 16px; }
-  .form-foot-sep { display: none; }
+  .form-inner { display: flex; flex-direction: column; max-width: 380px; margin: 0 auto; }
+  /* Still read out by screen readers; the logo above says it visually. */
+  .form-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .gbtn, .gbtn:hover:not(:disabled) { border-color: transparent; box-shadow: 0 12px 28px rgba(4,30,78,.28); }
+
+  .form-foot { justify-content: center; gap: 8px 18px; width: 100%; max-width: 300px; margin: auto auto 0; padding: 32px 0 calc(22px + env(safe-area-inset-bottom)); font-size: .75rem; color: #fff; }
+  .dev-link, .dev-link:hover { color: #fff; }
+}
+
+/* A phone held sideways: tighter, so everything stays on one screen. */
+@media (max-width: 860px) and (max-height: 480px) {
+  .panel-brand { padding-top: 76px; }
+  .atlas-logo { display: none; }
+  .tagline { margin-bottom: 20px; }
+  .panel-brand-campus { bottom: -86px; }
+  .form-foot { max-width: none; width: max-content; margin: auto 0 0; align-self: center; }
+}
+
+/* Short phones: a smaller campus, so the flag stays clear of the button. */
+@media (max-width: 860px) and (max-height: 700px) and (min-height: 481px) {
+  .panel-brand-campus { --w: max(100vw, 460px); }
 }
 
 @media (max-width: 380px) {
-  .panel-brand { padding-left: 20px; padding-right: 20px; }
-  .brand-mark { left: 20px; }
+  .school { left: 20px; gap: 8px; }
+  .app-link { padding: 0 11px; gap: 6px; }
   .app-link-wrap { right: 20px; }
-  .panel-form { padding-left: 20px; padding-right: 20px; }
-  .tagline { font-size: 1.45rem; }
-  .g-icon-wrap { width: 32px; height: 32px; }
+  .panel { padding: 0 20px; }
+  .tagline { font-size: 1.35rem; }
 }
 </style>
